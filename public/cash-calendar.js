@@ -278,7 +278,7 @@ async function openCalendarTransfer(existing,setDate=false){
   <label>Payer’s account<select name="fromAccountId"></select></label><label>Recipient’s account<select name="toAccountId"></select></label>
  </div></fieldset><datalist id="calendarTransferPurposes">${purposes.map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist><datalist id="calendarPayers">${names('from')}</datalist><datalist id="calendarRecipients">${names('to')}</datalist>
  ${existing?.date&&existing.frequency!=='once'?'<p class="muted">Changes apply to the recurring transfer series.</p>':''}
- <p class="muted">Choose an account to include that side in Funds Check, or choose Calendar only for a reminder.</p>
+ <p class="muted">Choose an account to include that side in Cash Outlook, or choose Calendar only for a reminder.</p>
  <p role="status"></p><button class="primary">Schedule transfer</button></form>`;
  const form=body.querySelector('form'),fields=form.elements;
  const saveButton=form.querySelector('button.primary');
@@ -366,7 +366,7 @@ async function loadDashboardForecast(){
  const host=$('quickCoverage');
  try{
   const {setup}=await api('/api/funds-setup');
-  if(!setup){host.innerHTML='<p class="muted">Open Funds Check to set up your cash forecast.</p>';return;}
+  if(!setup){host.innerHTML='<p class="muted">Open Cash Outlook to set up your cash forecast.</p>';return;}
   host.replaceChildren();
   if(typeof runDashboardFundsCheck==='function')await runDashboardFundsCheck(!(Number($('quickAmount').value)>0));
  }catch(error){$('quickCheckMsg').textContent=error.message;}

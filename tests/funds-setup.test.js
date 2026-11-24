@@ -2,6 +2,24 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{validate,prepare}=require('../lib/funds-setup'),{project}=require('../lib/cash-plan');
 const db=()=>({accounts:[{id:'a',name:'Chequing',type:'checking',balance:2000,balanceAsOf:'2026-11-08'},{id:'cc',name:'Visa',type:'credit',balance:1000,balanceAsOf:'2026-11-08',statementCloseDate:'2026-10-31',paymentDueDate:'2026-11-20',statementBalance:500,payFromAccountId:'a'}],transactions:[],bills:[],loans:[],billPayments:[]});
 const setup=()=>({accountId:'a',cardId:'cc',payWith:'credit',buffer:100,days:90,dailySpend:0,incomeAmount:2400,incomeDate:'2026-11-13',incomeFrequency:'biweekly',extra:[{label:'Rent from partner',date:'2026-11-15',amount:900,kind:'incoming',frequency:'monthly'},{label:'Japan trip transfer',date:'2026-11-11',amount:-2300,frequency:'once'}],charges:[{cardId:'cc',label:'Rent via Chexy',date:'2026-11-10',amount:1800,feePercent:1.75,frequency:'monthly'}]});
+test('dashboard purchase date preserves the Toronto forecast start and baseline horizon', () => {
+ const data = db();
+ const today = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Toronto'}).format(new Date());
+ const purchaseDate = new Date(Date.parse(today) + 21 * 86400000).toISOString().slice(0, 10);
+ data.accounts = [{id:'a', name:'Chequing', type:'checking', balance:2000, balanceAsOf:today}];
+ data.fundsSetups = [{userId:'u', scope:'', accountId:'a', incomeSource:'none', days:30}];
+ let check;
+ const app = {get(){}, put(){}, post(path, auth, handler){ check = handler; }};
+ require('../lib/funds-setup-routes')(app, {getDb:() => data, readDb:() => data});
+ const req = {user:{id:'u'}, query:{}, body:{forecastFromToday:true, purchaseDate, amount:50}};
+ let result;
+ check(req, {json(value){ result = value; }, status(code){ assert.fail('Unexpected status '+code); }});
+ assert.equal(result.start, today);
+ assert.deepEqual(result.timeline.map(row => row.date), result.baseline.timeline.map(row => row.date));
+ assert.equal(result.events.find(event => event.id === 'purchase').date, purchaseDate);
+ assert.equal(result.timeline[20].balance, 2000);
+ assert.equal(result.timeline[21].balance, 1950);
+});
 test('saved setup rolls pay and transfers forward, charges Chexy plus fee to the card and warns before payday',()=>{const d=db(),s=validate(setup(),d),before=JSON.stringify(d),p=prepare(d,s,'2026-11-08'),r=project(d,p.account,{...p.input,amount:500});assert.equal(r.purchasePaymentDate,'2026-12-20');assert.ok(r.events.some(e=>e.label==='Japan trip transfer'&&e.amount===-2300));assert.equal(r.events.filter(e=>e.label==='Expected take-home pay').length,7);assert.ok(r.events.find(e=>e.kind==='Card payment'&&e.date==='2026-12-20').parts.some(p=>p.label==='Rent via Chexy'&&p.amount===1831.5));assert.ok(r.firstNegative);assert.equal(r.firstNegative.date,'2026-11-11');assert.equal(JSON.stringify(d),before);});
 test('already received pay is in cash once, same-size expectations cannot consume the same actual row twice',()=>{const d=db();d.accounts[0].balanceAsOf='2026-11-07';d.transactions=[{id:'pay',account:'Chequing',date:'2026-11-08',merchant:'Employer Deposit',amount:2400}];const s=validate({...setup(),incomeDate:'2026-11-08',extra:[{label:'Partner repayment',date:'2026-11-08',amount:2400,kind:'incoming'}],charges:[]},d),p=prepare(d,s,'2026-11-08'),r=project(d,p.account,{...p.input,amount:0});assert.equal(p.confirmed.length,1);assert.equal(r.startingBalance,4400);assert.equal(p.input.extra.filter(e=>e.date==='2026-11-08').length,1);});
 test('pay after the last balance remains estimated until a matching import verifies it',()=>{const d=db();d.accounts[0].balanceAsOf='2026-11-13';const s=validate({...setup(),incomeDate:'2026-11-06',extra:[],charges:[]},d);let p=prepare(d,s,'2026-11-23'),r=project(d,p.account,{...p.input,amount:0}),pending=p.input.extra.find(e=>e.awaitingImport);assert.equal(pending.expectedDate,'2026-11-20');assert.equal(pending.date,'2026-11-23');assert.match(pending.label,/awaiting import/);assert.equal(r.recordedCash,2000);assert.equal(r.estimatedIncome,2400);assert.equal(r.startingBalance,4400);assert.equal(r.timeline[0].balance,3900);d.transactions=[{id:'pay',account:'Chequing',date:'2026-11-20',merchant:'Employer Deposit',amount:2400}];p=prepare(d,s,'2026-11-23');r=project(d,p.account,{...p.input,amount:0});assert.equal(p.input.extra.some(e=>e.awaitingImport),false);assert.equal(p.confirmed.some(e=>e.label==='Paycheque'&&e.date==='2026-11-20'),true);assert.equal(r.startingBalance,4400);assert.equal(r.timeline[0].balance,3900);});

@@ -1161,7 +1161,7 @@ button{transition-duration:var(--motion-feedback)}
 .profile-arrival.is-active .profile-arrival-words{opacity:1;transform:translate(-50%,0)}
 .profile-arrival.is-leaving{opacity:0;pointer-events:none}
 
-/* Funds Check is a primary decision surface, not a secondary report. */
+/* Cash Outlook is a primary decision surface, not a secondary report. */
 #view-funds>.card{max-width:1280px;margin-inline:auto}
 .funds-quick-heading,.funds-forecast-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
 .funds-quick-heading h3{margin:0 0 4px;font-size:30px!important;font-weight:500}
@@ -1231,6 +1231,28 @@ button{transition-duration:var(--motion-feedback)}
 
 .currency-input::-webkit-inner-spin-button,.currency-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.currency-input{-moz-appearance:textfield}
 .dashboard-date-popover select[hidden]{display:none}
+.dashboard-funds .funds-forecast-panel{padding:0;border:0;background:transparent}
+.dashboard-funds .funds-event-label,.dashboard-funds .funds-minimum-marker,.dashboard-funds .funds-threshold-label{display:none}
+.funds-interactive-chart:has(.funds-point-details[hidden]) :is([data-funds-marker],[data-funds-selected]){visibility:hidden}
+.dashboard-funds .funds-chart-legend .funds-event-incoming,.dashboard-funds .funds-chart-legend .funds-event-outgoing,.dashboard-funds .funds-chart-legend .funds-event-estimated{display:none}
+.dashboard-funds .funds-chart-legend .funds-series-zero::before{content:"";width:17px;border-top:2px dashed var(--danger)}
+.dashboard-funds .funds-forecast-heading{margin:0 0 16px}
+.dashboard-funds .funds-forecast-heading p{margin:0;color:var(--text-2);font-size:12px}
+.dashboard-funds .dashboard-funds-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px;border:0;background:transparent}
+.dashboard-funds .dashboard-funds-metrics>div{padding:0;align-content:start;background:transparent}
+.dashboard-funds>h4{border-top:1px solid var(--border);padding-top:16px;margin:16px 0}
+.dashboard-funds .dashboard-funds-controls input,.dashboard-funds .dashboard-funds-controls select{width:100%;min-width:0;margin:0}
+[data-dashboard-section="overview"] .dashboard-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 0;border:0;background:transparent}
+[data-dashboard-section="overview"] .dashboard-summary>.card{min-height:0;border:0;padding:10px 0;background:transparent}
+[data-dashboard-section="overview"] #dMeta,[data-dashboard-section="overview"] #dTransfers{margin-bottom:0}
+@media(min-width:901px){
+ #view-dashboard>[data-dashboard-section="overview"]:not(.layout-widget-wide){grid-column:auto}
+}
+@media(max-width:600px){
+ .dashboard-funds .dashboard-funds-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboard-funds-controls label:nth-child(3),.dashboard-funds .dashboard-funds-actions{grid-column:1/-1}
+ .dashboard-funds .widget-head h3{font-size:17px;font-weight:650}
+}
 .dashboard-date-popover{max-height:70dvh;overflow:auto}
 .dashboard-date-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:8px}
 .dashboard-date-presets button{min-width:0;padding:8px;font-size:12px;text-align:left}

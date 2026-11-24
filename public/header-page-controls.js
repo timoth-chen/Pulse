@@ -14,10 +14,12 @@ for(const [selectId,groupId] of [['dashboardRangePreset','dashboardReportingPres
  const select=$(selectId),group=$(groupId);
  const sync=()=>{for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.value===select.value));};
  for(const option of select.options){
+  if(selectId==='dashboardRangePreset'&&['last-month','last-30','last-12'].includes(option.value)&&option.value!==select.value)continue;
   const button=document.createElement('button');
   button.type='button';
   button.dataset.value=option.value;
-  button.textContent=option.textContent.replace(/^Next (\d+) days$/,'$1 days');
+  const labels={day:'Day',week:'Week',month:'Month',quarter:'Quarter',year:'Year',custom:'Custom range'};
+  button.textContent=selectId==='dashboardRangePreset'?(labels[option.value]||option.textContent):option.textContent.replace(/^Next (\d+) days$/,'$1 days');
   button.onclick=()=>{select.value=option.value;select.dispatchEvent(new Event('change'));};
   group.append(button);
  }

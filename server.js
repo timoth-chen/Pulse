@@ -308,8 +308,17 @@ app.get('/api/accounts-overview', requireAuth, (req, res) => {
 });
 
 app.get('/api/owners',requireAuth,(_req,res)=>res.json({items:ownerOptions(db)}));
-app.get('/api/preferences',requireAuth,(req,res)=>res.json({defaultView:req.user.preferences?.defaultView==='everyone'?'everyone':'me',layout:require('./public/layout-model').normalize(req.user.preferences?.layout)}));
-app.put('/api/preferences/layout',requireAuth,(req,res)=>{try{const layout=require('./public/layout-model').normalize(req.body.layout);req.user.preferences={...req.user.preferences,layout};saveDb();res.json({layout});}catch(e){res.status(400).json({error:e.message});}});
+app.get('/api/preferences',requireAuth,(req,res)=>{
+ const layouts=require('./public/layout-model');
+ const saved=req.user.preferences?.layout;
+ const migrated=saved&&layouts.migrateV2Order(saved);
+ if(migrated){
+  req.user.preferences={...req.user.preferences,layout:migrated};
+  saveDb();
+ }
+ res.json({defaultView:req.user.preferences?.defaultView==='everyone'?'everyone':'me',layout:migrated||layouts.normalize(saved)});
+});
+app.put('/api/preferences/layout',requireAuth,(req,res)=>{try{const layout=require('./public/layout-model').normalize(req.body.layout);layout.dashboard.v2Order=true;req.user.preferences={...req.user.preferences,layout};saveDb();res.json({layout});}catch(e){res.status(400).json({error:e.message});}});
 app.put('/api/preferences',requireAuth,(req,res)=>{
   if(!['me','everyone'].includes(req.body.defaultView))return res.status(400).json({error:'Choose Me or Everyone.'});
   req.user.preferences={...req.user.preferences,defaultView:req.body.defaultView};saveDb();res.json(req.user.preferences);
