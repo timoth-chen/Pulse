@@ -1,22 +1,11 @@
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { closestCenter, DndContext } from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -25,51 +14,12 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../../components/ui/dialog";
+import {
+  SortableRow,
+  useReorderSensors,
+} from "../../../components/ui/sortable-list";
 import type { Layout, WidgetId } from "../types";
 import { variableDetail, widgets } from "./widgets";
-
-function SortableWidget({
-  id,
-  children,
-}: {
-  id: WidgetId;
-  children: ReactNode;
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id });
-  return (
-    <li
-      ref={setNodeRef}
-      className="tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-2 tw:border-b tw:border-line tw:py-2 tw:pr-1 tw:sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        position: isDragging ? "relative" : undefined,
-        zIndex: isDragging ? 1 : undefined,
-      }}
-    >
-      <Button
-        variant="ghost"
-        size="icon"
-        className="tw:touch-none tw:cursor-grab"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Drag ${widgets[id]}`}
-      >
-        <GripVertical aria-hidden />
-      </Button>
-      {children}
-    </li>
-  );
-}
 
 export default function LayoutEditor({
   layout,
@@ -87,15 +37,7 @@ export default function LayoutEditor({
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
 
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 200, tolerance: 8 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
+  const sensors = useReorderSensors();
 
   function move(id: WidgetId, next: number) {
     const index = draft.order.indexOf(id);
@@ -160,7 +102,7 @@ export default function LayoutEditor({
               aria-label="Dashboard widgets"
             >
               {draft.order.map((id, index) => (
-                <SortableWidget key={id} id={id}>
+                <SortableRow key={id} id={id} name={widgets[id]}>
                   <label className="tw:inline-flex tw:min-h-control tw:items-center tw:gap-2 tw:text-sm tw:font-medium">
                     <input
                       type="checkbox"
@@ -247,7 +189,7 @@ export default function LayoutEditor({
                       <ArrowDown aria-hidden />
                     </Button>
                   </div>
-                </SortableWidget>
+                </SortableRow>
               ))}
             </ol>
           </SortableContext>

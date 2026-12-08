@@ -44,9 +44,9 @@ test('profile arrival protects previous financial data and respects reduced moti
 });
 
 test('Slate and Indigo browser chrome and fresh service worker are configured', () => {
-  assert.match(app, /getPropertyValue\('--shell-header'\)/);
+  assert.match(require("node:fs").readFileSync("frontend/src/app/shell/sidebar.tsx", "utf8"), /getPropertyValue\("--shell-header"\)/);
   assert.match(app, /updateViaCache:'none'/);
-  assert.match(sw, /household-finance-v235/);
+  assert.match(sw, /household-finance-v236/);
 });
 
 test('dashboard Funds Check owns one in-place interactive scenario flow', () => {

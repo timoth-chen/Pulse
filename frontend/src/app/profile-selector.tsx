@@ -1,13 +1,11 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { Check, ChevronDown, Users } from "lucide-react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { Button } from "../components/ui/button";
 import { Menu, MenuPopup, menuItemClass } from "../components/ui/menu";
 
 type Scope = { value: string; label: string };
-type ProfileSelectorProps = {
+export type ProfileSelectorProps = {
   owner: string;
   scopes: Scope[];
   onSelect: (scope: string) => void;
@@ -33,7 +31,11 @@ function ScopeIcon({ scope }: { scope: Scope }) {
   );
 }
 
-function ProfileSelector({ owner, scopes, onSelect }: ProfileSelectorProps) {
+export function ProfileSelector({
+  owner,
+  scopes,
+  onSelect,
+}: ProfileSelectorProps) {
   const household = { value: "", label: "Everyone" };
   const choices = [household, ...scopes];
   const selected = choices.find((scope) => scope.value === owner) ?? household;
@@ -113,10 +115,4 @@ function ProfileSelector({ owner, scopes, onSelect }: ProfileSelectorProps) {
       </div>
     </div>
   );
-}
-
-export function mountProfileSelector(element: HTMLElement) {
-  const root = createRoot(element);
-  return (props: ProfileSelectorProps) =>
-    flushSync(() => root.render(<ProfileSelector {...props} />));
 }

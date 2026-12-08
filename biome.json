@@ -6,8 +6,7 @@
       "backend/src/modules/dashboard/**",
       "tests/dashboard*.test.js",
       "scripts/dashboard*.mjs",
-      "public/dashboard-shell.js",
-      "public/layout-drag.js"
+      "public/dashboard-shell.js"
     ]
   },
   "css": {
@@ -53,19 +52,6 @@
           "refreshOwnerChoices",
           "selectedOwner",
           "signedInUser"
-        ]
-      }
-    },
-    {
-      "includes": ["public/layout-drag.js"],
-      "javascript": {
-        "globals": [
-          "PulseLayout",
-          "applyPersonalLayout",
-          "openLayoutEditor",
-          "personalLayout",
-          "put",
-          "sidebarCustomize"
         ]
       }
     }

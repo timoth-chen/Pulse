@@ -22,7 +22,6 @@ async function openCurrentPath(){
 }
 window.addEventListener('popstate',()=>{if(document.body.classList.contains('signed-in'))openCurrentPath();});
 document.addEventListener('DOMContentLoaded',()=>{
- document.querySelectorAll('nav [data-view]').forEach(el=>el.setAttribute('data-path',pagePaths[el.dataset.view]||''));
  let transactionReturnPath='/transactions';
  const original=openTransactionDetail;openTransactionDetail=function(t){if(!$('transactionDialog').open)transactionReturnPath=location.pathname;original(t);if(!restoringPage){const path='/transactions/'+encodeURIComponent(t.id);if(location.pathname!==path)history.pushState({},'',path);}};
  $('transactionDialog').addEventListener('close',()=>{if(!restoringPage&&/^\/transactions\/[^/]+$/.test(location.pathname)&&!['receipts','retail-orders','rules','categories','shared','transfers'].includes(location.pathname.split('/').at(-1)))history.replaceState({},'',/^\/transactions\/[^/]+$/.test(transactionReturnPath)&&!['receipts','retail-orders','rules','categories','shared','transfers'].includes(transactionReturnPath.split('/').at(-1))?'/transactions':transactionReturnPath);});

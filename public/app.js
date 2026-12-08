@@ -5,23 +5,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
    First (largest) slice gets the accent; the rest step down through greys. */
 const COLORS=['#3e9df5','#ed7da8','#40af90','#ef5a6b','#e2b15b','#74b9e9','#de95be','#7893bb'];
 
-/* Theme: two explicit buttons, pressed = theme actually on screen, instant switch.
-   Never a single button showing the *next* theme, and never a shell-only fade. */
-function applyTheme(theme) {
-  const t = theme === 'dark' ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-theme', t);
-  try { localStorage.setItem('hf-theme', t); } catch (e) {}
-  const light = $('themeLight'), dark = $('themeDark');
-  if (light && dark) {
-    light.setAttribute('aria-pressed', t === 'light' ? 'true' : 'false');
-    dark.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
-  }
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--shell-header').trim());
-}
-$('themeLight').onclick = () => applyTheme('light');
-$('themeDark').onclick = () => applyTheme('dark');
-applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
 let accountsCache=[];
 
 async function api(url, opts={}) {
@@ -44,6 +27,7 @@ const del=u=>api(u,{method:'DELETE'});
 // ---------- sign-in: profile picker with optional household password setup ----------
 function showAuth(){
   document.body.classList.remove('signed-in'); $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); $('userBar').classList.add('hidden'); $('ownerSwitcher').classList.add('hidden');
+  void initApplicationShell();
   loadProfiles();
 }
 async function loadProfiles(){
@@ -66,13 +50,14 @@ async function loadProfiles(){
 }
 async function showApp(user, household){
   if(window.pulseInviteToken){showAuth();return;}
-  document.body.classList.add('signed-in'); $('pageTitle').textContent = 'Overview'; $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userBar').classList.remove('hidden');
+  document.body.classList.add('signed-in'); $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userBar').classList.remove('hidden');
   signedInUser=user;
   $('who').textContent = user.name;
   $('signedInInitial').textContent=user.name.trim().charAt(0).toUpperCase();
   $('ownerSwitcher').classList.remove('hidden');
   $('logoutBtn').classList.toggle('hidden',!household||household.length<2);
   $('settingsProfile').classList.toggle('hidden',!household||household.length<2);
+  await initApplicationShell();
   await initOwnerScope();
   await refreshAccounts();if(typeof resetPlanningEditors==='function')resetPlanningEditors();await openCurrentPath();loadCoverage();
 }
@@ -87,13 +72,12 @@ $('addProfileBtn').onclick=async()=>{ try{
 $('logoutBtn').onclick=async()=>{ await post('/api/logout'); location.reload(); };
 
 // ---------- nav ----------
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=event=>{
-  if(event&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey))return;
-  if(event)event.preventDefault();
-  document.querySelectorAll('[data-view]').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current');}); b.classList.add('active');b.setAttribute('aria-current','page');
-  const v=b.dataset.view;if(v==='transactions')document.querySelector('.transaction-statistics').open=true;recordPagePath(v);
+function activatePulseView(v){
+  if (!Object.hasOwn(pagePaths, v)) return;
+  activePulseView = v;
+  renderApplicationShell();
+  if(v==='transactions')document.querySelector('.transaction-statistics').open=true;recordPagePath(v);
   if(v==='transactions'&&!restoringPage&&typeof renderToolTabs==='function'){if(typeof clearTransactionInsight==='function')clearTransactionInsight();transactionToolTab='all';renderToolTabs();}
-  $('pageTitle').textContent = v==='dashboard' ? 'Overview' : b.textContent.trim(); $('pageSubtitle').textContent = v==='dashboard' ? 'Accounts, spending and investments' : '';
   ['dashboard','funds','calendar','transactions','budgets','bills','accounts','investments','import','settings','payoff','account-detail','cashflow','reports','forecast','tools','payroll','goals'].forEach(x=>$('view-'+x).classList.toggle('hidden', x!==v));
   document.querySelector('.page-heading').classList.remove('hidden');
   $('downloadTxCsv').classList.toggle('hidden',v!=='transactions');
@@ -106,7 +90,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=event=>{
   if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadTransactionImports();loadImportOptions();}
   if(v==='transactions') loadTransactions(); if(v==='budgets') loadBudgets();
   if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(); if(v==='accounts') loadAccountsLoans(); if(v==='investments') loadInvestments();
-});
+}
 async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCache=d.items.filter(a=>!a.archived);
   const opts='<option value="">— none —</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
   ['blAccount','lAccount','aPayFrom','trFromAccount','trToAccount'].forEach(i=>{ if($(i)) $(i).innerHTML=opts; });
@@ -295,9 +279,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{upda
 (async()=>{ try{ const me=await api('/api/me'); showApp(me.user, me.householdUsers); }catch{ showAuth(); } })();
 
 // A consistent, local SVG icon family for the sidebar.
-const navPaths={calendar:'M4 5h16v15H4ZM4 9h16M8 3v4m8-4v4',payroll:'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 7h6M9 11h6m-6 4h3',tools:'M4 3h16v18H4ZM7 6h10v4H7ZM7 14h2m4 0h4M7 18h2m4 0h4',goals:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 10v4',cashflow:'M4 20V9h4v11m4 0V4h4v16m4 0v-7',reports:'M12 3a9 9 0 1 0 9 9h-9ZM15 3v6h6',forecast:'M3 19 9 12l4 3 8-11',dashboard:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',funds:'M3 5h18v14H3ZM3 10h18',transactions:'M4 7h16M16 3l4 4-4 4M20 17H4m4-4-4 4 4 4',budgets:'M4 20V10h4v10m4 0V4h4v16m4 0v-7',bills:'M5 4h14v17l-4-2-3 2-3-2-4 2ZM8 8h8m-8 4h6',accounts:'M3 9h18L12 3ZM5 10v8m7-8v8m7-8v8M3 21h18',investments:'M3 18 9 12l4 3 8-11m-6 0h6v6',payoff:'M4 19h16M6 15l4-4 4 2 5-8m-5 0h5v5',import:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',settings:'M9.5 3h5l.6 2.3 1.8 1 2.3-.6 2.5 4.3-1.7 1.7v2l1.7 1.7-2.5 4.3-2.3-.6-1.8 1-.6 2.3h-5l-.6-2.3-1.8-1-2.3.6-2.5-4.3L4 13.7v-2L2.3 10l2.5-4.3 2.3.6 1.8-1L9.5 3ZM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8'};
-document.querySelectorAll('nav [data-view]').forEach(b=>b.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${navPaths[b.dataset.view]}"/></svg>`));
-function goView(view){ document.querySelector(`nav [data-view="${view}"]`).click(); window.scrollTo({top:0,behavior:'instant'}); }
+function goView(view){ activatePulseView(view); window.scrollTo({top:0,behavior:'instant'}); }
 $('addActivity').onclick=()=>{goView('transactions');openNewTransaction();};
 $('settingsProfile').onclick=()=>$('logoutBtn').click();
 let spendingGoal;

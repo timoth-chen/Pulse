@@ -11,7 +11,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         dashboard: "frontend/src/features/dashboard/main.tsx",
-        profile: "frontend/src/app/profile-selector.tsx",
+        shell: "frontend/src/app/shell/application-shell.tsx",
         charts: "frontend/src/features/dashboard/charts/runtime.ts",
       },
       preserveEntrySignatures: "strict",

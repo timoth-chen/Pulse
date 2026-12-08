@@ -2,7 +2,6 @@
 let selectedOwner='',ownerScopeVersion=0,scopeOwners=[],signedInUser=null,defaultOwnerView='me';
 const activeOwnerName=()=>selectedOwner==='__joint__'?'Joint':selectedOwner==='__unassigned__'?'':selectedOwner;
 const ownerScopeLabel=()=>scopeOwners.find(o=>o.value===selectedOwner)?.label||'Everyone';
-let mountOwnerSelector;
 async function initOwnerScope(){
  const previous=activeOwnerName();++ownerScopeVersion;
  const [d,preferences]=await Promise.all([api('/api/owners'),api('/api/preferences')]);scopeOwners=d.items.filter(o=>o.value!=='__unassigned__');
@@ -10,15 +9,11 @@ async function initOwnerScope(){
  defaultOwnerView=preferences.defaultView;selectedOwner=defaultOwnerView==='everyone'?'':signedInUser?.name||'';
  $('defaultEveryone').checked=defaultOwnerView==='everyone';
  if(selectedOwner&&!scopeOwners.some(o=>o.value===selectedOwner)){selectedOwner='';try{localStorage.removeItem('pulse-owner');}catch{}}
- if(!mountOwnerSelector){
-  const {mountProfileSelector}=await import('/dashboard-assets/profile.js');
-  mountOwnerSelector=mountProfileSelector($('ownerSwitcher'));
- }
  renderOwnerSwitcher();
  for(const id of ['txPerson','blPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
 }
 function renderOwnerSwitcher(){
- mountOwnerSelector?.({owner:selectedOwner,scopes:scopeOwners,onSelect:owner=>void setOwnerScope(owner)});
+ renderApplicationShell();
  $('scopeStatus').textContent=selectedOwner?`Viewing ${ownerScopeLabel()} across Pulse`:'Viewing everyone across Pulse';
  $('scopeStatus').dataset.owner=selectedOwner;
  $('scopedExport').href='/api/export'+(selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'');
@@ -61,7 +56,7 @@ async function setOwnerScope(owner,{retry=false}={}){
   if(version!==ownerScopeVersion)return;
   if(!$('view-account-detail').classList.contains('hidden'))goView('accounts');
   if(typeof renderToolTabs==='function'&&transactionToolTab!=='all')renderToolTabs();
-  const view=document.querySelector('nav [data-view].active')?.dataset.view||'dashboard';
+  const view=activePulseView;
   if(['cashflow','reports','forecast','tools','payroll'].includes(view))await loadReportView(view);
   if(version!==ownerScopeVersion)return;
   await Promise.all([loadDashboard(),loadCoverage(),reloadScopeView(view)]);

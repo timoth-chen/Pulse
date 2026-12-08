@@ -1524,3 +1524,7 @@ button{transition-duration:var(--motion-feedback)}
  .pulse-dashboard-direct-actions { display:none }
  .pulse-dashboard-overflow { display:block }
 }
+
+#shellRoot,#shellToggle,#shellNavLinks,#shellTheme,#shellSettings{display:contents}
+
+fieldset.theme-switch{min-inline-size:0}

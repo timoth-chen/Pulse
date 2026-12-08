@@ -5,7 +5,7 @@ async function openAccountDetail(key){
  recordAccountPath(key);activeAccountKey=key;detailActiveTab='overview';
  document.querySelectorAll('#appView > div[id^="view-"]').forEach(el=>el.classList.toggle('hidden',el.id!=='view-account-detail'));
  document.querySelector('.page-heading').classList.add('hidden');
- document.querySelectorAll('nav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view==='accounts'));
+ activePulseView = 'accounts';renderApplicationShell();
  $('accountDetailContent').innerHTML='<p class="muted">Loading account…</p>';
  window.scrollTo({top:0,behavior:'instant'});await loadAccountDetail(key);
 }

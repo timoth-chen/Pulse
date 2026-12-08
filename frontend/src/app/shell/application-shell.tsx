@@ -1,0 +1,225 @@
+import { Menu as MenuIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { Button } from "../../components/ui/button";
+import {
+  ProfileSelector,
+  type ProfileSelectorProps,
+} from "../profile-selector";
+import {
+  type Link,
+  NavigationLink,
+  type SidebarOrder,
+  ThemeButtons,
+} from "./sidebar";
+
+const SidebarEditor = lazy(() => import("./sidebar-editor"));
+const narrowSidebar = "(max-width: 900px)";
+
+type ShellProps = {
+  signedIn: boolean;
+  active: string;
+  links: Link[];
+  layout: SidebarOrder;
+  profile: ProfileSelectorProps;
+  editRequest: number;
+  navigate: (id: string) => void;
+  saveSidebar: (layout: SidebarOrder) => Promise<void>;
+};
+
+function useSidebar() {
+  const [open, setOpen] = useState(false);
+  const [mobile, setMobile] = useState(() => matchMedia(narrowSidebar).matches);
+  const [pinned, setPinned] = useState(() => {
+    try {
+      return (
+        localStorage.getItem("pulse-sidebar-mode-version") === "2" &&
+        localStorage.getItem("pulse-sidebar") === "pinned"
+      );
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    document.body.classList.toggle("sidebar-open", open);
+    document.body.classList.toggle("sidebar-pinned", pinned);
+  }, [open, pinned]);
+  useEffect(() => {
+    const media = matchMedia(narrowSidebar);
+    const nav = document.getElementById("mainNavigation");
+    const edge = document.getElementById("sidebarHoverEdge");
+    const backdrop = document.getElementById("sidebarBackdrop");
+    const sync = (event: MediaQueryListEvent) => {
+      setOpen(false);
+      setMobile(event.matches);
+    };
+    const hover = () => {
+      if (!media.matches && !pinned) setOpen(true);
+    };
+    const leave = () => {
+      if (!media.matches && !pinned && !nav?.contains(document.activeElement))
+        setOpen(false);
+    };
+    const close = () => {
+      setOpen(false);
+      document.getElementById("toggleSidebar")?.focus({ preventScroll: true });
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        open &&
+        !event.defaultPrevented &&
+        !document.querySelector("dialog[open], [data-slot='dialog-content']")
+      )
+        close();
+    };
+    media.addEventListener("change", sync);
+    edge?.addEventListener("mouseenter", hover);
+    nav?.addEventListener("mouseenter", hover);
+    nav?.addEventListener("mouseleave", leave);
+    backdrop?.addEventListener("click", close);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      media.removeEventListener("change", sync);
+      edge?.removeEventListener("mouseenter", hover);
+      nav?.removeEventListener("mouseenter", hover);
+      nav?.removeEventListener("mouseleave", leave);
+      backdrop?.removeEventListener("click", close);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [open, pinned]);
+  return {
+    expanded: mobile ? open : pinned || open,
+    close: () => {
+      if (mobile || !pinned) setOpen(false);
+    },
+    toggle: () => {
+      if (mobile) {
+        setOpen(!open);
+        return;
+      }
+      setPinned(!pinned);
+      setOpen(false);
+      try {
+        localStorage.setItem("pulse-sidebar", pinned ? "auto" : "pinned");
+        localStorage.setItem("pulse-sidebar-mode-version", "2");
+      } catch {
+        /* Private browsing may disable storage. */
+      }
+    },
+  };
+}
+
+function Shell({
+  signedIn,
+  active,
+  links,
+  layout,
+  profile,
+  editRequest,
+  navigate,
+  saveSidebar,
+}: ShellProps) {
+  const sidebar = useSidebar();
+  const [editing, setEditing] = useState(false);
+  const [dismissedEdit, setDismissedEdit] = useState(0);
+  const route = links.find((link) => link.id === active);
+  const navigateFromSidebar = (id: string) => {
+    navigate(id);
+    sidebar.close();
+  };
+  const portal = (id: string, content: React.ReactNode) =>
+    createPortal(content, document.getElementById(id) as HTMLElement, id);
+  const settings = links.find((link) => link.id === "settings");
+  return (
+    <>
+      {portal(
+        "shellTheme",
+        <ThemeButtons
+          onCustomize={signedIn ? () => setEditing(true) : undefined}
+        />,
+      )}
+      {signedIn && (
+        <>
+          {portal(
+            "shellToggle",
+            <Button
+              variant="ghost"
+              size="icon"
+              id="toggleSidebar"
+              className="sidebar-toggle"
+              aria-controls="mainNavigation"
+              aria-expanded={sidebar.expanded}
+              aria-label={
+                sidebar.expanded ? "Close navigation" : "Show navigation"
+              }
+              onClick={sidebar.toggle}
+            >
+              <MenuIcon aria-hidden />
+            </Button>,
+          )}
+          {portal(
+            "shellTitle",
+            <>
+              <h2 id="pageTitle">
+                {active === "dashboard" ? "Overview" : route?.label}
+              </h2>
+              <p id="pageSubtitle" className="muted">
+                {active === "dashboard"
+                  ? "Accounts, spending and investments"
+                  : ""}
+              </p>
+            </>,
+          )}
+          {portal(
+            "shellNavLinks",
+            layout.order.map((id) => {
+              const item = links.find((link) => link.id === id);
+              return (
+                item && (
+                  <NavigationLink
+                    key={id}
+                    item={item}
+                    active={active === id}
+                    hidden={layout.hidden.includes(id)}
+                    navigate={navigateFromSidebar}
+                  />
+                )
+              );
+            }),
+          )}
+          {settings &&
+            portal(
+              "shellSettings",
+              <NavigationLink
+                item={settings}
+                active={active === "settings"}
+                navigate={navigateFromSidebar}
+              />,
+            )}
+          {portal("ownerSwitcher", <ProfileSelector {...profile} />)}
+          {(editing || editRequest > dismissedEdit) && (
+            <Suspense fallback={null}>
+              <SidebarEditor
+                links={links.filter(({ id }) => layout.order.includes(id))}
+                layout={layout}
+                save={saveSidebar}
+                close={() => {
+                  setEditing(false);
+                  setDismissedEdit(editRequest);
+                }}
+              />
+            </Suspense>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+export function mountApplicationShell(element: HTMLElement) {
+  const root = createRoot(element);
+  return (props: ShellProps) =>
+    flushSync(() => root.render(<Shell {...props} />));
+}
