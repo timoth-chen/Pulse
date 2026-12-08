@@ -3,14 +3,17 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const output = join(root, "outputs/dashboard-final-acceptance");
+const output = resolve(
+  root,
+  process.env.PULSE_ACCEPTANCE_OUTPUT || "outputs/dashboard-final-acceptance",
+);
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 }).format(new Date());
@@ -111,6 +114,15 @@ async function addPurchases(page, date, stress) {
   await page
     .locator("#dashboardFundsResults[aria-busy]")
     .waitFor({ state: "hidden" });
+  const metrics = page.locator(
+    "#dashboardFundsResults .dashboard-funds-metrics",
+  );
+  await metrics
+    .getByText("Before purchases", { exact: true })
+    .first()
+    .waitFor();
+  await metrics.getByText("After purchases", { exact: true }).first().waitFor();
+  await metrics.getByText("Difference", { exact: true }).first().waitFor();
 }
 
 async function geometry(page) {
@@ -343,6 +355,14 @@ async function reviewActions(page, baseURL, fixture) {
     path: join(states, "open-actions.png"),
     style: cardCaptureStyle,
   });
+  const acknowledge = card.getByRole("button", {
+    name: `Looks right · ${fixture.unusualName}`,
+  });
+  assert.equal(await acknowledge.isVisible(), false);
+  await card
+    .locator("summary")
+    .filter({ hasText: "Optional expense outliers" })
+    .press("Enter");
   await card
     .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
     .press("Enter");
@@ -369,6 +389,10 @@ async function reviewActions(page, baseURL, fixture) {
     "morgan-demo",
   );
   try {
+    await other
+      .locator("summary")
+      .filter({ hasText: "Optional expense outliers" })
+      .press("Enter");
     await other
       .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
       .waitFor();
@@ -411,6 +435,10 @@ async function reviewActions(page, baseURL, fixture) {
     true,
   );
   await selectOwner(page, fixture.avery);
+  await card
+    .locator("summary")
+    .filter({ hasText: "Optional expense outliers" })
+    .press("Enter");
   await card
     .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
     .waitFor();

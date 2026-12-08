@@ -17,7 +17,7 @@ function applyTheme(theme) {
     dark.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
   }
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t === 'dark' ? '#151722' : '#f5f6fa');
+  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--shell-header').trim());
 }
 $('themeLight').onclick = () => applyTheme('light');
 $('themeDark').onclick = () => applyTheme('dark');

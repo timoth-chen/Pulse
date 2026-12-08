@@ -21,3 +21,6 @@ Review the [financial list and alert patterns](docs/INTERACTION_STANDARDS.md#fin
 Place modern frontend code under `frontend/src/` and adopt `backend/src/modules/` for backend domains moved with an approved feature. Keep Express/SQLite entry points and legacy consumers compatible during migration. Follow the [target architecture and retirement conditions](docs/ARCHITECTURE.md#target-structure) and the [migration sequence](docs/ROADMAP.md#incremental-migration-sequence).
 
 Use scoped Action Centre persistence independently of financial records, and verify source resolution and same-input forecast parity. Use both everyday and stress fixtures for Dashboard acceptance. See the [financial rules](docs/FINANCIAL_RULES.md#action-centre-and-financial-state) and [testing standards](docs/TESTING_STANDARDS.md).
+
+
+Use the [95/100 independent acceptance framework](docs/ROADMAP.md#independent-acceptance-framework) and verify each mandatory gate. Keep Dashboard, Cash Forecast and Bills aligned with the documented forecast and reconciliation rules.

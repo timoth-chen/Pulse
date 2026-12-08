@@ -33,11 +33,7 @@ export function Attention({
   const savedExpenses = unusual.filter((row) => !active(row));
   const savedCount = savedBalances.length + savedExpenses.length;
   const hasItems =
-    statementReviews.length +
-      reviewTransactions +
-      balances.length +
-      expenses.length >
-    0;
+    statementReviews.length + reviewTransactions + balances.length > 0;
   const update = useAlertUpdate(profile, owner);
   const [message, setMessage] = useState("");
   const status = useRef<HTMLParagraphElement>(null);
@@ -126,7 +122,7 @@ export function Attention({
       <LedgerRow
         key={id}
         name={name}
-        detail={`${category} · ${dateText(date)} · ${money(median)} typical${state?.status === "reviewed" ? " · Acknowledged" : ""}`}
+        detail={`${category} · ${dateText(date)} · typical category expense ${money(median)}${state?.status === "reviewed" ? " · Acknowledged" : ""}`}
         value={money(amount)}
         open={() => run({ type: "transaction", id })}
         action={
@@ -189,20 +185,6 @@ export function Attention({
               />
             </ul>
           )}
-          {!!expenses.length && (
-            <section aria-label="Unusual expenses">
-              <h3>
-                Unusual expenses <span>{expenses.length}</span>
-              </h3>
-              <DisclosedRows
-                rows={expenses}
-                visibleCount={2}
-                label="expenses"
-                singular="expense"
-                render={expenseRow}
-              />
-            </section>
-          )}
           {!!balances.length && (
             <Disclosure label={`Balance reminders · ${balances.length}`}>
               <p className="tw:mb-2">
@@ -217,6 +199,18 @@ export function Attention({
         <p className="pulse-attention-empty tw:text-sm tw:text-subtle">
           No open actions
         </p>
+      )}
+      {!!expenses.length && (
+        <Disclosure label="Optional expense outliers">
+          <p>Review payments unusually large for their category.</p>
+          <DisclosedRows
+            rows={expenses}
+            visibleCount={2}
+            label="expenses"
+            singular="expense"
+            render={expenseRow}
+          />
+        </Disclosure>
       )}
       {!!savedCount && (
         <Disclosure label={`Reviewed and snoozed · ${savedCount}`}>

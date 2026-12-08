@@ -39,3 +39,8 @@ Keep financial rows flat. Use separator lines, a primary label, muted metadata a
 ## Monetary reflow
 
 Use tabular CAD with the sign, currency symbol, digits and cents in one text run. Let amount columns and metric tiles reflow when their natural text width exceeds available space. Labels and metadata may wrap and financial row actions can move to another line. Keep headline sizes readable and use full amounts in accessible values and disclosures. Verify both ordinary and extreme synthetic figures at the card's actual available width.
+
+
+## Global dark surfaces
+
+The dark palette uses charcoal application chrome, a neutral elevated surface and a quieter hover surface. The shared dark values live in `public/pulse-design.css`. React card, tool and focus tokens reference the same semantic values. Indigo identifies active controls and the baseline forecast. Amber identifies purchase scenarios and warnings. Rose and green carry financial meaning. Inputs, dialogs, menus, tables, chart grids and tooltips inherit the same surface, text and border hierarchy. Light mode keeps its existing palette. Verify ordinary and stress fixtures in both themes.

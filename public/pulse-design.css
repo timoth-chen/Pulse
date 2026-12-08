@@ -1082,16 +1082,16 @@ body>header .cash-calendar-navigation button{min-width:28px;padding-inline:7px}
  --motion-feedback:140ms;--motion-popover:180ms;--motion-dialog:230ms;--motion-profile:340ms;
 }
 [data-theme=dark]{
- --surface:#151722;--surface-muted:#292d3b;--surface-elevated:#202330;
- --text:#eceef8;--text-1:#eceef8;--text-2:#bec2d3;--text-3:#9aa1b7;
- --border:#34394b;--border-strong:#62697e;
- --accent:#a3a6f4;--accent-soft:#303354;--on-track:#a3a6f4;
- --cash:#72c4d0;--positive:#79c9a5;--danger:#f18b9e;--over:#f18b9e;--close:#e1bd78;--scenario:#e8b45c;
- --shell-sidebar:#12141d;--shell-header:#151722;--shell-toolbar:#151722;--shell-border:#34394b;
+ --surface:#17181b;--surface-muted:#2b2d32;--surface-elevated:#222327;
+ --text:#f1f1f4;--text-1:var(--text);--text-2:#c2c3ca;--text-3:#a1a4af;
+ --border:#3a3c44;--border-strong:#737681;
+ --accent:#aeb5ff;--accent-soft:#32354c;--on-track:var(--accent);--on-accent:#1b1d29;
+ --cash:#80c7d2;--positive:#82cda7;--danger:#fda0b0;--over:var(--danger);--close:#ebc17d;--scenario:#e8b45c;
+ --shell-sidebar:#141518;--shell-header:var(--surface);--shell-toolbar:var(--surface);--shell-border:var(--border);
 }
 body::before,body::after{display:none}
 button{transition-duration:var(--motion-feedback)}
-[data-theme=dark] button.primary{background:var(--accent);border-color:var(--accent);color:#191b2a}
+[data-theme=dark] button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .profile,.profile-avatar{transition-duration:var(--motion-profile)!important}
 .profile .profile-avatar,.profile:nth-child(2n) .profile-avatar,.profile:nth-child(3n) .profile-avatar{background:var(--surface-muted);color:var(--text);border-color:var(--border)}
 .profile:hover .profile-avatar,.profile:focus-visible .profile-avatar{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -1252,9 +1252,17 @@ button{transition-duration:var(--motion-feedback)}
 .cash-forecast-range{margin:4px 0 8px;color:var(--text-2);font-size:13px}
 .cash-forecast-surface .funds-forecast-panel{padding:0;margin:0;border:0;background:transparent}
 .cash-forecast-surface .dashboard-funds-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:0;border:0;background:transparent;overflow:visible}
-.cash-forecast-surface .dashboard-funds-metrics>div{flex:1 1 max(9rem,calc((100% - 24px)/3));min-inline-size:min-content;padding:0;align-content:start;background:transparent;overflow-wrap:anywhere}
+.cash-forecast-surface .dashboard-funds-metrics>div{flex:1 1 max(11rem,calc((100% - 36px)/4));min-inline-size:min-content;padding:0;align-content:start;background:transparent;overflow-wrap:anywhere}
 .cash-forecast-surface .dashboard-funds-metrics strong{font-size:clamp(17px,2.2vw,28px);font-variant-numeric:tabular-nums}
 .cash-forecast-surface :is(.dashboard-funds-metrics strong,.forecast-money,.funds-opening-breakdown dd,.cash-forecast-disclosure dd){white-space:nowrap}
+.dashboard-funds-metrics .forecast-comparison{display:grid;gap:4px;margin:2px 0 0}
+.forecast-comparison>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}
+.forecast-comparison dt,.dashboard-funds-metrics small{font-size:12px;color:var(--text-2)}
+.forecast-comparison dd{margin:0;text-align:end}
+.forecast-comparison dd small{display:block}
+.cash-forecast-surface .forecast-comparison strong{font-size:1rem}
+.forecast-comparison dd[data-direction="-1"]{color:var(--danger)}
+.forecast-comparison dd[data-direction="1"]{color:var(--positive)}
 .cash-forecast-surface [aria-live].is-stale{opacity:.58}
 .cash-forecast-delta{color:var(--close)}
 .cash-forecast-status{padding:8px 12px;border-radius:8px;margin-bottom:8px;color:var(--close);background:var(--surface-muted)}
@@ -1291,7 +1299,6 @@ button{transition-duration:var(--motion-feedback)}
 .cash-purchase-panel>.cash-forecast-status{margin:8px 0;padding:4px 0;background:transparent}
 .cash-purchase-panel .cash-forecast-status p{margin:4px 0}
 .cash-purchase-details{padding-top:10px;border-top:1px solid var(--border);font-size:13px}
-.cash-forecast-surface .dashboard-funds-metrics .cash-forecast-delta{color:var(--cash-outlook-amber-text,var(--close))}
 .cash-forecast-surface,.cash-outlook-chart{--cash-outlook-amber-text:#a45100}
 [data-theme=dark] :is(.cash-forecast-surface,.cash-outlook-chart){--cash-outlook-amber-text:#ffcc83}
 .cash-inline-actions{display:flex;gap:4px;align-items:center}

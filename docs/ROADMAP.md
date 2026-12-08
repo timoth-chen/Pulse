@@ -4,7 +4,7 @@
 
 | Phase | Scope and exit condition |
 | --- | --- |
-| 1 · Dashboard acceptance | Complete design, interaction, financial and engineering review. The proposed independent target is 90/100, with financial correctness and data integrity mandatory. |
+| 1 · Dashboard acceptance | Complete design, interaction, financial and engineering review. The independent target is 95/100, with financial correctness and data integrity mandatory. |
 | 2 · Shared application shell | Migrate navigation, profile controls, authentication integration and layout. Preserve legacy URLs and page operation while shell consumers are replaced. |
 | 3 · Cash Outlook, Cash Forecast and Bills | Migrate the shared legacy forecast and related bill surfaces together. Preserve one forecast engine and evaluate TypeScript for the moved backend modules. Include Calendar callers in the dependency audit. |
 | 4 · Transactions and Imports | Migrate editing, filtering, taxonomy, transaction review, import staging, provenance and the Dashboard expense integration. Move the corresponding server domains. |
@@ -28,8 +28,25 @@ Use React, strict TypeScript, Vite, Tailwind, shadcn/ui with accessible primitiv
 
 ## Dashboard acceptance gate
 
-The Dashboard uses the [adopted architecture](ARCHITECTURE.md). Its [implementation report](DASHBOARD_MODERNIZATION.md) records completed verification. An acceptance review and an explicit owner decision are required before starting the next migration. Findings remain open until resolved or knowingly accepted.
+The Dashboard uses the [adopted architecture](ARCHITECTURE.md). Its [implementation report](DASHBOARD_MODERNIZATION.md) records completed verification. An acceptance review and an explicit owner decision are required before starting the next migration. Findings remain open until resolved or knowingly accepted. A provisional independent Dashboard assessment of 91/100 and the subsequent owner instruction authorize the verified Dashboard checkpoint and phases 2–3.
 
 Once authorized, migrate one coherent feature boundary at a time. Inventory its routes, UI states, and financial semantics. Reuse the shared components and calculation engines, compare equivalent results against the legacy path, and run regression and accessibility checks before retiring old rendering. Cash Forecast, Bills, and Transactions remain on the existing implementation until future work is approved.
 
 For each approved migration, start from the [feature and domain boundaries](ARCHITECTURE.md), [navbar standards](INTERACTION_STANDARDS.md#global-navbar) and [equal-height grid rules](DESIGN_SYSTEM.md#equal-height-card-rows). Retire the shared Cash Outlook bridge during the Cash Forecast migration only after both consumers have verified parity.
+
+
+## Independent acceptance framework
+
+| Category | Weight |
+| --- | ---: |
+| Visual design and polish | 15% |
+| UI component and library compliance | 15% |
+| Code architecture and organization | 15% |
+| Information hierarchy | 10% |
+| Usability and interactions | 15% |
+| Responsive design | 10% |
+| Chart and financial presentation | 10% |
+| Accessibility | 5% |
+| Brand consistency | 5% |
+
+The minimum independent score is 95/100. Verify mandatory pass/fail gates separately. Financial correctness, data integrity, owner isolation, critical functionality, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI exceptions and canonical repository architecture require explicit review. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.

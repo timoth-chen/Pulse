@@ -43,8 +43,6 @@ function spendingOutlook(
           : null,
     };
   });
-  const projectedIncome =
-    Math.round((incomeCents * daysInMonth) / elapsedDays) / 100;
   const projectedSpending = spendingPace.at(-1).projected;
   return {
     month,
@@ -58,9 +56,8 @@ function spendingOutlook(
       rows.some((row) => !row.pending && !row.hidden),
     ),
     projectedSpending,
-    projectedIncome,
-    projectedSurplus: round(projectedIncome - projectedSpending),
-    method: "Recorded month-to-date amounts extended at the current daily pace",
+    method:
+      "Recorded month-to-date spending extended at the current daily pace",
     spendingPace,
   };
 }

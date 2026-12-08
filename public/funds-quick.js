@@ -204,8 +204,31 @@ function fundsOpeningBreakdown(forecast){
  const estimates=(forecast.openingEstimates||[]).map(event=>`<li>${esc(event.label)} · ${money(event.amount)}</li>`).join('');
  return `<details class="funds-opening-breakdown"><summary>Opening balance breakdown</summary><dl>${rows.map(([label,value])=>`<dt>${label}</dt><dd>${money(value)}</dd>`).join('')}</dl>${estimates?`<ul>${estimates}</ul>`:''}<p class="muted">Unmatched amounts are estimates. Scheduled payments within the forecast are shown in its timeline.</p>${forecast.snapshotDifference?`<p>The latest balance differs from the previous balance plus known posted activity by ${money(forecast.snapshotDifference)}.</p>`:''}</details>`;
 }
+function forecastMetric(label, value, date, before, beforeDate=date) {
+ const amount = value => `<strong class="forecast-money">${money(value)}</strong>`;
+ const day = date => `<small>${esc(forecastDateLabel(date))}</small>`;
+ if (before === undefined)
+  return `<div><span>${label}</span>${amount(value)}${date?day(date):''}</div>`;
+ const difference=(Math.round(value*100)-Math.round(before*100))/100;
+ const showSeparateDates=date!==beforeDate;
+ return `<div><span>${label}</span>
+  <dl class="forecast-comparison">
+   <div><dt>Before purchases</dt><dd>${amount(before)}${showSeparateDates?day(beforeDate):''}</dd></div>
+   <div><dt>After purchases</dt><dd>${amount(value)}${showSeparateDates?day(date):''}</dd></div>
+   <div><dt>Difference</dt><dd class="forecast-money" data-direction="${Math.sign(difference)}">${difference>0?'+':''}${money(difference)}</dd></div>
+  </dl>
+  ${date&&!showSeparateDates?day(date):''}</div>`;
+}
 function cashForecastMarkup(d,compare,advanced){
- const delta=(value,original)=>value===original?'':`<span class="cash-forecast-delta"><span class="forecast-money">${value>original?'+':''}${money((Math.round(value*100)-Math.round(original*100))/100)}</span> vs. current plan</span>`;
+ const baseline=compare?d.baseline:null;
+ const openingLabel=(!d.balanceDate||d.openingEstimates?.length)?'Estimated cash at start':'Recorded cash at start';
+ const today=d.timeline[0];
+ const metrics=[
+  forecastMetric(openingLabel,d.startingBalance,d.start),
+  ...(today.events.length?[forecastMetric('After today’s activity',today.balance,d.start,baseline?.timeline[0].balance)]:[]),
+  forecastMetric('Projected low',d.minimum,d.minimumDate,baseline?.minimum,baseline?.minimumDate),
+  forecastMetric('Projected ending balance',d.endBalance,d.end,baseline?.endBalance)
+ ].join('');
  const failure=d.firstAtOrBelowZero;
  const startingBelowZero=failure?.label==='Starting balance'&&d.startingBalance<0;
  const status=startingBelowZero?'Starting cash is below zero':failure?'Cash reaches zero on '+forecastDateLabel(failure.date):!d.complete?'Forecast incomplete':d.minimum<d.buffer?'Below your cash buffer':d.minimum>d.buffer?'Above your cash buffer':'At your cash buffer';
@@ -218,7 +241,7 @@ function cashForecastMarkup(d,compare,advanced){
  const timeline=advanced?`<details class="cash-forecast-disclosure"><summary>Cash timeline</summary><div class="payroll-table-scroll"><table><thead><tr><th>Date</th><th>Event</th><th>Status</th><th>Amount</th></tr></thead><tbody>${d.events.map(event=>`<tr><td>${esc(forecastDateLabel(event.date))}</td><td>${esc(event.label)}${event.parts?.length?`<details><summary>Statement breakdown</summary>${event.parts.map(part=>`<div>${esc(part.label)} · ${money(part.amount)}</div>`).join('')}</details>`:''}</td><td>${forecastEventEstimated(event)?'Estimated':'Recorded or scheduled'}</td><td>${money(event.amount)}</td></tr>`).join('')}</tbody></table></div></details>`:'';
  return `<section class="funds-forecast-panel" aria-label="Projected chequing balance">
  <p class="cash-forecast-range"><strong>${esc(d.account.name)}</strong> · ${esc(ownerScopeLabel())}<br>${esc(forecastDateLabel(d.start))} – ${esc(forecastDateLabel(d.end))}${d.balanceDate?` · Verified balance dated ${esc(forecastDateLabel(d.balanceDate))}`:''}</p>
- <div class="dashboard-funds-metrics"><div><span>${(!d.balanceDate||d.openingEstimates?.length)?'Estimated cash now':'Recorded cash now'}</span><strong>${money(d.startingBalance)}</strong></div><div><span>Projected low</span><strong>${money(d.minimum)}</strong><span>${esc(forecastDateLabel(d.minimumDate))}</span>${compare?delta(d.minimum,d.baseline.minimum):''}</div><div><span>Projected ending balance</span><strong>${money(d.endBalance)}</strong>${compare?delta(d.endBalance,d.baseline.endBalance):''}</div></div>
+ <div class="dashboard-funds-metrics">${metrics}</div>
  ${fundsChart(d)}
  <div class="cash-forecast-status ${tone}"><strong>${esc(status)}</strong>${warnings.length?`<ul>${warnings.map(warning=>`<li>${esc(warning)}</li>`).join('')}</ul>`:''}</div>
  <div class="cash-forecast-notes">${fundsOpeningBreakdown(d)}${details}${timeline}</div></section>`;

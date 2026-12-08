@@ -132,10 +132,9 @@ export type DashboardReport = {
   monthlyOutlook: {
     asOf: string;
     actualSpending: number;
+    actualIncome: number;
     projectedSpending: number;
-    projectedIncome: number;
     hasRecords: boolean;
-    projectedSurplus: number;
     budgetTarget: number;
     method: string;
     spendingPace: PacePoint[];

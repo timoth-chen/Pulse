@@ -49,20 +49,20 @@
 }
 
 [data-theme="dark"] {
-  --dash-panel: #1a2030;
-  --dash-ink: #f0f3fa;
-  --dash-muted: #aab6cc;
-  --dash-line: #343e53;
-  --dash-control: #59677f;
-  --dash-quiet: #242e43;
-  --dash-primary: #a5b4fc;
-  --dash-on-primary: #161d34;
-  --dash-link: #b6c1ff;
-  --dash-accent: #a5b4fc;
-  --dash-income: #70c9a6;
-  --dash-negative: #ff99aa;
-  --dash-spending: #e494ad;
-  --dash-warning: #ecb75f;
+  --dash-panel: var(--surface-elevated);
+  --dash-ink: var(--text);
+  --dash-muted: var(--text-2);
+  --dash-line: var(--border);
+  --dash-control: var(--border-strong);
+  --dash-quiet: var(--surface-muted);
+  --dash-primary: var(--accent);
+  --dash-on-primary: var(--on-accent);
+  --dash-link: var(--accent);
+  --dash-accent: var(--accent);
+  --dash-income: var(--positive);
+  --dash-negative: var(--danger);
+  --dash-spending: var(--danger);
+  --dash-warning: var(--close);
   --dash-series-1: #a5b4fc;
   --dash-series-2: #5dc4ad;
   --dash-series-3: #ecb75f;

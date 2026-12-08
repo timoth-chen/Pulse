@@ -33,7 +33,7 @@ export function Outlook({
           {outlook.hasRecords ? money(outlook.actualSpending) : "—"}
         </Metric>
         <Metric
-          label="Projected spending"
+          label="Spending at daily pace"
           detail={
             outlook.budgetTarget > 0
               ? `Target ${money(outlook.budgetTarget)}`
@@ -42,22 +42,18 @@ export function Outlook({
         >
           {outlook.hasRecords ? money(outlook.projectedSpending) : "—"}
         </Metric>
-        <Metric
-          label="Projected net at pace"
-          detail={
-            outlook.hasRecords
-              ? `Income at pace ${money(outlook.projectedIncome)}`
-              : "No recorded activity"
-          }
-          tone={outlook.hasRecords ? outlook.projectedSurplus : undefined}
-        >
-          {outlook.hasRecords ? signedMoney(outlook.projectedSurplus) : "—"}
+        <Metric label="Recorded income">
+          {outlook.hasRecords ? money(outlook.actualIncome) : "—"}
         </Metric>
       </dl>
       <SeriesKey
         series={[
           { label: "Recorded", color: "var(--dash-accent)" },
-          { label: "Projected", color: "var(--dash-warning)", style: "dashed" },
+          {
+            label: "Spending at pace",
+            color: "var(--dash-warning)",
+            style: "dashed",
+          },
           ...(outlook.budgetTarget > 0
             ? [
                 {
@@ -75,9 +71,8 @@ export function Outlook({
       />
       <Disclosure label="Pace estimate and daily values">
         <p className="tw:mb-2">
-          {outlook.method}. Bills and Cash Outlook use scheduled cash events.
-          The estimate uses recorded month-to-date income and may change
-          significantly when pay is recorded.
+          {outlook.method}. The pace can change sharply after a large payment.
+          Scheduled bills and payroll are handled separately in Cash Outlook.
         </p>
         <ValuesTable
           columns={["Date", "Recorded", "Projected", "Budget target"]}
