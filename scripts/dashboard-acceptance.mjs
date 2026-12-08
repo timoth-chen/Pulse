@@ -8,6 +8,12 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  capturePhaseMatrix,
+  exercisePhaseWorkflows,
+  goPhaseView,
+  phaseViewSmoke,
+} from "./phase23-acceptance.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(
@@ -22,12 +28,22 @@ const themes = ["light", "dark"];
 const metrics = [];
 const accessibility = [];
 const crossBrowser = [];
+const phaseMeasurements = [];
+const extended = process.env.PULSE_REVIEW_PHASE23 === "1";
 const states = join(output, "screenshots/states");
 const cardCaptureStyle = "body > header { visibility: hidden !important; }";
 const evidence = join(output, "evidence");
 const video = join(output, "video");
 for (const folder of [states, evidence, video])
   await mkdir(folder, { recursive: true });
+
+function reflow(page) {
+  return page.waitForFunction(
+    () =>
+      document.documentElement.scrollWidth <=
+      document.documentElement.clientWidth + 1,
+  );
+}
 
 async function send(request, method, path, data) {
   const response = await request.fetch(path, { method, data });
@@ -539,6 +555,38 @@ async function captureWalkthrough(browser, baseURL) {
   await rm(raw);
 }
 
+async function captureFinanceWalkthrough(browser, baseURL) {
+  const { context, page } = await openDashboard(
+    browser,
+    baseURL,
+    "avery-demo",
+    {
+      recordVideo: { dir: video, size: { width: 1440, height: 960 } },
+    },
+  );
+  const recording = page.video();
+  await goPhaseView(page, "funds");
+  await page
+    .locator("#view-funds summary")
+    .filter({ hasText: "Cash timeline" })
+    .click();
+  await page.waitForTimeout(1500);
+  await goPhaseView(page, "bills");
+  await page
+    .getByRole("button", { name: "Add bill", exact: true })
+    .press("Enter");
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Bill filters" }).press("Enter");
+  await page.locator("#billsView").selectOption("paid");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1500);
+  await context.close();
+  const raw = await recording.path();
+  await copyFile(raw, join(video, "forecast-and-bills-walkthrough.webm"));
+  await rm(raw);
+}
+
 async function browserSmoke(baseURL) {
   if (process.env.PULSE_REVIEW_CROSS_BROWSER !== "1") return;
   for (const engine of [firefox, webkit]) {
@@ -552,8 +600,10 @@ async function browserSmoke(baseURL) {
       );
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 960 });
+        await reflow(page);
         verifyGeometry(await geometry(page), `${engine.name()} ${width}`);
       }
+      if (extended) await phaseViewSmoke(page);
       await page.locator("#activeProfile").press("Enter");
       await page
         .getByRole("menuitemradio", { name: "View Everyone", exact: true })
@@ -563,7 +613,9 @@ async function browserSmoke(baseURL) {
       crossBrowser.push({
         browser: engine.name(),
         version: browser.version(),
-        status: "passed 1440px and 390px geometry and keyboard smoke",
+        status: extended
+          ? "passed Dashboard, Forecast and Bills geometry at 1440px and 390px and Dashboard keyboard smoke"
+          : "passed 1440px and 390px geometry and keyboard smoke",
       });
     } catch (error) {
       crossBrowser.push({
@@ -615,14 +667,27 @@ try {
       page.on("pageerror", (error) => pageErrors.push(error.message));
       await addPurchases(page, seed.day(1), stress);
       await captureMatrix(page, fixture);
+      if (extended) {
+        phaseMeasurements.push(
+          ...(await capturePhaseMatrix(page, output, fixture)),
+        );
+        if (!stress) {
+          await writeFile(
+            join(evidence, "modernized-route-assets.json"),
+            JSON.stringify([...assets].sort(), null, 2),
+          );
+        }
+      }
       if (stress) {
         await page.setViewportSize({ width: 720, height: 600 });
+        await reflow(page);
         verifyGeometry(await geometry(page), "stress 200% equivalent reflow");
         await page.screenshot({
           path: join(states, "stress-200-percent-equivalent.png"),
           fullPage: true,
         });
         await page.setViewportSize({ width: 390, height: 844 });
+        await reflow(page);
         for (const id of [
           "funds",
           "budgets",
@@ -640,6 +705,16 @@ try {
       } else {
         await reviewActions(page, baseURL, seed);
         await captureWalkthrough(browser, baseURL);
+        if (extended) {
+          await exercisePhaseWorkflows({
+            page,
+            send,
+            fixture: seed,
+            today,
+            output,
+          });
+          await captureFinanceWalkthrough(browser, baseURL);
+        }
       }
       assert.deepEqual(pageErrors, []);
       await context.close();
@@ -663,10 +738,15 @@ try {
         metrics,
         accessibility,
         crossBrowser,
+        phaseMeasurements,
       },
       null,
       2,
     ),
+  );
+  assert.ok(
+    crossBrowser.every(({ status }) => status.startsWith("passed")),
+    JSON.stringify(crossBrowser),
   );
   console.log(
     "Verified Dashboard geometry, Axe, financial fixtures, Action Centre lifecycle and scope isolation.",

@@ -1,7 +1,7 @@
 const {
   overview: accountOverview,
 } = require("../../../../lib/account-overview");
-const { agenda } = require("../../../../lib/bill-schedule");
+const { agenda } = require("../bills/schedule");
 const { view: budgetView } = require("../../../../lib/budget-shares");
 const { dashboardAttention } = require("./attention");
 const { spendingOutlook } = require("./spending-outlook");

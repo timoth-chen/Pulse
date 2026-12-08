@@ -30,9 +30,9 @@ Use React, strict TypeScript, Vite, Tailwind, shadcn/ui with accessible primitiv
 
 The Dashboard uses the [adopted architecture](ARCHITECTURE.md). Its [implementation report](DASHBOARD_MODERNIZATION.md) records completed verification. An acceptance review and an explicit owner decision are required before starting the next migration. Findings remain open until resolved or knowingly accepted. A provisional independent Dashboard assessment of 91/100 and the subsequent owner instruction authorize the verified Dashboard checkpoint and phases 2–3.
 
-Once authorized, migrate one coherent feature boundary at a time. Inventory its routes, UI states, and financial semantics. Reuse the shared components and calculation engines, compare equivalent results against the legacy path, and run regression and accessibility checks before retiring old rendering. Cash Forecast, Bills, and Transactions remain on the existing implementation until future work is approved.
+Once authorized, migrate one coherent feature boundary at a time. Inventory its routes, UI states, and financial semantics. Reuse the shared components and calculation engines, compare equivalent results against the legacy path, and run regression and accessibility checks before retiring old rendering. The shared shell, Cash Forecast and Bills are ready for independent review. Transactions and Imports require the next owner decision.
 
-For each approved migration, start from the [feature and domain boundaries](ARCHITECTURE.md), [navbar standards](INTERACTION_STANDARDS.md#global-navbar) and [equal-height grid rules](DESIGN_SYSTEM.md#equal-height-card-rows). Retire the shared Cash Outlook bridge during the Cash Forecast migration only after both consumers have verified parity.
+For each approved migration, start from the [feature and domain boundaries](ARCHITECTURE.md), [navbar standards](INTERACTION_STANDARDS.md#global-navbar) and [equal-height grid rules](DESIGN_SYSTEM.md#equal-height-card-rows). Keep the narrow routing and invalidation bridge until the remaining classic consumers migrate. Retire presentation code after both forecast views verify parity.
 
 
 ## Independent acceptance framework

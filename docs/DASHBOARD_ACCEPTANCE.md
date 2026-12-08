@@ -2,6 +2,49 @@
 
 Reviewed on Dec 7, 2026 on `codex/dashboard-modernization`. The implementation and regression results are available in the [modernization report](DASHBOARD_MODERNIZATION.md). The review uses independent synthetic fixtures and includes an annotated evidence index in the acceptance ZIP. Explicit owner acceptance remains pending.
 
+## Phase 2–3 handoff · Dec 8, 2026
+
+The provisional independent Dashboard score was 91/100. The owner authorized implementation through the Phase 2–3 checkpoint. This handoff is for a new independent review against the [95/100 framework](ROADMAP.md#independent-acceptance-framework).
+
+### What changed
+
+- Generic expense outliers start closed and are absent from the active Action Centre count. “Looks right” persists for the transaction condition, profile and owner view. The rule uses recent amount and category history. It has no context for merchant recurrence, annual charges or planned purchases. Bills awaiting posted confirmation, statement amount review, flagged transactions and stale balances have routes to their source workflows. Forecast warnings stay next to the projection.
+- One React shell supplies the shared sidebar, responsive navigation, title, theme and profile controls. The legacy router and authentication remain in place. Billing actions use the navbar. The global dark palette supplies charcoal surfaces, restrained indigo and semantic financial colours.
+- Cash Outlook and Cash Forecast present the same independently calculated baseline and scenario balances with exact differences and separate dates where they differ. Dedicated Cash Forecast adds setup, timeline and dated paycheque exceptions. A write during a forecast request triggers a new calculation for both views while retaining the active scenario.
+- Bills shares the domain agenda with Dashboard, preserves statement review and payment status, and shows past-due card obligations from the existing card estimates. Its editor remains accessible from the legacy Budget Workspace. Recording payment status leaves balances and bank transactions intact.
+- The React workspaces replaced the old Bills and forecast renderers. The related server domains moved into `backend/src/modules/forecast/` and `backend/src/modules/bills/`. The moved modules run within the existing Express and SQLite application. The remaining legacy consumers and TypeScript transition are documented in the [architecture](ARCHITECTURE.md).
+
+### Evidence
+
+| Area | Result |
+| --- | --- |
+| Automated tests and build | 437 Node tests, strict frontend TypeScript, Biome and production Vite build passed. |
+| Chrome | Everyday and stress fixtures passed all seven widths in both themes on Dashboard, Cash Forecast and Bills. The review captured 84 full-page matrix images plus interaction states and two recordings. |
+| Accessibility | 24 scoped matrix scans and four interaction scans reported zero automated A or AA violations. Keyboard checks covered responsive navigation, scope switching, scenario editing, setup, payment status, statement review and preference editing. Manual Axe items are retained with the evidence. |
+| Firefox and WebKit | Targeted desktop and 390px geometry passed on all three views. Profile controls passed keyboard smoke checks. |
+| Financial | Independent replay proves a $175 scenario moves the low from $1,000 on Nov 23 to $825 on Nov 25. In the browser fixture, a single $2,850 paycheque was skipped and then restored. Its later occurrence remained scheduled and the restored timeline matched exactly. A $40.25 bill status write created no bank entry, duplicate confirmation was rejected and a foreign owner scope received 404. See the reconciliation ledgers and workflow evidence. |
+| Container | Docker Desktop built the final image. The network-isolated container loaded a synthetic SQLite fixture, served compiled assets and returned the expected Dashboard, Bills and forecast responses. |
+| Assets | The default Dashboard Vite JavaScript request set was 401,510 gzip bytes, up 30,891 from the previous review. The three-route set was 408,795 gzip bytes. The comparison records classic scripts separately. React and ECharts remain shared. Vite reports dependency-directive and large-chunk warnings. |
+
+The acceptance archive is `outputs/Pulse-Phase-2-3-Acceptance.zip`. It includes the before/after dark comparison, visual matrices, source-cited technical inventory, financial source ledgers, verification logs and walkthroughs. All household records in the archive are synthetic.
+
+### Self-assessment and open gates
+
+| Category | Score |
+| --- | ---: |
+| Visual design and polish | 14/15 |
+| UI component and library compliance | 15/15 |
+| Code architecture and organization | 14/15 |
+| Information hierarchy | 10/10 |
+| Usability and interactions | 14/15 |
+| Responsive design | 10/10 |
+| Chart and financial presentation | 9/10 |
+| Accessibility | 4/5 |
+| Brand consistency | 5/5 |
+| **Self-assessment** | **95/100** |
+
+The automated financial, integrity, scope, regression and responsive checks passed. Independent design and mandatory gate review remain open. Native Safari WebDriver reported that Allow Remote Automation was disabled. VoiceOver and switch-control verification remain open. The schedule-aware monthly surplus still depends on Budget Workspace migration. The shared LLM Wiki destination remains unavailable in the current connection.
+
 ## Final acceptance evidence · Dec 8, 2026
 
 Implementation is ready for independent review on `codex/dashboard-modernization`. The proposed score is 90/100, with financial correctness and data integrity required regardless of the score. Record the owner’s decision separately.

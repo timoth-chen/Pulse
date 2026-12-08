@@ -22,7 +22,7 @@ const {categoryInfo,categoryCatalog,financialSummary,flowKind}=require('./lib/ca
 const {budgetMonth,portions}=require('./lib/planning');
 const {loanPlan,loanScenario}=require('./lib/loan-plan');
 const {syncOwnerProfiles}=require('./lib/profiles');
-const { scopedDb, ownerOptions, ownerKey } = require('./lib/owner-scope');
+const { scopedDb, ownerOptions, ownerKey, ownerMatches, recordOwners } = require('./lib/owner-scope');
 const { stageBalances, importBalances, publicBalanceImport } = require('./lib/balance-import');
 
 const PORT = process.env.PORT || 8080;
@@ -36,12 +36,12 @@ function saveDb() {
   require('./lib/chexy-fee-splits').apply(db,{id:()=>crypto.randomUUID()});
   require('./lib/account-ledger').sync(db);
   require('./lib/account-ledger').recordHistory(db);
-  require('./lib/bill-matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+  require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
   require('./lib/loan-ledger').sync(db);
   captureBalances(db);
   try { store.save(db); } catch(e) { db=store.load(); throw e; }
 }
-const readDb = req => { require('./lib/bill-matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(require('./lib/loan-ledger').sync(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
+const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(require('./lib/loan-ledger').sync(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
 const id = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 const round = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -133,7 +133,7 @@ function validAccount(a, res) {
     (offer.deadline!==''&&!validMovementDate(offer.deadline)))){
     res.status(400).json({error:'Check the welcome offer terms, date and status.'});return false;
   }
-  try{require('./lib/forecast/card-cash-plan').validate(a);}catch(error){res.status(400).json({error:error.message});return false;}
+  try{require('./backend/src/modules/forecast/card-cash-plan').validate(a);}catch(error){res.status(400).json({error:error.message});return false;}
   return true;
 }
 
@@ -171,6 +171,10 @@ function validPlanning(key,b,res){
 }
 // ---------- generic CRUD helper ----------
 function crud(app, route, key, fields) {
+  const available = (item, scope) =>
+    key !== 'bills' || !scope || ownerMatches(recordOwners(item, db), scope) ||
+    Object.entries(item.budgetShares || {}).some(([person, amount]) => amount > 0 && ownerMatches(person, scope)) ||
+    (item.budgetFeePerson && ownerMatches(item.budgetFeePerson, scope));
   app.get(route, requireAuth, (req, res) => res.json({ items: key==='accounts'?readDb(req)[key].map(a=>require('./lib/account-names').identity(a)):readDb(req)[key] }));
   app.post(route, requireAuth, (req, res) => {
     if(key==='accounts'&&req.body.displayName!==undefined)req.body.name=req.body.displayName;
@@ -188,7 +192,7 @@ function crud(app, route, key, fields) {
   });
   app.put(route + '/:id', requireAuth, (req, res) => {
     const item = db[key].find(x => x.id === req.params.id);
-    if (!item) return res.status(404).json({ error: 'Not found' });
+    if (!item || !available(item, String(req.query.scopeOwner || ''))) return res.status(404).json({ error: 'Not found' });
     if(key==='accounts'&&req.body.sourceName!==undefined&&req.body.sourceName!==require('./lib/account-names').identity(item).sourceName)return res.status(400).json({error:'Imported names stay unchanged. Edit the display name.'});
     if(key==='accounts'&&req.body.displayName!==undefined)req.body.name=req.body.displayName;
     if (key === 'accounts' && !validAccount({ ...item, ...req.body }, res)) return;
@@ -208,6 +212,8 @@ function crud(app, route, key, fields) {
     saveDb(); res.json({ item });
   });
   app.delete(route + '/:id', requireAuth, (req, res) => {
+    const item = db[key].find(x => x.id === req.params.id);
+    if (!item || !available(item, String(req.query.scopeOwner || ''))) return res.status(404).json({ error: 'Not found' });
     const before = db[key].length;
     db[key] = db[key].filter(x => x.id !== req.params.id);
     if (db[key].length === before) return res.status(404).json({ error: 'Not found' });
@@ -382,7 +388,6 @@ app.post('/api/accounts/:id/reward-history',requireAuth,(req,res)=>{
 });
 crud(app, '/api/budgets', 'budgets', ['category','monthlyLimit','note','person','group','rollover','startMonth','overrides']);
 crud(app, '/api/buckets', 'buckets', ['name','targetAmount','currentAmount','accountId','note','person','targetDate','monthlyContribution']);
-crud(app, '/api/bills', 'bills', ['name','kind','category','amount','lastAmount','nextDueDate','frequency','payFromAccountId','person','autopay','note','detectionKey','processingFeePercent','status','startDate','endDate','billGroup','matchMerchant','providerDueDate','paymentMethod','providerScheduleAnchorDate','chargeLeadBusinessDays','providerEndOfMonth','providerDueDayRule','linkedLoanId','statementDate','amountReviewedStatementDate','budgetShares','budgetFeePerson']);
 crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','shares','currentValue','costBasis','person']);
 crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth']);
 
@@ -394,8 +399,13 @@ require('./lib/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,i
 require('./lib/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
 require('./lib/cash-calendar').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
+  quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
+require('./backend/src/modules/bills/routes')(app,{
+  crud,requireAuth,getDb:()=>db,readDb,saveDb,id,todayStr,addDays,round,steps:FREQ_STEP,
+});
 require('./lib/cushion-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/upload-center-routes')(app,{requireAuth,getDb:()=>db,readDb});
 require('./lib/expense-capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/payroll-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
@@ -428,25 +438,6 @@ app.post('/api/buckets/:id/spend', requireAuth, (req, res) => {
   res.json({ goal, transaction: tx });
 });
 
-// bills: mark paid advances the due date by frequency
-const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
-  quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
-app.post('/api/bills/:id/pay', requireAuth, (req, res) => {
-  const bill = db.bills.find(b => b.id === req.params.id);
-  if (!bill) return res.status(404).json({ error: 'Not found' });
-  if(req.body.amount!==undefined&&(!Number.isFinite(Number(req.body.amount))||Number(req.body.amount)<0))return res.status(400).json({error:'Enter a nonnegative payment amount.'});
-  if(req.body.date&&!validMovementDate(req.body.date))return res.status(400).json({error:'Enter a valid payment date.'});const paidDate=req.body.date||todayStr();
-  const undated=bill.frequency==='one-time'&&!bill.nextDueDate&&bill.paymentMethod!=='chexy';
-  if(['paused','cancelled'].includes(bill.status))return res.status(400).json({error:'This bill is inactive.'});
-  const dueDate=undated?paidDate:req.body.dueDate||bill.nextDueDate;if(!validMovementDate(dueDate)||(!undated&&!require('./lib/bill-schedule').dates({...bill,nextDueDate:dueDate},dueDate,dueDate).includes(dueDate)))return res.status(400).json({error:'Choose a scheduled bill occurrence.'});if(db.billPayments.some(p=>p.billId===bill.id&&p.dueDate===dueDate))return res.status(400).json({error:'This bill occurrence is already paid.'});
-  bill.lastAmount=req.body.amount!==undefined?round(req.body.amount):require('./lib/bill-cost')(bill);bill.lastPaidAt=paidDate;
-  db.billPayments.push({id:id(),billId:bill.id,name:bill.name,person:bill.person||'',date:paidDate,amount:bill.lastAmount,accountId:bill.payFromAccountId||'',dueDate,...(bill.paymentMethod==='chexy'?{providerDueDate:require('./lib/bill-charge-dates').providerDate(bill,dueDate)}:{})});
-  const step = FREQ_STEP[bill.frequency || 'monthly'];
-  if (step&&dueDate===bill.nextDueDate) {bill.scheduleAnchorDate||=bill.nextDueDate||todayStr();const next=require('./lib/bill-schedule').dates(bill,addDays(bill.nextDueDate||todayStr(),1),addDays(bill.nextDueDate||todayStr(),370))[0];bill.nextDueDate=next||step(bill.nextDueDate||todayStr());}
-  else if(!step)bill.status='cancelled';
-  if(bill.paymentMethod==='chexy')bill.providerDueDate=require('./lib/bill-charge-dates').providerDate(bill,bill.nextDueDate)||bill.providerDueDate;
-  saveDb(); res.json({ ok: true, bill });
-});
 function occurrences(billLike, fromStr, days) {
   // returns due dates in (from-1 ... from+days], counting overdue first occurrence
   const out = []; let d = billLike.nextDueDate; if (!d) return out;
@@ -653,17 +644,17 @@ app.get('/api/summary', requireAuth, (req, res) => {
 // ---------- bills / investments / loans overviews ----------
 app.get('/api/bills-overview', requireAuth, (req, res) => {
   const view=readDb(req);
-  const bills = view.bills.filter(b=>require('./lib/bill-schedule').active(b,todayStr())).map(b => ({ ...b, overdue: b.nextDueDate && b.nextDueDate < todayStr(),
+  const bills = view.bills.filter(b=>require('./backend/src/modules/bills/schedule').active(b,todayStr())).map(b => ({ ...b, overdue: b.nextDueDate && b.nextDueDate < todayStr(),
     dueInDays: b.nextDueDate ? Math.round((new Date(b.nextDueDate) - new Date(todayStr())) / 864e5) : null }));
   const fixed = bills.filter(b => b.kind !== 'variable');
   const variable = bills.filter(b => b.kind === 'variable');
   const monthlyEstimate = list => round(list.reduce((s, b) => {
     const perMonth = { weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3, semiannual: 1 / 6, yearly: 1 / 12, 'one-time': 0 }[b.frequency || 'monthly'] ?? 1;
-    return s + require('./lib/bill-cost')(b) * perMonth;
+    return s + require('./backend/src/modules/bills/cost')(b) * perMonth;
   }, 0));
   res.json({ bills: bills.sort((a, b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate))),
     fixedMonthly: monthlyEstimate(fixed), variableMonthly: monthlyEstimate(variable),
-    totalMonthly: monthlyEstimate(bills), next30DaysTotal: round(bills.reduce((s, b) => s + occurrences({ ...b, _monthlyOnly: false }, todayStr(), 30).length * require('./lib/bill-cost')(b), 0)) });
+    totalMonthly: monthlyEstimate(bills), next30DaysTotal: round(bills.reduce((s, b) => s + occurrences({ ...b, _monthlyOnly: false }, todayStr(), 30).length * require('./backend/src/modules/bills/cost')(b), 0)) });
 });
 app.get('/api/investments-overview', requireAuth, (req, res) => {
   const view=readDb(req);
@@ -699,10 +690,10 @@ app.get('/api/loans-overview', requireAuth, (req, res) => {
 function coverageFor(account, days = 30) {
   const from = todayStr();
   const billsDue = db.bills.filter(b => (b.payFromAccountId || '') === account.id)
-    .flatMap(b => occurrences(b, from, days).filter(d=>require('./lib/bill-schedule').active(b,d)).map(d => ({ kind: 'Bill', name: b.name, date: d, amount: require('./lib/bill-cost')(b) })));
+    .flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b) })));
   const firstChecking = db.accounts.find(a => a.type === 'checking');
   const billsUnassigned = account.id === (firstChecking && firstChecking.id)
-    ? db.bills.filter(b => !b.payFromAccountId).flatMap(b => occurrences(b, from, days).filter(d=>require('./lib/bill-schedule').active(b,d)).map(d => ({ kind: 'Bill (unassigned — counted here)', name: b.name, date: d, amount: require('./lib/bill-cost')(b) }))) : [];
+    ? db.bills.filter(b => !b.payFromAccountId).flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill (unassigned — counted here)', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b) }))) : [];
   const loanDue = db.loans.filter(l => (l.payFromAccountId || '') === account.id && l.nextDueDate && l.nextDueDate <= addDays(from, days))
     .map(l => ({ kind: 'Loan payment', name: l.name, date: l.nextDueDate, amount: Number(l.monthlyPayment) || 0 }));
   const creditDue = db.accounts.filter(a => a.type === 'credit' && a.payFromAccountId === account.id && a.minimumPayment)
@@ -725,7 +716,7 @@ app.get('/api/coverage', requireAuth, (req, res) => {
   res.json({ checkingCoverage: checking.map(a => coverageFor(a, 30)),
     whoIOwe, totalOwed: round(whoIOwe.reduce((s, x) => s + x.amount, 0)) });
 });
-app.post('/api/funds-check',requireAuth,(req,res)=>{const account=readDb(req).accounts.find(a=>a.id===req.body.accountId&&a.type==='checking');if(!account)return res.status(400).json({error:'Choose a chequing account in this owner view.'});try{if(req.body.start)return res.json(require('./lib/forecast/cash-plan').project(db,account,req.body));const c=coverageFor(account,30),amount=Number(req.body.amount);if(!Number.isFinite(amount)||amount<0)throw Error('Enter a nonnegative purchase amount.');res.json({...c,purchaseAmount:amount,canAfford:amount<=c.safeToSpend,safeAfterPurchase:round(c.safeToSpend-amount),message:'Recorded balance minus known payments: '+round(c.safeToSpend-amount)+' after this purchase. Open Funds Check for dated income, spending and purchase projections.'});}catch(error){res.status(400).json({error:error.message});}});
+app.post('/api/funds-check',requireAuth,(req,res)=>{const account=readDb(req).accounts.find(a=>a.id===req.body.accountId&&a.type==='checking');if(!account)return res.status(400).json({error:'Choose a chequing account in this owner view.'});try{if(req.body.start)return res.json(require('./backend/src/modules/forecast/cash-plan').project(db,account,req.body));const c=coverageFor(account,30),amount=Number(req.body.amount);if(!Number.isFinite(amount)||amount<0)throw Error('Enter a nonnegative purchase amount.');res.json({...c,purchaseAmount:amount,canAfford:amount<=c.safeToSpend,safeAfterPurchase:round(c.safeToSpend-amount),message:'Recorded balance minus known payments: '+round(c.safeToSpend-amount)+' after this purchase. Open Funds Check for dated income, spending and purchase projections.'});}catch(error){res.status(400).json({error:error.message});}});
 
 // ---------- transfers: between accounts, and between partners ----------
 // A transfer is NOT income or spending — it never touches dashboard totals.

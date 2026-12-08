@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{validate,prepare}=require('../lib/forecast/funds-setup'),{project}=require('../lib/forecast/cash-plan');
+const test=require('node:test'),assert=require('node:assert/strict'),{validate,prepare}=require('../backend/src/modules/forecast/funds-setup'),{project}=require('../backend/src/modules/forecast/cash-plan');
 const db=()=>({accounts:[{id:'a',name:'Chequing',type:'checking',balance:2000,balanceAsOf:'2026-11-08'},{id:'cc',name:'Visa',type:'credit',balance:1000,balanceAsOf:'2026-11-08',statementCloseDate:'2026-10-31',paymentDueDate:'2026-11-20',statementBalance:500,payFromAccountId:'a'}],transactions:[],bills:[],loans:[],billPayments:[]});
 const setup=()=>({accountId:'a',cardId:'cc',payWith:'credit',buffer:100,days:90,dailySpend:0,incomeAmount:2400,incomeDate:'2026-11-13',incomeFrequency:'biweekly',extra:[{label:'Rent from partner',date:'2026-11-15',amount:900,kind:'incoming',frequency:'monthly'},{label:'Japan trip transfer',date:'2026-11-11',amount:-2300,frequency:'once'}],charges:[{cardId:'cc',label:'Rent via Chexy',date:'2026-11-10',amount:1800,feePercent:1.75,frequency:'monthly'}]});
 test('scheduled e-transfers and direct bills survive rollover and posted imports replace estimates',()=>{
@@ -24,7 +24,7 @@ test('scheduled e-transfers and direct bills survive rollover and posted imports
   {id:'internet',accountId:'a',date:'2026-11-30',amount:65,merchant:'Example Partner',originalStatement:'INTERAC E-TRANSFER Example Partner'},
   {id:'utility-charge',accountId:'a',date:'2026-11-30',amount:-45,merchant:'Utility Company'}
  );
- require('../lib/bill-matching').sync(data,'2026-12-01');
+ require('../backend/src/modules/bills/matching').sync(data,'2026-12-01');
  result=run();
  assert.equal(result.forecast.startingBalance,2177.26);
  assert.equal(result.forecast.estimatedIncome,157.26);
@@ -40,7 +40,7 @@ test('purchase impacts preserve two card IDs at the same institution and enforce
  data.accounts[0].owners=['Alex','Sam'];
  data.fundsSetups=['','Alex'].map(scope=>({userId:'u',scope,accountId:'a',days:60,incomeSource:'none'}));
  let check;
- require('../lib/forecast/funds-setup-routes')({get(){},put(){},post(path,auth,handler){check=handler;}},{
+ require('../backend/src/modules/forecast/funds-setup-routes')({get(){},put(){},post(path,auth,handler){check=handler;}},{
   getDb:()=>data,readDb:req=>require('../lib/owner-scope').scopedDb({...data,transfers:[]},req.query.scopeOwner)
  });
  const run=scopeOwner=>{
@@ -83,7 +83,7 @@ test('dashboard purchase date preserves the Toronto forecast start and baseline 
  data.fundsSetups = [{userId:'u', scope:'', accountId:'a', incomeSource:'none', days:30}];
  let check;
  const app = {get(){}, put(){}, post(path, auth, handler){ check = handler; }};
- require('../lib/forecast/funds-setup-routes')(app, {getDb:() => data, readDb:() => data});
+ require('../backend/src/modules/forecast/funds-setup-routes')(app, {getDb:() => data, readDb:() => data});
  const req = {user:{id:'u'}, query:{}, body:{forecastFromToday:true, purchaseDate, amount:50}};
  let result;
  check(req, {json(value){ result = value; }, status(code){ assert.fail('Unexpected status '+code); }});

@@ -18,3 +18,9 @@
 
 - **Dec 8, 2026 · Adopt explicit frontend and backend source boundaries.** Keep the single root build, Express and SQLite. Move feature modules incrementally and type backend boundaries as their consumers migrate. Keep the legacy shell and forecast bridge active until their scheduled phases.
 - **Dec 8, 2026 · Keep a small Action Centre in the default Dashboard.** Preserve the saved layout identifier. Store state for expense acknowledgments and balance snoozes by profile and owner scope. Statement and transaction resolution remain owned by their sources. Leave forecast warnings with the projection.
+
+## Phase 2–3 shell and financial migration
+
+Use one React shell for the whole application and share one forecast feature across Cash Outlook and Cash Forecast. Keep the router and auth bridges until unmigrated pages can use typed integration. Organize Forecast and Bills domain logic under their backend modules. Preserve their CommonJS consumers during relocation and introduce a strict backend runtime build in a separately verified increment.
+
+Generic expense outliers remain optional with persistent acknowledgment. Spending Pace shows observed spending pace and recorded income. A schedule-aware monthly income and expense view remains dependent on Budget Workspace migration.

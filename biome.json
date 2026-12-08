@@ -6,6 +6,7 @@
       "backend/src/modules/dashboard/**",
       "tests/dashboard*.test.js",
       "scripts/dashboard*.mjs",
+      "scripts/phase23-acceptance.mjs",
       "public/dashboard-shell.js"
     ]
   },

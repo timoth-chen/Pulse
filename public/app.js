@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const localToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto"}).format(new Date());
 const money = n => new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(n)||0);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Chart palette: muted greys + one accent only. No rainbow, no bright colours.
@@ -72,8 +73,9 @@ $('addProfileBtn').onclick=async()=>{ try{
 $('logoutBtn').onclick=async()=>{ await post('/api/logout'); location.reload(); };
 
 // ---------- nav ----------
-function activatePulseView(v){
+function activatePulseView(v, billTarget){
   if (!Object.hasOwn(pagePaths, v)) return;
+  if(activePulseView!==v)clearBillsWorkspace();
   activePulseView = v;
   renderApplicationShell();
   if(v==='transactions')document.querySelector('.transaction-statistics').open=true;recordPagePath(v);
@@ -89,7 +91,7 @@ function activatePulseView(v){
   if(v==='dashboard') loadDashboard(); if(v==='funds'||v==='accounts') loadCoverage();
   if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadTransactionImports();loadImportOptions();}
   if(v==='transactions') loadTransactions(); if(v==='budgets') loadBudgets();
-  if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(); if(v==='accounts') loadAccountsLoans(); if(v==='investments') loadInvestments();
+  if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(billTarget); if(v==='accounts') loadAccountsLoans(); if(v==='investments') loadInvestments();
 }
 async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCache=d.items.filter(a=>!a.archived);
   const opts='<option value="">— none —</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
@@ -97,8 +99,7 @@ async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCa
   const currentTxAccount=$('txAccount').value;
   $('txAccount').innerHTML='<option value="">No account</option>'+accountsCache.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');
   if(accountsCache.some(a=>a.name===currentTxAccount))$('txAccount').value=currentTxAccount;
-  const chq=accountsCache.filter(a=>a.type==='checking');
-  $('fcAccount').innerHTML = chq.map(a=>`<option value="${a.id}">${esc(a.name)} — ${money(a.balance)}</option>`).join('') || '<option value="">Add a chequing account first</option>';
+
 }
 
 // ---------- charts ----------
@@ -124,26 +125,8 @@ function budgetHtml(list, month){
   if(!list.length) return '<p class="muted">No budgets yet — add them under Budgets & Buckets.</p>';
   return `<p class="muted">Month: ${esc(month||'')}</p>`+list.map(b=>{const limit=Number(b.monthlyLimit||0),spent=Number(b.spent||0),remaining=limit-spent,progress=PulseBudgetProgress.describe(spent,limit);return `<div class="item"><div class="row"><strong>${esc(b.category)}</strong><span class="${limit>0&&remaining<0?'bad':limit>0?'ok':'muted'}">${limit>0?(remaining<0?'Over by '+money(-remaining):money(remaining)+' left'):'No allocation set'}</span><span class="muted">${money(spent)}${limit>0?' of '+money(limit):' spent'}</span></div>${limit>0?`<div class="budget-progress" data-state="${progress.state}" aria-label="${esc(progress.label)}"><i style="width:${progress.fill}%;--budget-blend:${progress.blend}%"></i></div>`:''}</div>`;}).join('');
 }
-// ---------- coverage / funds check ----------
-async function loadCoverage(){
-  const d=await api('/api/coverage'); await refreshAccounts();
-  const html = d.checkingCoverage.length ? d.checkingCoverage.map(c=>`<div class="item"><strong>${esc(c.account.name)}</strong> — balance ${money(c.account.balance)}<br/>
-    Due in next ${c.days} days: ${money(c.totalObligations)} · <span class="${c.enough?'ok':'bad'}">${c.enough?'Enough in chequing ✓':'NOT enough — short '+money(c.shortfall)}</span><br/>
-    <strong>Safe to spend: ${money(c.safeToSpend)}</strong>
-    ${c.obligations.length? '<br/>'+c.obligations.map(o=>`<span class="pill">${esc(o.date)} · ${esc(o.kind)} · ${esc(o.name)} · ${money(o.amount)}</span> `).join(''):''}</div>`).join('')
-    : '<p class="muted">Add a chequing account (Accounts) with its current balance, and assign bills/loans to pay from it — then this tells you if you have enough.</p>';
-  $('coverageCards').innerHTML=html;
-  const owe = d.whoIOwe.length ? d.whoIOwe.map(w=>`<div class="bar-row"><span>${esc(w.kind)}</span><span>${esc(w.what)} — ${esc(w.who)}</span><strong>${money(w.amount)}</strong></div>`).join('')+`<p><strong>Total owed: ${money(d.totalOwed)}</strong></p>` : '<p class="muted">No loans, credit balances or overdue bills recorded.</p>';
-  $('whoIOwe').innerHTML=owe; const w2=$('whoIOwe2'); if(w2) w2.innerHTML=owe;
-}
-async function doFundsCheck(amountInput, accountSel, msgEl){
-  const amount=Number($(amountInput).value);
-  if(!$(accountSel).value){ $(msgEl).textContent='Add a chequing account first (Accounts tab).'; return; }
-  try{ const d=await post('/api/funds-check',{accountId:$(accountSel).value, amount});
-    $(msgEl).textContent=(d.canAfford?'✅ ':'⚠️ ')+d.message; $(msgEl).className='msg big '+(d.canAfford?'ok':'bad');
-  }catch(e){ $(msgEl).textContent=e.message; }
-}
-$('fcBtn').onclick=()=>doFundsCheck('fcAmount','fcAccount','fcMsg');
+// Legacy balance, transfer and loan callers can request a refresh of the visible forecast.
+function loadCoverage(){ return refreshFundsForecast(); }
 
 // ---------- transactions ----------
 $('txDate').value=new Date().toISOString().slice(0,10);
@@ -234,24 +217,6 @@ async function loadBudgets(){
 $('addBudgetBtn').onclick=async()=>{ await post('/api/budgets',{person:$('bPerson').value||activeOwnerName(),category:$('bCategory').value,monthlyLimit:Number($('bLimit').value)}); loadBudgets(); loadDashboard(); };
 $('addBucketBtn').onclick=async()=>{ await post('/api/buckets',{person:$('bkPerson').value||activeOwnerName(),name:$('bkName').value,targetAmount:Number($('bkTarget').value),currentAmount:Number($('bkCurrent').value)}); loadBudgets(); };
 
-// ---------- bills ----------
-async function loadBills(){
-  await refreshAccounts();
-  const d=await api('/api/bills-overview');
-  $('billsSummary').innerHTML=`<div class="cards"><div class="card stat"><span>Fixed / month</span><strong>${money(d.fixedMonthly)}</strong></div>
-    <div class="card stat"><span>Variable / month (typical)</span><strong>${money(d.variableMonthly)}</strong></div>
-    <div class="card stat"><span>All bills / month</span><strong>${money(d.totalMonthly)}</strong></div>
-    <div class="card stat"><span>Due in next 30 days</span><strong>${money(d.next30DaysTotal)}</strong></div></div>`;
-  $('billList').innerHTML=d.bills.length? d.bills.map(b=>`<div class="item"><div class="row"><strong>${esc(b.name)}</strong>
-    <span class="pill">${b.kind==='variable'?'Variable':'Fixed'}</span><span>${esc(b.category||'')}</span>
-    <span>${money(Number(b.amount||0)*(1+Number(b.processingFeePercent||0)/100))}${b.processingFeePercent?` (includes ${esc(b.processingFeePercent)}% fee)`:''}${b.kind==='variable'&&b.lastAmount?` (last actual ${money(b.lastAmount)})`:''}</span>
-    <span class="${b.overdue?'bad':''}">Due ${esc(b.nextDueDate||'—')}${b.overdue?' — OVERDUE':` (in ${b.dueInDays} days)`} · ${esc(b.frequency||'monthly')}${b.autopay?' · autopay':''}</span>
-    <span><button data-paybill="${b.id}">Mark paid</button> <button class="danger" data-delbill="${b.id}">Delete</button></span></div></div>`).join('') : '<p class="muted">No bills yet — add rent, utilities, internet, subscriptions…</p>';
-  document.querySelectorAll('[data-paybill]').forEach(x=>x.onclick=async()=>{ await post('/api/bills/'+x.dataset.paybill+'/pay',{}); loadBills(); loadCoverage(); });
-  document.querySelectorAll('[data-delbill]').forEach(x=>x.onclick=async()=>{ await del('/api/bills/'+x.dataset.delbill); loadBills(); loadCoverage(); });
-}
-$('addBillBtn').onclick=async()=>{ await post('/api/bills',{name:$('blName').value,kind:$('blKind').value,category:$('blCategory').value,amount:Number($('blAmount').value),nextDueDate:$('blDue').value,frequency:$('blFreq').value,payFromAccountId:$('blAccount').value,person:$('blPerson').value}); loadBills(); loadCoverage(); };
-
 // ---------- accounts & loans ----------
 async function loadAccountsLoans(){
   await refreshAccounts();await loadAccountsOverview();
@@ -279,7 +244,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{upda
 (async()=>{ try{ const me=await api('/api/me'); showApp(me.user, me.householdUsers); }catch{ showAuth(); } })();
 
 // A consistent, local SVG icon family for the sidebar.
-function goView(view){ activatePulseView(view); window.scrollTo({top:0,behavior:'instant'}); }
+function goView(view, billTarget){ activatePulseView(view, billTarget); window.scrollTo({top:0,behavior:'instant'}); }
 $('addActivity').onclick=()=>{goView('transactions');openNewTransaction();};
 $('settingsProfile').onclick=()=>$('logoutBtn').click();
 let spendingGoal;

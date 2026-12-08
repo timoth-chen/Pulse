@@ -1,0 +1,29 @@
+.pulse-purchase-form {
+  grid-column: 1 / -1;
+}
+.pulse-purchase-form .cash-purchase-actions {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+.pulse-purchase-form input,
+.pulse-purchase-form select {
+  width: 100%;
+  min-height: var(--dash-control-height);
+}
+.pulse-purchase-details {
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+.pulse-forecast-flow {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin-block: 0.75rem;
+}
+.pulse-forecast-flow legend {
+  font-weight: 600;
+}
+#fcQuickResults,
+#dashboardFundsResults {
+  min-width: 0;
+}

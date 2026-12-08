@@ -1,0 +1,29 @@
+.pulse-financial-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.5rem 0.75rem;
+}
+.pulse-financial-form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow: auto;
+  align-content: start;
+}
+.pulse-financial-form input:not([type="checkbox"]),
+.pulse-financial-form select,
+.pulse-financial-form textarea {
+  width: 100%;
+  min-height: var(--dash-control-height);
+}
+.pulse-financial-form input[type="checkbox"] {
+  width: 1rem;
+  margin: 0;
+}
+.pulse-financial-form label {
+  min-width: 0;
+  color: var(--dash-ink);
+}
+.pulse-financial-form :is(select, input, textarea) {
+  font: inherit;
+}

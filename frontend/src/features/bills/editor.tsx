@@ -1,0 +1,462 @@
+import { useQuery } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { Button } from "../../components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { dateText, money } from "../dashboard/reporting/format";
+import { Disclosure } from "../dashboard/widgets/widget-ui";
+import { billsRequest } from "./api";
+import type { Account, Bill } from "./types";
+
+const frequencies = [
+  ["weekly", "Weekly"],
+  ["biweekly", "Every two weeks"],
+  ["monthly", "Monthly"],
+  ["quarterly", "Quarterly"],
+  ["semiannual", "Every six months"],
+  ["yearly", "Yearly"],
+  ["one-time", "One time"],
+];
+type Save = (bill: Bill) => Promise<void>;
+
+export function BillEditor({
+  bill,
+  accounts,
+  people,
+  save,
+  close,
+  remove,
+  repayments,
+}: {
+  bill: Bill;
+  accounts: Account[];
+  people: string[];
+  save: Save;
+  close: () => void;
+  remove: () => Promise<void>;
+  repayments: () => void;
+}) {
+  const [draft, setDraft] = useState<Bill>({
+    kind: "fixed",
+    frequency: "monthly",
+    status: "active",
+    billGroup: "household",
+    paymentMethod: "direct",
+    ...bill,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sharing, setSharing] = useState(
+    Object.keys(bill.budgetShares ?? {}).length > 0,
+  );
+  const chexy = draft.paymentMethod === "chexy";
+  const oneTime = draft.frequency === "one-time";
+  const preview = useQuery({
+    queryKey: ["bill-charge-date", draft.providerDueDate],
+    enabled: chexy && !!draft.providerDueDate,
+    queryFn: ({ signal }) =>
+      billsRequest<{ chargeDate: string }>(
+        `/api/bill-charge-date?provider=${encodeURIComponent(draft.providerDueDate || "")}`,
+        "",
+        { signal },
+      ),
+  });
+  const change = <K extends keyof Bill>(key: K, value: Bill[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+  async function finish(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      close();
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Bill could not be saved",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void finish(() =>
+      save({
+        ...draft,
+        nextDueDate: chexy
+          ? preview.data?.chargeDate || draft.nextDueDate
+          : draft.nextDueDate,
+        budgetShares: sharing ? draft.budgetShares : {},
+        budgetFeePerson: sharing ? draft.budgetFeePerson : "",
+      }),
+    );
+  }
+
+  const eligible = accounts.filter(
+    (a) =>
+      (a.id === draft.payFromAccountId || !a.archived) &&
+      ["checking", "savings", "cash", "credit"].includes(a.type),
+  );
+  const ownerChoices = Array.from(
+    new Set([...people, "Household / Joint", draft.person || ""]),
+  ).filter(Boolean);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent>
+        <div>
+          <DialogTitle className="pulse-heading">
+            {bill.id ? "Edit bill" : "Add bill"}
+          </DialogTitle>
+          <DialogDescription className="tw:text-sm tw:text-subtle">
+            Set the amount, schedule and payment account.
+          </DialogDescription>
+        </div>
+        <form
+          id="pulse-bill-form"
+          className="pulse-financial-form"
+          onSubmit={submit}
+        >
+          <div className="pulse-financial-fields">
+            <label>
+              Bill name
+              <input
+                value={draft.name}
+                required
+                maxLength={200}
+                onChange={(e) => change("name", e.target.value)}
+              />
+            </label>
+            <label>
+              Base amount
+              <input
+                type="number"
+                min="0"
+                step=".01"
+                required
+                value={draft.amount || ""}
+                onChange={(e) => change("amount", Number(e.target.value))}
+              />
+            </label>
+            <label>
+              Repeat
+              <select
+                value={draft.frequency}
+                onChange={(e) => change("frequency", e.target.value)}
+              >
+                {frequencies.map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Payment method
+              <select
+                value={draft.paymentMethod}
+                onChange={(e) => change("paymentMethod", e.target.value)}
+              >
+                <option value="direct">Direct payment</option>
+                <option value="chexy">Chexy</option>
+              </select>
+            </label>
+            {chexy ? (
+              <label>
+                Provider payment date
+                <input
+                  type="date"
+                  value={draft.providerDueDate || ""}
+                  required
+                  onChange={(e) => change("providerDueDate", e.target.value)}
+                />
+                {preview.data && (
+                  <small>
+                    Charge estimate {dateText(preview.data.chargeDate)}
+                  </small>
+                )}
+              </label>
+            ) : (
+              <label>
+                Next due date
+                <input
+                  type="date"
+                  value={draft.nextDueDate || ""}
+                  required={!oneTime}
+                  onChange={(e) => change("nextDueDate", e.target.value)}
+                />
+              </label>
+            )}
+            <label>
+              Payment account
+              <select
+                value={draft.payFromAccountId || ""}
+                onChange={(e) => change("payFromAccountId", e.target.value)}
+              >
+                <option value="">Unassigned</option>
+                {eligible.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Amount type
+              <select
+                value={draft.kind}
+                onChange={(e) => change("kind", e.target.value)}
+              >
+                <option value="fixed">Fixed</option>
+                <option value="variable">Variable</option>
+              </select>
+            </label>
+            <label>
+              Owner
+              <select
+                value={draft.person || ""}
+                onChange={(e) => change("person", e.target.value)}
+              >
+                <option value="">Unassigned</option>
+                {ownerChoices.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <Disclosure label="More options">
+            <div className="pulse-financial-fields">
+              <label>
+                Category
+                <input
+                  value={draft.category || ""}
+                  onChange={(e) => change("category", e.target.value)}
+                />
+              </label>
+              <label>
+                Group
+                <select
+                  value={draft.billGroup}
+                  onChange={(e) => change("billGroup", e.target.value)}
+                >
+                  <option value="household">Household bills</option>
+                  <option value="personal">Personal bills</option>
+                </select>
+              </label>
+              <label>
+                Status
+                <select
+                  value={draft.status}
+                  onChange={(e) => change("status", e.target.value)}
+                >
+                  <option value="active">Active</option>
+                  <option value="paused">Paused</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </label>
+              <label>
+                Processing fee %
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step=".01"
+                  value={draft.processingFeePercent ?? ""}
+                  onChange={(e) =>
+                    change("processingFeePercent", Number(e.target.value))
+                  }
+                />
+              </label>
+              {!oneTime && (
+                <>
+                  <label>
+                    First eligible date
+                    <input
+                      type="date"
+                      value={draft.startDate || ""}
+                      onChange={(e) => change("startDate", e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Last charge date
+                    <input
+                      type="date"
+                      value={draft.endDate || ""}
+                      onChange={(e) => change("endDate", e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Statement issue date
+                    <input
+                      type="date"
+                      value={draft.statementDate || ""}
+                      onChange={(e) => change("statementDate", e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+              {chexy && !oneTime && (
+                <label className="tw:flex tw:items-center tw:gap-2">
+                  <input
+                    type="checkbox"
+                    checked={!!draft.providerEndOfMonth}
+                    onChange={(e) =>
+                      change("providerEndOfMonth", e.target.checked)
+                    }
+                  />{" "}
+                  Provider due at month end
+                </label>
+              )}
+              <label>
+                Merchant to match
+                <input
+                  value={draft.matchMerchant || ""}
+                  maxLength={200}
+                  onChange={(e) => change("matchMerchant", e.target.value)}
+                />
+              </label>
+              <label className="tw:flex tw:items-center tw:gap-2">
+                <input
+                  type="checkbox"
+                  checked={!!draft.autopay}
+                  onChange={(e) => change("autopay", e.target.checked)}
+                />{" "}
+                Autopay
+              </label>
+              <label>
+                Note
+                <textarea
+                  value={draft.note || ""}
+                  onChange={(e) => change("note", e.target.value)}
+                />
+              </label>
+            </div>
+            {!!draft.processingFeePercent && (
+              <p>
+                Total with fee{" "}
+                <span className="pulse-money">
+                  {money(
+                    draft.amount +
+                      Math.round(draft.amount * draft.processingFeePercent) /
+                        100,
+                  )}
+                </span>
+              </p>
+            )}
+          </Disclosure>
+          <Disclosure label="Budget ownership">
+            <label className="tw:flex tw:items-center tw:gap-2">
+              <input
+                type="checkbox"
+                checked={sharing}
+                onChange={(e) => setSharing(e.target.checked)}
+              />{" "}
+              Split this bill across owners
+            </label>
+            {sharing && (
+              <div className="pulse-financial-fields">
+                {people.map((person) => (
+                  <label key={person}>
+                    {person} share %
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step=".01"
+                      value={draft.budgetShares?.[person] ?? ""}
+                      onChange={(e) =>
+                        change("budgetShares", {
+                          ...draft.budgetShares,
+                          [person]: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <label>
+                  Processing fee allocation
+                  <select
+                    value={draft.budgetFeePerson || ""}
+                    onChange={(e) => change("budgetFeePerson", e.target.value)}
+                  >
+                    <option value="">Same shares as bill</option>
+                    {people.map((person) => (
+                      <option key={person}>{person}</option>
+                    ))}
+                  </select>
+                </label>
+                {bill.id && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      close();
+                      repayments();
+                    }}
+                  >
+                    Shared repayments
+                  </Button>
+                )}
+              </div>
+            )}
+          </Disclosure>
+          {confirmDelete && (
+            <section
+              aria-label="Confirm bill deletion"
+              className="tw:mt-2 tw:grid tw:gap-2"
+            >
+              <p>
+                Delete this bill schedule? Existing payment history is retained.
+              </p>
+              <div className="tw:flex tw:flex-wrap tw:gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Keep bill
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="tw:text-negative"
+                  disabled={busy}
+                  onClick={() => finish(remove)}
+                >
+                  Delete bill
+                </Button>
+              </div>
+            </section>
+          )}
+          {error && (
+            <p role="alert" className="tw:text-negative">
+              {error}
+            </p>
+          )}
+        </form>
+        <div className="tw:flex tw:flex-wrap tw:justify-between tw:gap-2">
+          {bill.id && !confirmDelete && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete bill
+            </Button>
+          )}
+          <Button form="pulse-bill-form" type="submit" disabled={busy}>
+            {bill.id ? "Save bill" : "Add bill"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

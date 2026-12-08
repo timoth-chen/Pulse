@@ -38,3 +38,13 @@ Acknowledgment and snooze write Action Centre state only. Forecast completeness,
 
 
 Optional expense outliers compare a posted visible expense from the latest 45 days with at least four observations in its category from the preceding 180 days. The amount must be at least $100 and at least three times that category median. This rule has no merchant recurrence, annual-payment, bill plan or purchase context. Keep outliers outside the default active action count. Preserve the opt-in disclosure and acknowledgment history.
+
+## Forecast comparisons and occurrence exceptions
+
+Calculate baseline and hypothetical projections using the same engine and source snapshot. Show the independently derived balance before purchases, balance after purchases and signed difference. When the low moves, show each balance with its own date. A purchase today can affect the balance after today's activity. The start-of-day balance is a separate measure. Keep the full currency amount visible as the layout reflows.
+
+Actual expenses are recorded through Transactions, import, or a verified balance. Committed future bills, Calendar obligations and saved forecast cash flows contribute to the baseline. Entries in Simulate purchases are temporary comparisons sharing one session scenario across Cash Outlook and Cash Forecast. To represent a committed expense, use the applicable schedule or cash flow and remove its temporary simulation.
+
+A saved paycheque exception applies to a dated occurrence in the signed-in profile's current forecast setup. Skip removes the estimate and Restore re-enables it. Later pay stays on its schedule. Recorded receipts retain their ledger effect. Existing Bills and Calendar occurrence confirmations continue to require posting evidence for cash reconciliation. Continue to use schedule start, end, pause and existing occurrence workflows for bills. General recurring bill exceptions would require an explicit workflow and audit rule.
+
+The existing Bills agenda supplies statement reviews and payment confirmation counts. An amount check changes the review marker on the statement. A bill payment status records the declared amount and date without creating an actual transaction. Match partial posted payments using the existing reconciliation rules and keep the outstanding estimate until it is covered or reconciled.

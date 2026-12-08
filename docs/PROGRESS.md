@@ -90,3 +90,10 @@ DASH-AC-01 and DASH-AC-02 have been corrected and verified on the same synthetic
 ## Phase 2–3 preparation
 
 The independent Dashboard assessment was provisionally 91/100. The owner authorized the next phases after a verified refinement checkpoint. The updated global dark palette, opt-in outlier disclosure, dated before/after forecast amounts and spending-only daily pace passed 436 Node tests, Biome, strict TypeScript, the production build, Chrome workflows and both seven-width fixture matrices. Firefox and WebKit passed targeted checks. The current independent target is 95/100. Budget Workspace integration remains a dependency for a reliable schedule-aware monthly surplus.
+
+## Shared shell, Forecast and Bills handoff
+
+- [x] Checkpointed the reviewed Dashboard and its dark theme, alert and comparison refinements separately.
+- [x] Migrated the shared shell and the Cash Outlook, Cash Forecast and Bills surfaces. Organized their paired backend domains and retired their previous browser renderers.
+- [x] Verified the forecast and Bills lifecycles, three-route visual matrix, cross-browser smoke and local Docker build and runtime. See the [Phase 2–3 acceptance evidence](DASHBOARD_ACCEPTANCE.md#phase-23-handoff--dec-8-2026).
+- [ ] Independent acceptance, manual Safari and assistive technology checks, and shared LLM Wiki synchronization.

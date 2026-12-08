@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{candidates}=require('../lib/bill-candidates');
+const test=require('node:test'),assert=require('node:assert/strict'),{candidates}=require('../backend/src/modules/bills/candidates');
 const db=()=>({accounts:[{id:'a',name:'Visa',nameAliases:['Old Visa'],person:'Timothy'}],bills:[],loans:[],categories:[],transactions:[]});
 const history=(merchant,category,account='Visa')=>['2026-08-05','2026-09-05','2026-10-05'].map(date=>({date,merchant,category,account,amount:-20}));
 test('bill candidates exclude regular restaurant and grocery visits, retain subscription evidence and do not save bills',()=>{

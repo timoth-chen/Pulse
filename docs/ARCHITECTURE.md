@@ -6,13 +6,16 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 
 | Location | Ownership |
 | --- | --- |
-| `frontend/src/app/` | Shared React shell integration and profile control |
+| `frontend/src/app/shell/` | Shared React navigation, page title, theme and sidebar layout. The profile selector lives in `frontend/src/app/`. |
 | `frontend/src/components/ui/` | Styled library primitives |
 | `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
+| `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
+| `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
+| `backend/src/modules/forecast/` and `backend/src/modules/bills/` | Forecast and bill routes, scheduling, projection and reconciliation |
 | `backend/src/modules/dashboard/` | Dashboard reports, budget projection of Workspace data, spending pace and Action Centre conditions |
 | `server.js` | Express composition, authentication, legacy route registration and static serving |
 | `lib/storage.js` | SQLite migrations, persistence, alert preferences and backups |
-| `lib/forecast/` and `lib/*.js` | Existing server domains, including the shared cash projection and other financial ledgers |
+| `lib/*.js` | Existing shared server domains including account and card ledgers, Calendar, Budget, payroll and import reconciliation |
 | `public/` | Existing browser shell, unmigrated pages, shared browser bridges and static assets |
 | `tests/` and `scripts/` | Domain and integration regressions, isolated fixtures and browser workflows |
 
@@ -58,12 +61,12 @@ Use strict TypeScript for new typed backend modules and convert existing modules
 
 ## Compatibility and retirement
 
-Express still serves `public/index.html`, the common router, sign-in and the legacy pages. The Base UI direct profile controls are mounted from `frontend/src/app/profile-selector.tsx`. `public/dashboard-shell.js` connects the router, owner state, layout preferences and existing financial actions to the React Dashboard. Vite still emits its stable Dashboard, profile and chart entry points under `public/dashboard-assets/`. Tailwind uses `tw:` without Preflight so both stacks can coexist.
+Express serves `public/index.html`, the common router, sign-in and unmigrated routes. The React shell renders shared navigation, the title, responsive navigation and profile controls. The existing auth and owner selection still supply that shell. `public/application-shell.js` connects those inputs and saved sidebar preferences. `public/header-page-controls.js` supplies actions for legacy pages. Vite emits stable shell, Dashboard, forecast and Bills entries and one shared stylesheet under `public/dashboard-assets/`. Tailwind uses `tw:` without Preflight.
 
 | Current compatibility boundary | Consumers and intended destination | Retirement condition |
 | --- | --- | --- |
 | `index.html`, `app.js`, router, navigation, owner, layout, sign-in, header, form and shared styles | All pages. Move shell responsibilities to `frontend/src/app/` and reused UI to `components/`. | Preserve URLs, sign-in, owner transitions, keyboard access, theme and saved preferences across all pages. Remove each legacy caller before deleting its bridge. |
-| `dashboard-shell.js`, `funds-quick.js`, `funds-chart.js`, `funds-plan.js`, cash calendar and Bills scripts | Dashboard Cash Outlook, Cash Forecast, Bills and Calendar. Move UI into Cash Forecast and Bills features. Keep a shared forecast client and chart surface. Organize the corresponding backend modules together. | Verify one forecast result, saved setups and scenario parity across both forecast views and trace Calendar/Bills consumers before removal. |
+| `dashboard-shell.js`, `forecast-shell.js`, `bills-shell.js` | Dashboard routing and actions, forecast mount and live invalidations, and Bills statement and editor handoffs. Calendar and Budget continue to use the same backend domains. | Move routing, owner lifecycle and financial writes to typed feature entry points before removing these adapters. |
 | Transaction, receipt, category, import, upload, movement and expense-capture scripts | Dashboard expense shortcut, Transactions and Imports. Move UI into the owning features with account and statement handoffs preserved. | Confirm review, import provenance, duplicate handling, scopes and financial-write invalidation. |
 | Account, balance, Budget Workspace, savings, tools, payroll and payoff scripts | Accounts, Budget, Savings and forecast-related input tools. Move with the owning features. | Compare reporting allocations, covered transactions, real balance anchors, saved forms and existing routes. |
 | Investment, reporting and Cash Flow scripts | Investments, Reports and Cash Flow, plus shared chart and category callers. | Verify dashboard/report parity, investment valuation and historical coverage, download and accessibility paths. |
@@ -76,4 +79,6 @@ Express still serves `public/index.html`, the common router, sign-in and the leg
 
 Both views use the same scenario, selected scope, duration state, `/api/funds-setup/check` result and ECharts runtime. The server starts from the selected funding account and reconciles posted and estimated movements before calculating baseline and hypothetical scenarios. See the [financial rules](FINANCIAL_RULES.md).
 
-Migrate the two consumers of the forecast renderer together when authorized. Keep existing route and result behavior, and independently verify money movement, dates, scopes and input parity before removing the classic scripts. The [roadmap](ROADMAP.md#dashboard-acceptance-gate) gates that work on Dashboard acceptance.
+The feature coordinator shares its typed queries, purchases, comparison metrics and chart across two mounted React surfaces. Cash Forecast adds the cash timeline, individual paycheque exceptions and setup. The reused server engine independently executes the baseline and hypothetical scenario. Scope changes invalidate in-flight projections and clear active scenarios.
+
+Bills uses the same agenda and statements for its workspace and Dashboard. It refreshes scoped queries and notifies the forecast and Dashboard after writes. Budget retains the existing authorized shared-bill editor handoff. The root Express composition still owns generic CRUD and authentication. The CommonJS forecast and Bills modules were relocated together with their consumers and independent tests. A runtime TypeScript conversion was deferred to a separately verified increment under the policy above.

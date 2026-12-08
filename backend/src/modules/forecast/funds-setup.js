@@ -1,5 +1,5 @@
 'use strict';
-const {validDate}=require('../payroll');
+const {validDate}=require('../../../../lib/payroll');
 const {recurring}=require('./dates');
 const {add}=require('./card-cash-plan');
 const frequencies=['once','weekly','biweekly','monthly','quarterly','yearly'];
@@ -7,16 +7,16 @@ const num=(v,label,max=1e9)=>{if(v===''||v===null||!Number.isFinite(Number(v))||
 function validate(input,db){const a=db.accounts.find(a=>a.id===input.accountId&&a.type==='checking');if(!a)throw Error('Select your chequing account.');const card=db.accounts.find(a=>a.id===input.cardId&&a.type==='credit'&&a.payFromAccountId===input.accountId);if(input.payWith==='credit'&&!card)throw Error('Select a card paid from this chequing account.');const out={accountId:a.id,cardId:input.cardId||'',payWith:input.payWith==='credit'?'credit':'checking',buffer:num(input.buffer??0,'cash buffer'),days:num(input.days??90,'forecast length',180),dailySpend:num(input.dailySpend??0,'daily spending'),dailyPayWith:input.dailyPayWith==='credit'?'credit':'checking',incomeSource:input.incomeSource==='payroll'?'payroll':input.incomeSource==='none'?'none':'manual',payrollOwner:input.payrollOwner||'',payrollEmployer:String(input.payrollEmployer||'').slice(0,160),incomeAmount:num(input.incomeAmount||0,'net pay'),incomeDate:input.incomeDate||'',incomeFrequency:input.incomeFrequency||'biweekly',extra:[],charges:[]};if(input.skippedOccurrences!==undefined){if(!Array.isArray(input.skippedOccurrences)||input.skippedOccurrences.length>120||input.skippedOccurrences.some(id=>typeof id!=='string'||!id||id.length>160))throw Error('Choose valid skipped forecast occurrences.');out.skippedOccurrences=[...new Set(input.skippedOccurrences)];}if(!Number.isInteger(out.days)||out.days<30)throw Error('Forecast must cover at least 30 days.');if(out.dailyPayWith==='credit'&&(out.payWith!=='credit'||!card))throw Error('Select your default credit card for everyday spending.');if(out.incomeSource==='payroll'&&!db.users.some(u=>u.name===out.payrollOwner))throw Error('Choose the profile for your payroll estimate.');if(out.incomeSource==='manual'&&out.incomeAmount&&(!validDate(out.incomeDate)||!frequencies.includes(out.incomeFrequency)))throw Error('Enter your payday and frequency.');for(const field of ['extra','charges']){if(!Array.isArray(input[field]||[])||(input[field]||[]).length>60)throw Error('Use at most 60 planned items.');out[field]=(input[field]||[]).map((r,i)=>{if(!validDate(r.date)||!frequencies.includes(r.frequency||'once')||!String(r.label||'').trim())throw Error('Give every planned item a name, date and frequency.');let amount=Number(r.amount);if(!Number.isFinite(amount)||Math.abs(amount)>1e9||!amount||r.kind==='incoming'&&amount<0||field==='charges'&&amount<0)throw Error('Enter a valid planned amount.');const row={id:String(r.id||field+':'+i),label:String(r.label).slice(0,120),date:r.date,frequency:r.frequency||'once',kind:r.kind==='incoming'?'incoming':'custom',amount};if(field==='charges'){if(!db.accounts.some(a=>a.id===r.cardId&&a.type==='credit'&&a.payFromAccountId===out.accountId))throw Error('Choose a card paid from this chequing account for each charge.');row.cardId=r.cardId;row.feePercent=num(r.feePercent||0,'processing fee',100);}return row;});}return out;}
 const iso=d=>d.toISOString().slice(0,10),norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const isInternalTransfer=transaction=>transaction.manualTransfer||transaction.isTransfer||transaction.transferLinkId;
-const {belongsToAccount,postedDate}=require('../account-ledger');
+const {belongsToAccount,postedDate}=require('../../../../lib/account-ledger');
 const {matchOccurrence,matches,consumeOccurrence}=require('./forecast-reconciliation');
 function prepare(db,setup,date,viewer){let payrollPrediction=null;const incomeSource=setup.incomeSource||'manual';const account=db.accounts.find(a=>a.id===setup.accountId&&a.type==='checking');if(!account)throw Error('Your saved chequing account is missing. Update setup.');const endDate=new Date(date+'T12:00:00Z');endDate.setUTCDate(endDate.getUTCDate()+Number(setup.days||90));const end=iso(endDate),input={...setup,start:date,end,asOf:account.balanceAsOf||date,opening:account.balance,purchaseDate:date,cards:[],extra:[],plannedCharges:[]},confirmed=[],used=new Set();
  const dueCards=db.accounts.filter(a=>a.type==='credit'&&!a.archived&&a.payFromAccountId===account.id);for(const card of dueCards){const override={id:card.id};if(card.statementCloseDate&&card.paymentDueDate){let n=0;while(n<120&&add(card.statementCloseDate,n+1)<=date)n++;if(n===120&&add(card.statementCloseDate,n+1)<=date)throw Error('Update the statement dates for '+card.name+'.');if(n){override.statementCloseDate=add(card.statementCloseDate,n);if(card.statementIssueDate)override.statementIssueDate=add(card.statementIssueDate,n);override.paymentDueDate=add(card.paymentDueDate,n);override.statementBalance=null;override.cycleEstimated=true;}}input.cards.push(override);}
- if(incomeSource==='payroll'){payrollPrediction=require('../payroll-forecast').predict(db,setup.payrollOwner,setup.payrollEmployer,date,end);input.incomeAmount='';if(payrollPrediction.amount)setup={...setup,incomeAmount:payrollPrediction.amount,incomeDate:payrollPrediction.sourceDate,incomeFrequency:payrollPrediction.frequency};else setup={...setup,incomeAmount:0};}else if(incomeSource==='none'){input.incomeAmount='';setup={...setup,incomeAmount:0};}
+ if(incomeSource==='payroll'){payrollPrediction=require('../../../../lib/payroll-forecast').predict(db,setup.payrollOwner,setup.payrollEmployer,date,end);input.incomeAmount='';if(payrollPrediction.amount)setup={...setup,incomeAmount:payrollPrediction.amount,incomeDate:payrollPrediction.sourceDate,incomeFrequency:payrollPrediction.frequency};else setup={...setup,incomeAmount:0};}else if(incomeSource==='none'){input.incomeAmount='';setup={...setup,incomeAmount:0};}
  const anchor=account.transactionBalanceAnchor;
  const cutoff=anchor?.reportedAsOf===account.balanceAsOf&&Number.isInteger(anchor.balanceCents)?anchor.asOf:account.balanceAsOf;
  const sinceBalance=cutoff&&cutoff<date?cutoff:date;
  const skipped=new Set(setup.skippedOccurrences||[]);
- const warnings=[];
+ const warnings=[],payrollOccurrences=[];
  const reconcile=(funding,on,row,options={})=>{
   const result=matchOccurrence(db,funding,on,row,date,used,options);
   if(result.ambiguous)warnings.push(row.label+' on '+on+' has multiple possible matches.');
@@ -28,8 +28,8 @@ function prepare(db,setup,date,viewer){let payrollPrediction=null;const incomeSo
   }
   return residual;
  };
- const scheduled=require('../cash-calendar').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
- const confirmation=require('../bill-confirmation');
+ const scheduled=require('../../../../lib/cash-calendar').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
+ const confirmation=require('../bills/confirmation');
  const reconciledBills=new Set((db.billPayments||[]).filter(row=>confirmation.transactionConfirmed(db,row,date))
   .map(row=>row.transactionId));
  for(const id of reconciledBills)used.add(id);
@@ -63,9 +63,15 @@ function prepare(db,setup,date,viewer){let payrollPrediction=null;const incomeSo
   input.incomeAmount='';
   for(const on of recurring(setup.incomeDate,setup.incomeFrequency,sinceBalance,end)){
    const row={id:'payroll:'+on,label:'Paycheque',amount:setup.incomeAmount};
-   if(skipped.has(row.id))continue;
-   if(!reconcile(account,on,row,{payroll:true,employer:setup.payrollEmployer,interval:setup.incomeFrequency}))continue;
    const awaitingImport=on<date;
+   const occurrence={date:on,amount:row.amount,status:awaitingImport?'estimated':'scheduled'};
+   if(on>sinceBalance||on>=date)payrollOccurrences.push(occurrence);
+   if(skipped.has(row.id)){occurrence.status='skipped';continue;}
+   if(!reconcile(account,on,row,{payroll:true,employer:setup.payrollEmployer,interval:setup.incomeFrequency})){
+    occurrence.status='recorded';
+    occurrence.actualAmount=confirmed.find(item=>item.id===row.id)?.actualAmount;
+    continue;
+   }
    input.extra.push({...row,label:awaitingImport?'Expected take-home pay · awaiting import for '+on:'Expected take-home pay',
     kind:'incoming',date:awaitingImport?date:on,expectedDate:on,awaitingImport,frequency:'once'});
   }
@@ -92,5 +98,5 @@ function prepare(db,setup,date,viewer){let payrollPrediction=null;const incomeSo
  }
  input.extra=input.extra.filter(row=>row.amount!==0);
  for(const row of setup.charges||[]){const card=db.accounts.find(a=>a.id===row.cardId);if(!card)continue;const amount=Math.round(row.amount*(1+row.feePercent/100)*100)/100;for(const on of recurring(row.date,row.frequency,date,end)){if(matches(db,card,on,-amount,row.label,date,false,used)){confirmed.push({label:row.label,date:on,amount:-amount});continue;}input.plannedCharges.push({...row,date:on,amount});}}
- return {account,input,confirmed,payrollPrediction,warnings};}
+ return {account,input,confirmed,payrollPrediction,payrollOccurrences,warnings};}
 module.exports={validate,prepare,matches};

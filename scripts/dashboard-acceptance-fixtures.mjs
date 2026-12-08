@@ -1,4 +1,4 @@
-import dates from "../lib/forecast/dates.js";
+import dates from "../backend/src/modules/forecast/dates.js";
 import storage from "../lib/storage.js";
 
 const { addDays } = dates;

@@ -3,8 +3,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { sync } = require('../lib/account-ledger');
-const { prepare } = require('../lib/forecast/funds-setup');
-const { project } = require('../lib/forecast/cash-plan');
+const { prepare } = require('../backend/src/modules/forecast/funds-setup');
+const { project } = require('../backend/src/modules/forecast/cash-plan');
 const capture = require('../lib/capture-reconcile');
 const { prepareCsv } = require('../lib/transaction-workflow');
 
@@ -184,6 +184,23 @@ test('distinct partial payments on separate days leave only the outstanding rema
   assert.equal(result.estimatedExpenses, 45);
   assert.equal(result.startingBalance, 880);
   assert.deepEqual(result.confirmed.map(item => item.transactionId), ['first', 'second']);
+});
+
+test('a hypothetical purchase can move the future minimum to another date', () => {
+  const db = fixture(1000);
+  db.accounts[0].balanceAsOf = '2026-11-23';
+  db.bills.push({ id: 'utility', name: 'Demo Utility', amount: 50,
+    payFromAccountId: 'cash', nextDueDate: '2026-11-28', frequency: 'one-time' });
+  const result = run(db, '2026-11-23', {
+    incomeSource: 'none',
+    extra: [{ id: 'reimbursement', date: '2026-11-26', amount: 100,
+      label: 'Demo reimbursement', frequency: 'once' }],
+  }, [{ date: '2026-11-25', amount: 175, accountId: 'cash' }]);
+  assert.equal(result.startingBalance, 1000);
+  assert.deepEqual([result.baseline.minimum, result.baseline.minimumDate], [1000, '2026-11-23']);
+  assert.deepEqual([result.minimum, result.minimumDate], [825, '2026-11-25']);
+  assert.deepEqual(result.baseline.timeline.map(day => day.balance), [1000, 1000, 1000, 1100, 1100, 1050, 1050, 1050]);
+  assert.deepEqual(result.timeline.map(day => day.balance), [1000, 1000, 825, 925, 925, 875, 875, 875]);
 });
 
 test('dated older unpaid card statement is still due after the next closing date', () => {

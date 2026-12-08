@@ -28,3 +28,9 @@ The default Action Centre shows outstanding work and grouped balance reminders. 
 
 
 When a purchase scenario is active, compare before and after amounts supplied by the forecast for each affected milestone. Give the two low dates individually if they differ. A single shared date is enough where both projections use it. Keep each currency amount intact. Show opening cash and the close of the first day separately when that day includes scheduled activity.
+
+## Forecast and Bills interactions
+
+Cash Outlook and Cash Forecast share the active scenario and comparison labels. Keep purchase creation, editing and removal inside the scenario section. Put account, payroll and recurring flow settings in the Advanced setup dialog. The detailed view has expandable event and paycheque records.
+
+Bills puts Add bill and Filters in the shared navbar. Bill details, inline editing, amount checks and payment status stay with each obligation. Statement review from Dashboard focuses the matching amount review action. A scoped view change clears prior results before the new owner data loads.

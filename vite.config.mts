@@ -8,11 +8,13 @@ export default defineConfig({
   build: {
     outDir: "public/dashboard-assets",
     manifest: false,
+    cssCodeSplit: false,
     rolldownOptions: {
       input: {
         dashboard: "frontend/src/features/dashboard/main.tsx",
         shell: "frontend/src/app/shell/application-shell.tsx",
-        charts: "frontend/src/features/dashboard/charts/runtime.ts",
+        forecast: "frontend/src/features/cash-forecast/workspace.tsx",
+        bills: "frontend/src/features/bills/main.tsx",
       },
       preserveEntrySignatures: "strict",
       output: {

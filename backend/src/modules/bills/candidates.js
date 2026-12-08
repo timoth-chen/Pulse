@@ -1,6 +1,6 @@
 'use strict';
-const {recurringCandidates}=require('./planning');
-const {matches}=require('./account-names');
+const {recurringCandidates}=require('../../../../lib/planning');
+const {matches}=require('../../../../lib/account-names');
 const normalize=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function candidates(db,today){
  const categories=new Set(['Subscriptions','Phone','Internet & Streaming','Utilities','Insurance','Rent','Mortgage','Auto Payment','Student Loans','Loan Repayment','Financial Fees','Fitness','Child Care']);
@@ -16,7 +16,7 @@ function candidates(db,today){
   return !existing&&!loan;
  }).map(c=>{
   const until=new Date(today+'T12:00:00Z');until.setUTCFullYear(until.getUTCFullYear()+2);
-  const next=require('./forecast/dates').recurring(c.lastDate,c.frequency,today,until.toISOString().slice(0,10)).find(d=>d>c.lastDate);
+  const next=require('../forecast/dates').recurring(c.lastDate,c.frequency,today,until.toISOString().slice(0,10)).find(d=>d>c.lastDate);
   return {...c,proposedDueDate:next||c.nextDueDate,reason:c.variable?'Repeats on a regular schedule; amount varies':'Similar payments on a regular schedule'};
  });
 }

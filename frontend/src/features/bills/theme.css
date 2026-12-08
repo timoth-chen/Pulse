@@ -1,0 +1,49 @@
+.pulse-bills {
+  display: grid;
+  gap: 1rem;
+}
+#billsHeaderActions {
+  order: 2;
+}
+.pulse-bills .pulse-financial-item[data-action="true"] > .pulse-disclosure {
+  flex: 1 0 100%;
+  margin-top: 0;
+}
+.pulse-bill-row-details {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+.pulse-bills-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-top: 0.75rem;
+}
+.pulse-bills-summary > div {
+  flex: 1 1 10rem;
+}
+.pulse-bills-summary dt,
+.pulse-bills-summary .pulse-bill-summary-note {
+  color: var(--dash-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.pulse-bills-summary dd {
+  font-weight: 650;
+  font-size: 1.25rem;
+}
+.pulse-bill-navbar {
+  display: flex;
+  gap: 0.5rem;
+}
+@media (max-width: 640px) {
+  .pulse-bill-navbar button {
+    width: var(--dash-control-height);
+    min-width: var(--dash-control-height);
+    padding: 0;
+  }
+  .pulse-bill-navbar span {
+    display: none;
+  }
+}

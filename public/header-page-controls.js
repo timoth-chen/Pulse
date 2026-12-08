@@ -45,12 +45,6 @@ addGoalNav.onclick=()=>{
 };
 headerControl('goals','#openSavingsGoalEditor','right');
 
-const billsHeaderToolbar=document.querySelector('.bills-toolbar');
-if(billsHeaderToolbar){
- const labels=[...billsHeaderToolbar.querySelectorAll(':scope>label')];
- if(labels.length){labels[0].id='billsHeaderView';headerControl('bills','#billsHeaderView');}
- const filters=billsHeaderToolbar.querySelector(':scope>.filter-popover');if(filters){filters.id='billsHeaderFilters';headerControl('bills','#billsHeaderFilters','right');}headerControl('bills','#cleanAddBill','right');
-}
 function updatePageHeaderControls(){
  const signed=document.body.classList.contains('signed-in');
  for(const entry of pageHeaderEntries){

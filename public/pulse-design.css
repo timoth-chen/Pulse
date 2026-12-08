@@ -739,10 +739,9 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  .signed-in>header .topbar>#accountHeaderTools:not(.hidden){order:101}
 }
 
-.bill-inline-status:empty,.expense-capture-status:empty,.bill-inline-fields [role=status]:empty{display:none}
-.bill-inline-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px;align-items:end;margin-bottom:12px}
-.bill-inline-fields label,.quick-expense-form label{display:block}
-.bill-inline-fields input,.quick-expense-form input,.quick-expense-form select{display:block;width:100%;min-width:0;margin-top:4px}
+.expense-capture-status:empty{display:none}
+.quick-expense-form label{display:block}
+.quick-expense-form input,.quick-expense-form select{display:block;width:100%;min-width:0;margin-top:4px}
 .expense-capture-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .quick-expense-form{display:grid;gap:12px}
 .quick-expense-form input,.quick-expense-form select{min-height:42px;font-size:16px}
@@ -818,7 +817,6 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
 .card-imported-cashback strong{color:var(--accent);font-size:20px}
 .card-imported-cashback small{color:var(--text-2)}
 .goal-tile:focus{outline:2px solid var(--accent);outline-offset:3px}
-.fund-card-setup [hidden]{display:none}
 .fund-cycle-note{display:block;color:var(--text-2);margin:5px 0;font-size:12px}
 .fund-advanced{margin:12px 0}
 .cash-outlook-chart{height:244px;min-width:0;width:100%;-webkit-tap-highlight-color:transparent;--cash-outlook-amber:#ce7000;--cash-outlook-amber-text:#954d00}
@@ -1528,3 +1526,8 @@ button{transition-duration:var(--motion-feedback)}
 #shellRoot,#shellToggle,#shellNavLinks,#shellTheme,#shellSettings{display:contents}
 
 fieldset.theme-switch{min-inline-size:0}
+
+.forecast-breakdown{display:grid;gap:4px;margin-block:8px}
+.forecast-breakdown>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.forecast-breakdown dd{margin:0;font-weight:600}
+.cash-forecast-notes>details{margin-right:8px}

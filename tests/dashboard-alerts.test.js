@@ -7,7 +7,7 @@ const {
   alertUpdate,
   dashboardAttention,
 } = require("../backend/src/modules/dashboard/attention");
-const { addDays } = require("../lib/forecast/dates");
+const { addDays } = require("../backend/src/modules/forecast/dates");
 const { scopedDb } = require("../lib/owner-scope");
 const { emptyDb, Store } = require("../lib/storage");
 

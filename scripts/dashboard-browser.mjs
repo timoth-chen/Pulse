@@ -542,7 +542,7 @@ try {
   await chart.focus();
   await page.keyboard.press("Home");
   await page.keyboard.press("ArrowRight");
-  assert.match(await chart.getAttribute("aria-valuetext"), /with purchases/);
+  assert.match(await chart.getAttribute("aria-valuetext"), /After purchases/i);
   await page.keyboard.press("Home");
   await page.keyboard.press("PageDown");
   assert.match(
@@ -641,22 +641,54 @@ try {
     ),
   ]);
   const anchored = await anchorResponse.json();
+  await page
+    .locator("#fcQuickResults[aria-busy=true]")
+    .waitFor({ state: "hidden" });
+  const captured = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route(
+    "**/api/funds-setup/check",
+    async (route) => {
+      try {
+        const previous = await route.fetch();
+        captured.resolve();
+        await release.promise;
+        await route.fulfill({ response: previous });
+      } catch (error) {
+        captured.reject(error);
+      }
+    },
+    { times: 1 },
+  );
+  await fullRefresh.press("Enter");
+  await captured.promise;
   const [updatedResponse, expenseRecord] = await Promise.all([
-    awaitProjection(),
-    page.evaluate(
-      ({ date, account }) =>
-        window.api("/api/transactions", {
-          method: "POST",
-          body: JSON.stringify({
-            date,
-            account,
-            amount: -200,
-            merchant: "Synthetic unexpected chequing expense",
-            category: "Groceries",
-          }),
-        }),
-      { date: today, account: cash.name },
+    page.waitForResponse(
+      async (response) =>
+        response.url().includes("/api/funds-setup/check") &&
+        response.ok() &&
+        (await response.json()).startingBalance ===
+          anchored.startingBalance - 200,
     ),
+    page
+      .evaluate(
+        async ({ date, account }) => {
+          const saved = await window.api("/api/transactions", {
+            method: "POST",
+            body: JSON.stringify({
+              date,
+              account,
+              amount: -200,
+              merchant: "Synthetic unexpected chequing expense",
+              category: "Groceries",
+            }),
+          });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          return saved;
+        },
+        { date: today, account: cash.name },
+      )
+      .finally(() => release.resolve()),
   ]);
   const updated = await updatedResponse.json();
   assert.equal(updated.startingBalance, anchored.startingBalance - 200);
@@ -677,7 +709,7 @@ try {
   ]);
   assert.equal((await restoredResponse.json()).endBalance, anchored.endBalance);
   console.log(
-    "Verified live transaction refresh, shared scenario preservation and compact/full parity after a write.",
+    "Verified a live transaction write during an in-flight forecast, shared scenario preservation and compact/full parity.",
   );
 
   await page.locator('nav [data-view="dashboard"]').click();
@@ -905,6 +937,40 @@ try {
   failReporting = false;
   await page.getByRole("button", { name: "Retry figures" }).click();
   await page.getByRole("heading", { name: "Net worth", exact: true }).waitFor();
+  const beforeSidebar = (await json(request, "GET", "/api/preferences")).layout;
+  const toggle = page.locator("#toggleSidebar");
+  if ((await toggle.getAttribute("aria-expanded")) === "false")
+    await toggle.press("Enter");
+  const openSidebar = page.getByRole("button", {
+    name: "Customize sidebar",
+    exact: true,
+  });
+  await openSidebar.press("Enter");
+  const sidebar = page.getByRole("dialog", { name: "Customize sidebar" });
+  await sidebar
+    .getByRole("button", { name: "Move Bills up", exact: true })
+    .press("Enter");
+  await sidebar
+    .getByRole("button", { name: "Save layout", exact: true })
+    .press("Enter");
+  await sidebar.waitFor({ state: "hidden" });
+  const afterSidebar = (await json(request, "GET", "/api/preferences")).layout;
+  assert.equal(
+    afterSidebar.sidebar.order.indexOf("bills"),
+    beforeSidebar.sidebar.order.indexOf("bills") - 1,
+  );
+  assert.deepEqual(afterSidebar.dashboard, beforeSidebar.dashboard);
+  await page.reload();
+  await page.getByRole("heading", { name: "Net worth", exact: true }).waitFor();
+  const renderedSidebar = await page
+    .locator("#shellNavLinks a[data-view]:not([hidden])")
+    .evaluateAll((anchors) => anchors.map((anchor) => anchor.dataset.view));
+  assert.deepEqual(
+    renderedSidebar,
+    afterSidebar.sidebar.order.filter(
+      (id) => !afterSidebar.sidebar.hidden.includes(id),
+    ),
+  );
   assert.deepEqual(uncaught, []);
   console.log(
     "Browser verified Dashboard workflows, forecast parity, legacy navigation, loading/error recovery and Dashboard axe checks.",

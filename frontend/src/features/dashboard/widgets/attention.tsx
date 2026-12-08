@@ -25,15 +25,24 @@ export function Attention({
   owner: string;
   run: Run;
 }) {
-  const { statementReviews, reviewTransactions, staleAccounts, unusual } =
-    report.attention;
+  const {
+    billsNeedingConfirmation,
+    statementReviews,
+    reviewTransactions,
+    staleAccounts,
+    unusual,
+  } = report.attention;
   const balances = staleAccounts.filter(active);
   const expenses = unusual.filter(active);
   const savedBalances = staleAccounts.filter((row) => !active(row));
   const savedExpenses = unusual.filter((row) => !active(row));
   const savedCount = savedBalances.length + savedExpenses.length;
   const hasItems =
-    statementReviews.length + reviewTransactions + balances.length > 0;
+    statementReviews.length +
+      reviewTransactions +
+      balances.length +
+      billsNeedingConfirmation >
+    0;
   const update = useAlertUpdate(profile, owner);
   const [message, setMessage] = useState("");
   const status = useRef<HTMLParagraphElement>(null);
@@ -175,6 +184,15 @@ export function Attention({
                 )}
               </ul>
             </section>
+          )}
+          {!!billsNeedingConfirmation && (
+            <ul>
+              <LedgerRow
+                name={`${billsNeedingConfirmation} ${billsNeedingConfirmation === 1 ? "bill needs" : "bills need"} confirmation`}
+                detail="Check payment status and posted transactions in Bills"
+                open={() => run({ type: "navigate", view: "bills" })}
+              />
+            </ul>
           )}
           {!!reviewTransactions && (
             <ul>

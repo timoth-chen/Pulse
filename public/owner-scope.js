@@ -10,7 +10,7 @@ async function initOwnerScope(){
  $('defaultEveryone').checked=defaultOwnerView==='everyone';
  if(selectedOwner&&!scopeOwners.some(o=>o.value===selectedOwner)){selectedOwner='';try{localStorage.removeItem('pulse-owner');}catch{}}
  renderOwnerSwitcher();
- for(const id of ['txPerson','blPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
+ for(const id of ['txPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
 }
 function renderOwnerSwitcher(){
  renderApplicationShell();
@@ -43,6 +43,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  selectedOwner=owner;
  accountsCache=[];
  clearFundsScope();
+ clearBillsWorkspace();
  if(typeof resetPlanningEditors==='function')resetPlanningEditors();
  renderOwnerSwitcher();
  $('scopeStatus').textContent=`Loading ${label}…`;
@@ -50,7 +51,7 @@ async function setOwnerScope(owner,{retry=false}={}){
 
  $('splitCard').classList.add('hidden');splitTx=null;
  for(const id of ['fPerson','fAccount','fCategory','accountsSpecific','reportAccount','reportCategory'])if($(id))$(id).value='';
- for(const id of ['txPerson','blPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
+ for(const id of ['txPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
  try{
   await refreshAccounts();
   if(version!==ownerScopeVersion)return;

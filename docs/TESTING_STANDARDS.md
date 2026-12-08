@@ -22,3 +22,9 @@ For design acceptance, use an isolated fixture with long profile, account, merch
 The final Dashboard review uses `node scripts/dashboard-acceptance.mjs` after the Vite build. It creates independent everyday and stress fixtures in temporary storage and captures both themes at 1920, 1440, 1280, 1024, 768, 430 and 390 CSS px. Set `PULSE_REVIEW_CROSS_BROWSER=1` when Playwright Firefox and WebKit are installed. Run the main browser suite as well for legacy, saved layout, error recovery, cash parity, keyboard and touch regressions. Record manual accessibility coverage separately.
 
 For Action Centre, assert persisted review and snooze across a new sign-in session and owner scope, expiry on the Toronto calendar day, changed condition handling and source resolution. Compare the same-input Cash Outlook result and financial records before and after presentation-only state changes.
+
+## Shared shell, Forecast and Bills fixtures
+
+Run the maintained Dashboard Chrome regression plus the extended fixture review with `PULSE_REVIEW_PHASE23=1` and a distinct `PULSE_ACCEPTANCE_OUTPUT`. The extended review captures the full seven-width light and dark matrix for each migrated route for two synthetic households. Check amounts for clipping, record Axe findings and manual-review items, and exercise keyboard routes, dialogs and scoped profile controls. Enable `PULSE_REVIEW_CROSS_BROWSER=1` for the Firefox and WebKit smoke checks.
+
+Compare projection milestones and their dates to explicit source-event ledgers. Validate individual payroll skip and restore across dates and compare posted records and verified balances after bill status actions. Keep the original reconciliation and compact/full parity tests. Document any unavailable browser, screen-reader or Docker capability with the verification results.

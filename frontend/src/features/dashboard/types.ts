@@ -140,6 +140,7 @@ export type DashboardReport = {
     spendingPace: PacePoint[];
   };
   attention: {
+    billsNeedingConfirmation: number;
     statementReviews: {
       name: string;
       id: string;

@@ -1,5 +1,5 @@
 const { createHash } = require("node:crypto");
-const { agenda } = require("../../../../lib/bill-schedule");
+const { agenda } = require("../bills/schedule");
 
 function alertState(key, evidence, states, today) {
   const condition = createHash("sha256")
@@ -52,11 +52,11 @@ function dashboardAttention(view, today, addDays, isTransferTx, states) {
       today,
     ),
   }));
+  const bills = agenda(view, today, 30);
   return {
-    statementReviews: agenda(view, today, 30)
-      .upcoming.filter(
-        (r) => r.status === "upcoming" && r.statement?.needsReview,
-      )
+    billsNeedingConfirmation: bills.needsConfirmation.length,
+    statementReviews: bills.upcoming
+      .filter((r) => r.status === "upcoming" && r.statement?.needsReview)
       .map((r) => ({
         id: r.id,
         name: r.name,
