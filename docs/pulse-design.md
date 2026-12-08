@@ -1,5 +1,7 @@
 # Pulse interface direction
 
+Historical design pass. For current and target rules, use [Design system](DESIGN_SYSTEM.md) and [Interaction standards](INTERACTION_STANDARDS.md).
+
 Pulse brings one household's accounts, spending and investments into view.
 
 Character: calm, precise, reassuring. Neutral ledger-like surfaces and restrained blue controls leave colour to financial charts and meaningful state. Amounts align consistently; ownership stays visible. Existing features and section order remain intact.

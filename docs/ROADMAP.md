@@ -1,0 +1,35 @@
+# Roadmap
+
+## Incremental migration sequence
+
+| Phase | Scope and exit condition |
+| --- | --- |
+| 1 · Dashboard acceptance | Complete design, interaction, financial and engineering review. The proposed independent target is 90/100, with financial correctness and data integrity mandatory. |
+| 2 · Shared application shell | Migrate navigation, profile controls, authentication integration and layout. Preserve legacy URLs and page operation while shell consumers are replaced. |
+| 3 · Cash Outlook, Cash Forecast and Bills | Migrate the shared legacy forecast and related bill surfaces together. Preserve one forecast engine and evaluate TypeScript for the moved backend modules. Include Calendar callers in the dependency audit. |
+| 4 · Transactions and Imports | Migrate editing, filtering, taxonomy, transaction review, import staging, provenance and the Dashboard expense integration. Move the corresponding server domains. |
+| 5 · Accounts and Budget | Migrate accounts, balance updates, allocations, Budget Workspace and their server ownership. Consolidate the cross-boundary Budget partitioning contract. |
+| 6 · Investments, Savings and Reporting | Migrate remaining financial surfaces and their backend domains. Assign or migrate remaining tools such as Payroll, Payoff and Calendar according to the financial consumers established in earlier phases. |
+| 7 · Legacy retirement | Remove superseded browser scripts, CSS, adapters and dependencies after their final consumers have verified parity. Relocate direct static assets and complete the serving transition. |
+| 8 · Architecture verification | Verify the production build, deployment and backups, frontend/backend ownership, financial integrity, accessibility, security and performance. |
+
+Each phase includes frontend and backend ownership, typed contracts or a documented deferred boundary, and an independent check of the financial rules it touches. Use the [architecture](ARCHITECTURE.md) for target paths and retirement conditions. Real imports, merges and deployment require separate authorization.
+
+## Application-wide modernization coverage
+
+Inventory and migrate every existing page and component. Follow the [approved stack](ENGINEERING_STANDARDS.md) and the [component catalogue](COMPONENT_CATALOG.md). Verify parity by page before removing a legacy implementation.
+
+- Charts: pie/donut, bar, line/area, sparklines and Sankey diagrams, including legends, axes, tooltips and interactions.
+- Layout and styling: grids, widths/heights, cards and containers, navigation, typography, colours, icons and institution symbols, borders and radii, spacing, alignment and responsive layouts.
+- Controls and data: buttons, icon buttons, all inputs including money inputs, dropdowns and searchable selectors, calendars and date pickers, tables and transaction lists. Standardize number, percentage, currency and date formatting.
+- Behaviour: form validation and submission, loading/error/empty states, hover/pressed/focus/disabled states, keyboard, touch, motion, accessibility and light/dark parity.
+
+Use React, strict TypeScript, Vite, Tailwind, shadcn/ui with accessible primitives, Apache ECharts and the other approved libraries for standard functionality. Apply the Dashboard reference implementation to each page as it is migrated.
+
+## Dashboard acceptance gate
+
+The Dashboard uses the [adopted architecture](ARCHITECTURE.md). Its [implementation report](DASHBOARD_MODERNIZATION.md) records completed verification. An acceptance review and an explicit owner decision are required before starting the next migration. Findings remain open until resolved or knowingly accepted.
+
+Once authorized, migrate one coherent feature boundary at a time. Inventory its routes, UI states, and financial semantics. Reuse the shared components and calculation engines, compare equivalent results against the legacy path, and run regression and accessibility checks before retiring old rendering. Cash Forecast, Bills, and Transactions remain on the existing implementation until future work is approved.
+
+For each approved migration, start from the [feature and domain boundaries](ARCHITECTURE.md), [navbar standards](INTERACTION_STANDARDS.md#global-navbar) and [equal-height grid rules](DESIGN_SYSTEM.md#equal-height-card-rows). Retire the shared Cash Outlook bridge during the Cash Forecast migration only after both consumers have verified parity.

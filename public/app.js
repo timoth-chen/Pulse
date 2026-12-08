@@ -22,8 +22,7 @@ function applyTheme(theme) {
 $('themeLight').onclick = () => applyTheme('light');
 $('themeDark').onclick = () => applyTheme('dark');
 applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
-const dashboardToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date());
-let dashboardPreset=(()=>{try{const saved=localStorage.getItem('pulse-dashboard-period');return ['day','week','month','last-month','last-30','quarter','year','last-12','last-6','custom'].includes(saved)?saved:'month';}catch{return 'month';}})(),range=['last-month','last-30','last-12','last-6','custom'].includes(dashboardPreset)?'custom':dashboardPreset,anchor=dashboardToday(),accountsCache=[];
+let accountsCache=[];
 
 async function api(url, opts={}) {
   const original=url,version=ownerScopeVersion;
@@ -33,6 +32,9 @@ async function api(url, opts={}) {
   const d=await r.json().catch(()=>({}));
   if(scoped&&version!==ownerScopeVersion)return api(original,opts);
   if(!r.ok)throw new Error(d.error||(r.status===404&&!r.headers.get('content-type')?.includes('application/json')?'This feature needs the updated Pulse server. Restart Pulse and reload.':'Request failed ('+r.status+').'));
+  if(opts.method&&opts.method!=='GET'&&/^(?:\/api\/(?:transactions(?:[/?]|$)|expenses(?:[/?]|$)|transfers(?:[/?]|$)|accounts(?:[/?]|$))|\/api\/(?:transaction-imports|balance-imports)\/[^/?]+\/commit(?:\?|$))/.test(original)){
+   document.dispatchEvent(new Event('pulse:financial-records-changed'));
+  }
   return d;
 }
 const post=(u,b)=>api(u,{method:'POST',body:JSON.stringify(b||{})});
@@ -131,143 +133,13 @@ function pie(el, items){
   el.innerHTML=`<svg viewBox="0 0 200 200" style="max-width:260px;display:block;margin:auto">${paths}</svg>`;
   return legend+refunds.map(i=>`<span class="legend">${esc(i.label)}: ${money(i.total)} (net refund)</span>`).join(' ');
 }
-function bars(el, items, suffix=''){
-  const max=Math.max(1,...items.map(i=>i.total));
-  el.innerHTML = items.length ? items.map(i=>`<div class="bar-row"><span>${esc(i.label)}</span><div class="bar"><i style="width:${Math.round(Math.abs(i.total)/max*100)}%;${i.color?'background:'+i.color:''}"></i></div><strong>${money(i.total)}${suffix}</strong></div>`).join('') : '<p class="muted">Nothing yet.</p>';
-}
-function sankey(el, s){
-  const all=[...s.sources.map(x=>({...x,side:'in'})), ...(s.deficit>0?[{label:'From savings / deficit',total:s.deficit,side:'in'}]:[])];
-  const total=s.total;
-  if(!total){ el.innerHTML='<p class="muted">No income or spending in this period to draw yet.</p>'; return; }
-  const H=Math.max(220, Math.max(all.length, s.destinations.length)*52), W=760, midX=330, midW=90, nodeW=14;
-  const layout=(items,x)=>{ let y=10; const gap=14, usable=H-20-gap*(items.length-1); return items.map(it=>{ const h=Math.max(8, it.total/total*usable); const o={...it,x,y,h}; y+=h+gap; return o; }); };
-  const left=layout(all,40), right=layout(s.destinations, W-180);
-  let midY=10; const midH=H-20;
-  let paths='';
-  left.forEach((n,i)=>{ paths+=`<path d="M${n.x+nodeW},${n.y+n.h/2} C ${midX-60},${n.y+n.h/2} ${midX-60},${10+ (all.slice(0,i).reduce((a,b)=>a+b.h,0)) + n.h/2 + i*0} ${midX},${10+ all.slice(0,i).reduce((a,b)=>a+b.h+ (140/Math.max(1,all.length)),0) + n.h/2}" stroke="${COLORS[i%COLORS.length]}" stroke-width="${Math.max(2,n.h*0.7)}" fill="none" opacity="0.45"/>`; });
-  // simpler, accurate ribbons: scale offsets inside the middle bar
-  paths=''; let offL=10, offR=10;
-  const ordered=[...left];
-  ordered.forEach((n,i)=>{ const h=n.h; paths+=`<path d="M${n.x+nodeW},${n.y} C ${midX-70},${n.y} ${midX-70},${offL} ${midX},${offL} L${midX},${offL+h} C ${midX-70},${offL+h} ${midX-70},${n.y+h} ${n.x+nodeW},${n.y+h} Z" fill="${COLORS[i%COLORS.length]}" opacity="0.4"/>`; offL+=h+ (H-20-left.reduce((a,b)=>a+b.h,0))/Math.max(1,left.length-1||1)*0; });
-  // right ribbons from middle to destinations, in category order using destination totals matched to left total scale
-  let srcOff=10; right.forEach((n,i)=>{ const h=n.h; paths+=`<path d="M${midX+midW},${srcOff} C ${midX+midW+70},${srcOff} ${n.x-70},${n.y} ${n.x},${n.y} L${n.x},${n.y+h} C ${n.x-70},${n.y+h} ${midX+midW+70},${srcOff+h} ${midX+midW},${srcOff+h} Z" fill="${n.color||COLORS[(i+3)%COLORS.length]}" opacity="0.4"/>`; srcOff+=h; });
-  const labels=[...left.map(n=>`<text x="${n.x-4}" y="${n.y+n.h/2+4}" text-anchor="end" font-size="12">${esc(n.label)} ${money(n.total)}</text><rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" fill="${COLORS[left.indexOf(n)%COLORS.length]}"/>`),
-    ...right.map((n,i)=>`<rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" fill="${n.color||COLORS[(i+3)%COLORS.length]}"/><text x="${n.x+nodeW+6}" y="${n.y+n.h/2+4}" font-size="12">${esc(n.label)} ${money(n.total)}</text>`)].join('');
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%">${paths}<rect x="${midX}" y="10" width="${midW}" height="${midH}" fill="#17202a" opacity="0.85"/><text x="${midX+midW/2}" y="${H/2}" fill="#fff" text-anchor="middle" font-size="13">Household</text><text x="${midX+midW/2}" y="${H/2+18}" fill="#fff" text-anchor="middle" font-size="12">${money(total)}</text>${labels}</svg>`;
-}
-
-function renderDashboardSpending(groups,month){
- const palette=['#58b8a1','#729fe8','#df9467','#cc78a5','#a392e3','#d8b459','#55b0ce','#a8bd68','#ef8482','#8ca9bd'];
- const items=groups.map((group,i)=>({...group,color:palette[i%palette.length]}));
- const chart=$('pieChart'),legend=$('pieLegend'),total=items.reduce((sum,i)=>sum+Math.max(0,i.total),0);
- const open=group=>openTransactionEntity('category-group',group.label,'',false,{from:month.start,to:month.end});
- $('spendingMixMonth').textContent=new Intl.DateTimeFormat('en-CA',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month.start+'T12:00:00Z'));
- pie(chart,items);
- const visible=items.filter(group=>group.total>0);
- chart.querySelectorAll('svg > path,svg > circle').forEach((slice,i)=>{
-  const group=visible[i];
-  if(!group)return;
-  slice.setAttribute('tabindex','0');
-  slice.setAttribute('role','button');
-  slice.setAttribute('aria-label',group.label+' '+money(group.total));
-  slice.onclick=()=>open(group);
-  slice.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open(group);}};
- });
- legend.innerHTML=items.map((group,i)=>`<button type="button" data-dashboard-group="${i}" class="dashboard-spend-link">
-  <i style="background:${group.color}"></i><span>${esc(group.label)}</span><strong>${money(group.total)}</strong>
-  <small>${group.total<0?'Net refund':total?Math.round(group.total/total*100)+'%':''}</small>
- </button>`).join('');
- for(const button of $('view-dashboard').querySelectorAll('[data-dashboard-group]'))button.onclick=()=>open(items[Number(button.dataset.dashboardGroup)]);
-}
-
-let dashboardTrendRows=[];
-function renderDashboardTrend(rows){
- dashboardTrendRows=rows;
- const host=$('dTrend'),width=Math.max(240,host.clientWidth),height=176,left=48,right=12,top=12,base=147;
- const max=Math.max(1,...rows.flatMap(r=>[r.income,r.spending]));
- const step=(width-left-right)/Math.max(1,rows.length),bar=Math.min(13,step*.26);
- const y=value=>base-Math.max(0,value)/max*(base-top);
- const ticks=[0,max/2,max],latest=rows.at(-1),net=latest?latest.income-latest.spending:0;
- const axis=amount=>amount>=1000?'$'+(amount/1000).toLocaleString('en-CA',{maximumFractionDigits:1})+'k':'$'+Math.round(amount);
- host.innerHTML=`${latest?`<div class="dashboard-trend-summary">
-   <div><small>Income</small><strong>${money(latest.income)}</strong></div>
-   <div><small>Spending</small><strong>${money(latest.spending)}</strong></div>
-   <div data-net="${net<0?'negative':'positive'}"><small>${net<0?'Spent more than earned':'Income left after spending'}</small><strong>${money(Math.abs(net))}</strong></div>
-  </div>`:''}<div class="dashboard-trend-legend"><span>Income</span><span>Spending</span><small>${latest?esc(latest.label):''} highlighted</small></div>
-  <div class="dashboard-trend-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Income and spending by selected period">
-   ${ticks.map(amount=>`<line x1="${left}" x2="${width-right}" y1="${y(amount)}" y2="${y(amount)}" stroke="var(--border)"/><text x="4" y="${y(amount)+4}" class="flow-axis">${axis(amount)}</text>`).join('')}
-   ${rows.map((row,i)=>{
-    const x=left+(i+.5)*step,showLabel=i===0||i===rows.length-1||i%Math.ceil(rows.length/(width<480?3:5))===0&&i<rows.length-2;
-    return `<g tabindex="0" aria-label="${esc(row.label)}: income ${money(row.income)}, spending ${money(row.spending)}">
-     <rect x="${x-step/2}" y="${top}" width="${step}" height="${base-top}" fill="${i===rows.length-1?'var(--accent-soft)':'transparent'}"/>
-     <rect x="${x-bar-1}" y="${y(row.income)}" width="${bar}" height="${base-y(row.income)}" rx="1.5" fill="#58b8a1"/>
-     <rect x="${x+1}" y="${y(row.spending)}" width="${bar}" height="${base-y(row.spending)}" rx="1.5" fill="#df9467"/>
-     <title>${esc(row.label)} · Income ${money(row.income)} · Spending ${money(row.spending)}</title>
-     ${showLabel?`<text x="${x}" y="167" text-anchor="middle" class="flow-axis">${esc(row.label.length===10?row.label.slice(5):row.label)}</text>`:''}
-    </g>`;
-   }).join('')}
-  </svg></div>`;
-}
-
-// ---------- dashboard ----------
-new ResizeObserver(()=>{
- const host=$('dTrend'),width=host.clientWidth,chart=host.querySelector('svg');
- if(width&&chart&&chart.viewBox.baseVal.width!==Math.max(240,width))renderDashboardTrend(dashboardTrendRows);
-}).observe($('dTrend'));
-
-function dashboardQuery(){const custom=range==='custom'?`&from=${encodeURIComponent($('dashboardFrom').value)}&to=${encodeURIComponent($('dashboardTo').value)}`:'';return `/api/dashboard?range=${range}&date=${anchor}${custom}`;}
-function dashboardPresetDates(preset,date=dashboardToday()){
- const end=date,day=value=>new Date(value+'T12:00:00Z'),iso=value=>value.toISOString().slice(0,10);
- if(preset==='last-30')return {from:iso(new Date(day(end)-29*86400000)),to:end};
- if(preset==='last-6'){const from=day(end);from.setUTCDate(1);from.setUTCMonth(from.getUTCMonth()-5);return {from:iso(from),to:end};}
- if(preset==='last-12'){const from=day(end);from.setUTCFullYear(from.getUTCFullYear()-1);from.setUTCDate(from.getUTCDate()+1);return {from:iso(from),to:end};}
- if(preset==='last-month'){const current=day(end),from=new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth()-1,1)),to=new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth(),0));return {from:iso(from),to:iso(to)};}
- return null;
-}
-function selectDashboardRange(next){dashboardPreset=next;range=['last-month','last-30','last-12','last-6','custom'].includes(next)?'custom':next;try{localStorage.setItem('pulse-dashboard-period',dashboardPreset);}catch{}$('dashboardRangePreset').value=dashboardPreset;const dates=dashboardPresetDates(dashboardPreset);if(dates){$('dashboardFrom').value=dates.from;$('dashboardTo').value=dates.to;}$('customPeriodFields').classList.toggle('hidden',dashboardPreset!=='custom');}
-$('dashboardRangePreset').onchange=()=>{selectDashboardRange($('dashboardRangePreset').value);loadDashboard();if(typeof syncDashboardForecastRange==='function')syncDashboardForecastRange();};
-async function moveDashboardPeriod(direction){if(range==='custom'){const from=$('dashboardFrom').value,to=$('dashboardTo').value,days=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1;if(!Number.isFinite(days)||days<1)return;const shift=direction*days;$('dashboardFrom').value=new Date(Date.parse(from)+shift*86400000).toISOString().slice(0,10);$('dashboardTo').value=new Date(Date.parse(to)+shift*86400000).toISOString().slice(0,10);return loadDashboard();}const d=await api(dashboardQuery());anchor=direction<0?d.prevAnchor:d.nextAnchor;return loadDashboard();}
-$('prevBtn').onclick=()=>moveDashboardPeriod(-1);$('nextBtn').onclick=()=>moveDashboardPeriod(1);
-$('currentPeriodBtn').onclick=()=>{anchor=dashboardToday();const dates=dashboardPresetDates(dashboardPreset,anchor);if(dates){$('dashboardFrom').value=dates.from;$('dashboardTo').value=dates.to;}else if(range==='custom'){const end=anchor,start=new Date(Date.parse(end)-29*86400000).toISOString().slice(0,10);$('dashboardFrom').value=start;$('dashboardTo').value=end;}loadDashboard();};
-$('applyDashboardPeriod').onclick=loadDashboard;
-{const end=dashboardToday(),start=new Date(Date.parse(end)-29*86400000).toISOString().slice(0,10);$('dashboardFrom').value=start;$('dashboardTo').value=end;selectDashboardRange(dashboardPreset);}
-let dashboardRequest=0;
-async function loadDashboard(){
-  const request=++dashboardRequest;
-  const d=await api(dashboardQuery());
-  if(request!==dashboardRequest)return;
-  if(range!=='custom')anchor=d.period.start;
-  $('periodLabel').textContent=d.period.label;
-  let statementNotice=$('homeBillStatementNotice');if(!statementNotice){statementNotice=document.createElement('div');statementNotice.id='homeBillStatementNotice';statementNotice.className='card bill-statement-notice';$('view-dashboard').prepend(statementNotice);}statementNotice.classList.toggle('hidden',!d.statementReviews?.length);statementNotice.innerHTML=d.statementReviews?.length?`<span><strong>${d.statementReviews.length} bill statement${d.statementReviews.length===1?'':'s'} to check</strong><small>${d.statementReviews.map(r=>esc(r.name)).join(', ')} · review amounts before Chexy charges</small></span><button id="openStatementReviewBills">Review bills</button>`:'';if($('openStatementReviewBills'))$('openStatementReviewBills').onclick=()=>goView('bills');
-  $('dIncome').textContent=money(d.income); $('dSpending').textContent=money(d.spending); $('dNet').textContent=money(d.net);
-  $('dSavings').textContent=d.income? d.savingsRate+'%':'—';
-  $('dMeta').textContent=`${d.count} transaction(s) in period · ${d.transfersExcluded} transfer/card-payment row(s) excluded from totals.`;
-  $('dTransfers').innerHTML = (d.transfersMoved? `Transfers moved in this period (not income/spending): <strong>${money(d.transfersMoved)}</strong>. `:'') +
-    (d.partnerBalances && d.partnerBalances.length ? d.partnerBalances.map(p=>`<strong>${esc(p.debtor)}</strong> owes <strong>${esc(p.creditor)}</strong> ${money(p.amount)} between you two.`).join(' ') : '');
-  const outlook=d.monthlyOutlook||{},target=Number(outlook.budgetTarget)||0,actual=Number(outlook.actualSpending)||0,projected=Number(outlook.projectedSpending)||0,maxPace=Math.max(1,target,actual,projected),pace=value=>Math.min(100,Math.max(0,value/maxPace*100));
-  $('dashboardOutlook').innerHTML=`<div class="outlook-summary"><div><span>Spent so far</span><strong>${money(actual)}</strong><small>through ${esc(txDateLabel(outlook.asOf))}</small></div><div><span>Projected spending</span><strong>${money(projected)}</strong><small>${target?'Target '+money(target):'No monthly target configured'}</small></div><div><span>Projected month end</span><strong class="${Number(outlook.projectedSurplus)>=0?'ok':'bad'}">${Number(outlook.projectedSurplus)>=0?'+':'−'}${money(Math.abs(Number(outlook.projectedSurplus)||0))}</strong><small>${Number(outlook.projectedSurplus)>=0?'Surplus':'Deficit'} at current pace</small></div></div><div class="spending-pace-chart" role="img" aria-label="Actual spending ${esc(money(actual))}, projected spending ${esc(money(projected))}${target?', target '+esc(money(target)):''}"><span class="pace-track"><i class="pace-actual" style="width:${pace(actual)}%"></i><i class="pace-projected" style="left:${pace(actual)}%;width:${Math.max(0,pace(projected)-pace(actual))}%"></i>${target?`<b style="left:${pace(target)}%" title="Monthly target ${esc(money(target))}"></b>`:''}</span><div><span>Actual</span><span>Projected</span>${target?'<span>Target marker</span>':''}</div></div><p class="muted">${esc(outlook.method||'')} · This is a pace estimate, not a change to your budget.</p>`;
-  const attention=d.attention||{},attentionRows=[];if(attention.statementReviews?.length)attentionRows.push(['Bills',`${attention.statementReviews.length} statement amount${attention.statementReviews.length===1?'':'s'} need review`,'bills']);if(attention.reviewTransactions)attentionRows.push(['Transactions',`${attention.reviewTransactions} imported transaction${attention.reviewTransactions===1?'':'s'} need review`,'transactions']);if(attention.staleAccounts?.length)attentionRows.push(['Balances',`${attention.staleAccounts.length} account balance${attention.staleAccounts.length===1?' is':'s are'} older than 14 days or undated`,'accounts']);if(attention.unusual?.length)attentionRows.push(['Spending',`${attention.unusual.length} recent expense${attention.unusual.length===1?' is':'s are'} unusually large for its category`,'transactions']);
-  $('dashboardAttention').innerHTML=attentionRows.length?attentionRows.map(([label,detail,view])=>`<button type="button" class="attention-row" data-attention-view="${view}"><span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span><span aria-hidden="true">→</span></button>`).join('')+'<p class="muted">Signals are read-only. Review the source record before making any change.</p>':'<div class="attention-clear"><strong>No immediate review signals</strong><span>Balances, statements, imports and recent spending look current</span></div>';
-  $('dashboardAttention').querySelectorAll('[data-attention-view]').forEach(button=>button.onclick=()=>goView(button.dataset.attentionView));
-  $('outlookBudget').onclick=()=>goView('budgets');
-  $('emptyState').classList.toggle('hidden', d.count>0 || accountsCache.length>0);
-  renderDashboardSpending(d.spendingGroups||[],d.spendingMonth||d.period);
-  sankey($('sankey'), d.sankey);
-  const persons={}; d.incomeByPerson.forEach(p=>persons[p.label]={label:p.label,total:0,inc:p.total}); d.spendingByPerson.forEach(p=>{ persons[p.label]=persons[p.label]||{label:p.label,total:0,inc:0}; persons[p.label].total=p.total; });
-  $('dPersons').innerHTML=Object.values(persons).length? Object.values(persons).map(p=>`<div class="bar-row"><span>${esc(p.label)}</span><span>Spent ${money(p.total)}</span><strong>Income ${money(p.inc||0)}</strong></div>`).join('') : '<p class="muted">Nothing yet.</p>';
-  bars($('dAccounts'), d.byAccount);
-  renderDashboardTrend(d.trend);
-  await loadHomeWidgets();
-  $('dBudgets').innerHTML = budgetHtml(d.budgets, d.budgetMonth);
-  $('dLargest').innerHTML = d.largest.length? d.largest.map(t=>`<div class="bar-row"><span>${t.date}</span><span>${esc(t.merchant)} · ${esc(t.category)}</span><strong class="amount-neg">${money(t.amount)}</strong></div>`).join('') : '<p class="muted">No expenses in period.</p>';
+function loadDashboard() {
+  return refreshModernDashboard();
 }
 function budgetHtml(list, month){
   if(!list.length) return '<p class="muted">No budgets yet — add them under Budgets & Buckets.</p>';
   return `<p class="muted">Month: ${esc(month||'')}</p>`+list.map(b=>{const limit=Number(b.monthlyLimit||0),spent=Number(b.spent||0),remaining=limit-spent,progress=PulseBudgetProgress.describe(spent,limit);return `<div class="item"><div class="row"><strong>${esc(b.category)}</strong><span class="${limit>0&&remaining<0?'bad':limit>0?'ok':'muted'}">${limit>0?(remaining<0?'Over by '+money(-remaining):money(remaining)+' left'):'No allocation set'}</span><span class="muted">${money(spent)}${limit>0?' of '+money(limit):' spent'}</span></div>${limit>0?`<div class="budget-progress" data-state="${progress.state}" aria-label="${esc(progress.label)}"><i style="width:${progress.fill}%;--budget-blend:${progress.blend}%"></i></div>`:''}</div>`;}).join('');
 }
-$('sampleBtn').onclick=async()=>{ await post('/api/sample-data'); await refreshAccounts(); loadDashboard(); loadCoverage(); };
-$('clearSampleBtn').onclick=async()=>{ await del('/api/sample-data'); await refreshAccounts(); loadDashboard(); loadCoverage(); };
-
 // ---------- coverage / funds check ----------
 async function loadCoverage(){
   const d=await api('/api/coverage'); await refreshAccounts();
@@ -427,29 +299,26 @@ const navPaths={calendar:'M4 5h16v15H4ZM4 9h16M8 3v4m8-4v4',payroll:'M6 3h12v18l
 document.querySelectorAll('nav [data-view]').forEach(b=>b.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${navPaths[b.dataset.view]}"/></svg>`));
 function goView(view){ document.querySelector(`nav [data-view="${view}"]`).click(); window.scrollTo({top:0,behavior:'instant'}); }
 $('addActivity').onclick=()=>{goView('transactions');openNewTransaction();};
-if($('recapGoals'))$('recapGoals').onclick=()=>goView('goals');
 $('settingsProfile').onclick=()=>$('logoutBtn').click();
-async function loadHomeWidgets(){
-  try {
-    const [tx,bills,goals,holdings,loans]=await Promise.all([api('/api/transactions'),api('/api/bills-agenda?days=30&date='+localToday()),api('/api/buckets'),api('/api/holdings'),api('/api/loans')]);
-    const netWorth=accountsCache.filter(a=>a.includeInOverview!==false).reduce((n,a)=>n+(a.type==='credit'?-1:1)*(Number(a.balance)||0),0)-loans.items.filter(l=>l.includeInOverview!==false).reduce((n,l)=>n+(Number(l.balance)||0),0);
-    const invested=accountsCache.filter(a=>a.type==='investment'&&a.includeInOverview!==false).reduce((n,a)=>n+(Number(a.balance)||0),0);
-    const trackedHoldings=holdings.items.reduce((n,h)=>n+(Number(h.currentValue)||0),0);
-    const cost=holdings.items.reduce((n,h)=>n+(Number(h.costBasis)||0),0);
-    const row=(name,detail,value)=>`<div class="activity-row"><span class="activity-icon" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><div class="details"><strong>${esc(name)}</strong><small>${esc(detail)}</small></div><strong>${esc(value)}</strong></div>`;
-    $('homeWidgets').innerHTML=`<div class="card wealth-summary"><div><span class="eyebrow">Net worth</span><div class="wealth-number">${money(netWorth)}</div><small>Account balances less credit balances and loans</small></div><button id="wealthAccounts">View accounts →</button></div><div class="card"><div class="widget-head"><h3>Your investments</h3><button id="wealthInvestments">View holdings →</button></div><div class="wealth-number">${money(invested)}</div><p class="muted">${holdings.items.length&&holdings.items.every(h=>h.costBasis!==null&&h.costBasis!==undefined&&h.costBasis!=='')?`Tracked holdings: ${trackedHoldings-cost>=0?'+':'−'}${money(Math.abs(trackedHoldings-cost))} vs. cost basis`:'Account balances · Enter holdings and cost basis to track gains'}</p></div><div class="card"><div class="widget-head"><h3>Recent activity</h3><button id="allActivity">View all →</button></div>${tx.transactions.slice(0,4).map(t=>row(t.merchant,`${t.category} · ${t.date}`,`${t.amount>0?'+':'−'}${money(Math.abs(t.amount))}`)).join('')||'<p class="muted">Your story starts with your first transaction.</p>'}</div><div class="card"><div class="widget-head"><h3>Coming up <small class="muted">· 30 days</small></h3><button id="allBills">Manage bills →</button></div>${bills.upcoming.filter(b=>b.status==='upcoming').slice(0,8).map(b=>row(b.name,txDateLabel(b.date)+(b.type==='credit-card'?' · Card payment':b.paymentMethod==='chexy'?' · Chexy':''),money(b.amount))).join('')||'<p class="muted">Add your bills for a clearer view of what’s next.</p>'}</div><div class="card goals-home"><div class="widget-head"><h3>Your savings</h3><button id="allGoals">View savings →</button></div><div class="goal-grid">${goals.items.map(g=>`<div class="goal-preview"><h4>${esc(g.name)}</h4><div class="goal-value">${money(g.currentAmount)} <small>of ${money(g.targetAmount)}</small></div><div class="progress"><i style="width:${Math.max(0,Math.min(100,g.targetAmount?g.currentAmount/g.targetAmount*100:0))}%"></i></div><button data-spendgoal="${g.id}">Spend from goal →</button></div>`).join('')||'<p class="muted">Build your emergency cushion in Savings. Other goals are optional.</p>'}</div></div>`;
-    $('wealthAccounts').onclick=()=>goView('accounts');$('wealthInvestments').onclick=()=>goView('investments');
-    $('allActivity').onclick=()=>goView('transactions');$('allBills').onclick=()=>goView('bills');$('allGoals').onclick=()=>goView('goals');bindGoalButtons(goals.items);if(typeof applyDashboardLayout==='function')applyDashboardLayout();
-  } catch(e){ $('homeWidgets').textContent=e.message; }
-}
 let spendingGoal;
-function bindGoalButtons(goals){ document.querySelectorAll('[data-spendgoal]').forEach(b=>b.onclick=()=>{
-  spendingGoal=goals.find(g=>g.id===b.dataset.spendgoal);if(!spendingGoal)return;
-  $('goalSpendForm').reset();$('goalSpendName').textContent=`${spendingGoal.name} · ${money(spendingGoal.currentAmount)} available`;
-  $('goalDate').value=new Date().toLocaleDateString('en-CA');$('goalSpendMsg').textContent='';
-  $('goalAccount').innerHTML='<option value="">Choose an account</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}${a.type==='credit'?' · Credit card':''}</option>`).join('');
+function openGoalSpend(goal) {
+  spendingGoal=goal;
+  $('goalSpendForm').reset();
+  $('goalSpendName').textContent=`${goal.name} · ${money(goal.currentAmount)} available`;
+  $('goalDate').value=localToday();
+  $('goalSpendMsg').textContent='';
+  $('goalAccount').innerHTML='<option value="">Choose an account</option>'+accountsCache.map(account=>
+    `<option value="${esc(account.id)}">${esc(account.name)}${account.type==='credit'?' · Credit card':''}</option>`).join('');
   $('goalDialog').showModal();
-}); }
+}
+function bindGoalButtons(goals) {
+  for (const button of document.querySelectorAll('[data-spendgoal]')) {
+    button.onclick=()=>{
+      const goal=goals.find(item=>item.id===button.dataset.spendgoal);
+      if(goal)openGoalSpend(goal);
+    };
+  }
+}
 $('closeGoal').onclick=()=>$('goalDialog').close();
 $('goalSpendForm').onsubmit=async e=>{e.preventDefault();$('goalSubmit').disabled=true;
   try {await post(`/api/buckets/${spendingGoal.id}/spend`,{person:activeOwnerName(),amount:Number($('goalAmount').value),accountId:$('goalAccount').value,merchant:$('goalMerchant').value,date:$('goalDate').value,category:$('goalCategory').value});$('goalDialog').close();await Promise.all([loadPlanningGoals(),loadDashboard()]);}

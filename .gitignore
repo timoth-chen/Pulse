@@ -10,3 +10,5 @@ rogers-transaction.json
 # Portable configuration may contain private keys.
 pulse.env
 
+
+/public/dashboard-assets/

@@ -12,19 +12,14 @@ const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 const calendar = fs.readFileSync(path.join(root, 'public/cash-calendar.js'), 'utf8');
-const routes = fs.readFileSync(path.join(root, 'lib/funds-setup-routes.js'), 'utf8');
+const routes = fs.readFileSync(path.join(root, 'lib/forecast/funds-setup-routes.js'), 'utf8');
 
-test('Funds Check keeps the interactive forecast decision tools', () => {
-  for (const capability of [
-    'data-funds-baseline',
-    'funds-threshold-zero',
-    'funds-threshold-buffer',
-    'funds-event-marker',
-    'funds-minimum-marker',
-    'onpointermove',
-    'svg.onclick=pick',
-    'svg.onkeydown',
-  ]) assert.match(plan, new RegExp(capability.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+test('Funds Check delegates plotting and interactions to ECharts', () => {
+  const chart = fs.readFileSync(path.join(root, 'public/funds-chart.js'), 'utf8');
+  for (const capability of ["step:'end'", "type:'time'", "symbol:'diamond'", "confine:true", "ResizeObserver", "showTip"]) {
+    assert.ok(chart.includes(capability), capability);
+  }
+  assert.doesNotMatch(plan, /function (fundsChart|bindFundsChart)/);
 });
 
 test('SPA navigation initializes saved Funds Check setup before drawing', () => {
@@ -51,47 +46,56 @@ test('profile arrival protects previous financial data and respects reduced moti
 test('Slate and Indigo browser chrome and fresh service worker are configured', () => {
   assert.match(app, /'#151722'\s*:\s*'#f5f6fa'/);
   assert.match(app, /updateViaCache:'none'/);
-  assert.match(sw, /household-finance-v226/);
+  assert.match(sw, /household-finance-v234/);
 });
 
 test('dashboard Funds Check owns one in-place interactive scenario flow', () => {
-  assert.equal((quick.match(/\$\('quickCheckBtn'\)\.onclick/g)||[]).length, 1);
+  assert.doesNotMatch(html, /id="quickCheckBtn"/);
+  assert.match(quick, /group\.add\.onclick/);
+  assert.match(quick, /mirrorPurchases\(group,other\)/);
+  assert.match(quick, /renderPurchaseImpacts\(group,d\)/);
   assert.match(quick, /runDashboardFundsCheck/);
   assert.match(quick, /dashboardFundsDays/);
   assert.match(quick, /dashboardFundsReset/);
-  assert.match(quick, /event\.key==='Enter'/);
   assert.doesNotMatch(plan, /\$\('quickCheckBtn'\)\.onclick/);
   assert.doesNotMatch(app, /\$\('quickCheckBtn'\)\.onclick/);
   assert.doesNotMatch(calendar, /dashboardFundsPlot|renderDashboardFundsPlot/);
-  assert.match(html, /<option value="30" selected>Next 30 days<\/option>/);
+  assert.doesNotMatch(html, /Follow dashboard period/);
+  assert.match(html, /class="dashboard-funds-header-actions"[\s\S]*id="dashboardFundsDays"[\s\S]*value="60" selected/);
+  assert.doesNotMatch(quick, /dashboardRangePreset/);
+
   assert.match(html, /<option value="365">Next year<\/option>/);
   assert.match(routes, /days>365/);
 });
 
-test('dashboard dates share the compact header without changing forecast dates', () => {
-  assert.match(html, /id="dashboardRangePreset"/);
-  assert.match(html, /Last 30 days/);
-  assert.match(html, /Last 12 months/);
-  assert.match(app, /dashboardPresetDates/);
-  assert.doesNotMatch(app.match(/function dashboardQuery\(\)[^\n]+/)[0], /dashboardFunds/);
+test('forecast chart aligns by date and groups marker details without changing event order',()=>{
+ const {fundsChartData}=require('../public/funds-chart');
+ const first={date:'2027-01-13',balance:3673.89,events:[]};
+ const last={date:'2027-01-14',balance:1673.89,events:[{kind:'Card payment',amount:-2015.99},{kind:'Income estimate',amount:50}]};
+ const forecast={timeline:[last,first],baseline:{timeline:[first,{...last,balance:3673.89}]},purchaseImpacts:[
+  {account:'Card A',cashFlows:[{date:last.date,amount:1500}]},
+  {account:'Card B',cashFlows:[{date:last.date,amount:500}]},
+  {account:'Later card',cashFlows:[{date:'2027-03-01',amount:250}]}
+ ]};
+ const [before,after]=fundsChartData(forecast,true);
+ assert.equal(before.difference,0);
+ assert.equal(after.difference,-2000);
+ assert.equal(after.time,Date.UTC(2027,0,14));
+ assert.deepEqual(after.events,last.events);
+ assert.deepEqual(after.impacts.map(row=>[row.account,row.amount]),[['Card A',1500],['Card B',500]]);
+ assert.equal(fundsChartData(forecast,false)[1].difference,0);
+ assert.throws(()=>fundsChartData({...forecast,baseline:{timeline:[first]}},true),/same dates/);
 });
-
-test('forecast chart uses stepped balances and on-line semantic markers', () => {
-  assert.match(plan, /H\$\{x\(index\)\}V\$\{y\(row\.balance\)\}/);
-  assert.match(plan, /funds-balance-purchase/);
-  assert.match(plan, /markerLimit/);
-  assert.match(plan, /cy="\$\{y\(row\.balance\)\}"/);
-  assert.doesNotMatch(plan, /y2="\$\{plotHeight\+25\}"/);
-});
-
 test('quick purchase assumptions refresh the prominent forecast', () => {
   assert.match(quick, /id="fcQuickPurchaseDate"/);
-  assert.match(quick, /date:\$\('fcQuickPurchaseDate'\)\.value/);
-  assert.match(quick, /fcQuickPurchaseDate'\)\.onchange=.*refreshFundsForecast/);
-  assert.match(quick, /fcForecastDays'\)\.onchange=refreshFundsForecast/);
-  assert.match(quick, /fcPurchaseAccount'\)\.onchange/);
+  assert.match(quick, /forecastFromToday:true/);
+  assert.match(quick, /purchaseDate:today,purchases/);
+  assert.match(quick, /\+ Add purchase/);
+  assert.match(quick, /function runFundsQuickCheck\(\)\{return runCashForecast\('advanced'\)/);
+  assert.match(quick, /fcForecastDays'\)\.onchange=\(\)=>changeCashOutlookPeriod/);
+  assert.match(quick, /decorateFundsAccount\(\$\(group.account\)\)/);
   assert.match(quick, /funds-forecast-panel/);
   assert.match(quick, /Estimated/);
-  assert.match(quick, /Confirmed/);
+  assert.match(quick, /Recorded or scheduled/);
 });
 

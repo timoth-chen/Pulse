@@ -1,0 +1,648 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium, firefox, webkit } from "playwright";
+import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const output = join(root, "outputs/dashboard-final-acceptance");
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+}).format(new Date());
+const widths = [1920, 1440, 1280, 1024, 768, 430, 390];
+const themes = ["light", "dark"];
+const metrics = [];
+const accessibility = [];
+const crossBrowser = [];
+const states = join(output, "screenshots/states");
+const cardCaptureStyle = "body > header { visibility: hidden !important; }";
+const evidence = join(output, "evidence");
+const video = join(output, "video");
+for (const folder of [states, evidence, video])
+  await mkdir(folder, { recursive: true });
+
+async function send(request, method, path, data) {
+  const response = await request.fetch(path, { method, data });
+  assert.ok(
+    response.ok(),
+    `${method} ${path} ${response.status()} ${await response.text()}`,
+  );
+  return response.json();
+}
+
+async function openDashboard(browser, baseURL, userId, options) {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 960 },
+    timezoneId: "America/Toronto",
+    serviceWorkers: "block",
+    ...options,
+  });
+  await send(context.request, "POST", "/api/profiles/select", { userId });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8_000);
+  const assets = new Set();
+  page.on("response", (response) => {
+    const { pathname } = new URL(response.url());
+    if (response.ok() && pathname.startsWith("/dashboard-assets/"))
+      assets.add(pathname);
+  });
+  await page.goto("/dashboard");
+  await ready(page);
+  return { context, page, assets };
+}
+
+async function ready(page) {
+  await page
+    .locator("#dashboardFundsResults .cash-outlook-chart svg")
+    .waitFor();
+  await page.locator('[data-widget="spending"] .pulse-chart svg').waitFor();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+}
+
+async function selectOwner(page, name) {
+  const direct = page.getByRole("button", {
+    name: `View ${name}`,
+    exact: true,
+  });
+  if (await direct.isVisible()) {
+    await direct.press("Enter");
+  } else {
+    await page.locator("#activeProfile").press("Enter");
+    await page
+      .getByRole("menuitemradio", { name: `View ${name}`, exact: true })
+      .press("Enter");
+  }
+  await page.locator("#view-dashboard").waitFor();
+  await page.locator('[data-widget="attention"]').waitFor();
+}
+
+async function addPurchases(page, date, stress) {
+  const purchases = [
+    [stress ? "1234567.89" : "125.25", "cash"],
+    ["250", "visa"],
+    ["425.50", "mastercard"],
+  ];
+  for (const [index, [amount, account]] of purchases.entries()) {
+    const input = page.locator("#quickAmount");
+    await input.fill(amount);
+    await page.locator("#dashboardFundsDate").fill(date);
+    await page.locator("#dashboardFundsAccount").selectOption(account);
+    const [projection] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.ok() &&
+          response.url().includes("/api/funds-setup/check") &&
+          response.request().postDataJSON()?.purchases?.length === index + 1,
+      ),
+      page.getByRole("button", { name: "+ Add purchase", exact: true }).click(),
+    ]);
+    assert.equal((await projection.json()).purchaseImpacts.length, index + 1);
+  }
+  assert.equal(
+    await page.locator(".dashboard-funds .cash-purchase-item").count(),
+    3,
+  );
+  await page
+    .locator("#dashboardFundsResults[aria-busy]")
+    .waitFor({ state: "hidden" });
+}
+
+async function geometry(page) {
+  return page.evaluate(() => {
+    const root = document.documentElement;
+    const inside = (rect, bound) =>
+      rect.left >= bound.left - 1 && rect.right <= bound.right + 1;
+    const amountIssues = [];
+    const amounts = document.querySelectorAll(
+      "#dashboard-root .pulse-money, #dashboard-root .dashboard-funds-metrics strong, #dashboard-root .forecast-money",
+    );
+    for (const amount of amounts) {
+      const box = amount
+        .closest(".pulse-panel, .cash-forecast-surface")
+        ?.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(amount);
+      const fragments = [...range.getClientRects()].filter(
+        (rect) => rect.width > 0,
+      );
+      if (!fragments.length || !box) continue;
+      if (
+        new Set(fragments.map(({ top }) => Math.round(top))).size !== 1 ||
+        fragments.some((rect) => !inside(rect, box))
+      )
+        amountIssues.push(amount.textContent);
+    }
+    const rows = [];
+    for (const item of document.querySelectorAll(
+      "#dashboard-root [data-widget]:not([hidden])",
+    )) {
+      const rect = item.getBoundingClientRect();
+      let row = rows.find(({ top }) => Math.abs(top - rect.top) < 1);
+      if (!row) {
+        row = { top: rect.top, cards: [] };
+        rows.push(row);
+      }
+      row.cards.push({ id: item.dataset.widget, height: rect.height });
+    }
+    const profile = document.querySelector(".pulse-profile-control");
+    const profileRect = profile.getBoundingClientRect();
+    const actionRects = [
+      ...document.querySelectorAll("#dashboardHeaderActions button"),
+    ]
+      .map((button) => button.getBoundingClientRect())
+      .filter(({ width }) => width > 0);
+    const overlappingRows = [
+      ...document.querySelectorAll("#dashboard-root .pulse-financial-row"),
+    ]
+      .filter((row) => {
+        const label = row.querySelector(".pulse-financial-labels");
+        const value = row.querySelector(".pulse-financial-value");
+        if (!label || !value || !row.getBoundingClientRect().width)
+          return false;
+        const a = label.getBoundingClientRect();
+        const b = value.getBoundingClientRect();
+        return (
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+        );
+      })
+      .map((row) => row.textContent);
+    return {
+      overflow: root.scrollWidth - root.clientWidth,
+      height: root.scrollHeight,
+      amountIssues,
+      overlappingRows,
+      rows: rows.map(({ cards }) => cards),
+      profile:
+        profile.querySelector(".pulse-profile-trigger").getBoundingClientRect()
+          .width > 0
+          ? "menu"
+          : "direct",
+      profileRightmost: actionRects.every(
+        (rect) => rect.right <= profileRect.left + 1,
+      ),
+    };
+  });
+}
+
+function verifyGeometry(result, label) {
+  assert.ok(result.overflow <= 1, `${label} page overflow ${result.overflow}`);
+  assert.deepEqual(
+    result.amountIssues,
+    [],
+    `${label} split or clipped amounts`,
+  );
+  assert.deepEqual(
+    result.overlappingRows,
+    [],
+    `${label} overlapping financial rows`,
+  );
+  assert.equal(result.profileRightmost, true, `${label} profile at right`);
+  for (const cards of result.rows) {
+    assert.ok(
+      cards.every(({ height }) => Math.abs(cards[0].height - height) < 1),
+      `${label} unequal row ${JSON.stringify(cards)}`,
+    );
+  }
+}
+
+async function captureMatrix(page, fixture) {
+  const directory = join(output, "screenshots", fixture);
+  await mkdir(directory, { recursive: true });
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 960 });
+    for (const theme of themes) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+        window.scrollTo(0, 0);
+        return new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      }, theme);
+      await page.screenshot({
+        path: join(directory, `${width}-${theme}.png`),
+        fullPage: true,
+        animations: "disabled",
+      });
+      const result = await geometry(page);
+      verifyGeometry(result, `${fixture} ${width}px ${theme}`);
+      assert.equal(result.profile, width >= 768 ? "direct" : "menu");
+      metrics.push({ fixture, width, theme, ...result });
+      if ([1440, 390].includes(width)) {
+        const { violations, incomplete } = await new AxeBuilder({ page })
+          .include("#view-dashboard")
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        accessibility.push({
+          fixture,
+          width,
+          theme,
+          violations: violations.map(({ id }) => id),
+          manual: incomplete.map(({ id, nodes }) => ({
+            id,
+            targets: nodes.map(({ target }) => target),
+          })),
+        });
+        assert.deepEqual(
+          violations.map(({ id, nodes }) => ({
+            id,
+            nodes: nodes.map(({ target }) => target),
+          })),
+          [],
+        );
+      }
+    }
+  }
+}
+
+async function reviewActions(page, baseURL, fixture) {
+  const request = page.request;
+  const card = page.locator('[data-widget="attention"]');
+  const budget = page.locator('[data-widget="budgets"]');
+  const getReport = () => send(request, "GET", "/api/dashboard");
+  const baseline = await getReport();
+  assert.deepEqual(baseline.budgetSummary.overall, {
+    planned: 2897.78,
+    available: 2897.78,
+    actual: 2542,
+    remaining: 355.78,
+  });
+  assert.equal(baseline.budgetSummary.unallocatedSpending, 44);
+  assert.equal(baseline.budgetSummary.configuredAllocation, 2670);
+  assert.equal(baseline.budgetSummary.scheduledBillAllocation, 227.78);
+  assert.deepEqual(
+    baseline.budgetSummary.other.map(({ kind, actual, planned }) => [
+      kind,
+      actual,
+      planned,
+    ]),
+    [
+      ["Flexible", 767, 947.78],
+      ["Non-monthly", 125, 250],
+    ],
+  );
+  const forecastBody = {
+    forecastFromToday: true,
+    date: today,
+    days: 60,
+    purchases: [
+      ["cash", 125.25],
+      ["visa", 250],
+      ["mastercard", 425.5],
+    ].map(([purchaseAccountId, amount]) => ({
+      purchaseAccountId,
+      amount,
+      date: fixture.day(1),
+    })),
+  };
+  const forecast = await send(
+    request,
+    "POST",
+    "/api/funds-setup/check",
+    forecastBody,
+  );
+  assert.equal(forecast.estimatedIncome, 2850);
+  assert.equal(forecast.purchaseImpacts.length, 3);
+  assert.ok(
+    forecast.events.some(
+      ({ label, date }) => /pay/i.test(label) && date > today,
+    ),
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await budget
+    .locator("summary")
+    .filter({ hasText: /Spending by category/ })
+    .press("Enter");
+  await writeFile(
+    join(evidence, "budget-accessible-tree.yml"),
+    await budget.ariaSnapshot(),
+  );
+  await budget.screenshot({
+    path: join(states, "budget-expanded.png"),
+    style: cardCaptureStyle,
+  });
+  await budget
+    .locator("summary")
+    .filter({ hasText: /Spending by category/ })
+    .press("Enter");
+  await card
+    .locator("summary")
+    .filter({ hasText: /Balance reminders/ })
+    .press("Enter");
+  await writeFile(
+    join(evidence, "action-centre-accessible-tree.yml"),
+    await card.ariaSnapshot(),
+  );
+  await card.screenshot({
+    path: join(states, "open-actions.png"),
+    style: cardCaptureStyle,
+  });
+  await card
+    .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
+    .press("Enter");
+  await card.getByText("Expense acknowledged", { exact: true }).waitFor();
+  await card
+    .getByRole("button", { name: /Snooze 7 days · Juniper Chequing/ })
+    .press("Enter");
+  await card
+    .getByText("Balance reminder snoozed for 7 days", { exact: true })
+    .waitFor();
+
+  const persisted = await getReport();
+  assert.deepEqual(persisted.budgetSummary, baseline.budgetSummary);
+  assert.deepEqual(
+    await send(request, "POST", "/api/funds-setup/check", forecastBody),
+    forecast,
+  );
+  assert.equal(persisted.attention.unusual[0].state.status, "reviewed");
+  assert.equal(persisted.attention.staleAccounts[0].state.status, "snoozed");
+  assert.equal(persisted.attention.statementReviews.length, 1);
+  const { context: freshSession, page: other } = await openDashboard(
+    page.context().browser(),
+    baseURL,
+    "morgan-demo",
+  );
+  try {
+    await other
+      .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
+      .waitFor();
+  } finally {
+    await freshSession.close();
+  }
+  const { context: newAverySession, page: sameAvery } = await openDashboard(
+    page.context().browser(),
+    baseURL,
+    "avery-demo",
+  );
+  try {
+    await sameAvery.getByText(/Reviewed and snoozed · 2/).waitFor();
+  } finally {
+    await newAverySession.close();
+  }
+
+  await page.reload();
+  await ready(page);
+  await card
+    .locator("summary")
+    .filter({ hasText: /Reviewed and snoozed · 2/ })
+    .press("Enter");
+  await card.getByText(/Snoozed until/).waitFor();
+  await card.screenshot({
+    path: join(states, "reviewed-and-snoozed.png"),
+    style: cardCaptureStyle,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#activeProfile").press("Enter");
+  await page
+    .getByRole("menuitemradio", { name: `View ${fixture.avery}`, exact: true })
+    .waitFor();
+  await page.screenshot({ path: join(states, "mobile-profile-fallback.png") });
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await page
+      .locator("#activeProfile")
+      .evaluate((button) => button === document.activeElement),
+    true,
+  );
+  await selectOwner(page, fixture.avery);
+  await card
+    .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
+    .waitFor();
+  const { state } = persisted.attention.unusual[0];
+  const foreignWrite = await request.put(
+    `/api/dashboard/alert-state?scopeOwner=${encodeURIComponent(fixture.morgan)}`,
+    {
+      data: {
+        key: state.key,
+        condition: state.condition,
+        action: "acknowledge",
+      },
+    },
+  );
+  assert.equal(foreignWrite.status(), 409);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: join(states, "selected-desktop-profile.png") });
+  await selectOwner(page, "Everyone");
+
+  await card
+    .getByRole("button", { name: /Harbour Hydro Confirm/ })
+    .press("Enter");
+  const confirmation = page.locator('[data-confirm-statement="hydro"]');
+  await confirmation.waitFor();
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.getAttribute("data-review-statement") === "hydro",
+  );
+  await confirmation.click();
+  await confirmation.waitFor({ state: "hidden" });
+  await page.goto("/dashboard");
+  await card
+    .getByRole("button", { name: /transaction needs review/ })
+    .press("Enter");
+  await page.locator("#view-transactions").waitFor();
+  assert.equal(await page.locator("#txReview").inputValue(), "needs-review");
+  await send(request, "POST", "/api/transactions/review", {
+    ids: ["flagged"],
+    reviewed: true,
+  });
+  await send(request, "PUT", "/api/accounts/avery-cash", {
+    balance: 1842.19,
+    balanceAsOf: today,
+  });
+  await page.goto("/dashboard");
+  await ready(page);
+  await card.getByText("No open actions").waitFor();
+  const resolved = await getReport();
+  assert.equal(resolved.attention.statementReviews.length, 0);
+  assert.equal(resolved.attention.reviewTransactions, 0);
+  assert.equal(resolved.attention.staleAccounts.length, 0);
+  await card.screenshot({
+    path: join(states, "no-open-actions.png"),
+    style: cardCaptureStyle,
+  });
+  await writeFile(
+    join(evidence, "lifecycle.json"),
+    JSON.stringify(
+      {
+        budget: baseline.budgetSummary,
+        projectedIncome: forecast.estimatedIncome,
+        forecastExactlyEqualAfterPresentationUpdates: true,
+        reviewedAndSnoozed: persisted.attention,
+        afterSourceResolution: resolved.attention,
+        isolation:
+          "Separate sign-in session, owner scope and invalid foreign-scope write verified",
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+async function captureWalkthrough(browser, baseURL) {
+  const { context, page } = await openDashboard(
+    browser,
+    baseURL,
+    "avery-demo",
+    {
+      recordVideo: { dir: video, size: { width: 1440, height: 960 } },
+    },
+  );
+  const recording = page.video();
+  await page.waitForTimeout(1300);
+  for (const widget of ["funds", "budgets", "attention"]) {
+    const card = page.locator(`[data-widget="${widget}"]`);
+    await card.locator("h2, h3").first().scrollIntoViewIfNeeded();
+    if (widget === "budgets")
+      await card.getByText(/Spending by category/).click();
+    if (widget === "attention")
+      await card.getByText(/Reviewed and snoozed/).click();
+    await page.waitForTimeout(1800);
+  }
+  await context.close();
+  const raw = await recording.path();
+  await copyFile(raw, join(video, "dashboard-walkthrough.webm"));
+  await rm(raw);
+}
+
+async function browserSmoke(baseURL) {
+  if (process.env.PULSE_REVIEW_CROSS_BROWSER !== "1") return;
+  for (const engine of [firefox, webkit]) {
+    let browser;
+    try {
+      browser = await engine.launch();
+      const { context, page } = await openDashboard(
+        browser,
+        baseURL,
+        "avery-demo",
+      );
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 960 });
+        verifyGeometry(await geometry(page), `${engine.name()} ${width}`);
+      }
+      await page.locator("#activeProfile").press("Enter");
+      await page
+        .getByRole("menuitemradio", { name: "View Everyone", exact: true })
+        .waitFor();
+      await page.keyboard.press("Escape");
+      await context.close();
+      crossBrowser.push({
+        browser: engine.name(),
+        version: browser.version(),
+        status: "passed 1440px and 390px geometry and keyboard smoke",
+      });
+    } catch (error) {
+      crossBrowser.push({
+        browser: engine.name(),
+        status: browser ? "failed" : "unavailable",
+        detail: error.message.split("\n")[0],
+      });
+    } finally {
+      await browser?.close();
+    }
+  }
+}
+
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  for (const stress of [false, true]) {
+    const fixture = stress ? "stress" : "everyday";
+    const directory = await mkdtemp(
+      join(tmpdir(), `pulse-acceptance-${fixture}-`),
+    );
+    let server;
+    try {
+      const seed = seedAcceptance(directory, today, stress);
+      server = spawn(process.execPath, [join(root, "server.js")], {
+        cwd: directory,
+        env: {
+          PATH: process.env.PATH,
+          HF_DATA_DIR: directory,
+          HOST: "127.0.0.1",
+          PORT: "0",
+        },
+        stdio: ["ignore", "pipe", "inherit"],
+      });
+      const [message] = await once(server.stdout, "data");
+      const baseURL = String(message).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      assert.ok(baseURL);
+      const { context, page, assets } = await openDashboard(
+        browser,
+        baseURL,
+        "avery-demo",
+      );
+      if (!stress) {
+        await writeFile(
+          join(evidence, "default-dashboard-assets.json"),
+          JSON.stringify([...assets].sort(), null, 2),
+        );
+      }
+      const pageErrors = [];
+      page.on("pageerror", (error) => pageErrors.push(error.message));
+      await addPurchases(page, seed.day(1), stress);
+      await captureMatrix(page, fixture);
+      if (stress) {
+        await page.setViewportSize({ width: 720, height: 600 });
+        verifyGeometry(await geometry(page), "stress 200% equivalent reflow");
+        await page.screenshot({
+          path: join(states, "stress-200-percent-equivalent.png"),
+          fullPage: true,
+        });
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const id of [
+          "funds",
+          "budgets",
+          "investments",
+          "savings",
+          "overview",
+          "networth",
+        ]) {
+          await page.locator(`[data-widget="${id}"]`).screenshot({
+            path: join(states, `stress-mobile-${id}.png`),
+            style: cardCaptureStyle,
+          });
+        }
+        await browserSmoke(baseURL);
+      } else {
+        await reviewActions(page, baseURL, seed);
+        await captureWalkthrough(browser, baseURL);
+      }
+      assert.deepEqual(pageErrors, []);
+      await context.close();
+      console.log(
+        `Verified ${fixture} household at seven widths in both themes.`,
+      );
+    } finally {
+      if (server && server.exitCode === null) {
+        server.kill("SIGTERM");
+        await once(server, "exit");
+      }
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+  await writeFile(
+    join(evidence, "viewport-and-accessibility.json"),
+    JSON.stringify(
+      {
+        today,
+        chrome: browser.version(),
+        metrics,
+        accessibility,
+        crossBrowser,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    "Verified Dashboard geometry, Axe, financial fixtures, Action Centre lifecycle and scope isolation.",
+  );
+} finally {
+  await browser.close();
+}

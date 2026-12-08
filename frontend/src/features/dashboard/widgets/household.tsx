@@ -1,0 +1,201 @@
+import { Button } from "../../../components/ui/button";
+import { dateText, money, signedMoney } from "../reporting/format";
+import type { DashboardHome, WidgetId } from "../types";
+import {
+  ActionLink,
+  DisclosedRows,
+  Empty,
+  LedgerRow,
+  Panel,
+  type Run,
+} from "./widget-ui";
+export function HomeWidget({
+  id,
+  home,
+  compact,
+  run,
+}: {
+  id: WidgetId;
+  home: DashboardHome;
+  compact: boolean;
+  run: Run;
+}) {
+  switch (id) {
+    case "activity":
+      return (
+        <Panel
+          id={id}
+          action={
+            <ActionLink run={run} view="transactions">
+              Transactions
+            </ActionLink>
+          }
+        >
+          {home.recent.length ? (
+            <DisclosedRows
+              rows={home.recent}
+              visibleCount={compact ? 3 : 4}
+              label="transactions"
+              singular="transaction"
+              render={(t) => (
+                <LedgerRow
+                  key={t.id}
+                  name={t.merchant || "Transaction"}
+                  detail={`${t.category} · ${dateText(t.date)}${t.pending ? " · Pending" : ""}`}
+                  value={signedMoney(t.amount)}
+                  open={() => run({ type: "transaction", id: t.id })}
+                />
+              )}
+            />
+          ) : (
+            <Empty>No recent transactions.</Empty>
+          )}
+        </Panel>
+      );
+    case "bills":
+      return (
+        <Panel
+          id={id}
+          note="Next 30 days"
+          action={
+            <ActionLink run={run} view="bills">
+              Bills
+            </ActionLink>
+          }
+        >
+          {home.upcoming.length ? (
+            <DisclosedRows
+              rows={home.upcoming}
+              visibleCount={compact ? 3 : 4}
+              label="bills"
+              singular="bill"
+              render={(bill) => {
+                const source =
+                  bill.type === "credit-card"
+                    ? "Card payment"
+                    : bill.paymentMethod === "chexy"
+                      ? "Chexy"
+                      : "";
+                return (
+                  <LedgerRow
+                    key={`${bill.type}/${bill.id}/${bill.date}`}
+                    name={bill.name}
+                    detail={[
+                      dateText(bill.date),
+                      source,
+                      bill.estimate ? "Estimated" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    value={money(bill.amount)}
+                  />
+                );
+              }}
+            />
+          ) : (
+            <Empty>No bills scheduled in the next 30 days.</Empty>
+          )}
+        </Panel>
+      );
+    case "investments":
+      return (
+        <Panel
+          id={id}
+          action={
+            <ActionLink run={run} view="investments">
+              Holdings
+            </ActionLink>
+          }
+        >
+          <p className="pulse-amount pulse-money pulse-headline">
+            {money(home.investments.value)}
+          </p>
+          <p className="tw:mt-1 tw:text-xs tw:text-subtle">
+            Included investment account balances
+          </p>
+          {!compact && (
+            <p className="tw:mt-3 tw:text-sm tw:text-subtle">
+              {home.investments.gain === null ? (
+                "Add holdings and cost basis to track gains."
+              ) : (
+                <>
+                  Tracked holdings{" "}
+                  <strong
+                    className={
+                      home.investments.gain < 0
+                        ? "pulse-money tw:text-negative"
+                        : "pulse-money tw:text-positive"
+                    }
+                  >
+                    {signedMoney(home.investments.gain)}
+                  </strong>{" "}
+                  vs. cost basis
+                </>
+              )}
+            </p>
+          )}
+        </Panel>
+      );
+    case "savings":
+      return (
+        <Panel
+          id={id}
+          action={
+            <ActionLink run={run} view="goals">
+              Savings
+            </ActionLink>
+          }
+        >
+          {home.goals.length ? (
+            <ul>
+              {home.goals.map((goal) => (
+                <li
+                  key={goal.id}
+                  className="tw:grid tw:gap-1.5 tw:border-b tw:border-line tw:py-3 tw:first:pt-0 tw:last:border-0"
+                >
+                  <div className="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-3 tw:gap-y-1 tw:text-sm">
+                    <strong className="tw:wrap-anywhere">{goal.name}</strong>
+                    <span className="tw:tabular-nums">
+                      <span className="pulse-money">
+                        {money(goal.currentAmount)}
+                      </span>{" "}
+                      <span className="tw:text-subtle">
+                        of{" "}
+                        <span className="pulse-money">
+                          {money(goal.targetAmount)}
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  {goal.targetAmount > 0 && (
+                    <progress
+                      className="pulse-progress"
+                      aria-label={`${goal.name} progress`}
+                      aria-valuetext={`${money(goal.currentAmount)} of ${money(goal.targetAmount)}`}
+                      max={goal.targetAmount}
+                      value={Math.max(
+                        0,
+                        Math.min(goal.currentAmount, goal.targetAmount),
+                      )}
+                    />
+                  )}
+                  <Button
+                    variant="link"
+                    size="compact"
+                    className="pulse-goal-action tw:h-auto tw:min-h-8 tw:justify-self-start tw:whitespace-normal tw:text-left tw:max-sm:min-h-touch"
+                    onClick={() => run({ type: "goal", goal })}
+                  >
+                    Spend from {goal.name}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>No savings goals yet.</Empty>
+          )}
+        </Panel>
+      );
+    default:
+      return null;
+  }
+}

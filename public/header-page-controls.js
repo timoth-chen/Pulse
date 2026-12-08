@@ -9,24 +9,6 @@ function headerControl(view,selector,side='left'){
  pageHeaderEntries.push({view,node,home,target:side==='left'?pageHeaderLeft:pageHeaderRight});
 }
 headerControl('cashflow','#cashflowPeriod');
-headerControl('dashboard','.dashboard-period');
-for(const [selectId,groupId] of [['dashboardRangePreset','dashboardReportingPresets'],['dashboardFundsDays','dashboardForecastPresets']]){
- const select=$(selectId),group=$(groupId);
- const sync=()=>{for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.value===select.value));};
- for(const option of select.options){
-  if(selectId==='dashboardRangePreset'&&['last-month','last-30','last-12'].includes(option.value)&&option.value!==select.value)continue;
-  const button=document.createElement('button');
-  button.type='button';
-  button.dataset.value=option.value;
-  const labels={day:'Day',week:'Week',month:'Month',quarter:'Quarter',year:'Year',custom:'Custom range'};
-  button.textContent=selectId==='dashboardRangePreset'?(labels[option.value]||option.textContent):option.textContent.replace(/^Next (\d+) days$/,'$1 days');
-  button.onclick=()=>{select.value=option.value;select.dispatchEvent(new Event('change'));};
-  group.append(button);
- }
- select.addEventListener('change',sync);
- select.closest('details').addEventListener('toggle',sync);
- sync();
-}
 headerControl('cashflow','.cashflow-toolbar>.filter-popover','right');
 headerControl('budgets','.budget-workspace-toolbar>.row:first-child');
 headerControl('budgets','.budget-workspace-toolbar>.row:last-child','right');
@@ -118,12 +100,6 @@ new MutationObserver(records=>{
  for(const record of records)for(const node of record.addedNodes)if(node instanceof Element)applyFilterIcons(node);
 }).observe(document.body,{childList:true,subtree:true});
 
-const dashboardCalendarShortcut=document.createElement('button');
-dashboardCalendarShortcut.id='dashboardCalendarShortcut';
-dashboardCalendarShortcut.textContent='Calendar';
-dashboardCalendarShortcut.onclick=()=>goView('calendar');
-$('view-dashboard').prepend(dashboardCalendarShortcut);
-headerControl('dashboard','#dashboardCalendarShortcut','right');
 const calendarOverviewShortcut=document.createElement('button');
 calendarOverviewShortcut.id='calendarOverviewShortcut';
 calendarOverviewShortcut.textContent='Dashboard';

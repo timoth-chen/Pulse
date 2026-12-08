@@ -22,7 +22,7 @@ const {categoryInfo,categoryCatalog,financialSummary,flowKind}=require('./lib/ca
 const {budgetMonth,portions}=require('./lib/planning');
 const {loanPlan,loanScenario}=require('./lib/loan-plan');
 const {syncOwnerProfiles}=require('./lib/profiles');
-const { scopedDb, ownerOptions } = require('./lib/owner-scope');
+const { scopedDb, ownerOptions, ownerKey } = require('./lib/owner-scope');
 const { stageBalances, importBalances, publicBalanceImport } = require('./lib/balance-import');
 
 const PORT = process.env.PORT || 8080;
@@ -110,17 +110,6 @@ function shiftAnchor(range, anchor, dir) {
 
 // ---------- CSV ----------
 const isTransferTx=tx=>tx.splits?.length?tx.splits.every(s=>flowKind({...tx,...s,splits:undefined},db.categories)==='transfer'):flowKind(tx,db.categories)==='transfer';
-// A split transaction expands into one row per part for category/person totals.
-// Parts are validated to sum to the parent amount, so overall totals never double-count.
-function expandSplits(list) {
-  return list.flatMap(tx => {
-    if (!tx.splits || !tx.splits.length) return [tx];
-    return tx.splits.map(s => ({ ...tx,
-      category: s.category || tx.category,
-      person: (s.person !== undefined && s.person !== '') ? s.person : tx.person,
-      amount: Number(s.amount) || 0, splits:undefined, _splitPart: true }));
-  });
-}
 function accountByName(name) { return require('./lib/account-names').find(db,name); }
 function resolvedPerson(tx) {
   if (tx.person) return tx.person;
@@ -144,7 +133,7 @@ function validAccount(a, res) {
     (offer.deadline!==''&&!validMovementDate(offer.deadline)))){
     res.status(400).json({error:'Check the welcome offer terms, date and status.'});return false;
   }
-  try{require('./lib/card-cash-plan').validate(a);}catch(error){res.status(400).json({error:error.message});return false;}
+  try{require('./lib/forecast/card-cash-plan').validate(a);}catch(error){res.status(400).json({error:error.message});return false;}
   return true;
 }
 
@@ -308,17 +297,28 @@ app.get('/api/accounts-overview', requireAuth, (req, res) => {
 });
 
 app.get('/api/owners',requireAuth,(_req,res)=>res.json({items:ownerOptions(db)}));
-app.get('/api/preferences',requireAuth,(req,res)=>{
- const layouts=require('./public/layout-model');
- const saved=req.user.preferences?.layout;
- const migrated=saved&&layouts.migrateV2Order(saved);
- if(migrated){
-  req.user.preferences={...req.user.preferences,layout:migrated};
-  saveDb();
- }
- res.json({defaultView:req.user.preferences?.defaultView==='everyone'?'everyone':'me',layout:migrated||layouts.normalize(saved)});
+app.get('/api/preferences', requireAuth, (req, res) => {
+ const { normalize } = require('./public/layout-model');
+ res.json({
+  defaultView: req.user.preferences?.defaultView === 'everyone' ? 'everyone' : 'me',
+  layout: normalize(req.user.preferences?.layout),
+ });
 });
-app.put('/api/preferences/layout',requireAuth,(req,res)=>{try{const layout=require('./public/layout-model').normalize(req.body.layout);layout.dashboard.v2Order=true;req.user.preferences={...req.user.preferences,layout};saveDb();res.json({layout});}catch(e){res.status(400).json({error:e.message});}});
+app.put('/api/preferences/layout', requireAuth, (req, res) => {
+ const layouts = require('./public/layout-model');
+ try {
+  const { section, layout: changes } = req.body;
+  if (section !== undefined && (!['dashboard', 'sidebar'].includes(section) || !changes?.[section])) {
+   throw Error('Choose a layout section and supply its preferences.');
+  }
+  const layout = section === undefined
+   ? layouts.normalize(changes)
+   : layouts.mergeSection(req.user.preferences?.layout, changes, section);
+  req.user.preferences = { ...req.user.preferences, layout };
+  saveDb();
+  res.json({ layout });
+ } catch (error) { res.status(400).json({ error: error.message }); }
+});
 app.put('/api/preferences',requireAuth,(req,res)=>{
   if(!['me','everyone'].includes(req.body.defaultView))return res.status(400).json({error:'Choose Me or Everyone.'});
   req.user.preferences={...req.user.preferences,defaultView:req.body.defaultView};saveDb();res.json(req.user.preferences);
@@ -395,7 +395,7 @@ require('./lib/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,sa
 require('./lib/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
 require('./lib/cash-calendar').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/cushion-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./lib/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/upload-center-routes')(app,{requireAuth,getDb:()=>db,readDb});
 require('./lib/expense-capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/payroll-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
@@ -510,8 +510,9 @@ app.post('/api/transactions/review',requireAuth,(req,res)=>{
 app.post('/api/transactions', requireAuth, (req, res) => {
   const { date, merchant, category, amount, account, notes, person } = req.body || {};
   if(!validTransaction(req.body,res))return;
-  if(!db.accounts.some(a=>a.name===account))return res.status(400).json({error:'Choose the account this transaction belongs to.'});
-  const tx = { id: id(), date, merchant, category: category || 'Uncategorized', account: account || '', person: person || '',
+  const selectedAccount=db.accounts.find(a=>a.name===account&&!a.archived);
+  if(!selectedAccount)return res.status(400).json({error:'Choose the account this transaction belongs to.'});
+  const tx = { id: id(), date, merchant, category: category || 'Uncategorized', account, accountId:selectedAccount.id, person: person || '',
     originalName:merchant,displayName:merchant,notes: notes || '', tags: '', amount: parseFloat(amount), source: 'manual', addedBy: req.user.name, createdAt: nowIso() };
   tx.isTransfer = isTransferTx(tx);
   tx.dedupeKey = crypto.createHash('sha256').update([tx.date, tx.merchant, tx.amount, tx.account, tx.category, tx.id].join('|')).digest('hex');
@@ -534,6 +535,9 @@ app.put('/api/transactions/:id', requireAuth, (req, res) => {
     if(tx.transferLinkId||tx.repaymentOriginal||db.reimbursements.some(c=>c.transactionId===tx.id))return res.status(400).json({error:'Unlink the money movement/shared purchase before editing its split.'});
     try{savedSplits=require('./lib/transaction-split-validation').validate({...tx,amount:req.body.amount??tx.amount},req.body.splits,name=>require('./lib/category-settings').canonicalCategory(db,name));}catch(e){return res.status(400).json({error:e.message});}
   }
+  const destination=req.body.account!==undefined&&req.body.account!==tx.account?
+    db.accounts.find(a=>a.name===req.body.account&&!a.archived):null;
+  if(req.body.account!==undefined&&req.body.account!==tx.account&&!destination)return res.status(400).json({error:'Choose an active transaction account.'});
   const before=JSON.parse(JSON.stringify(tx));
   tx.originalName||=tx.originalStatement||tx.merchant;
   if(req.body.merchant!==undefined)tx.displayName=req.body.merchant;
@@ -541,6 +545,7 @@ app.put('/api/transactions/:id', requireAuth, (req, res) => {
   if(savedSplits===undefined&&req.body.amount!==undefined&&tx.splits?.length&&Math.round(Number(req.body.amount)*100)!==Math.round(tx.amount*100))return res.status(400).json({error:'Remove or update the split before changing the total amount.'});
   for (const f of ['date','merchant','category','account','person','notes','tags','mcc','reviewAssignee','goalId','displayName']) if (req.body[f] !== undefined) tx[f] = req.body[f];
 
+  if(destination)tx.accountId=destination.id;
   if (req.body.amount !== undefined) tx.amount = Number(req.body.amount);
   if(savedSplits!==undefined)tx.splits=savedSplits;
   if(req.body.purchaseDetails!==undefined)tx.purchaseDetails=req.body.purchaseDetails;
@@ -586,54 +591,45 @@ function summarise(list,options={}){
  const byAccount=new Map();for(const t of list)if(!t.hidden&&!t.pending&&flowKind(t,db.categories)!=='transfer')byAccount.set(t.account||'No account',(byAccount.get(t.account||'No account')||0)+Math.abs(t.amount));
  return {...summary,byCategory:summary.byCategory.map(c=>({...c,color:categoryInfo(c.label,db.categories).color})),count:list.length,byAccount:[...byAccount].map(([label,total])=>({label,total:round(total)})).sort((a,b)=>b.total-a.total),largest:list.filter(t=>!t.pending&&!t.hidden&&flowKind(t,db.categories)==='expense').sort((a,b)=>a.amount-b.amount).slice(0,5)};
 }
+const { dashboardReport, dashboardHome, torontoDay } = require('./backend/src/modules/dashboard/report');
+const { alertUpdate, dashboardAttention } = require('./backend/src/modules/dashboard/attention');
+const dashboardAlertScope = (req) => req.query.scopeOwner ? ownerKey(req.query.scopeOwner) : '';
 app.get('/api/dashboard', requireAuth, (req, res) => {
-  const view=readDb(req);
-  const range = ['day','week','month','quarter','year','custom'].includes(req.query.range) ? req.query.range : 'month';
-  const anchor = req.query.date || todayStr();
-  let p;try{p=periodFor(range,anchor,String(req.query.from||''),String(req.query.to||''));}catch(error){return res.status(400).json({error:error.message});}
-  const inPeriod = view.transactions.filter(t => t.date >= p.start && t.date <= p.end);
-  const s = summarise(inPeriod);
-  const expenseGroups=new Map();
-  const spendingPeriod=p;
-  for(const category of s.byCategory){
-    const group=categoryInfo(category.label,db.categories).group||'Uncategorized';
-    expenseGroups.set(group,(expenseGroups.get(group)||0)+Math.round(category.total*100));
+  const { range: requestedRange, date, from, to } = req.query;
+  const today = torontoDay.format(new Date());
+  const range = ['day', 'week', 'month', 'quarter', 'year', 'custom'].includes(requestedRange) ? requestedRange : 'month';
+  const anchor = date === undefined ? today : String(date);
+  if (!validMovementDate(anchor)) return res.status(400).json({ error: 'Choose a valid reporting date.' });
+  if (range === 'custom' && (!validMovementDate(from) || !validMovementDate(to))) {
+    return res.status(400).json({ error: 'Choose a valid custom date range.' });
   }
-  const spendingGroups=[...expenseGroups].map(([label,cents])=>({label,total:cents/100})).sort((a,b)=>b.total-a.total);
-  // Sankey: sources (income by person) -> Household -> destinations (categories + savings, or + deficit source)
-  const totalIn = s.income, totalOutCats = s.spending;
-  const deficit = Math.max(0, round(totalOutCats - totalIn));
-  const savings = Math.max(0, round(totalIn - totalOutCats));
-  const sankey = { sources: [...s.incomeByPerson.filter(p=>p.total>0),...s.byCategory.filter(c=>c.total<0).map(c=>({label:'Net refunds · '+c.label,total:-c.total}))], deficit,
-    destinations: [...s.byCategory.filter(c=>c.total>0).map(c => ({ label: c.label, total: c.total,color:categoryInfo(c.label,db.categories).color })),...s.incomeByPerson.filter(p=>p.total<0).map(p=>({label:'Income reversal · '+p.label,total:-p.total})), ...(savings > 0 ? [{ label: 'Saved / left over', total: savings }] : [])],
-    total: round(s.incomeByPerson.filter(p=>p.total>0).reduce((n,p)=>n+p.total,0)+s.byCategory.filter(c=>c.total<0).reduce((n,c)=>n-c.total,0)+deficit) };
-  // Trend buckets
-  const trend = [];
-  const trendRange=range==='custom'?'month':range,bucketCount = range === 'day' ? 14 : range === 'week' ? 12 : range === 'quarter' ? 8 : range === 'year' ? 5 : 12;
-  for (let i = bucketCount - 1; i >= 0; i--) {
-    const bp = periodFor(trendRange, shiftAnchor(trendRange, range==='custom'?p.end:anchor, -i));
-    const l = view.transactions.filter(t => t.date >= bp.start && t.date <= bp.end);
-    const sm = summarise(l);
-    trend.push({ label: trendRange === 'month' ? bp.start.slice(0, 7) : trendRange === 'year' ? bp.start.slice(0, 4) : bp.start, income: sm.income, spending: sm.spending });
+  let period;
+  try { period = periodFor(range, anchor, String(from || ''), String(to || '')); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  return res.json(dashboardReport({
+    db, view: readDb(req), owner: String(req.query.scopeOwner || ''), range, anchor, period, today,
+    periodFor, shiftAnchor, summarise, round, addDays, addMonths, isTransferTx, partnerBalances,
+    alertStates: store.dashboardAlertStates(req.user.id, dashboardAlertScope(req)),
+  }));
+});
+app.get('/api/dashboard/home', requireAuth, (req, res) => {
+  res.json(dashboardHome(readDb(req), torontoDay.format(new Date())));
+});
+app.put('/api/dashboard/alert-state', requireAuth, (req, res) => {
+  const { key, condition, action } = req.body || {};
+  if (typeof key !== 'string' || typeof condition !== 'string' ||
+      !['acknowledge', 'snooze', 'restore'].includes(action)) {
+    return res.status(400).json({ error: 'Choose a valid Action Centre update.' });
   }
-  // Budgets for the anchor month
-  const monthKey = anchor.slice(0, 7);
-  const monthTxs = expandSplits(view.transactions.filter(t => t.date.startsWith(monthKey) && !isTransferTx(t)&&!t.pending&&!t.hidden)).filter(t => t.amount < 0);
-  const budgetWorkspace=require('./lib/budget-workspace').workspace(require('./lib/budget-shares').view(db,String(req.query.scopeOwner||'')),monthKey);
-  const budgetRows=budgetWorkspace.flexPoolSummary?require('./public/budget-expense-sections').sections(budgetWorkspace.families).map(section=>({...section,...(section.kind==='Flexible'?budgetWorkspace.flexPoolSummary:{}),key:section.kind,group:section.kind})):budgetWorkspace.families.filter(f=>f.type==='expense');
-  const budgets=budgetRows.map(f=>({id:f.key,category:f.group,planned:f.planned,available:f.available,spent:f.actual,remaining:f.remaining,person:f.person})).map(b=>({...b,monthlyLimit:b.available,over:b.spent>b.available}));
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()),currentMonth=today.slice(0,7),monthStart=currentMonth+'-01',monthEnd=addDays(addMonths(monthStart,1),-1),monthTransactions=view.transactions.filter(t=>t.date>=monthStart&&t.date<=monthEnd),monthSummary=summarise(monthTransactions),daysInMonth=Number(monthEnd.slice(8)),elapsed=Math.max(1,Math.min(daysInMonth,Number(today.slice(8)))),monthComplete=currentMonth<today.slice(0,7),paceDays=monthComplete?daysInMonth:elapsed,budgetTarget=round(budgets.reduce((sum,row)=>sum+Math.max(0,Number(row.monthlyLimit)||0),0)),projectedSpending=round(monthSummary.spending/paceDays*daysInMonth),projectedIncome=round(monthSummary.income/paceDays*daysInMonth),monthlyOutlook={month:currentMonth,asOf:today,elapsedDays:elapsed,daysInMonth,actualSpending:monthSummary.spending,actualIncome:monthSummary.income,budgetTarget,projectedSpending,projectedIncome,projectedSurplus:round(projectedIncome-projectedSpending),method:'Recorded month-to-date amounts extended at the current daily pace'};
-  const staleAccounts=view.accounts.filter(a=>!a.archived&&a.includeInOverview!==false&&(!a.balanceAsOf||(Date.parse(today)-Date.parse(a.balanceAsOf))/86400000>14)).map(a=>({id:a.id,name:a.name,balanceAsOf:a.balanceAsOf||''}));
-  const reviewTransactions=view.transactions.filter(t=>t.reviewRequired&&!t.reviewed&&!t.hidden).length;
-  const recentExpenses=view.transactions.filter(t=>!t.pending&&!t.hidden&&t.amount<0&&!isTransferTx(t)&&t.date>=addDays(today,-45)&&t.date<=today),historyExpenses=view.transactions.filter(t=>!t.pending&&!t.hidden&&t.amount<0&&!isTransferTx(t)&&t.date>=addDays(today,-225)&&t.date<addDays(today,-45));
-  const unusual=recentExpenses.map(t=>{const peers=historyExpenses.filter(p=>p.category===t.category).map(p=>Math.abs(Number(p.amount))).sort((a,b)=>a-b);if(peers.length<4)return null;const median=peers[Math.floor(peers.length/2)],amount=Math.abs(Number(t.amount));return amount>=100&&median>0&&amount>=median*3?{id:t.id,date:t.date,merchant:t.merchant,category:t.category,amount,median:round(median)}:null;}).filter(Boolean).sort((a,b)=>b.amount-a.amount).slice(0,5);
-  const attention={statementReviews:require('./lib/bill-schedule').agenda(view,today,30).upcoming.filter(r=>r.status==='upcoming'&&r.statement?.needsReview).map(r=>({id:r.id,name:r.name,chargeDate:r.date,statementDate:r.statement.date})),staleAccounts,reviewTransactions,unusual};
-  const transfersInPeriod = view.transfers.filter(t => t.date >= p.start && t.date <= p.end);
-  const customDays=Math.round((Date.parse(p.end)-Date.parse(p.start))/86400000)+1;
-  res.json({ period: p, prevAnchor:range==='custom'?addDays(p.start,-customDays):shiftAnchor(range,anchor,-1), nextAnchor:range==='custom'?addDays(p.end,1):shiftAnchor(range,anchor,1),
-    ...s, spendingGroups, spendingMonth:spendingPeriod, sankey, trend, budgets, budgetMonth: monthKey,statementReviews:attention.statementReviews,monthlyOutlook,attention,
-    transfersMoved: round(transfersInPeriod.reduce((x, t) => x + (Number(t.amount) || 0), 0)),
-    partnerBalances: partnerBalances(view.transfers) });
+  const scope = dashboardAlertScope(req);
+  const today = torontoDay.format(new Date());
+  const view = scopedDb(db, String(req.query.scopeOwner || ''));
+  const states = store.dashboardAlertStates(req.user.id, scope);
+  const attention = dashboardAttention(view, today, addDays, isTransferTx, states);
+  const state = alertUpdate(attention, { key, condition, action }, today, addDays);
+  if (state === undefined) return res.status(409).json({ error: 'This item has changed or is unavailable in this view. Refresh the Dashboard.' });
+  store.setDashboardAlertState(req.user.id, scope, key, condition, state);
+  res.json({ ok: true });
 });
 app.get('/api/cash-flow',requireAuth,(req,res)=>{try{res.json(require('./lib/cash-flow').cashFlow(readDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
 // Owner-scoped reporting uses split portions and excludes transfers.
@@ -729,7 +725,7 @@ app.get('/api/coverage', requireAuth, (req, res) => {
   res.json({ checkingCoverage: checking.map(a => coverageFor(a, 30)),
     whoIOwe, totalOwed: round(whoIOwe.reduce((s, x) => s + x.amount, 0)) });
 });
-app.post('/api/funds-check',requireAuth,(req,res)=>{const account=readDb(req).accounts.find(a=>a.id===req.body.accountId&&a.type==='checking');if(!account)return res.status(400).json({error:'Choose a chequing account in this owner view.'});try{if(req.body.start)return res.json(require('./lib/cash-plan').project(db,account,req.body));const c=coverageFor(account,30),amount=Number(req.body.amount);if(!Number.isFinite(amount)||amount<0)throw Error('Enter a nonnegative purchase amount.');res.json({...c,purchaseAmount:amount,canAfford:amount<=c.safeToSpend,safeAfterPurchase:round(c.safeToSpend-amount),message:'Recorded balance minus known payments: '+round(c.safeToSpend-amount)+' after this purchase. Open Funds Check for dated income, spending and purchase projections.'});}catch(error){res.status(400).json({error:error.message});}});
+app.post('/api/funds-check',requireAuth,(req,res)=>{const account=readDb(req).accounts.find(a=>a.id===req.body.accountId&&a.type==='checking');if(!account)return res.status(400).json({error:'Choose a chequing account in this owner view.'});try{if(req.body.start)return res.json(require('./lib/forecast/cash-plan').project(db,account,req.body));const c=coverageFor(account,30),amount=Number(req.body.amount);if(!Number.isFinite(amount)||amount<0)throw Error('Enter a nonnegative purchase amount.');res.json({...c,purchaseAmount:amount,canAfford:amount<=c.safeToSpend,safeAfterPurchase:round(c.safeToSpend-amount),message:'Recorded balance minus known payments: '+round(c.safeToSpend-amount)+' after this purchase. Open Funds Check for dated income, spending and purchase projections.'});}catch(error){res.status(400).json({error:error.message});}});
 
 // ---------- transfers: between accounts, and between partners ----------
 // A transfer is NOT income or spending — it never touches dashboard totals.
@@ -879,5 +875,5 @@ app.get('/health', (_req, res) => res.json({ ok: true, version: 3, storage: 'sql
 app.get(['/signin','/dashboard','/accounts','/accounts/:id','/accounts/loans/:id','/transactions','/transactions/:tabOrId','/transactions/categories/:name','/transactions/groups/:name','/transactions/merchants/:name','/cash-flow','/reports','/forecast','/payroll','/tools','/funds-check','/calendar','/budget','/savings','/goals','/recurring','/payoff','/investments','/import','/settings'],(_req,res)=>res.sendFile(path.join(__dirname,'public/index.html')));
 
 app.use((err,_req,res,_next)=>{ console.error(err.message);res.status(500).json({error:'The change could not be saved. Reload and try again.'}); });
-const server=app.listen(PORT, HOST, () => console.log(`Pulse listening on http://${HOST || 'localhost'}:${PORT} · SQLite storage`));
+const server=app.listen(PORT, HOST, () => console.log(`Pulse listening on http://${HOST || 'localhost'}:${server.address().port} · SQLite storage`));
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(()=>{store.close();process.exit(0);}));

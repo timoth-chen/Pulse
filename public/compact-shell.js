@@ -5,6 +5,10 @@ const compactHeaderContext=document.createElement('div');compactHeaderContext.cl
 const compactTopbar=document.querySelector('body>header>.topbar');
 compactTopbar.querySelector('.brand').after(compactHeaderContext);
 compactHeaderContext.append(compactPageHeading);
+const dashboardReportingAction=document.createElement('div');
+dashboardReportingAction.id='dashboardReportingAction';
+dashboardReportingAction.className='pulse-dashboard-ui';
+compactHeaderContext.append(dashboardReportingAction);
 compactTopbar.insertBefore(compactPageActions,$('ownerSwitcher'));
 const compactTransactionTabs=document.querySelector('#view-transactions>.workspace-tabs');
 const compactTabsHome=document.createComment('Transaction tool tabs return here outside Transactions');

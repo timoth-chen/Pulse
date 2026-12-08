@@ -1,0 +1,46 @@
+# Engineering standards
+
+## Adopted stack
+
+| Layer | Standard |
+| --- | --- |
+| Migrated frontend | React, strict TypeScript, Vite, and Tailwind CSS |
+| UI and server state | shadcn/ui on Base UI, Lucide React, and TanStack Query |
+| Financial charts | Apache ECharts, with one shared runtime for migrated surfaces |
+| Backend and persistence | Express on supported Node.js LTS, SQLite and incremental strict TypeScript at domain boundaries |
+| Quality | Biome formatting, linting and import organization, TypeScript checking, Node test runner, Playwright, and axe-core |
+
+See [architecture](ARCHITECTURE.md) for the current boundary between migrated and legacy pages and the [component catalogue](COMPONENT_CATALOG.md) for reusable implementations. Keep framework packages inside the feature that uses them. Add other tools from previously considered options only when the work needs them.
+
+## Library-first development
+
+Check the catalogue, official library components, supported composition and variants, then maintained third-party and native controls before designing a primitive. Connect components through tokens and stable interfaces. Prefer small, readable boundaries and use comments for business rules and non-obvious constraints.
+
+Before adding a dependency, verify maintenance status, licence, accessibility, runtime compatibility, transitive dependencies, bundle cost, and known vulnerabilities. Use the package manager and update its lockfile. Reuse packages that already meet the need. For an adopted dependency record the use case and verification in the catalogue or decision log. Document justified deviations from the standard in the [catalogue](COMPONENT_CATALOG.md), with scope, reason, alternatives, verification and a retirement condition.
+
+## API, state and integrity
+
+Validate inputs at the server boundary, perform authentication and authorization on the server, and return stable, typed contracts with actionable errors. Keep financial rules and side effects in shared server modules. Preserve compatibility for live callers and existing records. Document and test any intentional contract or calculation change.
+
+Store remote data in TanStack Query with keys that distinguish signed-in profile, owner view, date range and relevant filters. Cancel or ignore superseded work. Invalidate only affected reads after a successful write. Keep UI drafts local and derive display values from the current response. Prevent prior-scope values from appearing under a new scope.
+
+Use integer minor units for arithmetic, stable identifiers, transactional updates, and replay-safe operations where applicable. Preserve import provenance and review state. Follow the [financial rules](FINANCIAL_RULES.md) and [testing standards](TESTING_STANDARDS.md) before changing persistence, reporting, or forecasts.
+
+Run the project's configured Biome checks, strict type checks, build and relevant tests before handing off a change. Keep incremental migration gates in the [roadmap](ROADMAP.md).
+
+## Ownership and exceptions
+
+The [architecture](ARCHITECTURE.md) assigns ownership for features, shared primitives, routes and financial domains. Start with the catalogue, shadcn/ui, Base UI and installed approved packages. Check upstream behavior and accessibility before replacing a native or library pattern. Use native semantics for short lists, simple disclosures, labels and fields when they already satisfy the use case. For justified custom UI, record the unmet need, approved alternatives considered, accessibility coverage, owner and retirement condition in the [catalogue](COMPONENT_CATALOG.md). dnd-kit is the approved Dashboard layout editing implementation.
+
+After a successful financial write, invalidate the signed-in profile’s affected report queries across overlapping owner views, discard superseded forecast responses and recompute each visible forecast surface. Reopening a surface should use the current inputs and fresh financial results. Keep hypothetical state local to the current owner scope and verify it survives same-scope recalculation. Use stable account IDs before legacy name matching.
+
+## Cleanup and bundle measurement
+
+Check imports and legacy consumers before removing code, CSS, dependencies or generated entry points. Keep migration bridges callable through their established consumers. Use comments to explain domain rules and interoperability constraints. Use the smallest stable upstream imports and measure relevant production assets in raw and gzip bytes before and after changes. Record which code is requested by the default route and identify costs paid only by optional views. Prefer shared renderers when consumers have verified equivalent behavior. Reject code-splitting changes that increase the default route payload without a demonstrated benefit.
+
+
+## Feature migration standards
+
+Use `frontend/src/features/` and `backend/src/modules/` for active feature migrations. Move dependencies with their real owners, keep related calculations in one domain and use shared contracts only across genuine boundaries. Preserve legacy consumers until their parity checks pass. Record exceptions and retirement conditions in the catalogue and test directory moves through direct startup, packaged builds and the affected operational scripts.
+
+Return actionable errors, validate financial scope and protect existing records. Store review presentation preferences independently from posted activity or financial reconcilers. Use synchronous, atomic persistence for an Action Centre state change, and invalidate the corresponding scoped report cache.

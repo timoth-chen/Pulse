@@ -46,7 +46,7 @@ function renderCalendarEvent(event){
   ${showCategory?`<div class="calendar-row-category"><small>Category</small>${transfer?editable(event.category||'No category','category'):`<span>${esc(event.category)}</span>`}</div>`:''}
   <strong class="calendar-row-amount">${transfer?editable(amount,'amount'):esc(amount)}${event.estimated?'<small>Estimated</small>':''}</strong>
   ${transfer?`<div class="calendar-row-actions">
-   ${event.date?`<button type="button" class="text-action" data-transfer-id="${esc(event.id)}" data-transfer-date="${esc(event.date)}" data-transfer-paid="${event.paid}">${event.paid?'Paid · undo':'Mark paid'}</button>`:'<button type="button" class="text-action" data-transfer-details="'+esc(event.id)+'">Set date</button>'}
+   ${event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">Verified · view transaction</a>`:event.date?`<button type="button" class="text-action" data-transfer-id="${esc(event.id)}" data-transfer-date="${esc(event.date)}" data-transfer-paid="${event.paid}">${event.paid?'Paid · undo':'Mark paid'}</button>`:'<button type="button" class="text-action" data-transfer-details="'+esc(event.id)+'">Set date</button>'}
    <button type="button" class="icon-button calendar-edit-details" data-transfer-details="${esc(event.id)}" aria-label="Edit transfer details" title="Edit transfer details">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg>
    </button></div>`:''}
@@ -360,21 +360,6 @@ async function openCalendarTransfer(existing,setDate=false){
   }catch(error){status.textContent=error.message;button.disabled=false;}
  };
 };
-
-async function loadDashboardForecast(){
- if($('view-dashboard').classList.contains('hidden')||!signedInUser)return;
- const host=$('quickCoverage');
- try{
-  const {setup}=await api('/api/funds-setup');
-  if(!setup){host.innerHTML='<p class="muted">Open Cash Outlook to set up your cash forecast.</p>';return;}
-  host.replaceChildren();
-  if(typeof runDashboardFundsCheck==='function')await runDashboardFundsCheck(!(Number($('quickAmount').value)>0));
- }catch(error){$('quickCheckMsg').textContent=error.message;}
-}
-const beforeCalendarDashboard=loadDashboard;
-loadDashboard=async function(){await beforeCalendarDashboard();await loadDashboardForecast();};
-const beforeCalendarCoverage=loadCoverage;
-loadCoverage=async function(){await beforeCalendarCoverage();await loadDashboardForecast();};
 
 const exportCashCalendar=$('exportCashCalendar');
 const calendarText=value=>String(value).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/[;,]/g,'\\$&');

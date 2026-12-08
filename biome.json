@@ -1,0 +1,73 @@
+{
+  "files": {
+    "includes": [
+      "frontend/**",
+      "vite.config.mts",
+      "backend/src/modules/dashboard/**",
+      "tests/dashboard*.test.js",
+      "scripts/dashboard*.mjs",
+      "public/dashboard-shell.js",
+      "public/layout-drag.js"
+    ]
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["public/dashboard-shell.js"],
+      "javascript": {
+        "globals": [
+          "$",
+          "PulseLayout",
+          "api",
+          "applyPersonalLayout",
+          "del",
+          "editBill",
+          "goView",
+          "loadDashboardForecast",
+          "loadTransactions",
+          "openAccountDetail",
+          "openBillStatementReview",
+          "openExpenseCapture",
+          "openGoalSpend",
+          "openTransactionDetail",
+          "openTransactionEntity",
+          "ownerScopeVersion",
+          "personalLayout",
+          "post",
+          "put",
+          "refreshAccounts",
+          "refreshOwnerChoices",
+          "selectedOwner",
+          "signedInUser"
+        ]
+      }
+    },
+    {
+      "includes": ["public/layout-drag.js"],
+      "javascript": {
+        "globals": [
+          "PulseLayout",
+          "applyPersonalLayout",
+          "openLayoutEditor",
+          "personalLayout",
+          "put",
+          "sidebarCustomize"
+        ]
+      }
+    }
+  ]
+}

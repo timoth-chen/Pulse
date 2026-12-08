@@ -1,0 +1,181 @@
+import type { Preset } from "./reporting/dates";
+
+type Dates = { from: string; to: string };
+export type Reporting = Dates & { preset: Preset; anchor: string };
+type Period = { range: string; start: string; end: string; label: string };
+type Total = { label: string; total: number };
+export type Transaction = {
+  id: string;
+  date: string;
+  merchant: string;
+  category: string;
+  amount: number;
+  pending?: boolean;
+};
+export type AlertState = {
+  key: string;
+  condition: string;
+  status: "active" | "reviewed" | "snoozed";
+  until: string | null;
+};
+export type AlertAction = "acknowledge" | "snooze" | "restore";
+export type BudgetAmounts = {
+  planned: number;
+  available: number;
+  actual: number;
+  remaining: number;
+};
+export type BudgetCategory = BudgetAmounts & {
+  id: string;
+  name: string;
+  owner: string;
+  kind: string;
+  children: {
+    name: string;
+    planned: number;
+    actual: number;
+    scheduled?: boolean;
+    coverage: "category" | "group" | "allowance" | "unallocated";
+  }[];
+};
+export type Goal = {
+  id: string;
+  name: string;
+  currentAmount: number;
+  targetAmount: number;
+};
+type PacePoint = {
+  date: string;
+  actual: number | null;
+  target: number | null;
+  projected: number | null;
+};
+export type WidgetId =
+  | "overview"
+  | "networth"
+  | "funds"
+  | "budgets"
+  | "attention"
+  | "bills"
+  | "activity"
+  | "outlook"
+  | "trend"
+  | "spending"
+  | "investments"
+  | "savings"
+  | "largest"
+  | "breakdown"
+  | "flow"
+  | "recap";
+export type Layout = {
+  order: WidgetId[];
+  hidden: WidgetId[];
+  sizes: Partial<Record<WidgetId, "normal" | "wide">>;
+  views: Partial<Record<WidgetId, "compact" | "detailed">>;
+  v2Order?: boolean;
+};
+export type Action =
+  | {
+      type: "navigate";
+      view:
+        | "accounts"
+        | "investments"
+        | "transactions"
+        | "bills"
+        | "budgets"
+        | "goals"
+        | "calendar"
+        | "import";
+    }
+  | { type: "transaction" | "account" | "bill"; id: string }
+  | { type: "review" | "expense" }
+  | { type: "statement"; id: string; statementDate: string }
+  | { type: "category"; label: string; from: string; to: string }
+  | { type: "goal"; goal: Goal };
+
+export type DashboardReport = {
+  period: Period;
+  prevAnchor: string;
+  nextAnchor: string;
+  income: number;
+  spending: number;
+  net: number;
+  savingsRate: number;
+  count: number;
+  transfersExcluded: number;
+  transfersMoved: number;
+  partnerBalances: { debtor: string; creditor: string; amount: number }[];
+  spendingGroups: Total[];
+  spendingMonth: Period;
+  incomeByPerson: Total[];
+  spendingByPerson: Total[];
+  byAccount: Total[];
+  largest: Transaction[];
+  sankey: { sources: Total[]; destinations: Total[]; deficit: number };
+  trend: {
+    label: string;
+    income: number;
+    spending: number;
+    hasRecords: boolean;
+  }[];
+  budgetSummary: {
+    overall: BudgetAmounts;
+    fixed: BudgetAmounts;
+    nonFixed: BudgetAmounts;
+    other: (BudgetAmounts & { kind: string })[];
+    categories: BudgetCategory[];
+    configuredAllocation: number;
+    scheduledBillAllocation: number;
+    unallocatedSpending: number;
+  };
+  budgetMonth: string;
+  monthlyOutlook: {
+    asOf: string;
+    actualSpending: number;
+    projectedSpending: number;
+    projectedIncome: number;
+    hasRecords: boolean;
+    projectedSurplus: number;
+    budgetTarget: number;
+    method: string;
+    spendingPace: PacePoint[];
+  };
+  attention: {
+    statementReviews: {
+      name: string;
+      id: string;
+      chargeDate: string;
+      statementDate: string;
+    }[];
+    reviewTransactions: number;
+    staleAccounts: {
+      id: string;
+      name: string;
+      balanceAsOf: string;
+      state?: AlertState;
+    }[];
+    unusual: (Transaction & { median: number; state?: AlertState })[];
+  };
+  netWorthSummary: {
+    value: number;
+    change: number | null;
+    accountCoverage: { added: number; removed: number };
+    history: { date: string; value: number }[];
+  };
+};
+
+export type DashboardHome = {
+  recent: Transaction[];
+  upcoming: {
+    id: string;
+    date: string;
+    name: string;
+    amount: number;
+    type: string;
+    paymentMethod: string;
+    estimate: boolean;
+  }[];
+  accountCount: number;
+  investments: { value: number; gain: number | null };
+  goals: Goal[];
+};

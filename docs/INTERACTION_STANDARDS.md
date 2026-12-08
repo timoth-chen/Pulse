@@ -1,0 +1,27 @@
+# Interaction standards
+
+Use [catalogued](COMPONENT_CATALOG.md) controls and native behavior for focus, keyboard, touch, selection, dialogs, dismissal and date entry. Give controls accessible names, predictable tab order and visible focus. Restore focus when removing a focused item. Provide clear empty, loading, stale and error states. Use polite announcements for asynchronous results.
+
+Keep historical reporting dates separate from future forecast start. Compute previews from one input state and ignore superseded responses. Keep color and motion supplementary. Respect reduced motion and use brief, targeted transitions only. Test narrow and wide layouts and both themes.
+
+Equivalent views share draft values, forecast period and financial results. Keep payment-account identity attached to each row and remove stale impact labels while updating. Keep input focus during recalculations and disclose payment details on demand. Use short status text for buffer and completeness, with critical warnings visible beside it. Test account changes, removal focus, keyboard editing, touch and date controls across both views.
+
+On the Dashboard, preset changes apply immediately. Custom ranges require explicit submission. The view distinguishes dates still loading, unavailable reports with a retry, and empty histories. Dashboard layout changes are applied on save. Use drag, keyboard reordering or the explicit move buttons in the same dialog.
+
+## Accessibility acceptance
+
+Migrated UI must meet [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/). Verify visible focus that stays reachable around sticky UI, sensible focus return, keyboard and touch operation, labelled inputs and errors, and adequate contrast in both themes. Give drag actions an equivalent single-pointer control. Use 44px touch targets as Pulse's control baseline, with applicable WCAG minimums checked separately. Supply text or table equivalents where charts convey financial decisions. Check reflow and browser zoom, reduced motion, and status announcements through the [browser workflow](TESTING_STANDARDS.md#browser-and-accessibility-verification).
+
+## Global navbar
+
+Keep the page title and primary actions on the shared navbar. Put secondary Dashboard actions such as Calendar and Customize in an accessible overflow menu when space narrows. Use an associated header row for reporting controls that need room. Keep feature controls such as Cash Outlook duration and purchase simulation in their own card. Use a visible keyboard focus indicator, accessible names on icon-only actions and focus return on dismissal.
+
+The financial scope selector is the rightmost control in the top navbar. Use a single-selection Base UI Toggle Group with the configured profile names and a text-labelled combined household choice. Show the current choice through pressed state, border and text weight. Support one-click selection and arrow-key focus. Collapse secondary page actions first. Use the Base UI radio menu as a fallback when available space or the number of profiles makes direct choices impractical. The menu trigger displays the current scope, including long names. Preserve the separate authentication command for switching sign-in identity. Keep the scope controls active while masking financial values, old account options and simulations during transitions.
+
+## Financial lists and alerts
+
+Use native list semantics and a common row composition. Put the primary label and secondary metadata on the start side, and align tabular amounts and supporting values to the end. Use minimum touch targets, content-driven row heights, strong wrapping and thin separators. Apply background changes to hover and focus states. Use contextual text links for navigation and semantic buttons for changes or in-place actions. Match title and link alignment across cards.
+
+Use the shared native disclosure with a Lucide chevron for supplementary items. Keep time-sensitive statements first and visible individually in the Action Centre. Send each statement to its existing Bills review and send flagged transactions to the existing Transactions review filter. If the Action Centre is hidden, show a compact link to urgent statements on the Dashboard. Reconciliation or shortfall warnings stay with the affected projection.
+
+The default Action Centre shows outstanding work, then expense outliers and grouped balance reminders. “Looks right” acknowledges an expense. “Snooze 7 days” defers a balance reminder until the displayed date. Reviewed and snoozed issues stay accessible through a disclosure with Restore. Save state per signed-in profile and owner scope. A source correction removes a resolved issue. Relevant condition changes can reopen an item. Preserve keyboard focus and announce state changes. When the list is clear, use a natural-height status in the default composition.

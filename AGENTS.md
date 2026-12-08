@@ -1,0 +1,23 @@
+# Pulse agent instructions
+
+Read this file first for any coding-agent task in this repository. Use these canonical documents for the work in scope.
+
+| Work | Read first |
+| --- | --- |
+| Any code or dependency change | [Engineering standards](docs/ENGINEERING_STANDARDS.md), [architecture](docs/ARCHITECTURE.md), [component catalogue](docs/COMPONENT_CATALOG.md) and [testing standards](docs/TESTING_STANDARDS.md) |
+| User interface | [Design system](docs/DESIGN_SYSTEM.md) and [interaction and accessibility standards](docs/INTERACTION_STANDARDS.md) |
+| Financial records, calculations, imports or forecasts | [Financial rules](docs/FINANCIAL_RULES.md) |
+| Product direction, handoff or migration | [Product vision](docs/PRODUCT_VISION.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md) and [progress index](docs/PROGRESS.md) |
+
+Preserve user work and data. Use a development branch for major changes and isolated synthetic storage for testing and review artifacts. Obtain separate authorization for real imports, destructive operations, merges and deployment. Record justified component or dependency exceptions in the catalogue. Verify compact/full financial parity and use shared patterns where surfaces serve the same feature.
+
+Follow the [Dashboard modernization report](docs/DASHBOARD_MODERNIZATION.md) and the [acceptance gate](docs/ROADMAP.md#dashboard-acceptance-gate) before starting another page migration.
+
+Use the [independent forecast verification](docs/TESTING_STANDARDS.md#independent-forecast-oracles) for calculation changes and the [global navbar](docs/INTERACTION_STANDARDS.md#global-navbar) and [grid rules](docs/DESIGN_SYSTEM.md#equal-height-card-rows) for page migration.
+
+Review the [financial list and alert patterns](docs/INTERACTION_STANDARDS.md#financial-lists-and-alerts), [budget presentation and reporting coverage](docs/FINANCIAL_RULES.md#dashboard-budget-progress-and-reporting-coverage) and [cleanup and bundle guidance](docs/ENGINEERING_STANDARDS.md#cleanup-and-bundle-measurement) when changing the Dashboard.
+
+
+Place modern frontend code under `frontend/src/` and adopt `backend/src/modules/` for backend domains moved with an approved feature. Keep Express/SQLite entry points and legacy consumers compatible during migration. Follow the [target architecture and retirement conditions](docs/ARCHITECTURE.md#target-structure) and the [migration sequence](docs/ROADMAP.md#incremental-migration-sequence).
+
+Use scoped Action Centre persistence independently of financial records, and verify source resolution and same-input forecast parity. Use both everyday and stress fixtures for Dashboard acceptance. See the [financial rules](docs/FINANCIAL_RULES.md#action-centre-and-financial-state) and [testing standards](docs/TESTING_STANDARDS.md).

@@ -1,0 +1,87 @@
+# Funds Check and household import readiness
+
+- [x] Trace forecast entry points, account scope, schedule preparation, transaction bridging, card scheduling and SQLite paths.
+- [x] Record permanent standards and modernization sequence.
+- [x] Verify financial regressions and scoped multi-card identity in the automated suite.
+- [x] Exercise synthetic Funds Check in Chrome for add/edit/remove, shared-date impacts, keyboard/touch and light/mobile and dark/desktop.
+- [x] Run the local import tools check and restore a synthetic SQLite backup into a fresh directory. SQLite integrity check passed, with all three fixture accounts and both forecast setups present.
+
+## Household import review
+
+Owner/account mapping, import preview and commit, duplicate checks, tags/categories, transfer reconciliation, card payments and dated balances are exercised by the existing regression suite. The local Mac has PDF text, OCR and scanned-PDF helpers. No actual datasets were imported. Before a production backfill, review account mapping and opening balance dates for both people, use the appropriate sign-in perimeter, and verify a complete backup including document sidecar directories. Unmatched or ambiguous rows still require user review.
+
+## Findings
+
+The original chart grouped same-day purchases by count, with incomplete first-account metadata and a text-only summary for additional cards. Purchase effects now carry account IDs into the forecast, and the chart is paired with a compact per-purchase list and generic account-type icons. The mobile chart fits its viewport. Internal transfers cannot confirm payroll, and imported records use account ID before legacy name matching. The forecast now estimates missed recurring custom expenses after the last account snapshot until matching posted rows arrive.
+
+Synthetic screenshots are stored locally in `outputs/funds-check-before.png`, `outputs/funds-check-after.png` and `outputs/funds-check-mobile.png`. The shared LLM Wiki records the library-first standard and approved modernization decision.
+
+## Cash Outlook scope correction
+
+- Compared the worktree with Git base `39247a0` and the pre-overhaul status inventory. The Net Worth trend, Spending Pace data and chart, Needs Attention, historical preset changes and dashboard layout changes were already in that inventory, along with the shared form-field hook and header controls. The overhaul added forecast-specific rules to the shared stylesheet. Those selectors do not restyle the unrelated components.
+- Removed the Cash Outlook override from the historical header and the code that tied forecast length and refreshes to historical date changes. Preserved the other uncommitted dashboard and server work.
+- Verified Spending Pace amount overflow at 1024px with synthetic $12,345.67 values. The card now stacks its summary when its own width is constrained. No grid or other widget changes were needed.
+- Verified 419 automated tests and Chrome checks at 1440, 1024, 768 and 390 pixels. Cash Outlook uses the existing select and chart. No library was added. See the [coverage checklist](ROADMAP.md#application-wide-modernization-coverage) for the future overhaul.
+
+## Cash Outlook ECharts migration
+
+- Replaced hand-generated paths, markers, axis ticks, hover coordinates and tooltip positioning with ECharts 6.1.0. The upstream common bundle is served locally and loaded once on demand. Kept the 60-day default and independent historical date selector.
+- The old chart plotted indexed days and hand-filled the space between series. An earlier reverse traversal shaded a step on the wrong interval. The immediately preceding implementation already corrected that traversal. The new chart joins timelines by date, renders end-of-day steps on a time axis and omits the optional band. A marker comes only from a nonzero forecast cash flow in range. Small legacy glyphs competed with event markers and could be clipped on narrow charts. The new legend has a matching, prioritized diamond only when applicable.
+- A synthetic January 14 fixture reproduced $3,673.89 current plan, $1,673.89 scenario, $2,000 incremental cash impact and $2,015.99 total estimated card payment. The screenshot does not establish the actual statement balance or the source of every step in the real forecast.
+- Cash Outlook is the only migrated chart. Other charts will move as their pages are migrated. See [decisions](DECISIONS.md) and the [coverage checklist](ROADMAP.md#application-wide-modernization-coverage).
+- Verification: 420 automated tests passed and the npm production audit returned zero known findings. Synthetic Chrome verification covered 60/90-day controls, independent reporting dates, debit and multiple cards, edits/removal, dark desktop hover and keyboard, and light mobile tap on the exact shared-date diamond. Screenshots: `outputs/cash-outlook-corrections-after.png` (legacy), `outputs/cash-outlook-echarts-after.png`, `outputs/cash-outlook-echarts-tooltip.png`, and `outputs/cash-outlook-echarts-mobile.png`.
+
+## Shared Cash Outlook and Cash Forecast UI
+
+The dashboard and dedicated view share the forecast request, result renderer, period state and planned purchases. The dedicated view adds setup and a cash timeline. The previous dedicated context line named the saved default card even when the purchase selector was set to chequing. It was removed. Impact and payment details now come from the matching purchase's current account ID, date and amount. Saved card and forecast calculation rules remain in the existing server modules.
+
+The first row is available immediately. Add purchase opens another row, and each row has its own remove action and expandable payment details. Inputs use the shared Pulse control sizing token, native date/account pickers and grouped CAD formatting outside active entry. Both surfaces use the same ECharts legend, axes and tooltip. Screenshots: `outputs/cash-outlook-echarts-after.png` (before), `outputs/cash-forecast-shared-dashboard.png`, `outputs/cash-forecast-shared-dedicated.png` and `outputs/cash-forecast-shared-mobile.png`.
+
+Standards: [Product](PRODUCT_VISION.md), [Engineering](ENGINEERING_STANDARDS.md), [Design](DESIGN_SYSTEM.md), [Interaction](INTERACTION_STANDARDS.md), [Components](COMPONENT_CATALOG.md), [Financial rules](FINANCIAL_RULES.md), [Architecture](ARCHITECTURE.md), [Testing](TESTING_STANDARDS.md), [Debt](TECHNICAL_DEBT.md), [Roadmap](ROADMAP.md), [Decisions](DECISIONS.md).
+
+## Dashboard modernization
+
+The React Dashboard is implemented on `codex/dashboard-modernization`. The isolated checks passed 422 Node tests and the Chrome workflow, including compact/full Cash Outlook parity. Use the [Dashboard modernization checklist](DASHBOARD_MODERNIZATION.md) for implementation details, results and handoff.
+
+## Dashboard acceptance review
+
+The synthetic acceptance review and responsive captures are complete. See the [review findings](DASHBOARD_ACCEPTANCE.md) and the local acceptance ZIP under `outputs/`. The [acceptance gate](ROADMAP.md#dashboard-acceptance-gate) remains open pending an explicit owner decision.
+
+The shared LLM Wiki was unavailable through the connected account and no local Wiki reference or `CLAUDE.md` was found. When a destination is available, synchronize canonical links rather than copying complete standards. Update the Wiki index for the adopted stack and dependency/exception policy ([engineering standards](ENGINEERING_STANDARDS.md)), the Express/SQLite and React boundaries and shared engines ([architecture](ARCHITECTURE.md)), component and theme reference ([catalogue](COMPONENT_CATALOG.md), [design system](DESIGN_SYSTEM.md)), WCAG 2.2 AA and browser checks ([interactions](INTERACTION_STANDARDS.md), [testing](TESTING_STANDARDS.md)), and the pending acceptance gate and findings ([roadmap](ROADMAP.md), [review](DASHBOARD_ACCEPTANCE.md)).
+
+
+## Dashboard acceptance corrections
+
+DASH-AC-01 and DASH-AC-02 have been corrected and verified on the same synthetic acceptance fixture. The owner switch clears both forecast surfaces immediately and keeps the prior page masked through slow, failed and superseded reads. The 1440px Dashboard measured 2,576 px, down from 4,334 px. See the [revised review and measurements](DASHBOARD_ACCEPTANCE.md#corrections-submitted-for-independent-review). Engineering is provisionally accepted. The Dashboard UI and subsequent migrations still require explicit acceptance.
+
+## Dashboard final refinement · Dec 8, 2026
+
+- [x] Read agent and canonical standards, prior acceptance findings, requirements and original V2 references.
+- [x] Verify independent cash fixtures and fix the authoritative snapshot cutoff, late/changed payroll, partial bills, historical minimums, dated older card obligations, manual import confirmations and same-scope write refresh. Modified `lib/forecast/`, account/statement and import modules, relevant route consumers, `public/funds-quick.js` and API mutation notifications.
+- [x] Group React by app/shared components/Dashboard feature, group forecast routing and domain code, and move recurrence out of the projection dependency cycle.
+- [x] Add the shared Base UI scope selector and Dashboard header action slots. Stretch same-row grid cards with CSS, preserve saved layouts and measure the results.
+- [x] Verify 431 Node tests, Biome, strict TypeScript, Vite, Chrome, multi-view owner races, live writes and scenario parity, and the light/dark matrix. Record the Docker Engine blocker.
+- [x] Capture 14 full-page screenshots, states, before/after comparisons, the walkthrough and an independently calculated synthetic ledger. Package under `outputs/Pulse-Dashboard-Final-Review.zip`.
+- [ ] Independent Dashboard acceptance. Keep later migration gates pending. See [the review](DASHBOARD_ACCEPTANCE.md#final-refinement-submitted-dec-8-2026).
+- [ ] Shared LLM Wiki remains unavailable from the previously checked connection. Synchronize canonical links for frontend/backend module boundaries and naming, library-first and exception rules, navbar scope/overflow, equal-height grid, balance cutoffs and estimate matching, live mutation refresh/rolling dates/card timing, independent financial oracles and acceptance requirements when the Wiki destination is available.
+
+## Dashboard design acceptance pass · Dec 8, 2026
+
+- [x] Reviewed all default and optional Dashboard widgets against the previous synthetic capture.
+- [x] Fixed the legacy fixed-height rule affecting financial rows. Shared wrapping rows and contextual text links, grouped actionable alerts and verified long names and currency values in Chrome.
+- [x] Restored overall, fixed and variable/non-monthly Budget Workspace progress. Verified split group presentation and one-time counting. Documented historical record gaps, coverage changes and pace assumptions.
+- [x] Restored direct named profile choices with compact or fallback behavior. Verified keyboard, responsive placement and financial masking.
+- [x] Reorganized Dashboard chart, widget, reporting and layout responsibilities and their relevant server helpers. Verified the single SVG runtime and recorded measured asset sizes.
+- [x] Ran 433 Node tests, Biome, strict TypeScript, Vite build, browser and axe checks, geometric stress verification and 200% equivalent reflow.
+- [x] Packaged the review at `outputs/Pulse-Dashboard-Design-Acceptance.zip`.
+- [ ] Independent design acceptance remains open. Check the [latest findings](DASHBOARD_ACCEPTANCE.md#design-acceptance-refinement--dec-8-2026) before another page migration.
+- [ ] When the shared LLM Wiki is available, synchronize the canonical links for financial row layout, contextual links, alert priority, budget groups and rollover, direct scope controls and fallback, history coverage, folder boundaries, bundle measurement and stress verification. Supersede the earlier dropdown-first rule there.
+
+
+## Final Dashboard acceptance pass
+
+- [x] Monetary reflow, Budget planning-group distinctions, scheduled-bill disclosure and Action Centre lifecycle on the existing Dashboard branch.
+- [x] Current frontend source and Dashboard backend moved into their canonical roots. The remaining migration sequence, backend TypeScript approach and compatibility gates are documented in [architecture](ARCHITECTURE.md) and the [roadmap](ROADMAP.md).
+- [x] 436 Node regressions, strict TypeScript, Biome, Vite build, Chrome browser and fixture matrix, and targeted Firefox and WebKit smoke checks. See [final acceptance evidence](DASHBOARD_ACCEPTANCE.md#final-acceptance-evidence--dec-8-2026).
+- [ ] Independent owner decision, Docker startup, native Safari and screen-reader/switch-control verification.
+- [ ] Shared LLM Wiki synchronization. The connected Pages title search returned no LLM Wiki and the connection listed no Spaces. When the destination is reachable, update links for frontend/backend ownership and TypeScript migration, static and legacy retirement, library-first and custom exceptions, shared dashboard lists and monetary reflow, configured Budget and schedule estimates, Action Centre lifecycle and financial isolation, direct profile controls, forecast reconciliation, and the independent acceptance gate.

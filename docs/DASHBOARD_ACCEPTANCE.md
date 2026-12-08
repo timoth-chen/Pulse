@@ -1,0 +1,168 @@
+# Dashboard acceptance review
+
+Reviewed on Dec 7, 2026 on `codex/dashboard-modernization`. The implementation and regression results are available in the [modernization report](DASHBOARD_MODERNIZATION.md). The review uses independent synthetic fixtures and includes an annotated evidence index in the acceptance ZIP. Explicit owner acceptance remains pending.
+
+## Final acceptance evidence · Dec 8, 2026
+
+Implementation is ready for independent review on `codex/dashboard-modernization`. The proposed score is 90/100, with financial correctness and data integrity required regardless of the score. Record the owner’s decision separately.
+
+### Dashboard and Budget
+
+Cash Outlook and reporting keep each signed CAD amount intact. Metric tiles use available width to reflow, while financial rows let long labels and actions wrap. Shared native disclosures use Lucide chevrons. Grid rows still take the height of the tallest card. The Spending Mix chart and its legend sit side by side when the card has room, shortening the row shared with Investments and Savings. The compact empty Action Centre gets its own row in the default composition. Saved layout identifiers, widths, visibility and ordering remain supported.
+
+Budget leads with remaining or overspent dollars. Fixed, Flexible and Non-monthly use their respective Workspace values. Progress shows the exact usage and amount through accessible labels, including overspending above 100%. The configured amount is visible separately when scheduled bills contribute to the plan. Category detail identifies owner, plan group and scheduled contributions. Unallocated expenses appear once in total spending.
+
+The everyday fixture verifies $2,670.00 configured, $227.78 from scheduled bills, $2,542.00 spent, $355.78 remaining and $44.00 unallocated within spending. The category detail includes examples under, near and over allocation across two owners and the household.
+
+### Needs Attention audit and Action Centre
+
+| Previous source | Audit and disposition |
+| --- | --- |
+| Statement reviews | The 30-day Bills agenda surfaces upcoming variable payments whose statement has arrived and whose amount remains unchecked. The previous reminder opened the bill editor. The Action Centre opens and focuses the existing review in Bills. Confirming the current occurrence there clears the alert. |
+| Flagged transactions | The existing review filter is useful for uncertain records. The old summary omitted assignee-only flags. The Action Centre includes both kinds of flags and opens the existing Transactions workflow. Source review or hiding clears the corresponding item. |
+| Unusual expenses | The historical rule compares posted, visible expense activity in the last 45 days with at least four earlier observations in its category, up to 225 days back. It flags amounts of at least $100 and three times the category median. Opening the old row changed no state and the same expense could repeat. The Action Centre shows the comparison amount and persists “Looks right”. Changes to date, amount or category can reopen the issue. |
+| Balance reminders | The old 14-day rule flagged overview accounts with missing or old balance dates. It was a routine data-quality reminder, independent of the forecast result. Group these reminders and use the verified observation when available. Snooze for seven Toronto calendar days. A fresh balance resolves the reminder. |
+| Cash reconciliation and shortfall | Needs Attention generated no independent forecast reconciliation warning. Cash Outlook and Cash Forecast already present their shared engine’s findings next to the result. Keep those warnings there, including unmatched estimates and ambiguous evidence. |
+
+SQLite stores acknowledgment and snooze separately from financial records and scopes both to signed-in profile and selected owner view. Reviewed and snoozed items remain accessible through a disclosure. Restore makes the item active. Resolution follows the financial source, so resolving a statement or updating an account removes the issue in every view where the source condition clears. Statement review and flagged transaction resolution use their existing application state. Acknowledgment and snooze leave the same-input baseline, forecast estimates, purchases and all their payment impacts intact.
+
+Keep Action Centre in the default Dashboard under its existing layout key. Statement and transaction workflows justify that placement, and the all-clear panel stays short. Defer navbar notifications, additional outlier heuristics, automated financial predictions and generalized alert history until actual use warrants them.
+
+### Verification and review package
+
+- 436 Node tests passed, including 16 focused Dashboard, alert and independent reconciliation checks. Biome, strict TypeScript, production Vite build and the main Chrome Dashboard browser regression passed.
+- Chrome captured both synthetic fixtures at 1920, 1440, 1280, 1024, 768, 430 and 390 CSS px in light and dark. The 28 combinations passed monetary geometry, row overlap, equal outer card height, viewport overflow and rightmost profile checks. A 720px viewport also passed as an equivalent layout reflow check for 200% zoom at 1440px. The profile selector stayed direct at 768px and above and used the menu in the four-choice phone fixtures. The main browser suite independently exercised compact direct selection.
+- The Action Centre browser workflow covered keyboard actions, a new sign-in session, reload, a different profile, an owner switch, an out-of-scope write, direct bill review and source resolution. Unit tests verified snooze expiry, restoring an issue and materially changed conditions. Transaction writes and owner switch races still passed in compact and full forecast views.
+- Eight Dashboard Axe scans at desktop and mobile found zero automated violations. Accessible trees and automated manual-review flags are in the package. Playwright Firefox and WebKit passed desktop/mobile geometry and profile keyboard smoke. VoiceOver, full assistive-technology coverage and native Safari remain unverified.
+- Docker CLI was available, but the Docker daemon socket was absent. Container startup and deployment remain unverified. Known Vite warnings about dependency directives and a large chunk remain. The legacy Cash Forecast editor still lacks an individual payroll-occurrence skip control.
+- The connected Pages search did not return the shared LLM Wiki, and the connection listed no Spaces. The local standards are canonical pending synchronization. See the [progress index](PROGRESS.md#final-dashboard-acceptance-pass).
+- Open `outputs/Pulse-Dashboard-Final-Acceptance.zip` for the captures, comparative viewer, short walkthrough, audit, directory trees, remaining legacy consumers, bundle measurement, fixtures and verification logs. The stress seed is reproducible from the included script. Prior synthetic stress captures and the V2 reference are included for context. The prior and current fixtures differ, particularly in active scenarios, so height comparisons across passes are descriptive.
+
+## Design acceptance refinement · Dec 8, 2026
+
+The shared financial rows now use natural height, wrapping, separators, aligned metadata and tabular amounts. Upcoming Bills, Recent Activity, Spending Mix and expanded alerts use the same pattern. Two synthetic statements needing review remained visible, while routine account and unusual-expense lists exposed additional records on demand. Card navigation uses text links.
+
+The Budget card now shows overall, fixed and variable/non-monthly allocation, spending, remaining or overage and progress. Category families with the same name carry distinct owner and plan-group labels. Workspace spending is counted once, and unallocated spending is identified within the overall figure. Net Worth qualifies changes when new observations alter account coverage. Spending Pace shows the projected income assumption, and the historical chart uses blank values for intervals lacking records.
+
+Direct Base UI profile choices are visible on desktop and tablet and on narrow screens when two short labels fit. Crowded mobile headers use a radio menu. Owner transition masking and the shared Cash Outlook calculations, simulations and live updates passed browser regression.
+
+| Width | Revised stress-fixture height | Profile control in four-choice fixture |
+| --- | ---: | --- |
+| 1920 | 3,090 px | Direct |
+| 1440 | 3,090 px | Direct |
+| 1280 | 3,088 px | Direct |
+| 1024 | 3,482 px | Direct |
+| 768 | 5,256 px | Direct |
+| 430 | 5,884 px | Menu fallback |
+| 390 | 6,165 px | Menu fallback |
+
+The same stress fixture previously measured 2,870 px at 1440px and 5,583 px at 390px. Multiline labels and the restored budget summaries use more vertical space. The wide commitments composition puts Budget beside Needs Attention and aligns Bills with Recent Activity below them. Geometry checks passed at all 14 viewport/theme combinations and at 200% equivalent reflow. Axe found zero automated violations in both themes at 1440px and 390px.
+
+The full Node suite passed 433 tests. Biome, strict TypeScript, the Vite build and synthetic Chrome regression passed. The shared ECharts runtime is 4,490 gzip bytes smaller, and the measured default route uses 915 fewer gzip bytes overall. Vite’s dependency and chunk-size warnings remain. Cross-browser screen-reader and switch-control testing remains open. The shared Cash Forecast bridge remains documented.
+
+Review `outputs/Pulse-Dashboard-Design-Acceptance.zip` for the comparison captures, individual widgets, full architecture trees and line counts, component inventory and verification evidence. Explicit acceptance remains pending.
+
+## Final refinement submitted Dec 8, 2026
+
+| Finding | Result |
+| --- | --- |
+| Verified balance cutoff | The opening uses the verified snapshot and applies posted activity once. A newer unrelated transaction leaves an earlier unmatched payroll estimate in place. A new verified snapshot supersedes covered activity. |
+| Actual versus estimated | A source-qualified paycheque replaces its estimate at the posted amount. Identified partial bills retain the outstanding amount. Ambiguous matches are flagged. The review package has eight hand-calculated fixture comparisons and daily ledgers. |
+| Live writes and owner scope | Browser-tested a $200 chequing write and deletion with three active scenario purchases. Both forecast views verified refreshed figures against the same baseline. Owner transitions covered slow, failed, cached, superseded and missing setup responses. |
+| Card timing and scenarios | Independently verified two card cycles, a recorded transfer/payment, an unpaid prior statement and debit/card scenario impacts. No scenario modified the original records. |
+| Header and controls | The active name and selected radio entry are visible in the shared Base UI profile menu. The profile stays rightmost beside the Dashboard actions at all tested widths. Calendar and Customize collapse into an overflow menu. |
+| Layout | Equal-height visual rows use native Grid stretching. The budget card spans the commitments area. Custom visibility, width and ordering remain editable, and original disclosures remain accessible. |
+
+| Viewport | Previous correction | Final height | Control baseline |
+| --- | ---: | ---: | ---: |
+| 1920 | 2,576 px | 2,527 px | 40 px |
+| 1440 | 2,576 px | 2,527 px | 40 px |
+| 1280 | 2,576 px | 2,527 px | 40 px |
+| 1024 | 3,071 px | 3,073 px | 40 px |
+| 768 | 4,553 px | 4,556 px | 40 px |
+| 430 | 4,899 px | 4,869 px | 44 px |
+| 390 | 4,995 px | 4,965 px | 44 px |
+
+Light and dark heights matched. The seven widths had zero page-level horizontal overflow. At 1440px, Income & Spending and Net Worth both measured 342px, Upcoming Bills and Recent Activity 326px, each trend 440px, and each Spending Mix/Investments/Savings card 391px. V2 was 2,902px in light and 3,195px in dark at 1440px. The preceding 4,334px version and the final 2,527px version are documented in the comparison package. The live fixture spanned a date rollover between reviews.
+
+**Verified** · 431 Node tests, strict TypeScript, Biome, Vite production build, Chrome browser regression, 14 full-page captures, and scoped accessibility and input checks. Full-page axe reported zero automated violations at 1440px light/dark and 390px light. Follow-up Cash Outlook SVG text checks measured 6.35:1 in light and 7.94:1 in dark. Docker CLI was installed but the Docker Engine socket was unavailable. Cross-browser screen reader and switch-control coverage remains outstanding.
+
+**Outstanding** · The retained shared Cash Forecast bridge still owns purchase fields, setup and advanced details. Individual payroll skips can be saved through forecast setup data, while the classic editor lacks a per-occurrence control. Ambiguous matches, unrecorded spending and one-sided card payment records can require further reconciliation. Saved custom layouts with unusually tall neighboring cards may still create intentional whitespace. Independent visual scoring and explicit product acceptance remain open.
+
+The self-contained synthetic review is in `outputs/Pulse-Dashboard-Final-Review.zip`. It includes the prior-use screenshots, original design references, theme tokens, walkthrough, architecture and component inventory, verification logs and financial evidence.
+
+## Corrections submitted for independent review
+
+The engineering modernization is provisionally accepted. Product and UI acceptance remains pending. The corrections and evidence are on the same feature branch.
+
+| Finding | Verification of the revised implementation |
+| --- | --- |
+| DASH-AC-01 | The owner transition masks the current page and disables its controls immediately. Both forecast surfaces discard the old results, account selections and simulation draft before awaiting the new scope. The transition generation rejects obsolete setup and forecast work. A failed account request keeps the page masked and offers Retry. Chrome regression covered slow reads, rapid switching with an older completed forecast delivered last, same-scope cached reporting data, server failure and retry, and owners without forecast setup. Both the Dashboard and dedicated Cash Forecast were exercised. On the held Morgan Demo fixture, the selected owner was visible while the prior forecast DOM and purchase-account options were empty. |
+| DASH-AC-02 | Reporting, Customize, Expense, forecast-duration and forecast-refresh controls all measured 40 CSS px at 1024 and 768, and 44 CSS px at 430 and 390, in both themes. The decorative refresh SVG is excluded from the accessible name. The named Refresh forecast action is keyboard-accessible in both forecast surfaces. |
+
+### Visual refinements
+
+At wide desktop sizes, Budget now shares a compact commitments area with Needs Attention, Upcoming Bills and Recent Activity. The two trends sit together, and the spending mix and savings and investment values share another row. These compositions apply when the saved order makes the relevant widgets adjacent and they have no explicit width override. Stored order, visibility, widths and detail settings are preserved. Budget progress and exact amounts share one line, and additional budget and bill rows remain available in disclosures. The synthetic budget expanded from five displayed rows to all nine. Alerts remain visible.
+
+On mobile, Cash Outlook has a top-of-page jump link, and Expense sits in the reporting toolbar, freeing the bottom-right corner for content and controls. Net Worth uses a wider, shorter chart with its exact dated values still available. Cash Outlook uses the shared control, surface and type tokens in both views. Diamonds remain on the steps, with purchase amounts and dates available on hover, touch and keyboard. Use the arrow keys to explore days or Page Up and Page Down to jump to purchase impacts. The independent 60-day default and multi-card simulations passed regression.
+
+| Viewport | Previous review height | Revised height | Difference |
+| --- | ---: | ---: | ---: |
+| 1920 | 4,334 px | 2,576 px | −1,758 px |
+| 1440 | 4,334 px | 2,576 px | −1,758 px |
+| 1280 | 4,334 px | 2,576 px | −1,758 px |
+| 1024 | 4,300 px | 3,071 px | −1,229 px |
+| 768 | 5,396 px | 4,553 px | −843 px |
+| 430 | 5,706 px | 4,899 px | −807 px |
+| 390 | 5,831 px | 4,995 px | −836 px |
+
+Light and dark heights matched at every width on the same synthetic fixture. The original 1440px V2 light reference is 2,902 px and the dark reference is 3,195 px. All 14 revised captures had zero page-level horizontal overflow. Scoped axe reported zero violations in desktop dark and mobile light. Manual contrast checks remain outside that result. The before/after matrix, raw measurements, scope reproduction and marker evidence are in the local `outputs/Pulse-Dashboard-Acceptance-Corrections.zip` package.
+
+The full test suite, strict TypeScript and Biome, Vite build and isolated Chrome regression passed. Independent UI acceptance, wider assistive-technology testing and the existing Cash Forecast migration limitations remain open.
+
+## Original review evidence
+
+The following findings and observations describe the pre-correction review and are retained for comparison.
+
+## Confirmed bugs
+
+| ID | Severity | Observed behavior and evidence | Acceptance action |
+| --- | --- | --- | --- |
+| DASH-AC-01 | High | During an Everyone → Morgan Demo switch, the owner control showed Morgan selected and the page became busy, while Cash Outlook continued showing Everyone’s chart and unchanged metrics. Reproduced by holding the new owner’s Accounts response. The prior chart cleared after the switch completed and Morgan showed the setup-required state. Evidence is in `screenshots/states/16-owner-transition-stale-forecast.png` and `evidence/manual-probes.json` in the ZIP. | Clear or mask prior-scope forecast figures immediately when the selection changes. Verify rapid switches, slow fetches, failed fetches and lack of saved setup. Treat this as a financial presentation defect within the shared household view. |
+
+## Standards violations
+
+| ID | Severity | Observed behavior | Acceptance action |
+| --- | --- | --- | --- |
+| DASH-AC-02 | Low | The reporting-date and Customize controls were 36 CSS px high at 1024 and 768 CSS px. The desktop Pulse baseline is 40 CSS px. The adjacent forecast-duration control measured 40 px, and all three measured 44 px at 430, 390 and 320 CSS px. The measured controls exceeded WCAG’s 24 CSS px minimum target size. | Apply the shared control height consistently at the tablet breakpoints and remeasure. |
+
+## Self-audit by area
+
+| Area | Assessment |
+| --- | --- |
+| Hierarchy and density | Net Worth, Income & Spending and Cash Outlook read clearly above budgeting and activity. Two-column rows balance the compact lists and wider charts. When related cards have different heights, the unmatched space under the shorter card is visible. |
+| Alignment and typography | Inter Variable and tabular amounts make comparisons easy. Currency values, card headers and disclosures are consistently aligned. The legacy shell and embedded forecast retain some distinct button treatments and sizing. |
+| Financial formatting | CAD amounts use grouping and cents. Signed cash flow and scenario differences retain their signs. Recorded amounts, projected values and estimated statement effects have distinct labels. The earliest reference and current Dashboard both displayed the synthetic December totals of $5,550.00 income, $2,388.73 spending and $3,161.27 net. |
+| Chart readability | The wide Cash Outlook plot makes baseline and purchase effects distinguishable. Solid and dashed lines plus diamonds supplement colour. The keyboard slider and hover tooltip expose amounts. Several narrow charts show fewer axis ticks, with disclosures available for exact values. The synthetic Net Worth jump reflects the fixture’s dated observations. |
+| Card and component consistency | The React reporting widgets share button variants, typographic hierarchy, chart setup and disclosure patterns. Forecast disclosures and purchase editing are visibly denser because they still come from the shared classic-script surface. |
+| Mobile usability and reflow | No persistent viewport overflow at the seven requested widths or in the additional settled 320px probe. At 320px, a wide table stays within its horizontal-scroll container. The 390px layout dialog stayed within the viewport and its list scrolled. |
+| Accessibility | Scoped axe scans of the Dashboard in desktop dark and mobile light, plus the desktop layout dialog, reported zero violations. Axe flagged manual contrast checks and an inconclusive refresh-icon name check. Spot measurements of forecast axes and the duration control reached at least 6.35:1 against the measured solid surfaces. Escape returned focus to both date and layout triggers. Manual screen-reader and cross-browser conformance were outside the evidence. |
+| Historical date controls | Presets, a submitted custom range and keyboard dismissal worked. The range change made zero forecast requests. Current-month budget pacing and historical reporting remained separate in the regression suite. |
+| Cash Outlook and shared state | Verified 60-day default, 90-day duration, an immediate chequing purchase and two deferred card purchases, hover, keyboard interaction and statement detail. The isolated regression passed compact/full parity and edit, remove and reset flows. The owner-switch defect is noted above. |
+| Custom logic and CSS | Reporting uses the shared server calculation modules and ECharts runtime. The legacy bridge still owns the forecast DOM and purchase editing. Date display, loading and styling glue exist across both stacks. The compatibility scope is documented in the [catalogue](COMPONENT_CATALOG.md). |
+
+## Subjective design concerns
+
+- At wider widths, the shorter summary card leaves visible space alongside Net Worth. Check whether the added breathing room feels deliberate in daily use.
+- The 390px toolbar wraps the date control onto its own row, and the mobile page puts Cash Outlook below both summaries. The wider layouts give the forecast more immediate space. Choose the intended mobile priority during acceptance.
+- The 390px expense shortcut stays visible while scrolling. Its visual weight can compete with a nearby chart or action even when reflow and target dimensions pass.
+
+## Outstanding limitations
+
+- The review used Chrome with pointer, keyboard and emulated touch. VoiceOver, other assistive technologies, Safari and Firefox need separate verification for a broad accessibility claim.
+- Native system select popups are outside the webpage capture. The screenshots show the reporting popover, forecast selection before and after, and the displayed payment-account selections.
+- Cash Outlook’s shared DOM controls and the legacy shell remain active compatibility boundaries. Their future migration requires a separate approval and same-input parity.
+- An isolated synthetic database supplied all newly captured records. The local Docker daemon was unavailable in the modernization pass and the container route was outside this acceptance verification.
+- The [shared Wiki synchronization list](PROGRESS.md#dashboard-acceptance-review) is pending a reachable destination.
+
+The original acceptance review was an audit. The correction pass above changed presentation and request handling while retaining the shared financial calculation engine. The next migration still requires explicit acceptance.

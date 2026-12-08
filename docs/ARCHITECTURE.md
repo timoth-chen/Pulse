@@ -1,0 +1,79 @@
+# Architecture
+
+## Frontend, backend and shared boundaries
+
+Pulse uses one root npm project, one Express process and SQLite. The active organization is shown below.
+
+| Location | Ownership |
+| --- | --- |
+| `frontend/src/app/` | Shared React shell integration and profile control |
+| `frontend/src/components/ui/` | Styled library primitives |
+| `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
+| `backend/src/modules/dashboard/` | Dashboard reports, budget projection of Workspace data, spending pace and Action Centre conditions |
+| `server.js` | Express composition, authentication, legacy route registration and static serving |
+| `lib/storage.js` | SQLite migrations, persistence, alert preferences and backups |
+| `lib/forecast/` and `lib/*.js` | Existing server domains, including the shared cash projection and other financial ledgers |
+| `public/` | Existing browser shell, unmigrated pages, shared browser bridges and static assets |
+| `tests/` and `scripts/` | Domain and integration regressions, isolated fixtures and browser workflows |
+
+Keep feature-specific files together. Use descriptive kebab-case filenames and TSX for JSX. Extract shared UI only when multiple features use it. Features depend on shared primitives and typed APIs. A backend module may contain its route adapter, domain logic, validation and persistence integration when those responsibilities exist. Prefer direct calls between explicit module entry points.
+
+### Target structure
+
+```text
+pulse/
+├── frontend/
+│   ├── public/                 # Directly served, static assets
+│   ├── src/
+│   │   ├── app/                # Shell, routes and providers
+│   │   ├── components/         # Shared UI, layout, financial, chart and form components
+│   │   └── features/           # Dashboard, Cash Forecast, Bills, Transactions, Imports,
+│   │                           # Accounts, Budgets, Investments, Savings and Reporting
+│   └── tests/                  # When frontend-only suites warrant it
+├── backend/
+│   ├── src/
+│   │   ├── app/                # Express composition
+│   │   ├── config/             # Server environment configuration
+│   │   ├── database/           # SQLite lifecycle and persistence
+│   │   ├── middleware/         # Shared authentication and request policy
+│   │   └── modules/           # Domain-owned routes, validation and calculation entry points
+│   ├── migrations/             # When persistence adopts separately managed migrations
+│   └── tests/                  # Domain and API tests as they move with their modules
+├── shared/                     # Cross-boundary contracts and validation, when needed
+├── docs/
+├── scripts/
+├── tests/
+│   └── e2e/                    # Cross-boundary scenarios as the suites are reorganized
+├── AGENTS.md
+├── package.json
+├── Dockerfile
+└── README.md
+```
+
+Create directories when they have owners and contents. Place reusable hooks, services, types and styles next to their consumers until another feature needs them. Keep SQLite, credentials and financial calculations in server-owned modules. Root `shared/` is reserved for genuinely cross-boundary schemas, validation or contracts. Backend routes remain authoritative for validation and authorization. Financial display types can stay feature-local until a shared contract has a consumer on both sides.
+
+### Incremental backend TypeScript
+
+Use strict TypeScript for new typed backend modules and convert existing modules with the feature that owns them when the module boundary is stable. Move and verify an existing domain first if relocation and conversion would make regressions hard to isolate. Introduce a separate strict Node/Express build configuration with the first runtime TypeScript module. Compile to JavaScript compatible with the current CommonJS entry point. Type the request boundary and explicit domain inputs first, validate received values at runtime, and preserve endpoint payloads and existing SQLite records. Continue to run the existing CommonJS callers and Node tests throughout the transition. Adopt a consolidated production build after verifying development, container and existing script entry points. Keep the Node entry point, data path and database bootstrap in place until their related migrations can verify those consumers.
+
+## Compatibility and retirement
+
+Express still serves `public/index.html`, the common router, sign-in and the legacy pages. The Base UI direct profile controls are mounted from `frontend/src/app/profile-selector.tsx`. `public/dashboard-shell.js` connects the router, owner state, layout preferences and existing financial actions to the React Dashboard. Vite still emits its stable Dashboard, profile and chart entry points under `public/dashboard-assets/`. Tailwind uses `tw:` without Preflight so both stacks can coexist.
+
+| Current compatibility boundary | Consumers and intended destination | Retirement condition |
+| --- | --- | --- |
+| `index.html`, `app.js`, router, navigation, owner, layout, sign-in, header, form and shared styles | All pages. Move shell responsibilities to `frontend/src/app/` and reused UI to `components/`. | Preserve URLs, sign-in, owner transitions, keyboard access, theme and saved preferences across all pages. Remove each legacy caller before deleting its bridge. |
+| `dashboard-shell.js`, `funds-quick.js`, `funds-chart.js`, `funds-plan.js`, cash calendar and Bills scripts | Dashboard Cash Outlook, Cash Forecast, Bills and Calendar. Move UI into Cash Forecast and Bills features. Keep a shared forecast client and chart surface. Organize the corresponding backend modules together. | Verify one forecast result, saved setups and scenario parity across both forecast views and trace Calendar/Bills consumers before removal. |
+| Transaction, receipt, category, import, upload, movement and expense-capture scripts | Dashboard expense shortcut, Transactions and Imports. Move UI into the owning features with account and statement handoffs preserved. | Confirm review, import provenance, duplicate handling, scopes and financial-write invalidation. |
+| Account, balance, Budget Workspace, savings, tools, payroll and payoff scripts | Accounts, Budget, Savings and forecast-related input tools. Move with the owning features. | Compare reporting allocations, covered transactions, real balance anchors, saved forms and existing routes. |
+| Investment, reporting and Cash Flow scripts | Investments, Reports and Cash Flow, plus shared chart and category callers. | Verify dashboard/report parity, investment valuation and historical coverage, download and accessibility paths. |
+| Assets, manifest, service worker and Vite outputs | Express static files and installed PWA. Move true static assets to `frontend/public/` and keep generated assets build-owned. | Verify cache upgrades, installed PWA, static URLs, build and Docker paths before removing old static locations. |
+| `lib/` and root `server.js` | Legacy server modules and operational scripts. Move domain by domain into `backend/src/modules/`, followed by composition and persistence when their callers are ready. | Inventory imports and scripts, retain API/SQLite compatibility and run independent financial oracles before removing forwarding paths. |
+
+`public/budget-expense-sections.js` still serves the Budget Workspace and Dashboard server summary. Keep one implementation as the Budget migration establishes the shared module boundary. The Dashboard section of preferences saves independently of sidebar preferences. TanStack Query keys include signed-in profile, owner and report parameters. Action Centre presentation preferences are persisted separately from financial records.
+
+## Shared Cash Outlook and Cash Forecast
+
+Both views use the same scenario, selected scope, duration state, `/api/funds-setup/check` result and ECharts runtime. The server starts from the selected funding account and reconciles posted and estimated movements before calculating baseline and hypothetical scenarios. See the [financial rules](FINANCIAL_RULES.md).
+
+Migrate the two consumers of the forecast renderer together when authorized. Keep existing route and result behavior, and independently verify money movement, dates, scopes and input parity before removing the classic scripts. The [roadmap](ROADMAP.md#dashboard-acceptance-gate) gates that work on Dashboard acceptance.

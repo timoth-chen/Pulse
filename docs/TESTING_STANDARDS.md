@@ -1,0 +1,24 @@
+# Testing standards
+
+## Automated and financial verification
+
+Use synthetic fixtures and isolated SQLite storage. Run `npm test`, the relevant regression suites, `npm run check:dashboard` for migrated code and `npm run build` for frontend assets. Exercise authorization and scope, duplicates, pending versus posted entries, statement boundaries, out-of-horizon obligations, future-only lows and same-day order where applicable. Check Toronto calendar behavior at month/year boundaries and daylight-saving changes. Verify reconciliation against subsequent imports, and exercise backup and restore before production imports.
+
+## Browser and accessibility verification
+
+Use Playwright against the running, isolated app and axe-core for automated accessibility checks. Include keyboard focus and return, pointer and touch, zoom/reflow, hover and disclosure equivalence, loading, empty and error recovery, and light/dark themes. Automated checks cover part of the [WCAG 2.2 AA requirement](INTERACTION_STANDARDS.md#accessibility-acceptance); record the manual checks and any unverified assistive-technology or browser coverage.
+
+For Dashboard changes, run `npm run test:dashboard:browser`. It starts Express on loopback with an isolated database and uses installed Chrome or the explicitly selected Playwright channel. When requesting acceptance, capture all relevant states and use the approved viewport matrix for that review. Keep browser traces, screenshots, and recordings synthetic. Record tested paths, command results, known issues and blocked checks in [progress](PROGRESS.md).
+
+## Independent forecast oracles
+
+Write cash reconciliation fixtures with expected arithmetic calculated from source amounts and dates before comparing either forecast surface. Include record and occurrence identifiers, the verified snapshot, opening adjustments, posted rows, due dates, minimum amount and date, and end-of-period result. Verify actual versus estimated cash separately. Trace changed amounts, partial and delayed matches, repeated imports, card cycles, owner races and hypothetical side effects. Compact/full parity then checks that both consumers display the independently verified result.
+
+Measure card outer bounds by visual row without making the app measure them at runtime. Check standard control dimensions, the profile’s top-row position, overflow-menu keyboard behavior and screenshot height in both themes. Record automated violations and manual checks separately.
+
+For design acceptance, use an isolated fixture with long profile, account, merchant and category labels, large values, multiple planning groups, expenses beyond allocation, unallocated spending and missing intervals. Measure visible row and label bounds, adjacency, document overflow and equal outer card heights at every review width. Cover disclosure expansion, saved layouts and 200% equivalent reflow as well as automated accessibility checks. Verify the default direct profile controls and the menu fallback independently.
+
+
+The final Dashboard review uses `node scripts/dashboard-acceptance.mjs` after the Vite build. It creates independent everyday and stress fixtures in temporary storage and captures both themes at 1920, 1440, 1280, 1024, 768, 430 and 390 CSS px. Set `PULSE_REVIEW_CROSS_BROWSER=1` when Playwright Firefox and WebKit are installed. Run the main browser suite as well for legacy, saved layout, error recovery, cash parity, keyboard and touch regressions. Record manual accessibility coverage separately.
+
+For Action Centre, assert persisted review and snooze across a new sign-in session and owner scope, expiry on the Toronto calendar day, changed condition handling and source resolution. Compare the same-input Cash Outlook result and financial records before and after presentation-only state changes.

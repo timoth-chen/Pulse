@@ -1,0 +1,124 @@
+let modernDashboard;
+let dashboardModule;
+let dashboardLayoutRequest = 0;
+
+document.addEventListener("pulse:financial-records-changed", () => {
+  if (signedInUser)
+    void modernDashboard?.invalidateFinancialReports(signedInUser.id);
+});
+
+function renderModernDashboard({ immediate = false } = {}) {
+  if (!modernDashboard || !signedInUser) return;
+  modernDashboard.render(
+    {
+      owner: selectedOwner,
+      profile: signedInUser.id,
+      layout: personalLayout.dashboard,
+      defaults: PulseLayout.defaults().dashboard,
+      forecast: document.querySelector(".dashboard-funds"),
+      layoutEditRequest: dashboardLayoutRequest,
+      act: runDashboardAction,
+      saveLayout: saveModernDashboardLayout,
+      sample: changeDashboardSamples,
+    },
+    immediate,
+  );
+}
+
+async function refreshModernDashboard() {
+  if (!signedInUser || $("view-dashboard").classList.contains("hidden")) return;
+  const host = $("dashboard-root");
+  try {
+    if (!modernDashboard) {
+      dashboardModule ||= import("/dashboard-assets/dashboard.js");
+      const module = await dashboardModule;
+      if ($("view-dashboard").classList.contains("hidden")) return;
+      modernDashboard ||= module.mountDashboard(host);
+    } else {
+      void modernDashboard.refresh(signedInUser.id, selectedOwner);
+    }
+    renderModernDashboard();
+    await loadDashboardForecast();
+  } catch (error) {
+    dashboardModule = null;
+    const status = document.createElement("p");
+    status.setAttribute("role", "alert");
+    status.textContent = "Dashboard unavailable. Reload Pulse to try again.";
+    host.replaceChildren(status);
+    console.error(error);
+  }
+}
+
+window.openModernDashboardLayout = () => {
+  dashboardLayoutRequest++;
+  if ($("view-dashboard").classList.contains("hidden")) goView("dashboard");
+  else renderModernDashboard();
+};
+
+async function saveModernDashboardLayout(dashboard) {
+  const saved = await put("/api/preferences/layout", {
+    section: "dashboard",
+    layout: { dashboard },
+  });
+  applyPersonalLayout(saved.layout);
+}
+
+async function changeDashboardSamples(action) {
+  if (action === "add") await post("/api/sample-data");
+  else await del("/api/sample-data");
+  await refreshOwnerChoices();
+  await refreshAccounts();
+  await refreshModernDashboard();
+}
+
+async function runDashboardAction(action) {
+  switch (action.type) {
+    case "navigate":
+      goView(action.view);
+      break;
+    case "account":
+      goView("accounts");
+      await openAccountDetail(`account:${action.id}`);
+      break;
+    case "statement":
+      openBillStatementReview(action.id, action.statementDate);
+      break;
+    case "bill": {
+      const version = ownerScopeVersion;
+      const { items } = await api("/api/bills");
+      if (version !== ownerScopeVersion) return;
+      const bill = items.find(({ id }) => id === action.id);
+      if (!bill) throw new Error("This bill is no longer available.");
+      goView("bills");
+      editBill(bill);
+      break;
+    }
+    case "transaction": {
+      const version = ownerScopeVersion;
+      const { transaction } = await api(
+        `/api/transactions/${encodeURIComponent(action.id)}`,
+      );
+      if (version !== ownerScopeVersion) return;
+      goView("transactions");
+      openTransactionDetail(transaction);
+      break;
+    }
+    case "expense":
+      await openExpenseCapture();
+      break;
+    case "review":
+      goView("transactions");
+      $("txReview").value = "needs-review";
+      await loadTransactions();
+      break;
+    case "category":
+      await openTransactionEntity("category-group", action.label, "", false, {
+        from: action.from,
+        to: action.to,
+      });
+      break;
+    case "goal":
+      openGoalSpend(action.goal);
+      break;
+  }
+}

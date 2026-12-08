@@ -1,0 +1,253 @@
+const {
+  overview: accountOverview,
+} = require("../../../../lib/account-overview");
+const { agenda } = require("../../../../lib/bill-schedule");
+const { view: budgetView } = require("../../../../lib/budget-shares");
+const { dashboardAttention } = require("./attention");
+const { spendingOutlook } = require("./spending-outlook");
+const { dashboardBudget } = require("./budget-summary");
+const {
+  categoryInfo,
+  financialSummary,
+} = require("../../../../lib/categories");
+
+const torontoDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+});
+
+function dashboardReport({
+  db,
+  view,
+  owner,
+  range,
+  anchor,
+  period: p,
+  today,
+  periodFor,
+  shiftAnchor,
+  summarise,
+  round,
+  addDays,
+  addMonths,
+  isTransferTx,
+  partnerBalances,
+  alertStates,
+}) {
+  const { categories } = db;
+  const inPeriod = view.transactions.filter(
+    (t) => t.date >= p.start && t.date <= p.end,
+  );
+  const s = summarise(inPeriod);
+  const expenseGroups = new Map();
+  for (const category of s.byCategory) {
+    const group =
+      categoryInfo(category.label, categories).group || "Uncategorized";
+    expenseGroups.set(
+      group,
+      (expenseGroups.get(group) || 0) + Math.round(category.total * 100),
+    );
+  }
+  const spendingGroups = [...expenseGroups]
+    .map(([label, cents]) => ({ label, total: cents / 100 }))
+    .sort((a, b) => b.total - a.total);
+  // Sankey: sources (income by person) -> Household -> destinations (categories + savings, or + deficit source)
+  const totalIn = s.income,
+    totalOutCats = s.spending;
+  const deficit = Math.max(0, round(totalOutCats - totalIn));
+  const savings = Math.max(0, round(totalIn - totalOutCats));
+  const sankey = {
+    sources: [
+      ...s.incomeByPerson.filter((p) => p.total > 0),
+      ...s.byCategory
+        .filter((c) => c.total < 0)
+        .map((c) => ({ label: `Net refunds · ${c.label}`, total: -c.total })),
+    ],
+    deficit,
+    destinations: [
+      ...s.byCategory
+        .filter((c) => c.total > 0)
+        .map((c) => ({
+          label: c.label,
+          total: c.total,
+          color: categoryInfo(c.label, categories).color,
+        })),
+      ...s.incomeByPerson
+        .filter((p) => p.total < 0)
+        .map((p) => ({
+          label: `Income reversal · ${p.label}`,
+          total: -p.total,
+        })),
+      ...(savings > 0 ? [{ label: "Saved / left over", total: savings }] : []),
+    ],
+    total: round(
+      s.incomeByPerson
+        .filter((p) => p.total > 0)
+        .reduce((n, p) => n + p.total, 0) +
+        s.byCategory
+          .filter((c) => c.total < 0)
+          .reduce((n, c) => n - c.total, 0) +
+        deficit,
+    ),
+  };
+  const trend = [];
+  const trendAnchor =
+    range === "custom" ? periodFor("month", p.end).start : p.start;
+  const trendRange = range === "custom" ? "month" : range,
+    bucketCount =
+      range === "day"
+        ? 14
+        : range === "week"
+          ? 12
+          : range === "quarter"
+            ? 8
+            : range === "year"
+              ? 5
+              : 12;
+  for (let i = bucketCount - 1; i >= 0; i--) {
+    const bp = periodFor(trendRange, shiftAnchor(trendRange, trendAnchor, -i));
+    const l = view.transactions.filter(
+      (t) => t.date >= bp.start && t.date <= bp.end,
+    );
+    const sm = financialSummary(l, categories);
+    trend.push({
+      label:
+        trendRange === "month"
+          ? bp.start.slice(0, 7)
+          : trendRange === "year"
+            ? bp.start.slice(0, 4)
+            : bp.start,
+      income: sm.income,
+      spending: sm.spending,
+      hasRecords: l.some((row) => !row.pending && !row.hidden),
+    });
+  }
+  const monthKey = anchor.slice(0, 7);
+  const budgetData = budgetView(db, owner);
+  const { legacy: budgets, ...budgetSummary } = dashboardBudget(
+    budgetData,
+    monthKey,
+    today,
+  );
+  const currentBudget =
+    monthKey === today.slice(0, 7)
+      ? budgetSummary
+      : dashboardBudget(budgetData, today.slice(0, 7), today);
+  const monthlyOutlook = spendingOutlook(
+    view.transactions,
+    categories,
+    Math.max(0, currentBudget.overall.available),
+    today,
+    addDays,
+    addMonths,
+    round,
+  );
+  const attention = dashboardAttention(
+    view,
+    today,
+    addDays,
+    isTransferTx,
+    alertStates,
+  );
+  const transfersInPeriod = view.transfers.filter(
+    (t) => t.date >= p.start && t.date <= p.end,
+  );
+  const customDays =
+    Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1;
+  const wealth = accountOverview(db, { owner: owner, days: 30, today });
+  const netWorthSummary = {
+    value: wealth.netWorth,
+    change: wealth.change,
+    accountCoverage: wealth.accountCoverage,
+    history: wealth.history.map(({ date, value }) => ({ date, value })),
+  };
+  return {
+    period: p,
+    prevAnchor:
+      range === "custom"
+        ? addDays(p.start, -customDays)
+        : shiftAnchor(range, p.start, -1),
+    nextAnchor:
+      range === "custom" ? addDays(p.end, 1) : shiftAnchor(range, p.start, 1),
+    ...s,
+    spendingGroups,
+    spendingMonth: p,
+    sankey,
+    trend,
+    budgets,
+    budgetSummary,
+    budgetMonth: monthKey,
+    statementReviews: attention.statementReviews,
+    monthlyOutlook,
+    attention,
+    netWorthSummary,
+    transfersMoved: round(
+      transfersInPeriod.reduce((x, t) => x + (Number(t.amount) || 0), 0),
+    ),
+    partnerBalances: partnerBalances(view.transfers),
+  };
+}
+
+function dashboardHome(view, today) {
+  const recent = [...view.transactions]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 8)
+    .map(({ id, date, merchant, displayName, category, amount, pending }) => ({
+      id,
+      date,
+      merchant: displayName || merchant,
+      category,
+      amount,
+      pending: Boolean(pending),
+    }));
+  const upcoming = agenda(view, today, 30)
+    .upcoming.filter((bill) => bill.status === "upcoming")
+    .slice(0, 8)
+    .map(({ id, date, name, amount, type, paymentMethod, estimate }) => ({
+      id,
+      date,
+      name,
+      amount,
+      type,
+      paymentMethod,
+      estimate: Boolean(estimate),
+    }));
+  const accounts = view.accounts.filter((account) => !account.archived);
+  const invested = accounts
+    .filter(
+      (account) =>
+        account.type === "investment" && account.includeInOverview !== false,
+    )
+    .reduce(
+      (cents, account) =>
+        cents + Math.round((Number(account.balance) || 0) * 100),
+      0,
+    );
+  const holdings = view.holdings;
+  const gain =
+    holdings.length > 0 &&
+    holdings.every(
+      (holding) => holding.costBasis != null && holding.costBasis !== "",
+    )
+      ? holdings.reduce(
+          (cents, holding) =>
+            cents +
+            Math.round((Number(holding.currentValue) || 0) * 100) -
+            Math.round((Number(holding.costBasis) || 0) * 100),
+          0,
+        ) / 100
+      : null;
+  return {
+    recent,
+    upcoming,
+    accountCount: accounts.length,
+    investments: { value: invested / 100, gain },
+    goals: view.buckets.map(({ id, name, currentAmount, targetAmount }) => ({
+      id,
+      name,
+      currentAmount,
+      targetAmount,
+    })),
+  };
+}
+
+module.exports = { dashboardReport, dashboardHome, torontoDay };

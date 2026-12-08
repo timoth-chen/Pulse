@@ -2,7 +2,7 @@
 let selectedOwner='',ownerScopeVersion=0,scopeOwners=[],signedInUser=null,defaultOwnerView='me';
 const activeOwnerName=()=>selectedOwner==='__joint__'?'Joint':selectedOwner==='__unassigned__'?'':selectedOwner;
 const ownerScopeLabel=()=>scopeOwners.find(o=>o.value===selectedOwner)?.label||'Everyone';
-const everyoneIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="6" r="2.5"/><circle cx="4.5" cy="8" r="2"/><circle cx="19.5" cy="8" r="2"/><path d="M7 22v-5a5 5 0 0 1 10 0v5M1 20v-4a3.5 3.5 0 0 1 5-3M23 20v-4a3.5 3.5 0 0 0-5-3"/></svg>';
+let mountOwnerSelector;
 async function initOwnerScope(){
  const previous=activeOwnerName();++ownerScopeVersion;
  const [d,preferences]=await Promise.all([api('/api/owners'),api('/api/preferences')]);scopeOwners=d.items.filter(o=>o.value!=='__unassigned__');
@@ -10,36 +10,74 @@ async function initOwnerScope(){
  defaultOwnerView=preferences.defaultView;selectedOwner=defaultOwnerView==='everyone'?'':signedInUser?.name||'';
  $('defaultEveryone').checked=defaultOwnerView==='everyone';
  if(selectedOwner&&!scopeOwners.some(o=>o.value===selectedOwner)){selectedOwner='';try{localStorage.removeItem('pulse-owner');}catch{}}
+ if(!mountOwnerSelector){
+  const {mountProfileSelector}=await import('/dashboard-assets/profile.js');
+  mountOwnerSelector=mountProfileSelector($('ownerSwitcher'));
+ }
  renderOwnerSwitcher();
  for(const id of ['txPerson','blPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
 }
 function renderOwnerSwitcher(){
- $('ownerSwitcher').innerHTML=`<button type="button" data-owner="" aria-label="View everyone" title="Everyone" aria-pressed="${!selectedOwner}">${everyoneIcon}<span class="owner-label">Everyone</span></button>`+scopeOwners.map(o=>`<button type="button" data-owner="${esc(o.value)}" aria-label="View ${esc(o.label)}" title="${esc(o.label)}" aria-pressed="${selectedOwner===o.value}"><span class="owner-initial" aria-hidden="true">${esc(o.label.charAt(0).toUpperCase())}</span><span class="owner-label">${esc(o.label)}</span></button>`).join('');
- $('ownerSwitcher').querySelectorAll('[data-owner]').forEach(b=>b.onclick=()=>setOwnerScope(b.dataset.owner));
+ mountOwnerSelector?.({owner:selectedOwner,scopes:scopeOwners,onSelect:owner=>void setOwnerScope(owner)});
  $('scopeStatus').textContent=selectedOwner?`Viewing ${ownerScopeLabel()} across Pulse`:'Viewing everyone across Pulse';
  $('scopeStatus').dataset.owner=selectedOwner;
  $('scopedExport').href='/api/export'+(selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'');
  $('settingsExport').href=$('scopedExport').href;
 }
-async function setOwnerScope(owner){
- if(owner===selectedOwner)return;
- const version=++ownerScopeVersion,previous=activeOwnerName();selectedOwner=owner;accountsCache=[];
+function showScopeFeedback(message, {error=false}={}){
+ const app=$('appView'),feedback=$('scopeFeedback'),masked=Boolean(message);
+ app.classList.toggle('scope-loading',masked);
+ app.setAttribute('aria-busy',String(masked&&!error));
+ app.querySelectorAll(':scope > [id^="view-"], :scope > nav').forEach(node=>{node.inert=masked;});
+ $('quickExpense').inert=masked;
+ $('dashboardHeaderActions').inert=masked;
+ $('dashboardReportingAction').inert=masked;
+ feedback.hidden=!masked;
+ feedback.querySelector('p').textContent=message;
+ $('retryOwnerScope').hidden=!error;
+ if(masked)$('scopeStatus').textContent=message;
+}
 
+async function setOwnerScope(owner,{retry=false}={}){
+ if(owner===selectedOwner&&!retry)return;
+ const version=++ownerScopeVersion,previous=activeOwnerName();
+ const label=scopeOwners.find(item=>item.value===owner)?.label||'Everyone';
+ showScopeFeedback(`Loading ${label}…`);
+ document.querySelectorAll('dialog[open]').forEach(dialog=>{if(dialog.open)dialog.close();});
+
+ selectedOwner=owner;
+ accountsCache=[];
+ clearFundsScope();
  if(typeof resetPlanningEditors==='function')resetPlanningEditors();
- renderOwnerSwitcher();$('appView').classList.add('scope-loading');$('appView').setAttribute('aria-busy','true');
+ renderOwnerSwitcher();
+ $('scopeStatus').textContent=`Loading ${label}…`;
+ renderModernDashboard({immediate:true});
+
  $('splitCard').classList.add('hidden');splitTx=null;
  for(const id of ['fPerson','fAccount','fCategory','accountsSpecific','reportAccount','reportCategory'])if($(id))$(id).value='';
  for(const id of ['txPerson','blPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
  try{
   await refreshAccounts();
+  if(version!==ownerScopeVersion)return;
   if(!$('view-account-detail').classList.contains('hidden'))goView('accounts');
   if(typeof renderToolTabs==='function'&&transactionToolTab!=='all')renderToolTabs();
   const view=document.querySelector('nav [data-view].active')?.dataset.view||'dashboard';
   if(['cashflow','reports','forecast','tools','payroll'].includes(view))await loadReportView(view);
+  if(version!==ownerScopeVersion)return;
   await Promise.all([loadDashboard(),loadCoverage(),reloadScopeView(view)]);
- }catch(e){$('scopeStatus').textContent=`Could not load ${ownerScopeLabel()}: ${e.message}`;}
- finally{if(version===ownerScopeVersion){$('appView').classList.remove('scope-loading');$('appView').setAttribute('aria-busy','false');}}
+  if(version!==ownerScopeVersion)return;
+  showScopeFeedback('');
+  $('scopeStatus').textContent=`Viewing ${label} across Pulse`;
+ }catch(error){
+  if(version===ownerScopeVersion)showScopeFeedback(`Could not load ${label}. ${error.message}`,{error:true});
+ }
 }
+document.getElementById('retryOwnerScope').onclick=()=>{
+ const controls=$('ownerSwitcher');
+ const active=[...controls.querySelectorAll('[aria-pressed=true],#activeProfile')].find(button=>button.getClientRects().length);
+ active?.focus({preventScroll:true});
+ return setOwnerScope(selectedOwner,{retry:true});
+};
 function reloadScopeView(view){
  return ({dashboard:()=>Promise.resolve(),funds:()=>Promise.resolve(),calendar:()=>loadCashCalendar(),accounts:loadAccountsLoans,transactions:loadTransactions,budgets:loadBudgets,goals:loadPlanningGoals,bills:loadBills,investments:loadInvestments,import:loadBalanceImports,payoff:loadPayoff,import:()=>Promise.all([loadBalanceImports(),loadTransactionImports(),loadImportOptions()]),settings:()=>Promise.resolve()}[view]||(()=>Promise.resolve()))();
 }

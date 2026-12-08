@@ -4,11 +4,11 @@ A private finance app for two people with combined finances, with manual account
 
 ## Household interface refresh
 - Persistent desktop sidebar with Settings at the bottom; compact scrolling navigation on phones.
-- Streaming-inspired profile picker with large initials tiles. Profile access remains password-free.
+- Streaming-inspired profile picker with large initials tiles. Profile access is password-free by default unless household sign-in is enabled.
 - Dashboard activity, upcoming bills, and goal progress use your actual saved records.
 - Spend from a goal using any recorded account, including credit cards: records one expense and reduces the goal in one server operation. Amounts cannot exceed the goal balance. Account balances remain manual snapshots, consistent with other transaction entry. Deleting the expense does not automatically restore a goal withdrawal; adjust the goal balance if reversing it.
 - Light/Dark controls, local fonts, reduced-motion support, and responsive forms.
-- Run `npm start`, then open http://localhost:8080. No build step required.
+- Run `npm start`, then open http://localhost:8080. The start command builds the Dashboard assets automatically.
 - For isolated testing, set `HF_DATA_DIR` to a separate directory and `PORT` to an unused port.
 
 ## Owner views and profiles
@@ -109,7 +109,7 @@ npm start
 # Open http://localhost:8080
 ```
 
-`npm start` also initializes the database automatically. On the first run, existing `data/db.json` records migrate with their IDs, profiles, sessions, and metadata intact. A timestamped `data/db.pre-sqlite-*.json` backup is created before migration, and the original JSON remains untouched. Malformed JSON stops migration rather than resetting your data. Once migrated, SQLite is authoritative: editing the old JSON will not change the app.
+`npm start` builds the Dashboard from the installed development dependencies and initializes the database automatically. Use `npm run build` before starting Express directly. For frontend development, run `npm run build -- --watch` alongside the server. On the first run, existing `data/db.json` records migrate with their IDs, profiles, sessions, and metadata intact. A timestamped `data/db.pre-sqlite-*.json` backup is created before migration, and the original JSON remains untouched. Malformed JSON stops migration rather than resetting your data. Once migrated, SQLite is authoritative: editing the old JSON will not change the app.
 
 Tables separate profiles, sessions, accounts, transactions, goals, budgets, bills, holdings, loans, transfers, balance snapshots, balance-import reviews/source rows, transaction rules, staged transaction imports, goal activity, bill payments, transaction edit history, saved views/scenarios, attachment metadata, and category definitions. Integer-cent SQL columns expose account/transaction amounts; imported historical amounts are stored as integer cents. Per-record JSON preserves legacy metadata and nested fields such as splits. This is a compatibility migration, not a fully normalized accounting ledger. Each save is an atomic SQL transaction; WAL mode supports readers during writes. Revision checks prevent a stale process from overwriting another process's changes.
 
@@ -199,21 +199,9 @@ For checking funds *while shopping*, cloud or Tailscale is the practical
 choice — a PC-only copy is asleep/off exactly when you're at the store.
 The code and database are portable. To move hosts, stop the app and copy `data/`, or restore a SQLite backup on the new host.
 
-## Design system — current owner direction
+## Design and engineering standards
 
-Updated 2026-11-03: the owner's latest direction is **Pulse**, with a blue-tinted, multicolour background inspired by abstract desktop wallpapers. This supersedes the earlier Glance name and purple-only direction. Avoid bank-like green branding.
-
-- Dark mode combines neutral slate surfaces with blue, lilac, and rose ambient colour fields. Light mode uses the same colour placement with luminous pastel hues and white panels, so both modes share the same atmosphere. Saved theme preferences win; new devices default to dark.
-- Dashboard panels remain opaque for readable amounts. Summary panels use a subtle three-colour blend in both themes.
-- The supplied dollar/pulse symbol is recreated as transparent SVG paths in `public/assets/pulse-logo-light.svg` (dark mark) and `pulse-logo-dark.svg` (white mark). A separate SVG app icon supplies its own dark background. CSS selects the correct mark for the theme.
-- Profile tiles use blue, lilac, and rose gradients with white initials.
-- Preserve the desktop sidebar with Settings at the bottom and scrolling mobile navigation.
-- Use IBM Plex Sans for body and amounts, with tabular numerals. Fraunces is reserved for expressive headings. Fonts are self-hosted.
-- Use the local SVG navigation icon family. Compact controls use 38px heights, with extra space around touch controls; keyboard focus remains visible. Respect reduced-motion preferences.
-- Income and spending must remain understandable through labels and signs, not colour alone. Blue marks controls and progress; rose marks errors/over-budget states; amber marks caution.
-- Sun and moon icons select Light and Dark, with accessible labels and pressed states matching the displayed theme. Switch instantly.
-- Stay with vanilla HTML/CSS/JS, without a build step. Styles and theme tokens live in `public/styles.css`; interactions and chart colours live in `public/app.js`.
-- `server.js` provides the atomic `/api/buckets/:id/spend` endpoint. Account balances remain manual snapshots.
+Use [AGENTS.md](AGENTS.md) to reach the canonical [design system](docs/DESIGN_SYSTEM.md), [engineering standards](docs/ENGINEERING_STANDARDS.md) and [architecture](docs/ARCHITECTURE.md). The [historical Pulse interface direction](docs/pulse-design.md) records the earlier design pass.
 
 ## Accounts — the one rule to know
 - chequing / savings / investment / cash: **balance = what you have**
@@ -270,15 +258,19 @@ transfers and credit-card payments are excluded from income/spending totals
 so purchases aren't double-counted.
 
 ## Layout
+
+```text
+frontend/src/                React, strict TypeScript and Dashboard features
+backend/src/modules/         Dashboard reporting and Action Centre
+public/                      Legacy shell and pages, static assets and built Dashboard entry points
+lib/                         Existing financial domains and SQLite persistence
+server.js                    Express entry point and API composition
+scripts/                     Database setup, backup and synthetic browser verification
+tests/                       Node financial and application regressions
 ```
-server.js    Express API — auth, import, dashboard, budgets, bills,
-             investments, loans, coverage/funds-check (no DB server needed)
-public/      Vanilla JS frontend + PWA (manifest + service worker), no build step
-lib/         SQLite storage, balance import, and account-history calculations
-scripts/     Database setup/staging and online SQLite backups
-data/pulse.sqlite  Your live database — created on first run, git-ignored
-```
-Stack is deliberately boring: Node 24 + Express, one dependency, built-in SQLite storage.
+
+Run the React build through `npm start` or `npm run build`. See the [architecture](docs/ARCHITECTURE.md) for the target boundaries and legacy retirement conditions.
+
 
 ## Interface standards and transaction money movements
 
@@ -458,10 +450,8 @@ For personal ChatGPT without API billing, open the import preview → “Use my 
 Profile selection has a brief blue/rose arrival animation: the chosen avatar moves to centre, emits a soft pulse and welcomes the selected person before revealing the app. It runs only on an explicit profile click, prevents double selection, cleans up on failure, and honours reduced-motion preferences. Automatic single-profile entry and existing sessions skip it.
 
 ### Personal dashboard and navigation
-Everyday defaults put Accounts and Transactions just below Dashboard, then Funds Check, Budget, Bills and Imports. Dashboard prioritizes Funds Check, net worth, budget, upcoming bills and recent transactions; secondary breakdowns, the Sankey, largest expenses and welcome banner are hidden initially. Customize opens from the dashboard heading, the sidebar or Settings. Choose visible items and use accessible up/down buttons to reorder either list. Save stores the layout in the signed-in profile's SQLite preferences, independent of the household viewing filter and shared across devices. Reset to defaults restores the suggested draft; Save applies it. Settings and the Dashboard navigation link remain reachable, and hiding items never deletes records or disables their URLs.
 
-### Direct layout editing
-Dashboard/Sidebar Customize now enters an editing mode on the actual page. Drag a dotted handle with a mouse or touch; focused handles also accept arrow keys. Widget controls offer Full width/Standard width and Hide. The Show/hide items list remains available for restoring hidden items. Save layout persists both order and widths for the signed-in profile; Cancel restores the starting draft. Settings' layout list remains available as an accessible alternative.
+Dashboard layout and sidebar navigation save independently for the signed-in profile. Dashboard **Customize** opens the layout dialog for visibility, drag or button reordering, width, and compact detail options. Save applies the draft, while Cancel leaves the saved layout in place. The sidebar keeps its existing in-place editor. See [interaction standards](docs/INTERACTION_STANDARDS.md) and the [Dashboard report](docs/DASHBOARD_MODERNIZATION.md).
 
 ### Password sign-in setup (before remote access)
 The existing private profile-picker mode remains available until you choose credentials. Open Settings → Sign-in & security, enter your email and a unique password/passphrase of 15–256 characters, then Save sign-in. This immediately requires credentials household-wide, rotates your session and invalidates all old password-free sessions. Existing financial owners and records are preserved. Use Create setup invitation for the other existing owner and share that private one-use link (24-hour expiry); they choose their own email/password without creating duplicate profiles. The circular picker then asks for a password, or use Sign in with email. Public registration is closed once profiles exist. Changing an existing password requires the current password and ends that profile's other sessions. Emails are identifiers only: no verification mail or emailed password recovery is configured. Retain host access and backups for recovery.

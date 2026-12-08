@@ -1,7 +1,7 @@
 // Give editable date fields a shared clear control, including fields in dialogs added later.
 const clearableFieldSelector='input[type="date"],input[type="month"],input[data-clearable],textarea[data-clearable]';
 function addFieldClearControl(input){
- if(input.parentElement?.classList.contains('clearable-field')||!input.closest('label')||
+ if(input.hasAttribute('data-no-clear')||input.parentElement?.classList.contains('clearable-field')||!input.closest('label')||
     input.closest('label').classList.contains('sr-only'))return;
  const wrapper=document.createElement('span'),button=document.createElement('button');
  wrapper.className='clearable-field';

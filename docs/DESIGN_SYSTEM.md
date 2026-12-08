@@ -1,0 +1,41 @@
+# Design system
+
+Use Slate neutrals and Indigo for primary actions. Centralize light/dark background, surface, foreground, muted text, borders, primary/secondary actions, accent, positive, negative, warning, destructive, focus, chart, sidebar and selection tokens. The migrated Dashboard and shared React primitives use `frontend/src/features/dashboard/theme.css`. The existing shell and legacy controls use `public/pulse-design.css`, with older base styles in `public/styles.css`. Reserve amber for hypothetical cash effects or warnings and distinguish series by shape or line style.
+
+Use Inter Variable, tabular amounts, readable body sizes and restrained weights. Use consistent control heights, 4px spacing increments, modest radii and shadows, visible focus and comfortable touch targets. Prefer hierarchy and alignment to nested cards, empty decoration, badges or gradients. Follow [interaction standards](INTERACTION_STANDARDS.md).
+
+Borrow precision and disclosure from Apple, density and keyboard behavior from Linear, account hierarchy from Monarch Money, and table discipline from Stripe. Pulse uses its own layout and assets.
+
+Use Lucide as the target icon set. Use verified licensed institution/network assets only when available. Otherwise use the same neutral card glyph and the full account name. Identify accounts by stable IDs, including separate cards at one institution.
+
+Apply these standards to every page and control during the future overhaul. Use the [migration coverage checklist](ROADMAP.md#application-wide-modernization-coverage) to review both light and dark themes and every responsive layout.
+
+Use the same component patterns across compact and full views of a feature. Baseline desktop controls are 40px, with 44px touch targets where space is constrained. Use consistent padding, borders, focus and disabled states. Align financial metric labels and use tabular currency figures. Use indigo solid lines, amber dashed scenario lines, matching diamond purchase markers and a quieter dashed zero reference in cash forecasts.
+
+Display CAD with grouped thousands and two decimal places. Currency inputs keep typing undisturbed and format outside active editing. Keep date values in ISO calendar-day form. Use concise local date labels (for example, Nov 30, 2026) and let native date fields use the browser locale. Prefer native selectors with verified or fallback account icons, stable account names and ellipsis for long selections.
+
+Use primary buttons for the main action, outline or ghost buttons for secondary actions, quiet links for navigation and accessible icon buttons for compact repeated actions. Give destructive actions a semantic treatment. Keep essential amounts and warnings visible. Place assumptions and secondary payment details in disclosures; keep chart tooltips compact and amounts unbroken.
+
+Dashboard uses the scoped Slate/Indigo tokens in `frontend/src/features/dashboard/theme.css`, Tailwind's `tw:` prefix, Inter Variable and tabular numerals. Default priority is Income & Spending, Net Worth and full-width Cash Outlook. Reporting, upcoming commitments and goals follow in a responsive grid. The layout editor keeps saved ordering and visibility and offers compact details and flexible widths. Cash Outlook occupies the full width for its chart and purchase controls.
+
+Use semantic series colours with text legends or data tables. Time-series data uses UTC timestamps for ISO calendar days. Charts use library axes, automatic ticks and resize handling. Spending mix names and totals stay visible, and refunds have an explicit label. Budget and savings amounts remain visible beside their progress meters.
+
+
+## Responsive coverage
+
+Review wide desktop, laptop, tablet landscape and portrait, and narrow phone layouts in both themes. Controls and values must remain readable and operable without page-level horizontal scrolling. Use intentional local scrolling where dense tables require it, and check long labels, large amounts, and open overlays. Apply the [accessibility acceptance criteria](INTERACTION_STANDARDS.md#accessibility-acceptance) and [browser checks](TESTING_STANDARDS.md#browser-and-accessibility-verification).
+
+## Equal-height card rows
+
+Grid items in the same visual row stretch to the natural height of the tallest card. Use CSS Grid stretching and let the card fill its grid item. Align headers, padding and contextual links using shared tokens. Keep chart sizes responsive and independent of the surrounding card height. Give wide, single-column and separately spanned cards their own natural sizing. Allow disclosures and errors to expand the row. Clamp the amount of initial detail with a usable disclosure when a long list would dominate neighboring cards. Preserve saved order, visibility and widths, and verify the actual row composition at each breakpoint.
+
+Compact widget navigation links can use the catalogued 32px desktop link variant where space is bounded. The mobile variant provides a 44px target. Keep header actions, forecast controls and primary actions on the standard control baseline.
+
+## Financial lists and contextual actions
+
+Keep financial rows flat. Use separator lines, a primary label, muted metadata and end-aligned tabular amounts. Let long words and secondary lines wrap. Row height grows with the content. An interactive row keeps the card’s baseline spacing and uses a quiet hover and inset keyboard focus. Use consistent small plain-text context links for Accounts, Bills, Budget, Holdings, Savings and Transactions. Use [interaction standards](INTERACTION_STANDARDS.md#financial-lists-and-alerts) for row semantics and alerts.
+
+
+## Monetary reflow
+
+Use tabular CAD with the sign, currency symbol, digits and cents in one text run. Let amount columns and metric tiles reflow when their natural text width exceeds available space. Labels and metadata may wrap and financial row actions can move to another line. Keep headline sizes readable and use full amounts in accessible values and disclosures. Verify both ordinary and extreme synthetic figures at the card's actual available width.

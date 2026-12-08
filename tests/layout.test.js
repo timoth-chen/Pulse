@@ -1,15 +1,10 @@
 'use strict';const test=require('node:test'),assert=require('node:assert/strict'),layout=require('../public/layout-model');
-test('V2 prioritizes daily widgets once and preserves display preferences',()=>{
+test('normalization preserves older custom dashboard order and display preferences',()=>{
  const original=layout.defaults();
  original.dashboard.order.reverse();
  original.dashboard.sizes.networth='wide';
  original.dashboard.views.bills='compact';
- const migrated=layout.migrateV2Order(original);
- assert.deepEqual(migrated.dashboard.order.slice(0,5),['overview','networth','funds','budgets','attention']);
- assert.deepEqual(migrated.dashboard.hidden,original.dashboard.hidden);
- assert.deepEqual(migrated.dashboard.sizes,original.dashboard.sizes);
- assert.deepEqual(migrated.dashboard.views,original.dashboard.views);
- assert.equal(layout.migrateV2Order(migrated),null);
+ assert.deepEqual(layout.normalize(original),original);
 });
 test('default layout prioritizes the current period before forward decisions and keeps lesser-used sections optional',()=>{const d=layout.defaults();assert.deepEqual(d.sidebar.order.slice(0,6),['dashboard','accounts','transactions','funds','budgets','bills']);assert.deepEqual(d.dashboard.order.slice(0,10),['overview','networth','funds','budgets','attention','bills','activity','outlook','trend','spending']);assert.ok(d.dashboard.hidden.includes('flow'));});
 test('layout normalizer retains custom order, fills new items and keeps dashboard reachable',()=>{const result=layout.normalize({sidebar:{order:['transactions','dashboard'],hidden:['dashboard','reports']}});assert.equal(result.sidebar.order[0],'transactions');assert.equal(result.sidebar.order.length,layout.sidebar.length);assert.deepEqual(result.sidebar.hidden,['reports']);assert.throws(()=>layout.normalize({dashboard:{order:['unknown'],hidden:[]}}),/valid/);assert.throws(()=>layout.normalize({sidebar:{order:['accounts','accounts'],hidden:[]}}),/unique/);assert.deepEqual(layout.normalize(null),layout.defaults());});
