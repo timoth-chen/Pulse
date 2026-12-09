@@ -22,13 +22,30 @@ $('downloadTxCsv').onclick=async()=>{try{const params=transactionFilterParams();
 $('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$('importMsg').textContent='Preparing preview…';const d=await post('/api/transaction-imports',{csvText:await f.text(),filename:f.name});activeImport=d.stage;renderImport();$('importMsg').textContent='Preview ready. Nothing has been added to transactions.';loadTransactionImports();}catch(e){$('importMsg').textContent=e.message;}};
 async function loadTransactionImports(){try{const d=await api('/api/transaction-imports');$('transactionImportHistory').innerHTML=d.imports.map(s=>`<button data-open-import="${s.id}">${esc(s.filename)} · ${s.rowCount} rows · ${s.status}</button>`).join('')||'<p>No transaction imports.</p>';document.querySelectorAll('[data-open-import]').forEach(b=>b.onclick=async()=>{const d=await api('/api/transaction-imports/'+b.dataset.openImport);activeImport=d.stage;renderImport();});}catch(e){$('importMsg').textContent=e.message;}}
 $('refreshTransactionImports').onclick=loadTransactionImports;
-let importReviewMount,unmountImportReview;
-function renderImport(){unmountImportReview?.();const s=activeImport,pending=s.rows.flatMap(r=>r.proposals.filter(p=>p.status==='pending').map(p=>({r,p})));$('transactionImportReview').innerHTML=`<h3>${esc(s.filename)} · ${s.status}</h3><p>${s.rows.filter(r=>r.isExistingUpdate&&r.update&&Object.keys(r.update.changes).length).length} existing updates · ${s.rows.filter(r=>r.isExistingUpdate&&r.update&&!Object.keys(r.update.changes).length).length} unchanged · ${s.rows.length} rows · ${s.rows.filter(r=>r.include&&!r.error).length} selected · ${s.rows.filter(r=>r.duplicate).length} duplicate rows · ${s.rows.filter(r=>r.error).length} invalid rows · ${s.rows.filter(r=>r.excluded).length} excluded rows</p>${s.status==='staged'?`<div class="toolbar-actions"><button id="exportAiPackage">Export AI review package</button><label class="button-file">Load AI suggestions<input id="aiSuggestions" type="file" accept=".json,application/json"/></label><button id="commitTransactions" class="primary" ${pending.length?'disabled':''}>Import selected transactions</button></div><p class="muted">AI is optional. Export includes financial data; choose where to share it. Amounts, dates and accounts cannot be changed by suggestions. Accept or reject every suggestion before saving.</p>`:`<p>Saved ${s.result?.merchantRulesSaved||0} merchant rules · Matched ${s.result?.matchedExisting||0} saved transactions · Saved ${s.result?.investmentActivities||0} investment activities · Updated ${s.result?.updated||0} existing transactions · ${s.result?.unchanged||0} unchanged · Imported ${s.result?.imported||0} new transactions · ${s.result?.validated||0} captured expenses bank-confirmed.</p>`}<div id="pendingProposals"></div><div id="importReviewPreview" class="import-preview-scroll"></div>${s.rows.length>500?'<p>Preview shows the first 500 rows. Submission includes all selected valid rows.</p>':''}<p id="stageMsg" role="status"></p>`;
+let importReviewMount,importReviewView,importDuplicateMount,unmountImportDuplicates;
+function showImportRowUpdate(ids,message){
+ const updated=new Set(Array.isArray(ids)?ids:[ids]);
+ for(const row of $('transactionImportReview').querySelectorAll('[data-import-line]')){
+  if(!updated.has(row.dataset.importLine))continue;
+  row.classList.add('import-row-updated');
+  setTimeout(()=>row.classList.remove('import-row-updated'),1400);
+ }
+ const feedback=$('importDraftFeedback')||$('stageMsg');
+ if(feedback)feedback.textContent=message;
+}
+function renderImport(){importReviewView?.unmount();unmountImportDuplicates?.();unmountImportDuplicates=null;const s=activeImport,pending=s.rows.flatMap(r=>r.proposals.filter(p=>p.status==='pending').map(p=>({r,p})));$('transactionImportReview').innerHTML=`<h3>${esc(s.filename)} · ${s.status}</h3><p>${s.rows.filter(r=>r.isExistingUpdate&&r.update&&Object.keys(r.update.changes).length).length} existing updates · ${s.rows.filter(r=>r.isExistingUpdate&&r.update&&!Object.keys(r.update.changes).length).length} unchanged · ${s.rows.length} rows · ${s.rows.filter(r=>r.include&&!r.error).length} selected · ${s.rows.filter(r=>r.duplicate).length} duplicate rows · ${s.rows.filter(r=>r.error).length} invalid rows · ${s.rows.filter(r=>r.excluded).length} excluded rows</p>${s.status==='staged'?`<div class="toolbar-actions"><button id="exportAiPackage">Export AI review package</button><label class="button-file">Load AI suggestions<input id="aiSuggestions" type="file" accept=".json,application/json"/></label><button id="commitTransactions" class="primary" ${pending.length?'disabled':''}>Import selected transactions</button></div><p class="muted">AI is optional. Export includes financial data; choose where to share it. Amounts, dates and accounts cannot be changed by suggestions. Accept or reject every suggestion before saving.</p>`:`<p>Saved ${s.result?.merchantRulesSaved||0} merchant rules · Matched ${s.result?.matchedExisting||0} saved transactions · Saved ${s.result?.investmentActivities||0} investment activities · Updated ${s.result?.updated||0} existing transactions · ${s.result?.unchanged||0} unchanged · Imported ${s.result?.imported||0} new transactions · ${s.result?.validated||0} captured expenses bank-confirmed.</p>`}<div id="importDuplicateReview"></div><div id="pendingProposals"></div><div id="importReviewPreview" class="import-preview-scroll"></div>${s.rows.length>500?'<p>Preview shows the first 500 rows. Submission includes all selected valid rows.</p>':''}<p id="stageMsg" role="status"></p>`;
  const fields={mcc:'MCC (suggested, unverified)',merchant:'Merchant name',category:'Category',person:'Owner',tags:'Tags',notes:'Notes',splits:'Split',include:'Include'};
  const rows=s.rows.slice(0,500).map(r=>{
   const t=r.transaction;
   return {id:r.id,include:r.include,
    locked:s.status!=='staged'||!!(r.error||r.duplicate||r.existingReviewRequired||r.captureReviewRequired&&r.captureDecision!=='separate'),
+   editable:r.duplicate||r.pulseBlocked||['match','skip'].includes(r.existingDecision)||r.captureDecision==='match'?[]:[
+    'merchant',
+    ...(!r.isExistingUpdate?['date']:[]),
+    ...(!t.splits?.length?['category']:[]),
+    ...(!r.isExistingUpdate&&!t.splits?.length&&!r.providerSource?.nonCash?['amount']:[])
+   ],
+   rawAmount:Number.isFinite(t.amount)?t.amount:null,
    merchant:t.merchant,date:t.date,category:t.category,account:t.account,owner:t.person||'Owner not supplied',
    original:r.original?.originalStatement||r.original?.merchant,
    amount:r.providerSource?.nonCash?'Non-cash':Number.isFinite(t.amount)?money(t.amount):'Unreadable',
@@ -40,10 +57,30 @@ function renderImport(){unmountImportReview?.();const s=activeImport,pending=s.r
   changes:Object.entries(p.changes).map(([field,value])=>({field:fields[field]||field,
    before:importChangeLabel((p.before||r.update?.before||r.transaction)[field]),after:importChangeLabel(value)})),
  }));
- unmountImportReview=importReviewMount($('importReviewPreview'),$('pendingProposals'),rows,changes);
+ const viewport=$('importReviewPreview'),version=ownerScopeVersion,profile=signedInUser?.id;
+ importReviewView=importReviewMount(viewport,$('pendingProposals'),rows,changes,{
+  categories:async()=>(await api('/api/transaction-options')).categories.map(category=>category.name),
+  async update(rowId,patch){
+   if(!viewport.isConnected||uploadWizardStep!==4||version!==ownerScopeVersion||signedInUser?.id!==profile)throw Error('The import view changed. Reopen the draft to continue.');
+   const {scrollTop,scrollLeft}=viewport;
+   const result=await put(`/api/transaction-imports/${s.id}/rows/${rowId}`,patch);
+   if(!viewport.isConnected||version!==ownerScopeVersion||signedInUser?.id!==profile||activeImport?.id!==s.id)return;
+   activeImport=result.stage;
+   renderImport();
+   const updated=$('importReviewPreview');
+   updated.scrollTop=scrollTop;
+   updated.scrollLeft=scrollLeft;
+   if(patch.fields){
+    const field=Object.keys(patch.fields)[0];
+    updated.querySelector(`[data-edit-row="${CSS.escape(rowId)}"][data-edit-field="${field}"]`)?.focus({preventScroll:true});
+    showImportRowUpdate(rowId,'Draft row updated. Nothing has been submitted.');
+   }else if(patch.proposalId){
+    showImportRowUpdate(rowId,patch.decision==='accept'?'Suggestion accepted. Draft row updated.':'Suggestion rejected. Draft value kept.');
+   }
+  }
+ });
+ importReviewView.render(false);
  const action=async(fn)=>{try{await fn();}catch(e){$('stageMsg').textContent=e.message;}};
- document.querySelectorAll('[data-import-row]').forEach(c=>c.onchange=()=>action(async()=>{const d=await put(`/api/transaction-imports/${s.id}/rows/${c.dataset.importRow}`,{include:c.checked});activeImport=d.stage;renderImport();}));
- document.querySelectorAll('[data-proposal]').forEach(b=>b.onclick=()=>action(async()=>{const d=await put(`/api/transaction-imports/${s.id}/rows/${b.dataset.row}`,{proposalId:b.dataset.proposal,decision:b.dataset.decision});activeImport=d.stage;renderImport();showImportRowUpdate(b.dataset.row,b.dataset.decision==='accept'?'Suggestion accepted. Draft row updated.':'Suggestion rejected. Draft value kept.');}));
  if(s.status!=='staged')return;
  $('exportAiPackage').onclick=()=>action(async()=>downloadJson('pulse-ai-review.json',await api(`/api/transaction-imports/${s.id}/ai-package`)));
  $('aiSuggestions').onchange=e=>action(async()=>{const file=e.target.files[0];if(!file)return;const payload=JSON.parse(await file.text());const d=await post(`/api/transaction-imports/${s.id}/proposals`,payload);activeImport=d.stage;renderImport();});

@@ -1,5 +1,52 @@
 // Keep the tools visible while the ledger scrolls; all controls retain their IDs/listeners.
-const transactionHeaderTools=document.createElement('div');transactionHeaderTools.id='transactionHeaderTools';transactionHeaderTools.className='transaction-header-tools hidden';const ownerSwitcher=$('ownerSwitcher');ownerSwitcher.before(transactionHeaderTools);const searchField=$('searchBox').closest('.search-field');transactionHeaderTools.append(searchField,$('openTransactionDates'),$('openTransactionFilters'));$('searchBox').placeholder='Search transactions';
+const transactionHeaderTools=document.createElement('div');transactionHeaderTools.id='transactionHeaderTools';transactionHeaderTools.className='transaction-header-tools hidden';const ownerSwitcher=$('ownerSwitcher');ownerSwitcher.before(transactionHeaderTools);const searchField=$('searchBox').closest('.search-field');const transactionDateHost=document.createElement('span');
+transactionDateHost.className='pulse-dashboard-ui';
+const transactionFacetsHost=document.createElement('span');
+transactionFacetsHost.className='pulse-dashboard-ui';
+transactionHeaderTools.append(searchField,transactionDateHost,transactionFacetsHost);
+let transactionDates,transactionFacets;
+async function renderTransactionDateFilter(active){
+ if(!active){transactionDates?.clear();transactionFacets?.clear();return;}
+ try{
+  const {mountTransactionDates,mountTransactionFacets}=await loadTransactionLedger();
+  if(transactionHeaderTools.classList.contains('hidden'))return;
+  transactionDates||=mountTransactionDates(transactionDateHost,({from,to})=>{
+   transactionChartRange=null;
+   transactionInsightEndKey='';
+   $('txFrom').value=from;
+   $('txTo').value=to;
+   loadTransactions();
+  });
+  transactionDates.render({from:$('txFrom').value,to:$('txTo').value});
+  transactionFacets||=mountTransactionFacets(transactionFacetsHost,{
+   current(){
+    const facets=structuredClone(txFacets);
+    for(const [key,id] of [['categories','fCategory'],['accounts','fAccount'],['owners','fPerson']]){
+     if(key==='categories'&&transactionInsightContext)continue;
+     const value=$(id).value;
+     if(value)facets[key]=[...new Set([...(facets[key]||[]),value])];
+    }
+    return {facets,extra:{min:$('txMinAmount').value,max:$('txMaxAmount').value,review:$('txReview').value,status:$('txStatus').value}};
+   },
+   options:()=>api('/api/transaction-options'),
+   apply({facets,extra}){
+    txFacets=facets;
+    if(!transactionInsightContext)$('fCategory').value='';
+    $('fAccount').value='';
+    $('fPerson').value='';
+    $('txMinAmount').value=extra.min;
+    $('txMaxAmount').value=extra.max;
+    $('txReview').value=extra.review;
+    $('txStatus').value=extra.status;
+    loadTransactions();
+   },
+   savedViews:()=>savedTransactionViews,
+   openSaved(id){$('savedTxView').value=id;$('savedTxView').dispatchEvent(new Event('change'));},
+   saveCurrent:()=>setTimeout(()=>$('saveTxView').click(),0)
+  });
+  transactionFacets.render($('txFilterCount').textContent);
+ }catch(error){$('transactionMsg').textContent=error.message;}
+}$('searchBox').placeholder='Search transactions';
 const ledgerCard=$('txTable').closest('.card'),summary=document.querySelector('.transaction-statistics');summary.classList.remove('card');ledgerCard.prepend(summary);$('savedTxView').classList.add('hidden');
-function updateTransactionHeader(){const signed=document.body.classList.contains('signed-in'),active=signed&&!$('view-transactions').classList.contains('hidden');transactionHeaderTools.classList.toggle('hidden',!active);if(!active&&currentTransactionPopover?.open)currentTransactionPopover.close();}
-new MutationObserver(updateTransactionHeader).observe($('view-transactions'),{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe(document.body,{attributes:true,attributeFilter:['class']});updateTransactionHeader();
+function updateTransactionHeader(){const signed=document.body.classList.contains('signed-in'),active=signed&&!$('view-transactions').classList.contains('hidden');transactionHeaderTools.classList.toggle('hidden',!active);void renderTransactionDateFilter(active);}
+new MutationObserver(updateTransactionHeader).observe($('view-transactions'),{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe(document.body,{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe($('activeTxFilters'),{childList:true});updateTransactionHeader();

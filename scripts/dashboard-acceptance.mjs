@@ -206,10 +206,40 @@ async function geometry(page) {
         );
       })
       .map((row) => row.textContent);
+    const formIssues = [
+      ...document.querySelectorAll("#dashboard-root .pulse-purchase-form"),
+    ]
+      .filter((form) => form.getBoundingClientRect().width)
+      .flatMap((form) => {
+        const select = form.querySelector(".pulse-field-select");
+        const option = form.querySelector(".pulse-field-select-value");
+        const amount = form.querySelector(".pulse-currency-input input");
+        const prefix = form.querySelector(".pulse-currency-input > span");
+        const issues = [];
+        if (select && option) {
+          const boundary = select.getBoundingClientRect();
+          const text = option.getBoundingClientRect();
+          if (
+            !inside(text, boundary) ||
+            text.top < boundary.top ||
+            text.bottom > boundary.bottom
+          )
+            issues.push("Account text extends outside the control");
+        }
+        if (
+          amount &&
+          prefix &&
+          prefix.getBoundingClientRect().right >
+            amount.getBoundingClientRect().left
+        )
+          issues.push("Currency prefix overlaps the numeric input");
+        return issues;
+      });
     return {
       overflow: root.scrollWidth - root.clientWidth,
       height: root.scrollHeight,
       amountIssues,
+      formIssues,
       overlappingRows,
       rows: rows.map(({ cards }) => cards),
       profile:
@@ -236,6 +266,7 @@ function verifyGeometry(result, label) {
     [],
     `${label} overlapping financial rows`,
   );
+  assert.deepEqual(result.formIssues, [], `${label} financial form overlap`);
   assert.equal(result.profileRightmost, true, `${label} profile at right`);
   for (const cards of result.rows) {
     assert.ok(
@@ -633,6 +664,43 @@ async function captureReportingStates(page) {
     path: join(states, "cash-daily-balances.png"),
     style: cardCaptureStyle,
   });
+  const purchaseForm = cash.locator(".pulse-purchase-form").last();
+  const amount = purchaseForm.getByRole("textbox", { name: "Amount" });
+  await amount.fill("");
+  await amount.blur();
+  await purchaseForm.screenshot({
+    path: join(states, "purchase-form-empty.png"),
+  });
+  await amount.fill("1,234,567.89");
+  await purchaseForm.screenshot({
+    path: join(states, "purchase-form-focused.png"),
+  });
+  await amount.fill("1.234");
+  await purchaseForm.getByRole("button", { name: "+ Add purchase" }).click();
+  await cash
+    .getByRole("alert")
+    .getByText(/up to two decimal places/)
+    .waitFor();
+  await cash.screenshot({
+    path: join(states, "purchase-form-invalid.png"),
+    style: cardCaptureStyle,
+  });
+  await purchaseForm
+    .getByRole("button", { name: "Purchase date calendar" })
+    .click();
+  await page.getByRole("grid").waitFor();
+  await page.screenshot({ path: join(states, "purchase-form-calendar.png") });
+  await page.keyboard.press("Escape");
+  await purchaseForm.getByRole("combobox", { name: "Pay with" }).press("Enter");
+  await page.getByRole("listbox").waitFor();
+  await page.screenshot({ path: join(states, "purchase-form-accounts.png") });
+  await page.keyboard.press("Escape");
+  const budgetMonth = page.getByRole("button", { name: /^Budget month,/ });
+  await budgetMonth.click();
+  await page
+    .locator(".pulse-financial-month")
+    .screenshot({ path: join(states, "budget-month-picker.png") });
+  await page.keyboard.press("Escape");
   await page.reload();
   await ready(page);
 }

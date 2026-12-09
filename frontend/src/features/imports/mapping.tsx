@@ -1,0 +1,284 @@
+import { useState } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+
+const fields = [
+  ["date", "Date"],
+  ["merchant", "Description"],
+  ["amount", "Amount"],
+  ["debit", "Money out"],
+  ["credit", "Money in"],
+  ["account", "Account"],
+  ["person", "Owner"],
+] as const;
+type Column = (typeof fields)[number][0];
+type Columns = Partial<Record<Column, string>>;
+type Source = {
+  source: string;
+  type: string;
+  rowCount: number;
+  suggestedAccountId?: string;
+};
+type Account = {
+  id: string;
+  type: string;
+  name: string;
+  owners?: string[];
+  person?: string;
+};
+export type Inspection = {
+  kind?: string;
+  bank: { headers: string[]; columns: Columns; samples: string[][] };
+  preset?: { columns: Columns };
+  accounts: Account[];
+  sources: Source[];
+};
+type Mapping = {
+  columns: Columns;
+  accountMap: Record<string, string>;
+  rememberFormat: boolean;
+};
+
+function headingKey(value: string) {
+  return value.trim().toLowerCase().replace(/[_-]+/g, " ");
+}
+
+function ColumnMapping({
+  info,
+  mapping,
+  change,
+}: {
+  info: Inspection;
+  mapping: Mapping;
+  change: (result: Mapping) => void;
+}) {
+  const { headers, samples } = info.bank;
+  const [columns, setColumns] = useState(mapping.columns);
+  return fields.map(([key, label]) => (
+    <label key={key}>
+      {label}
+      <select
+        data-bank-column={key}
+        value={columns[key] ?? ""}
+        onChange={(event) => {
+          const next = { ...columns, [key]: event.currentTarget.value };
+          setColumns(next);
+          change({ ...mapping, columns: next });
+        }}
+      >
+        <option value="">
+          {key === "account" || key === "person"
+            ? `Use selected ${label.toLowerCase()}`
+            : "Not in this file"}
+        </option>
+        {[...new Set(headers)].filter(Boolean).map((header) => (
+          <option key={header}>{header}</option>
+        ))}
+      </select>
+      {columns[key] && (
+        <small>{samples[0]?.[headers.indexOf(columns[key])]}</small>
+      )}
+    </label>
+  ));
+}
+
+function SourceMapping({
+  info,
+  mapping,
+  change,
+}: {
+  info: Inspection;
+  mapping: Mapping;
+  change: (result: Mapping) => void;
+}) {
+  const [accountMap, setAccountMap] = useState(mapping.accountMap);
+  const accounts = info.accounts.filter(({ type }) => type === "investment");
+  if (info.kind !== "investment")
+    return <h4>Wealthsimple {info.kind} transactions detected</h4>;
+  return (
+    <>
+      <h4>Match investment accounts</h4>
+      <p>
+        Choose a destination for each source. Imported activity stays separate
+        from spending.
+      </p>
+      <div className="formgrid">
+        {info.sources.map((source) => {
+          const account = accounts.find(
+            ({ id }) => id === accountMap[source.source],
+          );
+          return (
+            <label key={source.source}>
+              {source.type} · {source.rowCount || 0} activities · …
+              {source.source.slice(-4)}
+              <select
+                data-provider-account={source.source}
+                value={account?.id ?? ""}
+                required
+                onChange={(event) => {
+                  const next = {
+                    ...accountMap,
+                    [source.source]: event.currentTarget.value,
+                  };
+                  setAccountMap(next);
+                  change({ ...mapping, accountMap: next });
+                }}
+              >
+                <option value="">Choose existing investment account</option>
+                {accounts.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              {account && (
+                <small>
+                  Owner ·{" "}
+                  {account.owners?.length
+                    ? account.owners.join(" & ")
+                    : account.person || "Not set"}
+                </small>
+              )}
+            </label>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function SourceSample({
+  info,
+  change,
+}: {
+  info: Inspection;
+  change: (remember: boolean) => void;
+}) {
+  const { headers, samples } = info.bank;
+  const [remember, setRemember] = useState(true);
+  return (
+    <>
+      <h4>{info.preset ? "Saved column mapping" : "Match your columns"}</h4>
+      <div className="source-sample">
+        <table aria-label="Source sample">
+          <thead>
+            <tr>
+              {headers.map((header, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: Source columns can repeat and retain file order.
+                <th key={index} scope="col">
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {samples.map((row, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: Preview records preserve row order and can be identical.
+              <tr key={index}>
+                {headers.map((_, col) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: A column is its original position in the file.
+                  <td key={col}>{row[col] || "—"}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <label className="import-check remember-format">
+        <input
+          type="checkbox"
+          id="rememberBankFormat"
+          checked={remember}
+          onChange={(event) => {
+            const checked = event.currentTarget.checked;
+            setRemember(checked);
+            change(checked);
+          }}
+        />
+        Remember this format
+      </label>
+    </>
+  );
+}
+
+export function mountImportMapping(
+  columns: HTMLElement,
+  source: HTMLElement,
+  onChange: () => void,
+) {
+  const columnRoot = createRoot(columns);
+  const sourceRoot = createRoot(source);
+  let revision = 0;
+  let current: Mapping = { columns: {}, accountMap: {}, rememberFormat: false };
+  return {
+    read: () => current,
+    render(info: Inspection | null) {
+      revision++;
+      current = {
+        columns: {},
+        accountMap: {},
+        rememberFormat: !!info && !info.kind,
+      };
+      if (info?.kind === "investment") {
+        const allowed = new Set(
+          info.accounts
+            .filter(({ type }) => type === "investment")
+            .map(({ id }) => id),
+        );
+        current.accountMap = Object.fromEntries(
+          info.sources.map(({ source, suggestedAccountId }) => [
+            source,
+            suggestedAccountId && allowed.has(suggestedAccountId)
+              ? suggestedAccountId
+              : "",
+          ]),
+        );
+      }
+      if (info && !info.kind) {
+        const suggested = info.preset?.columns ?? info.bank.columns;
+        current.columns = Object.fromEntries(
+          fields.map(([key]) => [
+            key,
+            info.bank.headers.find(
+              (header) =>
+                headingKey(header) === headingKey(suggested[key] ?? ""),
+            ) ?? "",
+          ]),
+        );
+      }
+      const update = (mapping: Partial<Mapping>) => {
+        current = { ...current, ...mapping };
+        onChange();
+      };
+      flushSync(() => {
+        columnRoot.render(
+          info && !info.kind ? (
+            <ColumnMapping
+              key={revision}
+              info={info}
+              mapping={current}
+              change={({ columns }) => update({ columns })}
+            />
+          ) : null,
+        );
+        sourceRoot.render(
+          info &&
+            (info.kind ? (
+              <SourceMapping
+                key={revision}
+                info={info}
+                mapping={current}
+                change={({ accountMap }) => update({ accountMap })}
+              />
+            ) : (
+              <SourceSample
+                key={revision}
+                info={info}
+                change={(rememberFormat) => update({ rememberFormat })}
+              />
+            )),
+        );
+      });
+    },
+  };
+}

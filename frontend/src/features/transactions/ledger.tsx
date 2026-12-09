@@ -1,11 +1,14 @@
 import { ChevronRight, Flag, NotebookText, Tags } from "lucide-react";
-import { type CSSProperties, Fragment } from "react";
+import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 
+export { mountTransactionBulk } from "./bulk-actions";
+export { mountTransactionDates } from "./date-filter";
 export { mountTransactionEditor } from "./editor-fields";
+export { mountTransactionFacets } from "./facet-filter";
 
 type Split = { category: string; person?: string; amount: number };
 type Category = { name: string; icon?: string; hue?: number; color?: string };
@@ -164,6 +167,10 @@ type LedgerProps = {
   selected: string[];
   groupDates: boolean;
   onImport: () => void;
+  onOpen: (id: string) => void;
+  onReview: (id: string, flagged: boolean) => Promise<void>;
+  onSelection: (ids: string[]) => void;
+  selectionEvents: EventTarget;
 };
 
 function Ledger({
@@ -172,7 +179,23 @@ function Ledger({
   selected,
   groupDates,
   onImport,
+  onOpen,
+  onReview,
+  onSelection,
+  selectionEvents,
 }: LedgerProps) {
+  const [selection, setSelection] = useState(selected);
+  const [reviewing, setReviewing] = useState<string[]>([]);
+  const [reviewError, setReviewError] = useState("");
+  const select = (ids: string[]) => {
+    setSelection(ids);
+    onSelection(ids);
+  };
+  useEffect(() => {
+    const clear = () => setSelection([]);
+    selectionEvents.addEventListener("clear", clear);
+    return () => selectionEvents.removeEventListener("clear", clear);
+  }, [selectionEvents]);
   if (!rows.length)
     return (
       <div className="detail-empty">
@@ -187,7 +210,10 @@ function Ledger({
   const catalog = new Map(
     categories.map((category) => [category.name, category]),
   );
-  const checked = new Set(selected);
+  const checked = new Set(selection);
+  const eligible = rows.filter((row) => !row.scopePartial).map((row) => row.id);
+  const selectedCount = eligible.filter((id) => checked.has(id)).length;
+  const allSelected = selectedCount > 0 && selectedCount === eligible.length;
   const dailyTotals = new Map<string, number>();
   if (groupDates)
     for (const row of rows)
@@ -196,193 +222,242 @@ function Ledger({
         (dailyTotals.get(row.date) ?? 0) + Math.round(row.amount * 100),
       );
   return (
-    <table className="transaction-table" aria-label="Transactions">
-      <thead>
-        <tr>
-          <th scope="col">
-            <input
-              id="selectAllTransactions"
-              type="checkbox"
-              aria-label="Select all editable transactions"
-            />
-          </th>
-          <th scope="col" className="tx-review-heading" aria-label="Review" />
-          <th scope="col">Transaction</th>
-          <th scope="col">Category</th>
-          <th scope="col">Account</th>
-          <th scope="col">Owner</th>
-          <th scope="col" className="tx-money-heading">
-            Amount
-          </th>
-          <th scope="col" aria-label="Details" />
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, index) => {
-          const reviewLabel = row.flagged
-            ? "Remove review flag"
-            : "Flag for review";
-          return (
-            <Fragment key={row.id}>
-              {groupDates && rows[index - 1]?.date !== row.date && (
-                <tr className="transaction-day">
-                  <th colSpan={8}>
-                    {dateText(row.date)}
-                    <span className="day-total">
-                      {money((dailyTotals.get(row.date) ?? 0) / 100)}
-                    </span>
-                  </th>
-                </tr>
-              )}
-              <tr className="transaction-row" data-transaction-row={row.id}>
-                <td className="tx-check">
-                  <input
-                    data-select-transaction={row.id}
-                    type="checkbox"
-                    aria-label={`Select ${row.name}`}
-                    disabled={row.scopePartial}
-                    defaultChecked={checked.has(row.id)}
-                  />
-                </td>
-                <td className="tx-review-flag">
-                  <button
-                    type="button"
-                    className="row-review-flag"
-                    data-review-transaction={row.id}
-                    aria-pressed={row.flagged}
-                    aria-label={reviewLabel}
-                    title={
-                      row.scopePartial
-                        ? "Choose Everyone to change this review flag"
-                        : reviewLabel
-                    }
-                    disabled={row.scopePartial}
-                  >
-                    <Flag aria-hidden />
-                  </button>
-                </td>
-                <td className="tx-merchant">
-                  <div className="transaction-cell">
+    <>
+      {reviewError && <p role="alert">{reviewError}</p>}
+      <table className="transaction-table" aria-label="Transactions">
+        <thead>
+          <tr>
+            <th scope="col">
+              <input
+                id="selectAllTransactions"
+                type="checkbox"
+                aria-label="Select all loaded editable transactions"
+                checked={allSelected}
+                disabled={!eligible.length}
+                ref={(input) => {
+                  if (input)
+                    input.indeterminate = selectedCount > 0 && !allSelected;
+                }}
+                onChange={(event) =>
+                  select(event.currentTarget.checked ? eligible : [])
+                }
+              />
+            </th>
+            <th scope="col" className="tx-review-heading" aria-label="Review" />
+            <th scope="col">Transaction</th>
+            <th scope="col">Category</th>
+            <th scope="col">Account</th>
+            <th scope="col">Owner</th>
+            <th scope="col" className="tx-money-heading">
+              Amount
+            </th>
+            <th scope="col" aria-label="Details" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const reviewLabel = row.flagged
+              ? "Remove review flag"
+              : "Flag for review";
+            return (
+              <Fragment key={row.id}>
+                {groupDates && rows[index - 1]?.date !== row.date && (
+                  <tr className="transaction-day">
+                    <th colSpan={8}>
+                      {dateText(row.date)}
+                      <span className="day-total">
+                        {money((dailyTotals.get(row.date) ?? 0) / 100)}
+                      </span>
+                    </th>
+                  </tr>
+                )}
+                <tr className="transaction-row" data-transaction-row={row.id}>
+                  <td className="tx-check">
+                    <input
+                      data-select-transaction={row.id}
+                      type="checkbox"
+                      aria-label={`Select ${row.name}`}
+                      disabled={row.scopePartial}
+                      checked={checked.has(row.id)}
+                      onChange={(event) =>
+                        select(
+                          event.currentTarget.checked
+                            ? [...selection, row.id]
+                            : selection.filter((id) => id !== row.id),
+                        )
+                      }
+                    />
+                  </td>
+                  <td className="tx-review-flag">
                     <button
                       type="button"
-                      data-inline-field="displayName"
-                      data-inline-id={row.id}
-                      title="Edit display name"
+                      className="row-review-flag"
+                      data-review-transaction={row.id}
+                      aria-pressed={row.flagged}
+                      aria-label={reviewLabel}
+                      title={
+                        row.scopePartial
+                          ? "Choose Everyone to change this review flag"
+                          : reviewLabel
+                      }
+                      disabled={row.scopePartial || reviewing.includes(row.id)}
+                      onClick={async () => {
+                        setReviewing((ids) => [...ids, row.id]);
+                        setReviewError("");
+                        try {
+                          await onReview(row.id, row.flagged);
+                        } catch (cause) {
+                          setReviewError(
+                            cause instanceof Error
+                              ? cause.message
+                              : "The review flag could not be updated.",
+                          );
+                        } finally {
+                          setReviewing((ids) =>
+                            ids.filter((id) => id !== row.id),
+                          );
+                        }
+                      }}
                     >
-                      <span className="company-avatar" aria-hidden>
-                        {row.merchantBrand && (
-                          <img
-                            src={`/assets/merchants/${row.merchantBrand}.svg`}
-                            alt=""
-                            loading="lazy"
-                            onError={(event) => {
-                              event.currentTarget.hidden = true;
-                              event.currentTarget.nextElementSibling?.removeAttribute(
-                                "hidden",
-                              );
-                            }}
-                          />
-                        )}
-                        <span hidden={!!row.merchantBrand}>
-                          {row.name.charAt(0).toUpperCase()}
-                        </span>
-                      </span>
-                      <span>
-                        {row.name}
-                        {row.pending && (
-                          <span className="pending-label">Pending</span>
-                        )}
-                        {row.hidden && (
-                          <span className="pending-label">Excluded</span>
-                        )}
-                        {!groupDates && (
-                          <small className="transaction-row-date">
-                            {dateText(row.date)}
-                          </small>
-                        )}
-                      </span>
+                      <Flag aria-hidden />
                     </button>
-                    <Annotations row={row} kind="Tags" />
-                    <Entity
-                      kind="merchant"
-                      name={row.name}
-                      label="Merchant details"
-                    />
-                  </div>
-                </td>
-                <td className="tx-category">
-                  <Categories row={row} catalog={catalog} />
-                </td>
-                <td className="tx-account">
-                  <div className="transaction-cell">
-                    <span>{row.accountLabel}</span>
-                    <Entity
-                      kind="account"
-                      id={row.accountId}
-                      name={row.account}
-                      label="Account details"
-                    />
-                  </div>
-                </td>
-                <td className="tx-owner">
-                  <button
-                    type="button"
-                    className="inline-cell-button"
-                    data-inline-field="person"
-                    data-inline-id={row.id}
-                    title="Edit owner"
-                    aria-label={`Edit owner: ${row.owner}`}
-                  >
-                    <span
-                      className="transaction-owner"
-                      title={row.owner}
-                      aria-hidden
-                    >
-                      {row.owner.includes(",")
-                        ? "♧"
-                        : row.owner.charAt(0).toUpperCase()}
-                    </span>
-                  </button>
-                </td>
-                <td className="tx-money">
-                  <span className="transaction-amount-content">
-                    <Annotations row={row} kind="Note" />
+                  </td>
+                  <td className="tx-merchant">
+                    <div className="transaction-cell">
+                      <button
+                        type="button"
+                        data-inline-field="displayName"
+                        data-inline-id={row.id}
+                        title="Edit display name"
+                      >
+                        <span className="company-avatar" aria-hidden>
+                          {row.merchantBrand && (
+                            <img
+                              src={`/assets/merchants/${row.merchantBrand}.svg`}
+                              alt=""
+                              loading="lazy"
+                              onError={(event) => {
+                                event.currentTarget.hidden = true;
+                                event.currentTarget.nextElementSibling?.removeAttribute(
+                                  "hidden",
+                                );
+                              }}
+                            />
+                          )}
+                          <span hidden={!!row.merchantBrand}>
+                            {row.name.charAt(0).toUpperCase()}
+                          </span>
+                        </span>
+                        <span>
+                          {row.name}
+                          {row.pending && (
+                            <span className="pending-label">Pending</span>
+                          )}
+                          {row.hidden && (
+                            <span className="pending-label">Excluded</span>
+                          )}
+                          {!groupDates && (
+                            <small className="transaction-row-date">
+                              {dateText(row.date)}
+                            </small>
+                          )}
+                        </span>
+                      </button>
+                      <Annotations row={row} kind="Tags" />
+                      <Entity
+                        kind="merchant"
+                        name={row.name}
+                        label="Merchant details"
+                      />
+                    </div>
+                  </td>
+                  <td className="tx-category">
+                    <Categories row={row} catalog={catalog} />
+                  </td>
+                  <td className="tx-account">
+                    <div className="transaction-cell">
+                      <span>{row.accountLabel}</span>
+                      <Entity
+                        kind="account"
+                        id={row.accountId}
+                        name={row.account}
+                        label="Account details"
+                      />
+                    </div>
+                  </td>
+                  <td className="tx-owner">
                     <button
                       type="button"
                       className="inline-cell-button"
-                      data-inline-field="amount"
+                      data-inline-field="person"
                       data-inline-id={row.id}
-                      title="Edit amount"
+                      title="Edit owner"
+                      aria-label={`Edit owner: ${row.owner}`}
                     >
-                      {signedMoney(row.amount)}
+                      <span
+                        className="transaction-owner"
+                        title={row.owner}
+                        aria-hidden
+                      >
+                        {row.owner.includes(",")
+                          ? "♧"
+                          : row.owner.charAt(0).toUpperCase()}
+                      </span>
                     </button>
-                  </span>
-                </td>
-                <td className="tx-open">
-                  <button
-                    type="button"
-                    data-open-transaction={row.id}
-                    aria-label={`Open ${row.name}`}
-                  >
-                    <ChevronRight size={16} aria-hidden />
-                  </button>
-                </td>
-              </tr>
-            </Fragment>
-          );
-        })}
-      </tbody>
-    </table>
+                  </td>
+                  <td className="tx-money">
+                    <span className="transaction-amount-content">
+                      <Annotations row={row} kind="Note" />
+                      <button
+                        type="button"
+                        className="inline-cell-button"
+                        data-inline-field="amount"
+                        data-inline-id={row.id}
+                        title="Edit amount"
+                      >
+                        {signedMoney(row.amount)}
+                      </button>
+                    </span>
+                  </td>
+                  <td className="tx-open">
+                    <button
+                      type="button"
+                      data-open-transaction={row.id}
+                      aria-label={`Open ${row.name}`}
+                      onClick={() => onOpen(row.id)}
+                    >
+                      <ChevronRight size={16} aria-hidden />
+                    </button>
+                  </td>
+                </tr>
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }
 
 export function mountTransactionLedger(element: HTMLElement) {
   const root = createRoot(element);
   let snapshot = 0;
+  const selectionEvents = new EventTarget();
   return {
-    render(props: LedgerProps) {
+    render(props: Omit<LedgerProps, "selectionEvents">) {
       // Inline editors continue to own cell DOM until their migration.
-      flushSync(() => root.render(<Ledger key={++snapshot} {...props} />));
+      flushSync(() =>
+        root.render(
+          <Ledger
+            key={++snapshot}
+            {...props}
+            selectionEvents={selectionEvents}
+          />,
+        ),
+      );
+    },
+    clearSelection() {
+      selectionEvents.dispatchEvent(new Event("clear"));
     },
     clear() {
       flushSync(() => root.render(null));

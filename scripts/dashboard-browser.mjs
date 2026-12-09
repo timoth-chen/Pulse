@@ -83,14 +83,12 @@ async function checkOwnerTransitions(page, cash, ownCash) {
 
   const assertCleared = async () => {
     assert.equal(
-      await dashboardAccount.getAttribute("data-selected-value"),
-      "",
-    );
-    assert.equal(
       await page
-        .locator("#fcPurchaseAccount")
-        .getAttribute("data-selected-value"),
-      "",
+        .locator(
+          '#dashboardFundsAccount:not([data-selected-value=""]), #fcPurchaseAccount:not([data-selected-value=""])',
+        )
+        .count(),
+      0,
     );
     assert.equal(
       await page
@@ -610,7 +608,9 @@ try {
     .getByRole("button", { name: /Edit purchase/ })
     .first()
     .click();
-  const purchaseEditor = funds.locator(".cash-inline-editor");
+  const purchaseEditor = funds.locator(
+    ".cash-purchase-list .pulse-purchase-form",
+  );
   await purchaseEditor.locator('input[inputmode="decimal"]').fill("135.25");
   await Promise.all([
     page.waitForResponse(
@@ -782,6 +782,7 @@ try {
     "Largest expenses",
     "By person & account",
     "Getting started",
+    "Spending pace and outlook",
   ]) {
     await layout.getByRole("checkbox", { name, exact: true }).check();
   }

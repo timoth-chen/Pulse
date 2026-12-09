@@ -1,6 +1,6 @@
 let transactionOffset=0,transactionMerchantFilter='',transactionSplitDraft=null;
 let transactionRows=[],transactionRequest=0,transactionSelection=new Set(),editingTransaction=null,transactionLoading=false,transactionNextOffset=0,transactionTotal=0,transactionAutoLimit=2000,transactionScrollError=false;
-let transactionSummaryModule,transactionSummaryView,transactionLedgerModule,transactionLedgerView,unmountTransactionEditor;
+let transactionSummaryModule,transactionSummaryView,transactionLedgerModule,transactionLedgerView,transactionBulkView,unmountTransactionEditor;
 function loadTransactionLedger(){
  transactionLedgerModule||=import('/dashboard-assets/transaction-ledger.js').catch(error=>{
   transactionLedgerModule=null;
@@ -10,6 +10,7 @@ function loadTransactionLedger(){
 }
 function clearTransactionWorkspace(){
  ++transactionRequest;
+ if(typeof transactionDates!=='undefined'){transactionDates?.clear();transactionFacets?.clear();}
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('transactionAnnotationTooltip')?.remove();
  transactionRows=[];
@@ -20,6 +21,7 @@ function clearTransactionWorkspace(){
  ++transactionDetailRevision;
  transactionSummaryView?.clear();
  transactionLedgerView?.clear();
+ transactionBulkView?.clear();
  $('txTable').setAttribute('aria-busy','false');
  $('transactionMsg').textContent='';
  const title=document.querySelector('.list-controls-title');
@@ -37,9 +39,14 @@ async function loadTransactionWorkspace(append=false){
  const params=transactionFilterParams();
  try{
   const d=await api('/api/transactions?'+params);if(!current())return;const scrollBeforeRender=window.scrollY;transactionRows=append?[...transactionRows,...d.transactions.filter(t=>!transactionRows.some(old=>old.id===t.id))]:d.transactions;transactionNextOffset=d.offset+d.transactions.length;transactionTotal=d.total;document.querySelector('.list-controls-title').textContent=d.total.toLocaleString()+' transactions';transactionCategories=d.categoryCatalog||transactionCategories;if(!append)transactionSelection.clear();updateTransactionBulk();await fillTxFilters(d);if(!current())return;
-  const {mountTransactionLedger}=await loadTransactionLedger();
+  const {mountTransactionLedger,mountTransactionBulk}=await loadTransactionLedger();
   if(!current())return;
   transactionLedgerView||=mountTransactionLedger($('txTable'));
+  transactionBulkView||=mountTransactionBulk($('transactionBulk'),{
+   clear:clearTransactionSelection,
+   review:ids=>runTransactionBulk('review',ids,{reviewed:true}),
+   edit:(ids,changes)=>runTransactionBulk('bulk-edit',ids,{changes})
+  });
   transactionLedgerView.render({
    rows:transactionRows.map(t=>({
     ...t,
@@ -54,13 +61,16 @@ async function loadTransactionWorkspace(append=false){
    selected:[...transactionSelection],
    groupDates:$('txSort').value.startsWith('date'),
    onImport:()=>openUploadCenter('transactions'),
+   onOpen:id=>openTransactionDetail(transactionRows.find(row=>row.id===id)),
+   onSelection:ids=>{transactionSelection=new Set(ids);updateTransactionBulk();},
+   onReview:async(id,flagged)=>{
+    if(scope!==ownerScopeVersion)throw Error('The owner view changed. Reopen the transaction.');
+    await put('/api/transactions/'+id,{reviewRequired:!flagged,reviewed:flagged});
+    if(scope===ownerScopeVersion)await refreshTransactionAfterEdit();
+   },
   });
   if(transactionRows.length){
-   document.querySelectorAll('[data-review-transaction]').forEach(b=>b.onclick=async event=>{event.stopPropagation();const t=transactionRows.find(t=>t.id===b.dataset.reviewTransaction);if(!t||t.scopePartial||b.disabled)return;const flagged=needsTransactionReview(t);b.disabled=true;try{await put('/api/transactions/'+t.id,{reviewRequired:!flagged,reviewed:flagged});await refreshTransactionAfterEdit();}catch(error){$('transactionMsg').textContent=error.message;b.disabled=false;}});
-   document.querySelectorAll('[data-open-transaction]').forEach(b=>b.onclick=()=>openTransactionDetail(transactionRows.find(t=>t.id===b.dataset.openTransaction)));
    document.querySelectorAll('[data-transaction-row]').forEach(row=>row.onclick=e=>{if(!e.target.closest('button,input,select'))openTransactionDetail(transactionRows.find(t=>t.id===row.dataset.transactionRow));});
-   document.querySelectorAll('[data-select-transaction]').forEach(c=>c.onchange=()=>{if(c.checked)transactionSelection.add(c.dataset.selectTransaction);else transactionSelection.delete(c.dataset.selectTransaction);updateTransactionBulk();});
-   $('selectAllTransactions').onchange=()=>{const checked=$('selectAllTransactions').checked;document.querySelectorAll('[data-select-transaction]:not(:disabled)').forEach(c=>{c.checked=checked;if(checked)transactionSelection.add(c.dataset.selectTransaction);else transactionSelection.delete(c.dataset.selectTransaction);});updateTransactionBulk();};
   }
   $('transactionMsg').textContent=d.total?`${transactionRows.length.toLocaleString()} of ${d.total.toLocaleString()} transactions loaded`:'0 transactions';
   if(typeof bindInlineTransactions==='function')bindInlineTransactions();
@@ -81,8 +91,7 @@ async function loadTransactionWorkspace(append=false){
 }
 function updateTransactionBulk(){
  if(typeof syncTransactionControls==='function')syncTransactionControls();
- $('transactionBulk').classList.toggle('hidden',!transactionSelection.size);$('selectedTxCount').textContent=transactionSelection.size+' selected';
- const all=$('selectAllTransactions');if(all){const editable=transactionRows.filter(t=>!t.scopePartial).length;all.checked=editable>0&&transactionSelection.size===editable;all.indeterminate=transactionSelection.size>0&&transactionSelection.size<editable;}
+ $('transactionBulk').classList.toggle('hidden',!transactionSelection.size);transactionBulkView?.render([...transactionSelection]);
 }
 function openNewTransaction(defaults={}){
  for(const id of ['txMerchant','txCategory','txAmount','txAccount','txNotes'])$(id).value='';$('txDate').value=new Date().toLocaleDateString('en-CA');$('txPerson').value=defaults.person??activeOwnerName();$('txAccount').value=defaults.account||'';$('txMsg').textContent='';$('newTxDialog').showModal();$('txMerchant').focus();
@@ -153,8 +162,17 @@ function openInlineSplit(t,scroll=true){
  $('previewFeeSplit').onclick=()=>{const cents=Math.round(total()*100),base=Math.round(cents/1.0175);parts=[{category:$('feeBaseCategory').value,person:t.person||'',amount:base/100},{category:'Financial Fees',person:t.person||'',amount:(cents-base)/100}];render();};collect();};
  render();if(scroll)host.scrollIntoView({block:'nearest'});
 }
-$('clearSelectedTx').onclick=()=>{transactionSelection.clear();document.querySelectorAll('[data-select-transaction]').forEach(c=>c.checked=false);updateTransactionBulk();};
-$('reviewSelectedTx').onclick=async()=>{const button=$('reviewSelectedTx');button.disabled=true;try{await post('/api/transactions/review?scopeOwner='+encodeURIComponent(selectedOwner),{ids:[...transactionSelection],reviewed:true});await loadTransactions();}catch(e){$('transactionMsg').textContent=e.message;}finally{button.disabled=false;}};
+function clearTransactionSelection(){
+ transactionSelection.clear();
+ transactionLedgerView?.clearSelection();
+ updateTransactionBulk();
+}
+async function runTransactionBulk(action,ids,payload){
+ if(!ids.length||ids.some(id=>!transactionSelection.has(id)))throw Error('The selection changed. Select the transactions again.');
+ const scope=ownerScopeVersion;
+ await post('/api/transactions/'+action+'?scopeOwner='+encodeURIComponent(selectedOwner),{...payload,ids});
+ if(scope===ownerScopeVersion)await refreshTransactionAfterEdit();
+}
 ['txFrom','txTo','txReview','txStatus'].forEach(id=>$(id).onchange=loadTransactions);
 $('resetTxFilters').onclick=()=>{if(typeof transactionInsightContext!=='undefined'&&transactionInsightContext){clearTransactionInsight();history.pushState({},'','/transactions');}transactionMerchantFilter='';transactionChartRange=null;$('savedTxView').value='';if(typeof txFacets!=='undefined')txFacets={};for(const id of ['searchBox','fCategory','fPerson','fAccount','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'])$(id).value='';$('txSort').value='date-desc';loadTransactions();};
 

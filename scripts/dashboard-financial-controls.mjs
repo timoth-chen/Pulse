@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import storage from "../lib/storage.js";
+
+const directory = await mkdtemp(join(tmpdir(), "pulse-financial-controls-"));
+const output = process.env.PULSE_CONTROL_OUTPUT;
+if (output) await mkdir(output, { recursive: true });
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+}).format(new Date());
+const owner = "Household / Joint";
+const account = {
+  id: "cash",
+  name: "Demo Chequing",
+  type: "checking",
+  person: owner,
+  balance: 146.66,
+  balanceAsOf: today,
+};
+const setup = {
+  id: "setup",
+  userId: "demo",
+  scope: "",
+  accountId: account.id,
+  days: 60,
+  incomeSource: "none",
+  extra: [],
+  charges: [],
+};
+const store = new storage.Store(directory);
+try {
+  store.save({
+    ...storage.emptyDb(),
+    users: [
+      {
+        id: "demo",
+        name: "Demo Owner",
+        preferences: { defaultView: "everyone" },
+      },
+    ],
+    accounts: [account],
+    fundsSetups: [setup],
+    budgets: [
+      {
+        id: "rent",
+        person: owner,
+        group: "Fixed",
+        category: "Rent",
+        monthlyLimit: 2736.83,
+        startMonth: today.slice(0, 7),
+      },
+    ],
+    transactions: [
+      {
+        id: "credit",
+        date: today,
+        person: owner,
+        account: account.name,
+        merchant: "Synthetic rent credit",
+        category: "Rent",
+        amount: 87.5,
+      },
+    ],
+  });
+} finally {
+  store.close();
+}
+
+const child = spawn(process.execPath, ["server.js"], {
+  env: {
+    PATH: process.env.PATH,
+    HF_DATA_DIR: directory,
+    HOST: "127.0.0.1",
+    PORT: "0",
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+let browser;
+try {
+  const [message] = await once(child.stdout, "data");
+  const baseURL = String(message).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  assert.ok(baseURL);
+  browser = await chromium.launch({ channel: "chrome" });
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 960 },
+    serviceWorkers: "block",
+  });
+  async function send(method, url, data) {
+    const response = await context.request.fetch(url, { method, data });
+    assert.ok(response.ok(), `${method} ${url}: ${await response.text()}`);
+    return response.json();
+  }
+  await send("POST", "/api/profiles/select", { userId: "demo" });
+  const assets = new Set();
+  const page = await context.newPage();
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (response.ok() && path.startsWith("/dashboard-assets/"))
+      assets.add(path);
+  });
+  await page.goto("/dashboard");
+  const budget = page.locator('[data-widget="budgets"]');
+  await budget.getByText("$2,824.33", { exact: true }).first().waitFor();
+  await budget
+    .getByText("Net spending credit", { exact: true })
+    .first()
+    .waitFor();
+  const report = await send("GET", "/api/dashboard");
+  assert.deepEqual(report.budgetSummary.fixed, {
+    kind: "Fixed",
+    planned: 2736.83,
+    available: 2736.83,
+    actual: -87.5,
+    remaining: 2824.33,
+  });
+  const fixed = budget
+    .locator("section.pulse-budget-progress")
+    .filter({
+      has: page.getByRole("heading", { name: "Fixed expenses", exact: true }),
+    });
+  assert.equal(await fixed.locator("progress").count(), 0);
+  if (output)
+    await budget.screenshot({ path: join(output, "budget-net-credit.png") });
+
+  const cash = page.locator('[data-widget="funds"]');
+  const cases = [
+    {
+      buffer: undefined,
+      minimum: 146.66,
+      label: "Above buffer",
+      status: "above",
+      difference: 146.66,
+    },
+    {
+      buffer: 146.66,
+      minimum: 146.66,
+      label: "At buffer",
+      status: "at",
+      difference: 0,
+    },
+    {
+      buffer: 150,
+      minimum: 146.66,
+      label: "Below buffer",
+      status: "below",
+      difference: -3.34,
+    },
+  ];
+  for (const test of cases) {
+    if (test.buffer !== undefined) {
+      await send("PUT", "/api/funds-setup", { ...setup, buffer: test.buffer });
+      await page.reload();
+    }
+    const result = await send("POST", "/api/funds-setup/check", {
+      forecastFromToday: true,
+      days: 60,
+    });
+    assert.equal(result.minimum, test.minimum);
+    assert.deepEqual(result.bufferStatus, {
+      status: test.status,
+      difference: test.difference,
+    });
+    const badge = cash.getByText(test.label, { exact: true });
+    await badge.waitFor();
+    if (output)
+      await cash
+        .locator(".cash-buffer-heading")
+        .screenshot({ path: join(output, `cash-buffer-${test.status}.png`) });
+  }
+  await send("PUT", "/api/funds-setup", { ...setup, buffer: 0 });
+  await page.reload();
+  await cash.getByText("Above buffer", { exact: true }).waitFor();
+  await cash.getByRole("textbox", { name: "Amount" }).fill("146.67");
+  await cash.getByRole("button", { name: "+ Add purchase" }).click();
+  await cash.getByText("Negative balance", { exact: true }).waitFor();
+  await cash
+    .locator(".cash-buffer-heading")
+    .getByText("After purchases", { exact: true })
+    .waitFor();
+  if (output) {
+    await cash
+      .locator(".cash-buffer-heading")
+      .screenshot({ path: join(output, "cash-buffer-negative.png") });
+    await writeFile(
+      join(output, "default-route-assets.json"),
+      JSON.stringify([...assets].sort(), null, 2),
+    );
+  }
+  console.log(
+    "Browser verified fixed spending credit and exact remaining allocation, plus positive default, exact, below and negative simulated cash-buffer states.",
+  );
+} finally {
+  await browser?.close();
+  if (child.exitCode === null) {
+    child.kill("SIGTERM");
+    await once(child, "exit");
+  }
+  await rm(directory, { recursive: true, force: true });
+}

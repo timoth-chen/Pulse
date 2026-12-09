@@ -119,6 +119,7 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: var(--dash-control-height);
+  block-size: auto;
   padding: 0.25rem 0.625rem;
   margin: 0;
   border: 1px solid var(--dash-control);
@@ -216,4 +217,35 @@
 .pulse-transaction-date-actions {
   justify-content: flex-end;
   margin-top: 0.75rem;
+}
+
+.pulse-transaction-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+}
+.pulse-bulk-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pulse-facets-heading p {
+  color: var(--dash-muted);
+}
+.pulse-facets-form {
+  gap: 0.625rem;
+}
+.pulse-facet-sections,
+.pulse-facet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.pulse-facet-options {
+  display: grid;
+  gap: 0.375rem;
+  max-block-size: 38dvh;
+  overflow: auto;
 }

@@ -230,6 +230,42 @@ try {
     violations.map(({ id }) => id),
     [],
   );
+  const { stage: matchStage } = await fetch(
+    main,
+    "POST",
+    "/api/transaction-imports",
+    {
+      ...body,
+      filename: "synthetic-match.csv",
+      csvText: body.csvText.replace("Demo Café", "Demo Café bank alias"),
+    },
+  );
+  assert.equal(matchStage.rows[0].existingReviewRequired, true);
+  await page.goto("/import");
+  await page.getByText("Upload history", { exact: true }).first().click();
+  await page
+    .getByRole("button", { name: "Review synthetic-match.csv", exact: true })
+    .click();
+  const matches = page.locator(".provider-match-review");
+  await matches.getByText("Already in Pulse", { exact: true }).waitFor();
+  await matches.locator("#matchBulkAction").selectOption("match");
+  if (output)
+    await matches.screenshot({ path: join(output, "duplicate-decision.png") });
+  await matches
+    .getByRole("button", { name: "Confirm choices", exact: true })
+    .click();
+  await matches
+    .getByText("All matching decisions confirmed.", { exact: true })
+    .waitFor({ state: "attached" });
+  const matched = await fetch(
+    main,
+    "GET",
+    `/api/transaction-imports/${matchStage.id}`,
+  );
+  assert.equal(matched.stage.rows[0].existingDecision, "match");
+  assert.deepEqual(matched.stage.rows[0].matchedExistingIds, [
+    posted.transactions[0].id,
+  ]);
   await page.goto("/transactions/rules");
   await page.getByRole("button", { name: "Create rule", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "New rule" });
@@ -335,6 +371,39 @@ try {
     "ledger",
     "#view-transactions .transaction-table-wrap",
   );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.locator("#openTransactionDates").press("Enter");
+  await page.getByRole("button", { name: "This month", exact: true }).click();
+  assert.match(
+    await page.getByLabel("From", { exact: true }).inputValue(),
+    /[A-Za-z]{3} 1, \d{4}/,
+  );
+  if (output)
+    await page
+      .locator(".pulse-transaction-date-filter")
+      .screenshot({ path: join(output, "transaction-date-filter.png") });
+  await page.getByRole("button", { name: "Apply dates", exact: true }).click();
+  await page
+    .locator("#activeTxFilters")
+    .getByRole("button", { name: /From:/ })
+    .waitFor();
+  await page.locator("#clearAllTxFilters").click();
+  await page.getByRole("button", { name: /^Filters/ }).press("Enter");
+  const facets = page.getByRole("dialog", { name: "Transaction filters" });
+  await facets.getByRole("button", { name: "Amount", exact: true }).click();
+  await facets.getByLabel("Minimum amount", { exact: true }).fill("15.00");
+  if (output)
+    await facets.screenshot({
+      path: join(output, "transaction-facet-filter.png"),
+    });
+  await facets
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await page
+    .locator("#activeTxFilters")
+    .getByRole("button", { name: /Minimum:/ })
+    .waitFor();
+  await page.locator("#clearAllTxFilters").click();
   const selectScope = (name) =>
     page.getByRole("button", { name: `View ${name}`, exact: true });
   await selectScope(fixture.avery).click();
@@ -344,12 +413,40 @@ try {
   await page.waitForFunction(() => {
     const summary = document.querySelector("#transactionStats");
     return (
-      summary?.querySelector("dd")?.textContent === "1" &&
+      summary?.querySelector("[data-matching-transactions]")?.textContent ===
+        "1" &&
       [...summary.querySelectorAll("dd")].filter(
         (el) => el.textContent === "$19.44",
       ).length >= 2
     );
   });
+  await row
+    .getByRole("checkbox", { name: "Select Demo Café", exact: true })
+    .check();
+  await page
+    .getByRole("button", { name: "Edit selected", exact: true })
+    .click();
+  const bulk = page.getByRole("dialog", { name: "Edit selected transactions" });
+  await bulk.getByText("1 transaction selected.", { exact: true }).waitFor();
+  assert.equal(
+    await bulk.getByRole("button", { name: "Apply changes" }).isDisabled(),
+    true,
+  );
+  await bulk.getByLabel("Tags", { exact: true }).fill("Phase4Browser");
+  await bulk
+    .getByRole("checkbox", { name: "Apply these changes to all 1 transaction" })
+    .check();
+  if (output)
+    await bulk.screenshot({
+      path: join(output, "bulk-action-confirmation.png"),
+    });
+  await bulk.getByRole("button", { name: "Apply changes" }).click();
+  await bulk.waitFor({ state: "hidden" });
+  assert.equal(
+    (await fetch(main, "GET", `/api/transactions/${transactionId}`)).transaction
+      .tags,
+    "Phase4Browser",
+  );
   await row
     .getByRole("button", { name: "Open Demo Café", exact: true })
     .press("Enter");
@@ -402,7 +499,9 @@ try {
   await selectScope(fixture.morgan).click();
   await row.waitFor({ state: "detached" });
   await page.waitForFunction(
-    () => document.querySelector("#transactionStats dd")?.textContent === "0",
+    () =>
+      document.querySelector("#transactionStats [data-matching-transactions]")
+        ?.textContent === "0",
   );
   await selectScope(fixture.avery).click();
   await row.waitFor();
@@ -479,6 +578,38 @@ try {
     .getByText("Synthetic UI merchant", { exact: true })
     .waitFor();
   await checkTableWidths(page, "import-review", ".import-preview-scroll");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const stagedTable = page.getByRole("table", { name: "Import preview" });
+  await stagedTable
+    .getByRole("button", { name: "Edit date", exact: true })
+    .press("Enter");
+  const stagedDate = stagedTable.getByRole("textbox", {
+    name: "Edit date",
+    exact: true,
+  });
+  assert.match(await stagedDate.inputValue(), /[A-Za-z]{3} \d{1,2}, \d{4}/);
+  if (output)
+    await stagedTable
+      .locator(".pulse-import-inline")
+      .screenshot({ path: join(output, "import-date-editor.png") });
+  await stagedDate.press("Escape");
+  await stagedTable
+    .getByRole("button", { name: "Edit merchant name", exact: true })
+    .press("Enter");
+  const stagedMerchant = stagedTable.getByRole("textbox", {
+    name: "Edit merchant name",
+    exact: true,
+  });
+  await stagedMerchant.fill("Synthetic UI merchant reviewed");
+  await stagedMerchant.press("Enter");
+  await page
+    .getByText("Draft row updated. Nothing has been submitted.", {
+      exact: true,
+    })
+    .waitFor();
+  await stagedTable
+    .getByText("Synthetic UI merchant reviewed", { exact: true })
+    .waitFor();
   await page
     .getByRole("button", { name: "Continue without AI", exact: true })
     .click();

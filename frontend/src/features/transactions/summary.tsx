@@ -20,19 +20,34 @@ function Summary({
   lastDate,
 }: TransactionSummary) {
   const metrics = [
-    ["Matching transactions", total.toLocaleString("en-CA")],
-    ["Largest transaction", money(largestTransaction)],
-    ["Average transaction", money(averageTransaction)],
     ["Total spending", money(spending)],
-    ["First transaction", firstDate ? dateText(firstDate) : "—"],
-    ["Last transaction", lastDate ? dateText(lastDate) : "—"],
+    ["Largest transaction magnitude", money(largestTransaction)],
+    ["Average transaction magnitude", money(averageTransaction)],
   ];
-  return metrics.map(([label, value]) => (
-    <div key={label}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  ));
+  return (
+    <>
+      {metrics.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className="pulse-money">{value}</dd>
+        </div>
+      ))}
+      <div className="pulse-transaction-summary-meta">
+        <dt>Matching transactions</dt>
+        <dd>
+          <span data-matching-transactions>
+            {total.toLocaleString("en-CA")}
+          </span>
+          {firstDate &&
+            lastDate &&
+            ` · ${dateText(firstDate)}${lastDate === firstDate ? "" : ` – ${dateText(lastDate)}`}`}
+          <small>
+            Largest and average use absolute amounts across all matching rows.
+          </small>
+        </dd>
+      </div>
+    </>
+  );
 }
 
 export function mountTransactionSummary(element: HTMLElement) {

@@ -540,7 +540,7 @@ textarea { width:100%; min-height:110px; padding:12px; margin:14px 0; resize:ver
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),select {
  height:var(--control-height); min-height:var(--control-height); max-height:var(--control-height); line-height:20px; padding:11px 12px; font-size:14px; box-sizing:border-box;
 }
-button:not(.profile):not(.account-open):not(.account-row):not(.allocation-row):not(:where(.pulse-financial-row,.pulse-profile-option,.pulse-profile-trigger,.pulse-goal-action)) {
+button:not(.profile):not(.account-open):not(.account-row):not(.allocation-row):not(:where(.pulse-financial-row,.pulse-profile-option,.pulse-profile-trigger,.pulse-goal-action,.pulse-field-select)) {
  min-height:var(--control-height); height:var(--control-height); line-height:20px; padding-top:0; padding-bottom:0; display:inline-flex; align-items:center; box-sizing:border-box;
 }
 input[type="file"] { padding:6px!important; }
