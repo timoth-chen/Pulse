@@ -726,9 +726,7 @@ try {
   const dragHandle = layout.getByRole("button", {
     name: "Drag Action Centre",
   });
-  await dragHandle.press("Space");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Space");
+  await dragHandle.press("ArrowDown");
   await layout.getByLabel("Upcoming bills detail").selectOption("compact");
   await layout.getByLabel("Investments width").selectOption("wide");
   for (const name of [

@@ -67,10 +67,12 @@ export type WidgetId =
   | "breakdown"
   | "flow"
   | "recap";
+export type WidgetWidth = "normal" | "wide" | "narrow";
+export type WidgetWidths = Record<WidgetId, readonly WidgetWidth[]>;
 export type Layout = {
   order: WidgetId[];
   hidden: WidgetId[];
-  sizes: Partial<Record<WidgetId, "normal" | "wide">>;
+  sizes: Partial<Record<WidgetId, WidgetWidth>>;
   views: Partial<Record<WidgetId, "compact" | "detailed">>;
   v2Order?: boolean;
 };

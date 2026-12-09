@@ -28,3 +28,7 @@ For Action Centre, assert persisted review and snooze across a new sign-in sessi
 Run the maintained Dashboard Chrome regression plus the extended fixture review with `PULSE_REVIEW_PHASE23=1` and a distinct `PULSE_ACCEPTANCE_OUTPUT`. The extended review captures the full seven-width light and dark matrix for each migrated route for two synthetic households. Check amounts for clipping, record Axe findings and manual-review items, and exercise keyboard routes, dialogs and scoped profile controls. Enable `PULSE_REVIEW_CROSS_BROWSER=1` for the Firefox and WebKit smoke checks.
 
 Compare projection milestones and their dates to explicit source-event ledgers. Validate individual payroll skip and restore across dates and compare posted records and verified balances after bill status actions. Keep the original reconciliation and compact/full parity tests. Document any unavailable browser, screen-reader or Docker capability with the verification results.
+
+## Custom Dashboard verification
+
+Use `PULSE_REVIEW_CUSTOM_LAYOUT=1` with the synthetic acceptance script. Capture customized and default rows for all seven widths in light and dark mode, including every optional widget. Verify pointer and keyboard reorder, move controls, cancel, save, reload and committed reset. Compare financial records and the projection before and after preference writes. Verify current scenario state when Cash Outlook is hidden and restored during the same session. Review complete currency ranges, text clipping, equal-height rows, container reflow and Axe manual items.

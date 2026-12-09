@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+import { customizeFixture } from "./dashboard-customization.mjs";
 import {
   capturePhaseMatrix,
   exercisePhaseWorkflows,
@@ -29,6 +30,7 @@ const metrics = [];
 const accessibility = [];
 const crossBrowser = [];
 const phaseMeasurements = [];
+const customLayouts = [];
 const extended = process.env.PULSE_REVIEW_PHASE23 === "1";
 const states = join(output, "screenshots/states");
 const cardCaptureStyle = "body > header { visibility: hidden !important; }";
@@ -371,18 +373,20 @@ async function reviewActions(page, baseURL, fixture) {
     path: join(states, "open-actions.png"),
     style: cardCaptureStyle,
   });
-  const acknowledge = card.getByRole("button", {
-    name: `Looks right · ${fixture.unusualName}`,
+  assert.equal(
+    await card.getByText("Optional expense outliers", { exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await card.getByRole("button", { name: /Looks right/ }).count(),
+    0,
+  );
+  const { key, condition } = baseline.attention.unusual[0].state;
+  await send(request, "PUT", "/api/dashboard/alert-state", {
+    key,
+    condition,
+    action: "acknowledge",
   });
-  assert.equal(await acknowledge.isVisible(), false);
-  await card
-    .locator("summary")
-    .filter({ hasText: "Optional expense outliers" })
-    .press("Enter");
-  await card
-    .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
-    .press("Enter");
-  await card.getByText("Expense acknowledged", { exact: true }).waitFor();
   await card
     .getByRole("button", { name: /Snooze 7 days · Juniper Chequing/ })
     .press("Enter");
@@ -405,13 +409,14 @@ async function reviewActions(page, baseURL, fixture) {
     "morgan-demo",
   );
   try {
-    await other
-      .locator("summary")
-      .filter({ hasText: "Optional expense outliers" })
-      .press("Enter");
-    await other
-      .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
-      .waitFor();
+    const report = await send(other.request, "GET", "/api/dashboard");
+    assert.equal(report.attention.unusual[0].state.status, "active");
+    assert.equal(
+      await other
+        .getByText("Optional expense outliers", { exact: true })
+        .count(),
+      0,
+    );
   } finally {
     await freshSession.close();
   }
@@ -421,7 +426,7 @@ async function reviewActions(page, baseURL, fixture) {
     "avery-demo",
   );
   try {
-    await sameAvery.getByText(/Reviewed and snoozed · 2/).waitFor();
+    await sameAvery.getByText(/Snoozed balances · 1/).waitFor();
   } finally {
     await newAverySession.close();
   }
@@ -430,11 +435,11 @@ async function reviewActions(page, baseURL, fixture) {
   await ready(page);
   await card
     .locator("summary")
-    .filter({ hasText: /Reviewed and snoozed · 2/ })
+    .filter({ hasText: /Snoozed balances · 1/ })
     .press("Enter");
   await card.getByText(/Snoozed until/).waitFor();
   await card.screenshot({
-    path: join(states, "reviewed-and-snoozed.png"),
+    path: join(states, "snoozed-balances.png"),
     style: cardCaptureStyle,
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -444,20 +449,14 @@ async function reviewActions(page, baseURL, fixture) {
     .waitFor();
   await page.screenshot({ path: join(states, "mobile-profile-fallback.png") });
   await page.keyboard.press("Escape");
-  assert.equal(
-    await page
-      .locator("#activeProfile")
-      .evaluate((button) => button === document.activeElement),
-    true,
+  await page.waitForFunction(
+    () => document.activeElement?.id === "activeProfile",
   );
   await selectOwner(page, fixture.avery);
-  await card
-    .locator("summary")
-    .filter({ hasText: "Optional expense outliers" })
-    .press("Enter");
-  await card
-    .getByRole("button", { name: `Looks right · ${fixture.unusualName}` })
-    .waitFor();
+  assert.equal(
+    await card.getByRole("button", { name: /Looks right/ }).count(),
+    0,
+  );
   const { state } = persisted.attention.unusual[0];
   const foreignWrite = await request.put(
     `/api/dashboard/alert-state?scopeOwner=${encodeURIComponent(fixture.morgan)}`,
@@ -546,7 +545,7 @@ async function captureWalkthrough(browser, baseURL) {
     if (widget === "budgets")
       await card.getByText(/Spending by category/).click();
     if (widget === "attention")
-      await card.getByText(/Reviewed and snoozed/).click();
+      await card.getByText(/Balance reminders/).click();
     await page.waitForTimeout(1800);
   }
   await context.close();
@@ -666,6 +665,22 @@ try {
       const pageErrors = [];
       page.on("pageerror", (error) => pageErrors.push(error.message));
       await addPurchases(page, seed.day(1), stress);
+      if (process.env.PULSE_REVIEW_CUSTOM_LAYOUT === "1") {
+        customLayouts.push(
+          await customizeFixture({
+            page,
+            fixture,
+            output,
+            send,
+            ready,
+            reflow,
+            captureMatrix,
+            addPurchases,
+            today,
+            purchaseDay: seed.day(1),
+          }),
+        );
+      }
       await captureMatrix(page, fixture);
       if (extended) {
         phaseMeasurements.push(
@@ -703,8 +718,8 @@ try {
         }
         await browserSmoke(baseURL);
       } else {
-        await reviewActions(page, baseURL, seed);
         await captureWalkthrough(browser, baseURL);
+        await reviewActions(page, baseURL, seed);
         if (extended) {
           await exercisePhaseWorkflows({
             page,
@@ -739,6 +754,7 @@ try {
         accessibility,
         crossBrowser,
         phaseMeasurements,
+        customLayouts,
       },
       null,
       2,

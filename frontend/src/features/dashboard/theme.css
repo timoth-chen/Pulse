@@ -158,6 +158,10 @@
   border-radius: var(--dash-radius);
   background: var(--dash-panel);
 }
+.pulse-dashboard-layout {
+  container: dashboard-layout / inline-size;
+  min-width: 0;
+}
 .pulse-widget-grid {
   display: grid;
   gap: 1rem;
@@ -183,7 +187,7 @@
   line-height: 1.375;
 }
 .pulse-amount {
-  font-size: clamp(1rem, 2.1vw, 1.625rem);
+  font-size: clamp(1rem, 5cqi, 1.625rem);
   line-height: 1.2;
   font-weight: 625;
   letter-spacing: -0.035em;
@@ -235,6 +239,9 @@
   border-bottom: 1px solid var(--dash-line);
   background: transparent;
 }
+.pulse-dashboard-ui .pulse-values :is(th, td):first-child {
+  overflow-wrap: anywhere;
+}
 .pulse-dashboard-ui .pulse-values :is(th, td):not(:first-child) {
   text-align: right;
   white-space: nowrap;
@@ -264,13 +271,14 @@
   background: var(--dash-negative);
 }
 .pulse-dashboard-ui .pulse-forecast-slot .dashboard-funds {
+  container: forecast / inline-size;
   background: var(--dash-panel);
   border: 1px solid var(--dash-line);
   border-radius: var(--dash-radius);
   margin: 0;
 }
 
-@media (min-width: 850px) {
+@container dashboard-layout (min-width: 46rem) {
   .pulse-widget-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
@@ -292,6 +300,8 @@
   .pulse-widget-grid .pulse-panel {
     padding: 1.125rem;
   }
+}
+@container (min-width: 27rem) {
   .pulse-mix:has(.pulse-chart) {
     grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1fr);
   }
@@ -305,7 +315,7 @@
 .pulse-panel {
   container-type: inline-size;
 }
-@media (min-width: 850px) {
+@container dashboard-layout (min-width: 46rem) {
   .pulse-widget-composition[data-composition="trends"] {
     display: grid;
     grid-column: 1 / -1;
@@ -316,7 +326,10 @@
     grid-column: auto;
   }
 }
-@media (min-width: 1200px) {
+@container dashboard-layout (min-width: 66rem) {
+  .pulse-widget-grid > [data-width="narrow"] {
+    grid-column: span 4;
+  }
   .pulse-widget-composition {
     display: grid;
     grid-column: 1 / -1;
@@ -343,7 +356,7 @@
     height: 112px;
   }
 }
-@media (min-width: 850px) {
+@container dashboard-layout (min-width: 46rem) {
   [data-composition="commitments"]:has(.pulse-attention-empty)
     > :is([data-widget="budgets"], [data-widget="attention"]) {
     grid-column: 1 / -1;
@@ -595,4 +608,17 @@
 .pulse-dashboard-ui .pulse-forecast-slot .dashboard-funds .widget-head h3 {
   color: var(--dash-ink);
   font-size: 1rem;
+}
+
+@container (max-width: 24rem) {
+  .pulse-widget-header {
+    flex-wrap: wrap;
+  }
+  .pulse-widget-header .pulse-context-link {
+    min-height: var(--dash-control-height);
+  }
+  .pulse-dashboard-ui .pulse-values :is(th, td),
+  .pulse-panel .pulse-values :is(th, td) {
+    padding-inline: 0.25rem;
+  }
 }

@@ -1,15 +1,9 @@
 import { useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
-import { dateText, money } from "../reporting/format";
+import { dateText } from "../reporting/format";
 import { useAlertUpdate } from "../reporting/queries";
 import type { AlertAction, AlertState, DashboardReport } from "../types";
-import {
-  DisclosedRows,
-  Disclosure,
-  LedgerRow,
-  Panel,
-  type Run,
-} from "./widget-ui";
+import { Disclosure, LedgerRow, Panel, type Run } from "./widget-ui";
 
 const active = ({ state }: { state?: AlertState }) =>
   !state || state.status === "active";
@@ -30,13 +24,9 @@ export function Attention({
     statementReviews,
     reviewTransactions,
     staleAccounts,
-    unusual,
   } = report.attention;
   const balances = staleAccounts.filter(active);
-  const expenses = unusual.filter(active);
   const savedBalances = staleAccounts.filter((row) => !active(row));
-  const savedExpenses = unusual.filter((row) => !active(row));
-  const savedCount = savedBalances.length + savedExpenses.length;
   const hasItems =
     statementReviews.length +
       reviewTransactions +
@@ -49,11 +39,10 @@ export function Attention({
 
   function alertButton(
     state: AlertState,
-    action: AlertAction,
+    action: Exclude<AlertAction, "acknowledge">,
     subject: string,
   ) {
     const labels = {
-      acknowledge: "Looks right",
       snooze: "Snooze 7 days",
       restore: "Restore",
     };
@@ -71,11 +60,9 @@ export function Attention({
             {
               onSuccess: () =>
                 setMessage(
-                  action === "acknowledge"
-                    ? "Expense acknowledged"
-                    : action === "snooze"
-                      ? "Balance reminder snoozed for 7 days"
-                      : "Item restored",
+                  action === "snooze"
+                    ? "Balance reminder snoozed for 7 days"
+                    : "Item restored",
                 ),
             },
           );
@@ -110,35 +97,6 @@ export function Attention({
           alertButton(
             state,
             state.status === "snoozed" ? "restore" : "snooze",
-            name,
-          )
-        }
-      />
-    );
-  }
-
-  function expenseRow({
-    id,
-    merchant,
-    category,
-    amount,
-    date,
-    median,
-    state,
-  }: (typeof expenses)[number]) {
-    const name = merchant || category;
-    return (
-      <LedgerRow
-        key={id}
-        name={name}
-        detail={`${category} · ${dateText(date)} · typical category expense ${money(median)}${state?.status === "reviewed" ? " · Acknowledged" : ""}`}
-        value={money(amount)}
-        open={() => run({ type: "transaction", id })}
-        action={
-          state &&
-          alertButton(
-            state,
-            state.status === "reviewed" ? "restore" : "acknowledge",
             name,
           )
         }
@@ -218,24 +176,9 @@ export function Attention({
           No open actions
         </p>
       )}
-      {!!expenses.length && (
-        <Disclosure label="Optional expense outliers">
-          <p>Review payments unusually large for their category.</p>
-          <DisclosedRows
-            rows={expenses}
-            visibleCount={2}
-            label="expenses"
-            singular="expense"
-            render={expenseRow}
-          />
-        </Disclosure>
-      )}
-      {!!savedCount && (
-        <Disclosure label={`Reviewed and snoozed · ${savedCount}`}>
-          <ul>
-            {savedExpenses.map(expenseRow)}
-            {savedBalances.map(balanceRow)}
-          </ul>
+      {!!savedBalances.length && (
+        <Disclosure label={`Snoozed balances · ${savedBalances.length}`}>
+          <ul>{savedBalances.map(balanceRow)}</ul>
         </Disclosure>
       )}
     </Panel>

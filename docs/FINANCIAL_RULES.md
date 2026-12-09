@@ -37,7 +37,7 @@ An expense acknowledgment is scoped to the signed-in profile, selected owner vie
 Acknowledgment and snooze write Action Centre state only. Forecast completeness, estimated occurrences, budget actuals, payment status and account balances retain their normal sources. Cash Outlook and Cash Forecast keep reconciliation and shortfall warnings beside their results.
 
 
-Optional expense outliers compare a posted visible expense from the latest 45 days with at least four observations in its category from the preceding 180 days. The amount must be at least $100 and at least three times that category median. This rule has no merchant recurrence, annual-payment, bill plan or purchase context. Keep outliers outside the default active action count. Preserve the opt-in disclosure and acknowledgment history.
+Optional expense outliers compare a posted visible expense from the latest 45 days with at least four observations in its category from the preceding 180 days. The amount must be at least $100 and at least three times that category median. This rule has no merchant recurrence, annual-payment, bill plan or purchase context. Preserve the rule and acknowledgment history for a future Transactions review surface. The Dashboard Action Centre omits these outliers.
 
 ## Forecast comparisons and occurrence exceptions
 

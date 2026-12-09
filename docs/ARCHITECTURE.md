@@ -82,3 +82,7 @@ Both views use the same scenario, selected scope, duration state, `/api/funds-se
 The feature coordinator shares its typed queries, purchases, comparison metrics and chart across two mounted React surfaces. Cash Forecast adds the cash timeline, individual paycheque exceptions and setup. The reused server engine independently executes the baseline and hypothetical scenario. Scope changes invalidate in-flight projections and clear active scenarios.
 
 Bills uses the same agenda and statements for its workspace and Dashboard. It refreshes scoped queries and notifies the forecast and Dashboard after writes. Budget retains the existing authorized shared-bill editor handoff. The root Express composition still owns generic CRUD and authentication. The CommonJS forecast and Bills modules were relocated together with their consumers and independent tests. A runtime TypeScript conversion was deferred to a separately verified increment under the policy above.
+
+## Dashboard customization boundaries
+
+The Dashboards feature uses a named container and CSS Grid for widget placement. Individual panels use their own measured container for internal layout. The preference model shares supported widths with the editor and the server validator. Unsupported saved settings fall back by widget while preserving valid order, visibility and detail preferences. The forecast bridge keeps the same mounted forecast surface when its Dashboard presentation becomes hidden or moves.

@@ -26,7 +26,7 @@ Feature paths are relative to `frontend/src/features/dashboard/` unless marked o
 | Financial rows and disclosures | Semantic lists, Base UI Button and native `details` in `widgets/widget-ui.tsx` | Exact amounts, natural multiline separation, inset keyboard focus and shared sizing. No duplicate row primitive for bills, activity, alert groups or legend categories. |
 | Income and net worth | `widgets/summaries.tsx` | Server-calculated values, native summary layout and coverage disclosure. |
 | Budget | `widgets/budget.tsx` and native progress | Actual workspace allocations and cents-based summary. Remaining or overage is primary. Native meters retain full accessible percentages and exact figures. Fixed, Flexible and Non-monthly use distinct Workspace totals. |
-| Action Centre | `widgets/attention.tsx`, shared financial rows and native chevron disclosures | Urgent statements and flagged records hand off to their existing workflows. Base UI buttons manage profile- and scope-specific expense acknowledgment and balance snooze. Generic expense outliers are available through a closed optional disclosure outside the active alert list. Keeps the saved `attention` layout key. |
+| Action Centre | `widgets/attention.tsx`, shared financial rows and native chevron disclosures | Urgent statements and flagged records hand off to their existing workflows. Base UI buttons manage profile- and scope-specific expense acknowledgment and balance snooze. Generic expense outliers are omitted from Dashboard. The scoped acknowledgment records are retained for future Transactions review. Keeps the saved `attention` layout key. |
 | Bills, activity, holdings and savings | `widgets/household.tsx` | Shared financial rows and links, progressive disclosure and semantic progress. Money and secondary details remain text. |
 | Spending and trend charts | ECharts in `charts/` with shared modular SVG runtime; chart widgets in `widgets/trends.tsx` and `widgets/spending-mix.tsx` | Native ECharts axes, pointer interaction and tooltip. Use text and table equivalents plus keyboard actions. |
 | Optional report widgets | `widgets/reports.tsx` | Largest expenses and transaction breakdown keep their existing actions. Optional Sankey uses the same chart runtime. |
@@ -52,3 +52,13 @@ Feature paths are relative to `frontend/src/features/dashboard/` unless marked o
 | Currency entry | Standard numeric fields with cent precision in simple forms. Purchase amounts retain a labelled text input and existing validation for grouped CAD paste and exact decimal cents. Base UI Number Field was considered for generic number input. Native text preserves grouped paste and the required accepted syntax without adding a masked-input dependency. Revisit only if a maintained component satisfies the input and accessibility regressions. |
 | Dates and small option sets | Native date and select fields keep calendar-day values, platform keyboards and mobile pickers. Use a library form when validation or interdependent fields outgrow native controls. |
 | Cash timeline | Semantic table with ECharts separately supplying the plotted data and pointer interactions. Use the adjacent assumptions and summary as text equivalents. |
+
+## Dashboard widget widths
+
+| Widgets | Supported layout choices | Constraint |
+| --- | --- | --- |
+| Cash Outlook and Follow the money | Full row | Forecast controls, milestone comparisons and the Sankey chart use the full available width. |
+| Budget, Spending pace and outlook, Income & spending over time, By person & account | Standard, Wide | Rich breakdowns use at least half a row when columns are available. |
+| Income & spending, Net worth, Action Centre, Upcoming bills, Recent activity, Spending mix, Investments, Savings, Largest expenses, Getting started | Narrow, Standard, Wide | Narrow uses a third of a row when the layout container reaches 66 rem. Standard uses half from 46 rem. |
+
+Wide uses the full row. The defaults can use grouped compositions. Compact details use existing supported widget settings. Width choices and legacy value handling come from `public/layout-model.js`. Unsupported older values fall back per widget. Saving validates new preferences at the API boundary.

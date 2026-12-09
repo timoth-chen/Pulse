@@ -18,17 +18,25 @@ import {
   SortableRow,
   useReorderSensors,
 } from "../../../components/ui/sortable-list";
-import type { Layout, WidgetId } from "../types";
+import type { Layout, WidgetId, WidgetWidth, WidgetWidths } from "../types";
 import { variableDetail, widgets } from "./widgets";
+
+const widthLabels: Record<WidgetWidth, string> = {
+  normal: "Standard width",
+  wide: "Wide",
+  narrow: "Narrow",
+};
 
 export default function LayoutEditor({
   layout,
   defaults,
+  widths,
   save,
   onClose,
 }: {
   layout: Layout;
   defaults: Layout;
+  widths: WidgetWidths;
   save: (value: Layout) => Promise<void>;
   onClose: () => void;
 }) {
@@ -80,8 +88,8 @@ export default function LayoutEditor({
             Customize dashboard
           </DialogTitle>
           <DialogDescription className="tw:mt-1 tw:text-sm tw:text-subtle">
-            Choose what appears on your dashboard. Changes are saved to your
-            profile.
+            Use the arrow keys on a drag handle to reorder. Changes are saved to
+            your profile.
           </DialogDescription>
         </div>
         <DndContext
@@ -102,44 +110,51 @@ export default function LayoutEditor({
               aria-label="Dashboard widgets"
             >
               {draft.order.map((id, index) => (
-                <SortableRow key={id} id={id} name={widgets[id]}>
+                <SortableRow
+                  key={id}
+                  id={id}
+                  name={widgets[id]}
+                  moveBy={(offset) => move(id, index + offset)}
+                >
                   <label className="tw:inline-flex tw:min-h-control tw:items-center tw:gap-2 tw:text-sm tw:font-medium">
                     <input
                       type="checkbox"
                       className="pulse-checkbox"
                       checked={!draft.hidden.includes(id)}
-                      onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          hidden: event.target.checked
-                            ? draft.hidden.filter((item) => item !== id)
-                            : [...draft.hidden, id],
-                        })
-                      }
+                      onChange={(event) => {
+                        const { checked } = event.currentTarget;
+                        setDraft((current) => ({
+                          ...current,
+                          hidden: checked
+                            ? current.hidden.filter((item) => item !== id)
+                            : [...current.hidden, id],
+                        }));
+                      }}
                     />
                     {widgets[id]}
                   </label>
                   <div className="tw:col-span-3 tw:col-start-1 tw:row-start-2 tw:flex tw:flex-wrap tw:gap-2 tw:sm:col-span-1 tw:sm:col-start-auto tw:sm:row-auto">
-                    {id !== "funds" && (
+                    {widths[id].length > 1 && (
                       <select
                         aria-label={`${widgets[id]} width`}
                         className="pulse-field"
                         value={draft.sizes[id] ?? "normal"}
-                        onChange={(event) =>
-                          setDraft({
-                            ...draft,
-                            sizes: {
-                              ...draft.sizes,
-                              [id]:
-                                event.target.value === "wide"
-                                  ? "wide"
-                                  : "normal",
-                            },
-                          })
-                        }
+                        onChange={(event) => {
+                          const value = widths[id].find(
+                            (option) => option === event.target.value,
+                          );
+                          if (value)
+                            setDraft((current) => ({
+                              ...current,
+                              sizes: { ...current.sizes, [id]: value },
+                            }));
+                        }}
                       >
-                        <option value="normal">Standard width</option>
-                        <option value="wide">Wide</option>
+                        {widths[id].map((option) => (
+                          <option value={option} key={option}>
+                            {widthLabels[option]}
+                          </option>
+                        ))}
                       </select>
                     )}
                     {variableDetail.has(id) && (

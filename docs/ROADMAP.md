@@ -50,3 +50,17 @@ For each approved migration, start from the [feature and domain boundaries](ARCH
 | Brand consistency | 5% |
 
 The minimum independent score is 95/100. Verify mandatory pass/fail gates separately. Financial correctness, data integrity, owner isolation, critical functionality, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI exceptions and canonical repository architecture require explicit review. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
+
+## Phase 4 inventory and unresolved decisions
+
+| Existing workflow | Current boundary and migration obligation |
+| --- | --- |
+| Ledger, filters, search and entity drill-down | The Transactions page combines owner-scoped, server-filtered results, totals and lookups with legacy pagination, scroll and merchant, account and category drill-down. Preserve URLs, search syntax, bulk selection and exports. Evaluate TanStack Table against existing server paging, keyboard operation and inline editing before adding it. |
+| Transaction detail and manual capture | Existing dialogs handle receipt links, account and split identity, notes, tags, rule prompts, transfer links and audit history. Preserve one recorded ledger and invalidate Dashboard and Forecast after successful writes. |
+| Review, bulk actions and rules | Keep review assignment, exclusion, source-specific cleanup, selective bulk changes and rule preview/apply. Define the optional outlier filter before adding it. |
+| CSV and JSON | Keep header mapping, account and owner validation, investment routing, export identity, review drafts, corrected rows and imported source provenance. JSON app exports and AI cleanup response JSON have different permissions and data handling. |
+| Deduplication and source reconciliation | Test one-to-one source matching, within-window pending transitions, manual capture reconciliation, gross and split fee pairs and retries. Preserve already cleaned fields and attachment identity. |
+| Optional AI-assisted cleanup | Preserve explicit consent, local review paths and the structured proposal review workflow. Keep credentials and original file data out of synthetic artifacts. |
+| Backend | Group transaction queries and rules with Transactions and import staging, account mapping, source reconciliation and AI route composition with Imports. Keep existing Express routes and contracts. Relocate and verify modules before a strict TypeScript runtime conversion. |
+
+Two product choices remain for later UI work. Decide where the optional expense outlier filter belongs and how it should explain its rule. Decide whether to replace the existing table and its scroll behavior after parity measurements. The initial safe migration can proceed independently of these decisions.

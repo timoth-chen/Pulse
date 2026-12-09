@@ -14,7 +14,13 @@ import { DashboardHeader } from "./header";
 import { widgetSections } from "./layout/widgets";
 import { initialReporting } from "./reporting/dates";
 import { useDashboardQueries } from "./reporting/queries";
-import type { Action, Layout, Reporting, WidgetId } from "./types";
+import type {
+  Action,
+  Layout,
+  Reporting,
+  WidgetId,
+  WidgetWidths,
+} from "./types";
 import { Attention } from "./widgets/attention";
 import { ForecastSlot } from "./widgets/cash-outlook-slot";
 import { HomeWidget } from "./widgets/household";
@@ -28,6 +34,7 @@ type DashboardProps = {
   profile: string;
   layout: Layout;
   defaults: Layout;
+  widgetWidths: WidgetWidths;
   forecast: HTMLElement;
   layoutEditRequest: number;
   act: (action: Action) => Promise<void>;
@@ -50,6 +57,7 @@ function Dashboard({
   profile,
   layout,
   defaults,
+  widgetWidths,
   forecast,
   layoutEditRequest,
   act,
@@ -158,7 +166,10 @@ function Dashboard({
           key={id}
           id={id === "funds" ? "dashboard-cash-outlook" : undefined}
           data-widget={id}
-          data-width={layout.sizes[id]}
+          data-width={
+            layout.sizes[id] ??
+            (widgetWidths[id].length === 1 ? widgetWidths[id][0] : undefined)
+          }
           data-compact={compact}
           hidden={hidden}
         >
@@ -248,26 +259,29 @@ function Dashboard({
           </Button>
         </div>
       )}
-      <div className="pulse-widget-grid">
-        {widgetSections(layout).map(({ name, widgets }) =>
-          name ? (
-            <div
-              className="pulse-widget-composition"
-              data-composition={name}
-              key={name}
-            >
-              {widgets.map(renderWidget)}
-            </div>
-          ) : (
-            renderWidget(widgets[0])
-          ),
-        )}
+      <div className="pulse-dashboard-layout">
+        <div className="pulse-widget-grid">
+          {widgetSections(layout).map(({ name, widgets }) =>
+            name ? (
+              <div
+                className="pulse-widget-composition"
+                data-composition={name}
+                key={name}
+              >
+                {widgets.map(renderWidget)}
+              </div>
+            ) : (
+              renderWidget(widgets[0])
+            ),
+          )}
+        </div>
       </div>
       {(editing || layoutEditRequest > dismissedLayoutRequest) && (
         <Suspense fallback={<p role="status">Loading layout editor…</p>}>
           <LayoutEditor
             layout={layout}
             defaults={defaults}
+            widths={widgetWidths}
             save={saveLayout}
             onClose={() => {
               setEditing(false);

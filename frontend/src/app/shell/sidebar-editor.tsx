@@ -68,7 +68,7 @@ export default function SidebarEditor({
         <div>
           <DialogTitle className="pulse-heading">Customize sidebar</DialogTitle>
           <DialogDescription className="tw:text-sm tw:text-subtle">
-            Arrange pages and choose which links to show.
+            Arrange pages with a drag handle or its arrow keys.
           </DialogDescription>
         </div>
         <div className="tw:overflow-auto">
@@ -89,7 +89,12 @@ export default function SidebarEditor({
                   const name =
                     links.find((link) => link.id === id)?.label ?? id;
                   return (
-                    <SortableRow key={id} id={id} name={name}>
+                    <SortableRow
+                      key={id}
+                      id={id}
+                      name={name}
+                      moveBy={(offset) => move(id, index + offset)}
+                    >
                       <label className="tw:flex tw:items-center tw:gap-2">
                         <input
                           type="checkbox"

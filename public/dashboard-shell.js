@@ -15,6 +15,7 @@ function renderModernDashboard({ immediate = false } = {}) {
       profile: signedInUser.id,
       layout: personalLayout.dashboard,
       defaults: PulseLayout.defaults().dashboard,
+      widgetWidths: PulseLayout.widths,
       forecast: document.querySelector(".dashboard-funds"),
       layoutEditRequest: dashboardLayoutRequest,
       act: runDashboardAction,

@@ -318,7 +318,7 @@ app.put('/api/preferences/layout', requireAuth, (req, res) => {
    throw Error('Choose a layout section and supply its preferences.');
   }
   const layout = section === undefined
-   ? layouts.normalize(changes)
+   ? layouts.normalize(changes,{strictWidths:true})
    : layouts.mergeSection(req.user.preferences?.layout, changes, section);
   req.user.preferences = { ...req.user.preferences, layout };
   saveDb();

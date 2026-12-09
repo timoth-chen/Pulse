@@ -1,11 +1,5 @@
-import {
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import type { ReactNode } from "react";
@@ -17,9 +11,6 @@ export function useReorderSensors() {
     useSensor(TouchSensor, {
       activationConstraint: { delay: 200, tolerance: 8 },
     }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
   );
 }
 
@@ -27,10 +18,12 @@ export function SortableRow({
   id,
   name,
   children,
+  moveBy,
 }: {
   id: string;
   name: string;
   children: ReactNode;
+  moveBy: (offset: number) => void;
 }) {
   const {
     attributes,
@@ -60,6 +53,14 @@ export function SortableRow({
         {...attributes}
         {...listeners}
         aria-label={`Drag ${name}`}
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        onKeyDown={(event) => {
+          const offset =
+            event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+          if (!offset) return;
+          event.preventDefault();
+          moveBy(offset);
+        }}
       >
         <GripVertical aria-hidden />
       </Button>
