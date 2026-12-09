@@ -13,3 +13,42 @@ test('schedule continues after the newest verified pay and refreshes its amount 
 test('monthly payroll plans use exact known pays and the correct number of future paydays',()=>{
  const {monthlyPlans}=require('../lib/payroll-forecast');const d={payrollRecords:[stub('1','2026-10-23',2052.32),stub('2','2026-11-06',2498.82)]};assert.equal(monthlyPlans(d,'2026-11','2026-11-17')[0].amount,4997.64);assert.equal(monthlyPlans(d,'2027-01','2026-11-17')[0].amount,7496.46);
 });
+
+test('the cash forecast averages three same-employer deposits while preserving posted cash and the verified schedule',()=>{
+ const account={id:'cash',type:'checking',name:'Chequing',person:'Timothy',balance:1000,balanceAsOf:'2026-11-10'};
+ const deposit=(id,date,amount,overrides={})=>({
+  id,date,amount,accountId:account.id,account:account.name,person:'Timothy',category:'Paychecks',originalStatement:'Employer Payroll',...overrides,
+ });
+ const db={accounts:[account],bills:[],loans:[],payrollRecords:[stub('verified','2026-11-06',2100.01)],transactions:[
+  deposit('older','2026-10-22',1999),deposit('first','2026-11-05',2100.01),
+  deposit('second','2026-11-19',2300.01),deposit('third','2026-12-02',2600.01,{bankPostedDate:'2026-12-03'}),
+ ]};
+ const setup={accountId:account.id,days:30,incomeSource:'payroll',payrollOwner:'Timothy',payrollEmployer:'Employer'};
+ const prepared=prepare(db,setup,'2026-12-08','Timothy');
+ assert.equal(prepared.payrollPrediction.amount,2333.34);
+ assert.equal(prepared.payrollPrediction.nextDate,'2026-12-18');
+ assert.equal(prepared.payrollPrediction.basis,'Average of the last 3 posted paycheques');
+ assert.deepEqual(prepared.confirmed.map(row=>[row.transactionId,row.actualAmount]),[['second',2300.01],['third',2600.01]]);
+ const result=project(db,account,{...prepared.input,amount:0});
+ assert.equal(result.recordedCash,5900.02);
+ assert.equal(result.startingBalance,5900.02);
+ assert.deepEqual(result.events.map(row=>[row.date,row.amount]),[
+  ['2026-12-18',2333.34],['2027-01-01',2333.34],
+ ]);
+ assert.equal(result.timeline.find(day=>day.date==='2026-12-18').balance,8233.36);
+ assert.equal(result.endBalance,10566.70);
+
+ const estimate=()=>predict(db,'Timothy','Employer','2026-12-08','2027-01-07',{fundingAccount:account});
+ db.transactions.push(
+  deposit('different-owner','2026-12-05',9000,{person:'Rebekah'}),
+  deposit('different-account','2026-12-05',9000,{accountId:'other'}),
+  deposit('different-employer','2026-12-05',9000,{originalStatement:'Unrelated Payroll'}),
+  deposit('pending','2026-12-05',9000,{pending:true}),
+  deposit('transfer','2026-12-05',9000,{manualTransfer:true}),
+  deposit('future','2026-12-07',9000,{bankPostedDate:'2026-12-09'}),
+ );
+ assert.equal(estimate().amount,2333.34);
+ db.transactions.push(deposit('ambiguous','2026-11-05',500));
+ assert.equal(estimate().amount,2100.01);
+ assert.equal(estimate().basis,'Latest verified net pay');
+});

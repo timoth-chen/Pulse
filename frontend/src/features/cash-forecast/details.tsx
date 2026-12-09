@@ -96,6 +96,9 @@ export function Assumptions({ result }: { result: Forecast }) {
         <p>
           Expected pay · {money(result.payrollPrediction.amount)} ·{" "}
           {result.payrollPrediction.frequency}
+          {result.payrollPrediction.basis
+            ? ` · ${result.payrollPrediction.basis}`
+            : ""}
         </p>
       )}
       {result.confirmedForecasts?.length ? (

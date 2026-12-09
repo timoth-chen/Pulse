@@ -260,6 +260,7 @@ export function ForecastSetup({
     queryKey: [
       "payroll-estimate",
       owner,
+      setup.accountId,
       setup.payrollOwner,
       setup.payrollEmployer,
       today(),
@@ -271,8 +272,9 @@ export function ForecastSetup({
         warning?: string;
         employers?: string[];
         employer?: string;
+        basis?: string;
       }>(
-        `/api/funds-payroll-estimate?owner=${encodeURIComponent(setup.payrollOwner || defaultOwner)}&employer=${encodeURIComponent(setup.payrollEmployer || "")}&date=${today()}`,
+        `/api/funds-payroll-estimate?owner=${encodeURIComponent(setup.payrollOwner || defaultOwner)}&employer=${encodeURIComponent(setup.payrollEmployer || "")}&date=${today()}&accountId=${encodeURIComponent(setup.accountId)}`,
         owner,
         "GET",
         undefined,
@@ -485,6 +487,7 @@ export function ForecastSetup({
                   {payroll.data.nextDate
                     ? ` · ${dateText(payroll.data.nextDate)}`
                     : ""}
+                  {payroll.data.basis ? ` · ${payroll.data.basis}` : ""}
                 </p>
               ) : null}
               {payroll.data?.warning && <p>{payroll.data.warning}</p>}

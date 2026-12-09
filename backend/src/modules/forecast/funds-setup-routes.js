@@ -9,7 +9,16 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id})=>{
   const cards=view.accounts.filter(a=>a.type==='credit'&&!a.archived&&a.payFromAccountId===accountId);
   res.json({items:cards.map(card=>({id:card.id,cycle:require('../../../../lib/card-statement').estimate(getDb(),card,date)}))});
  });
- app.get('/api/funds-payroll-estimate',requireAuth,(req,res)=>{const owner=String(req.query.owner||req.user.name);if(!getDb().users.some(u=>u.name===owner))return res.status(400).json({error:'Choose a profile.'});const date=String(req.query.date||'');if(!require('../../../../lib/payroll').validDate(date))return res.status(400).json({error:'Choose a valid date.'});const end=new Date(date+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+180);res.json(require('../../../../lib/payroll-forecast').predict(getDb(),owner,String(req.query.employer||''),date,end.toISOString().slice(0,10)));});
+ app.get('/api/funds-payroll-estimate',requireAuth,(req,res)=>{
+  const db=getDb(),owner=String(req.query.owner||req.user.name),date=String(req.query.date||'');
+  if(!db.users.some(u=>u.name===owner))return res.status(400).json({error:'Choose a profile.'});
+  if(!require('../../../../lib/payroll').validDate(date))return res.status(400).json({error:'Choose a valid date.'});
+  const accountId=String(req.query.accountId||'');
+  const fundingAccount=accountId?readDb(req).accounts.find(a=>a.id===accountId&&a.type==='checking'&&!a.archived):undefined;
+  if(accountId&&!fundingAccount)return res.status(400).json({error:'Choose a chequing account in this owner view.'});
+  const end=new Date(date+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+180);
+  res.json(require('../../../../lib/payroll-forecast').predict(db,owner,String(req.query.employer||''),date,end.toISOString().slice(0,10),{fundingAccount}));
+ });
  app.put('/api/funds-setup',requireAuth,(req,res)=>{try{const value=setupModel.validate({skippedOccurrences:find(req)?.skippedOccurrences,...req.body},readDb(req)),db=getDb();db.fundsSetups||=[];let record=find(req);if(!record){record={id:id(),userId:req.user.id,scope:String(req.query.scopeOwner||'')};db.fundsSetups.push(record);}Object.assign(record,value,{updatedAt:new Date().toISOString()});require('../../../../lib/funds-bills-migration')(db,id);saveDb();res.json({setup:record});}catch(error){res.status(400).json({error:error.message});}});
  app.put('/api/funds-setup/payroll-occurrence',requireAuth,(req,res)=>{
   try{

@@ -69,7 +69,11 @@ export type Forecast = Projection & {
   }[];
   purchaseImpacts: PurchaseImpact[];
   afterHorizon?: ForecastEvent[];
-  payrollPrediction?: { amount?: number; frequency?: string } | null;
+  payrollPrediction?: {
+    amount?: number;
+    frequency?: string;
+    basis?: string;
+  } | null;
   payrollOccurrences?: PayrollOccurrence[];
   complete: boolean;
   unassignedBills: number;
