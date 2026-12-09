@@ -8,11 +8,20 @@ const {
 test("dashboard home projects the newest eight items and includes only visible investment balances", () => {
   const view = {
     accounts: [
-      { id: "a", type: "investment", balance: 1050.34 },
+      {
+        id: "a",
+        name: "Demo investment",
+        type: "investment",
+        balance: 1050.34,
+        balanceAsOf: "2026-12-10",
+      },
       { id: "b", type: "investment", balance: 999, includeInOverview: false },
       { id: "c", type: "investment", balance: 100, archived: true },
     ],
-    holdings: [{ currentValue: 240.1, costBasis: 210.03 }],
+    holdings: [
+      { accountId: "a", currentValue: 240.1, costBasis: 210.03 },
+      { accountId: "b", currentValue: 999, costBasis: 10 },
+    ],
     buckets: [
       { id: "s", name: "Savings", currentAmount: 2.02, targetAmount: 20 },
     ],
@@ -31,7 +40,18 @@ test("dashboard home projects the newest eight items and includes only visible i
     billPayments: [],
   };
   const home = dashboardHome(view, "2026-12-12");
-  assert.deepEqual(home.investments, { value: 1050.34, gain: 30.07 });
+  assert.deepEqual(home.investments, {
+    value: 1050.34,
+    gain: 30.07,
+    accounts: [
+      {
+        id: "a",
+        name: "Demo investment",
+        value: 1050.34,
+        valuedAsOf: "2026-12-10",
+      },
+    ],
+  });
   assert.equal(home.accountCount, 2);
   assert.equal(home.recent.length, 8);
   assert.deepEqual(home.recent[0], {

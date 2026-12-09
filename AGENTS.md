@@ -11,7 +11,7 @@ Read this file first for any coding-agent task in this repository. Use these can
 
 Preserve user work and data. Use a development branch for major changes and isolated synthetic storage for testing and review artifacts. Obtain separate authorization for real imports, destructive operations, merges and deployment. Record justified component or dependency exceptions in the catalogue. Verify compact/full financial parity and use shared patterns where surfaces serve the same feature.
 
-Follow the [Dashboard modernization report](docs/DASHBOARD_MODERNIZATION.md) and the [acceptance gate](docs/ROADMAP.md#dashboard-acceptance-gate) before starting another page migration.
+For reporting periods and widget independence, use the [Dashboard reporting standard](docs/DASHBOARD_REPORTING.md). Follow the [Dashboard modernization report](docs/DASHBOARD_MODERNIZATION.md) and the [acceptance gate](docs/ROADMAP.md#dashboard-acceptance-gate) before starting another page migration.
 
 Use the [independent forecast verification](docs/TESTING_STANDARDS.md#independent-forecast-oracles) for calculation changes and the [global navbar](docs/INTERACTION_STANDARDS.md#global-navbar) and [grid rules](docs/DESIGN_SYSTEM.md#equal-height-card-rows) for page migration.
 

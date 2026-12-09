@@ -13,6 +13,7 @@ import { Button } from "../../components/ui/button";
 import { DashboardHeader } from "./header";
 import { widgetSections } from "./layout/widgets";
 import { initialReporting } from "./reporting/dates";
+import { today } from "./reporting/format";
 import { useDashboardQueries } from "./reporting/queries";
 import type {
   Action,
@@ -69,7 +70,14 @@ function Dashboard({
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState("");
   const [sampleBusy, setSampleBusy] = useState(false);
-  const { report, home } = useDashboardQueries(profile, owner, reporting);
+  const [grouping, setGrouping] = useState("auto");
+  const [budgetMonth, setBudgetMonth] = useState("");
+  const [worthPeriod, setWorthPeriod] = useState("1m");
+  const { report, home } = useDashboardQueries(profile, owner, reporting, {
+    grouping,
+    budgetMonth: budgetMonth || today().slice(0, 7),
+    worthPeriod,
+  });
   const run = useCallback(
     (action: Action) => {
       setActionError("");
@@ -149,7 +157,14 @@ function Dashboard({
       );
     else if (homeWidgets.has(id))
       widget = home.data && (
-        <StableHome id={id} home={home.data} compact={compact} run={run} />
+        <StableHome
+          id={id}
+          home={home.data}
+          compact={compact}
+          run={run}
+          profile={profile}
+          owner={owner}
+        />
       );
     else
       widget = report.data && (
@@ -158,6 +173,10 @@ function Dashboard({
           report={report.data}
           compact={compact}
           run={run}
+          grouping={grouping}
+          setGrouping={setGrouping}
+          setBudgetMonth={setBudgetMonth}
+          setWorthPeriod={setWorthPeriod}
         />
       );
     return (

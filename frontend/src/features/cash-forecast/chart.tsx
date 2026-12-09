@@ -1,7 +1,7 @@
 import type { EChartsOption, LineSeriesOption, SeriesOption } from "echarts";
 import { useEffect, useRef } from "react";
 import { init } from "../dashboard/charts/runtime";
-import { dateText, money } from "../dashboard/reporting/format";
+import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { type ChartDay, fundsChartData } from "./chart-data.mjs";
 import type { Forecast } from "./types";
 
@@ -27,23 +27,53 @@ function tooltip(row: ChartDay, compare: boolean) {
   const date = document.createElement("b");
   date.textContent = dateText(row.date);
   node.append(date);
-  function item(label: string, amount: number) {
+  function item(label: string, amount: number, signed = false) {
     const line = document.createElement("div");
     const description = document.createElement("span");
     const value = document.createElement("strong");
     description.textContent = label;
-    value.textContent = money(amount);
+    value.textContent = signed ? signedMoney(amount) : money(amount);
     line.append(description, value);
     node.append(line);
   }
-  item(compare ? before : "Projected balance", row.baseline);
-  if (compare) {
-    item(after, row.balance);
-    item("Difference", row.difference);
+  const base = row.baselineDay;
+  if (!base.events.length && !row.events.length && !row.difference) {
+    item("Unchanged balance", row.balance);
+    return node;
   }
-  for (const purchase of row.impacts)
-    item(`${purchase.account} · purchase impact`, -purchase.amount);
-  for (const event of row.events) item(event.label, event.amount);
+  item(
+    compare ? "Baseline opening balance" : "Opening balance",
+    base.openingBalance,
+  );
+  for (const event of base.events.slice(0, 4)) {
+    const status =
+      event.estimated ||
+      /estimate|expected|awaiting/i.test(`${event.kind} ${event.label}`)
+        ? " · estimated"
+        : event.kind === "Recorded"
+          ? " · posted"
+          : "";
+    item(event.label + status, event.amount, true);
+  }
+  if (base.events.length > 4) {
+    const hint = document.createElement("p");
+    hint.textContent = `See Daily balances for all ${base.events.length} movements.`;
+    node.append(hint);
+  }
+  item("Total incoming", base.incoming, true);
+  item("Total outgoing", -base.outgoing, true);
+  item("Net change", base.netChange, true);
+  item(compare ? "Baseline closing balance" : "Closing balance", base.balance);
+  if (base.intradayLow < Math.min(base.openingBalance, base.balance))
+    item("Intraday low", base.intradayLow);
+  if (compare) {
+    if (row.openingBalance !== base.openingBalance)
+      item("Simulated opening balance", row.openingBalance);
+    if (row.sameDayPurchaseEffect)
+      item("Purchase effect this day", row.sameDayPurchaseEffect, true);
+    item("Simulated closing balance", row.balance);
+    item("Cumulative difference", row.difference, true);
+  }
   return node;
 }
 
@@ -214,6 +244,7 @@ function options(
       min: rows[0].time,
       max: rows.at(-1)?.time,
       splitNumber: narrow ? 3 : 7,
+      minInterval: (rows.length >= 45 ? (narrow ? 14 : 7) : 1) * 86_400_000,
       axisLabel: {
         hideOverlap: true,
         color: muted,
@@ -242,6 +273,7 @@ function options(
       trigger: "axis",
       triggerOn: "mousemove|click|mousewheel",
       confine: true,
+      enterable: true,
       transitionDuration: 0,
       backgroundColor: surface,
       borderColor: token("--border"),

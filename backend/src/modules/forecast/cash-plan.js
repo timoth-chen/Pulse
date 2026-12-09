@@ -46,8 +46,33 @@ function project(db,account,input){const start=String(input.start||''),end=Strin
  });
  const cardModel=Boolean(input.cardId),cardPlan=withPurchase=>require('./card-cash-plan').schedule(db,account,input,start,end,withPurchase?purchase:0,withPurchase?purchases:[]);const run=withPurchase=>{const cards=cardPlan(withPurchase),rows=[...events.map(e=>({...e})),...cards.events],paidOn=input.payWith==='credit'?String(input.paymentDate||''):purchaseDate;if(withPurchase&&purchase&&!(input.payWith==='credit'&&cardModel)){if(!validDate(paidOn)||paidOn<start)throw Error('Choose when the purchase leaves chequing.');if(paidOn<=end)rows.push({id:'purchase',date:paidOn,label:String(input.purchaseName||'One-time purchase').slice(0,120),cents:-purchase,kind:input.payWith==='credit'?'Planned card payment':'Purchase'});}
  if(withPurchase)for(const [index,row] of purchases.entries())if(!row.cardId)rows.push({id:'purchase:'+index,date:row.date,label:'Proposed purchase',cents:-row.cents,kind:'Purchase'});
- rows.sort((a,b)=>a.date.localeCompare(b.date)||a.cents-b.cents);let balance=estimatedOpening,minimum=balance,minimumDate=start,index=0,firstAtOrBelowZero=balance<=0?{date:start,balance:balance/100,label:'Starting balance'}:null,firstNegative=balance<0?{date:start,balance:balance/100,label:'Starting balance'}:null;const timeline=[];for(let date=start;date<=end;date=addDays(date,1)){const dailyRows=[];while(index<rows.length&&rows[index].date===date){const r=rows[index++];balance+=r.cents;if(balance<=0&&!firstAtOrBelowZero)firstAtOrBelowZero={date,balance:balance/100,label:r.label};if(balance<0&&!firstNegative)firstNegative={date,balance:balance/100,label:r.label};dailyRows.push({...r,amount:r.cents/100,balance:balance/100});if(balance<minimum){minimum=balance;minimumDate=date;}}timeline.push({date,balance:balance/100,events:dailyRows});}return {firstAtOrBelowZero,firstNegative,cardPayments:cards.details,unscheduledCards:cards.warnings,afterHorizon:cards.after.map(({cents,...e})=>({...e,amount:cents/100})),purchasePaymentDate:cards.purchaseDue,additionalCardPayments:cards.purchaseDates,reservedCards:cards.after.reduce((n,e)=>n-e.cents,0)/100,endBalance:balance/100,minimum:minimum/100,minimumDate,timeline,events:rows.map(({cents,...e})=>({...e,amount:cents/100}))};};
+ rows.sort((a,b)=>a.date.localeCompare(b.date)||a.cents-b.cents);
+ let balance=estimatedOpening,minimum=balance,minimumDate=start,index=0;
+ let firstAtOrBelowZero=balance<=0?{date:start,balance:balance/100,label:'Starting balance'}:null;
+ let firstNegative=balance<0?{date:start,balance:balance/100,label:'Starting balance'}:null;
+ const timeline=[];
+ for(let date=start;date<=end;date=addDays(date,1)){
+  const opening=balance,dailyRows=[];
+  let incoming=0,outgoing=0,low=opening;
+  while(index<rows.length&&rows[index].date===date){
+   const {cents:amount,...event}=rows[index++];
+   balance+=amount;
+   if(amount>0)incoming+=amount;
+   else outgoing-=amount;
+   low=Math.min(low,balance);
+   if(balance<=0&&!firstAtOrBelowZero)firstAtOrBelowZero={date,balance:balance/100,label:event.label};
+   if(balance<0&&!firstNegative)firstNegative={date,balance:balance/100,label:event.label};
+   dailyRows.push({...event,amount:amount/100,balance:balance/100});
+  }
+  if(low<minimum){minimum=low;minimumDate=date;}
+  timeline.push({date,openingBalance:opening/100,incoming:incoming/100,outgoing:outgoing/100,
+   netChange:(incoming-outgoing)/100,balance:balance/100,intradayLow:low/100,events:dailyRows});
+ }
+ return {firstAtOrBelowZero,firstNegative,cardPayments:cards.details,unscheduledCards:cards.warnings,afterHorizon:cards.after.map(({cents,...e})=>({...e,amount:cents/100})),purchasePaymentDate:cards.purchaseDue,additionalCardPayments:cards.purchaseDates,reservedCards:cards.after.reduce((n,e)=>n-e.cents,0)/100,endBalance:balance/100,minimum:minimum/100,minimumDate,timeline,events:rows.map(({cents,...e})=>({...e,amount:cents/100}))};
+ };
  const baseline=run(false),scenario=run(true);
+ for(const [index,row] of scenario.timeline.entries())
+  row.sameDayPurchaseEffect=(cents(row.netChange)-cents(baseline.timeline[index].netChange))/100;
  const cardPurchase=input.payWith==='credit'&&cardModel;
  const directImpact=(date,amount,scheduledDate=date)=>({purchaseDate:date,date:scheduledDate,amount:amount/100,cashAmount:amount/100,accountId:account.id,account:account.name});
  const purchaseImpacts=[

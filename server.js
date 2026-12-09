@@ -31,10 +31,10 @@ const DATA_DIR = process.env.HF_DATA_DIR || path.join(__dirname, 'data');
 const SESSION_DAYS = 30;
 const store = new Store(DATA_DIR);
 let db = store.load();
-function saveDb() {
+function saveDb(confirmedAccountId) {
   syncOwnerProfiles(db);
   require('./lib/chexy-fee-splits').apply(db,{id:()=>crypto.randomUUID()});
-  require('./lib/account-ledger').sync(db);
+  require('./lib/account-ledger').sync(db, undefined, confirmedAccountId);
   require('./lib/account-ledger').recordHistory(db);
   require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
   require('./lib/loan-ledger').sync(db);
@@ -164,9 +164,10 @@ function validPlanning(key,b,res){
 // ---------- generic CRUD helper ----------
 function crud(app, route, key, fields) {
   const available = (item, scope) =>
-    key !== 'bills' || !scope || ownerMatches(recordOwners(item, db), scope) ||
-    Object.entries(item.budgetShares || {}).some(([person, amount]) => amount > 0 && ownerMatches(person, scope)) ||
-    (item.budgetFeePerson && ownerMatches(item.budgetFeePerson, scope));
+    !scope || !['accounts','bills'].includes(key) || ownerMatches(recordOwners(item, db), scope) ||
+    (key === 'bills' && (
+      Object.entries(item.budgetShares || {}).some(([person, amount]) => amount > 0 && ownerMatches(person, scope)) ||
+      (item.budgetFeePerson && ownerMatches(item.budgetFeePerson, scope))));
   app.get(route, requireAuth, (req, res) => res.json({ items: key==='accounts'?readDb(req)[key].map(a=>require('./lib/account-names').identity(a)):readDb(req)[key] }));
   app.post(route, requireAuth, (req, res) => {
     if(key==='accounts'&&req.body.displayName!==undefined)req.body.name=req.body.displayName;
@@ -188,6 +189,10 @@ function crud(app, route, key, fields) {
     if(key==='accounts'&&req.body.sourceName!==undefined&&req.body.sourceName!==require('./lib/account-names').identity(item).sourceName)return res.status(400).json({error:'Imported names stay unchanged. Edit the display name.'});
     if(key==='accounts'&&req.body.displayName!==undefined)req.body.name=req.body.displayName;
     if (key === 'accounts' && !validAccount({ ...item, ...req.body }, res)) return;
+    const confirmBalance=key==='accounts'&&req.body.confirmBalance===true;
+    if(confirmBalance&&(typeof req.body.balance!=='number'||!Number.isFinite(req.body.balance)||
+      !validMovementDate(req.body.balanceAsOf)||req.body.balanceAsOf>torontoDay.format(new Date())))
+      return res.status(400).json({error:'Enter the observed balance and a date no later than today.'});
     if(key==='loans'&&!validLoan({...item,...req.body},res))return;
     if(!validPlanning(key,{...item,...req.body},res))return;
     if(key==='accounts'&&req.body.owners!==undefined)req.body.person=req.body.owners.length>1?'Household / Joint':req.body.owners[0]||'';
@@ -201,7 +206,7 @@ function crud(app, route, key, fields) {
     if(key==='bills'&&item.paymentMethod==='chexy')item.nextDueDate=require('./lib/canadian-business-days').shift(item.providerDueDate,-Number(item.chargeLeadBusinessDays??3));
     if(key==='loans'&&req.body.balanceAsOf&&Number(item.balance)!==previousLoanBalance){db.balanceHistory.push({id:id(),key:'loan:'+item.id,at:item.balanceAsOf+'T12:00:00.000Z',balanceCents:Math.round(Number(item.balance)*100),person:item.person||'',group:'loans',deleted:false,source:'loan-document-update'});}
     if(key==='buckets'&&Number(item.currentAmount)!==previousGoalAmount)db.goalEvents.push({id:id(),goalId:item.id,person:item.person||'',date:todayStr(),amount:round(Number(item.currentAmount)-previousGoalAmount),kind:'balance-adjustment',note:'Goal balance edited'});
-    saveDb(); res.json({ item });
+    saveDb(confirmBalance?item.id:undefined); res.json({ item });
   });
   app.delete(route + '/:id', requireAuth, (req, res) => {
     const item = db[key].find(x => x.id === req.params.id);
@@ -493,14 +498,31 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   let period;
   try { period = periodFor(range, anchor, String(from || ''), String(to || '')); }
   catch (error) { return res.status(400).json({ error: error.message }); }
+  const grouping=String(req.query.grouping||'auto');
+  const budgetMonth=String(req.query.budgetMonth||today.slice(0,7));
+  const worthPeriod=String(req.query.worthPeriod||'1m');
+  if(!validMovementDate(budgetMonth+'-01')||budgetMonth>today.slice(0,7))
+    return res.status(400).json({error:'Choose a budget month through the current month.'});
+  if(!['1m','3m','6m','ytd','1y','all'].includes(worthPeriod))
+    return res.status(400).json({error:'Choose a net worth history period.'});
+  if((Date.parse(period.end)-Date.parse(period.start))/86400000>366*120)
+    return res.status(400).json({error:'Choose a reporting range of at most 120 years.'});
   return res.json(dashboardReport({
     db, view: readDb(req), owner: String(req.query.scopeOwner || ''), range, anchor, period, today,
+    viewer:req.user,grouping,budgetMonth,worthPeriod,
     periodFor, shiftAnchor, summarise, round, addDays, addMonths, isTransferTx, partnerBalances,
     alertStates: store.dashboardAlertStates(req.user.id, dashboardAlertScope(req)),
   }));
 });
 app.get('/api/dashboard/home', requireAuth, (req, res) => {
   res.json(dashboardHome(readDb(req), torontoDay.format(new Date())));
+});
+app.get('/api/dashboard/investment-history', requireAuth, (req, res) => {
+  const period=String(req.query.period||'3m');
+  if(!['1m','3m','6m','ytd','1y','all'].includes(period))
+    return res.status(400).json({error:'Choose an investment history period.'});
+  const result=accountOverview(db,{group:'investments',owner:String(req.query.scopeOwner||''),period});
+  res.json({period,history:result.history.map(({date,value})=>({date,value})),coverage:result.accountCoverage});
 });
 app.put('/api/dashboard/alert-state', requireAuth, (req, res) => {
   const { key, condition, action } = req.body || {};

@@ -12,25 +12,54 @@ export function ReportWidget({
   report,
   compact,
   run,
+  grouping,
+  setGrouping,
+  setBudgetMonth,
+  setWorthPeriod,
 }: {
   id: WidgetId;
   report: DashboardReport;
   compact: boolean;
   run: Run;
+  grouping: string;
+  setGrouping: (grouping: string) => void;
+  setBudgetMonth: (month: string) => void;
+  setWorthPeriod: (period: string) => void;
 }) {
   switch (id) {
     case "overview":
       return <Overview report={report} />;
     case "networth":
-      return <Worth report={report} compact={compact} run={run} />;
+      return (
+        <Worth
+          report={report}
+          compact={compact}
+          run={run}
+          setPeriod={setWorthPeriod}
+        />
+      );
     case "outlook":
       return <Outlook report={report} run={run} />;
     case "trend":
-      return <Trend report={report} compact={compact} />;
+      return (
+        <Trend
+          report={report}
+          compact={compact}
+          grouping={grouping}
+          setGrouping={setGrouping}
+        />
+      );
     case "spending":
       return <SpendingMix report={report} run={run} />;
     case "budgets":
-      return <BudgetWidget report={report} compact={compact} run={run} />;
+      return (
+        <BudgetWidget
+          report={report}
+          compact={compact}
+          run={run}
+          setMonth={setBudgetMonth}
+        />
+      );
     case "largest":
       return (
         <Panel id={id} note={report.period.label}>

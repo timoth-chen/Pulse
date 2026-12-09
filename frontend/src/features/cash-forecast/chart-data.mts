@@ -37,10 +37,12 @@ export function fundsChartData(forecast: Forecast, compare: boolean) {
       }
     }
   return rows.map((row) => {
-    const baseline = original.get(row.date)?.balance ?? row.balance;
+    const baselineDay = original.get(row.date) ?? row;
+    const baseline = baselineDay.balance;
     return {
       ...row,
       baseline,
+      baselineDay,
       time: Date.parse(`${row.date}T00:00:00Z`),
       difference:
         (Math.round(row.balance * 100) - Math.round(baseline * 100)) / 100,

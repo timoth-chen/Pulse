@@ -81,6 +81,15 @@ async function runDashboardAction(action) {
       goView("accounts");
       await openAccountDetail(`account:${action.id}`);
       break;
+    case "update-balance": {
+      const version = ownerScopeVersion;
+      const { record } = await api(
+        `/api/account-detail/account/${encodeURIComponent(action.id)}`,
+      );
+      if (version === ownerScopeVersion)
+        openAccountEditor(record, { updateBalance: true });
+      break;
+    }
     case "statement":
       openBillStatementReview(action.id, action.statementDate);
       break;

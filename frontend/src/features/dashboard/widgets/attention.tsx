@@ -91,14 +91,22 @@ export function Attention({
             ? `${recorded} · Snoozed until ${dateText(state.until)}`
             : recorded
         }
-        open={() => run({ type: "account", id })}
         action={
-          state &&
-          alertButton(
-            state,
-            state.status === "snoozed" ? "restore" : "snooze",
-            name,
-          )
+          <>
+            <Button
+              variant="link"
+              aria-label={`Update balance · ${name}`}
+              onClick={() => run({ type: "update-balance", id })}
+            >
+              Update balance
+            </Button>
+            {state &&
+              alertButton(
+                state,
+                state.status === "snoozed" ? "restore" : "snooze",
+                name,
+              )}
+          </>
         }
       />
     );

@@ -6,10 +6,9 @@ const { view: budgetView } = require("../../../../lib/budget-shares");
 const { dashboardAttention } = require("./attention");
 const { spendingOutlook } = require("./spending-outlook");
 const { dashboardBudget } = require("./budget-summary");
-const {
-  categoryInfo,
-  financialSummary,
-} = require("../../../../lib/categories");
+const { monthlyIncome } = require("./budget-income");
+const { reportingTrend } = require("./reporting-trend");
+const { categoryInfo } = require("../../../../lib/categories");
 
 const torontoDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
@@ -20,10 +19,8 @@ function dashboardReport({
   view,
   owner,
   range,
-  anchor,
   period: p,
   today,
-  periodFor,
   shiftAnchor,
   summarise,
   round,
@@ -32,6 +29,10 @@ function dashboardReport({
   isTransferTx,
   partnerBalances,
   alertStates,
+  viewer = {},
+  grouping,
+  budgetMonth,
+  worthPeriod = "1m",
 }) {
   const { categories } = db;
   const inPeriod = view.transactions.filter(
@@ -89,39 +90,8 @@ function dashboardReport({
         deficit,
     ),
   };
-  const trend = [];
-  const trendAnchor =
-    range === "custom" ? periodFor("month", p.end).start : p.start;
-  const trendRange = range === "custom" ? "month" : range,
-    bucketCount =
-      range === "day"
-        ? 14
-        : range === "week"
-          ? 12
-          : range === "quarter"
-            ? 8
-            : range === "year"
-              ? 5
-              : 12;
-  for (let i = bucketCount - 1; i >= 0; i--) {
-    const bp = periodFor(trendRange, shiftAnchor(trendRange, trendAnchor, -i));
-    const l = view.transactions.filter(
-      (t) => t.date >= bp.start && t.date <= bp.end,
-    );
-    const sm = financialSummary(l, categories);
-    trend.push({
-      label:
-        trendRange === "month"
-          ? bp.start.slice(0, 7)
-          : trendRange === "year"
-            ? bp.start.slice(0, 4)
-            : bp.start,
-      income: sm.income,
-      spending: sm.spending,
-      hasRecords: l.some((row) => !row.pending && !row.hidden),
-    });
-  }
-  const monthKey = anchor.slice(0, 7);
+  const trend = reportingTrend(inPeriod, categories, p, grouping);
+  const monthKey = budgetMonth || today.slice(0, 7);
   const budgetData = budgetView(db, owner);
   const { legacy: budgets, ...budgetSummary } = dashboardBudget(
     budgetData,
@@ -153,9 +123,24 @@ function dashboardReport({
   );
   const customDays =
     Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1;
-  const wealth = accountOverview(db, { owner: owner, days: 30, today });
+  const wealth = accountOverview(db, { owner, period: worthPeriod, today });
+  const balanceDates = wealth.groups
+    .flatMap(({ items }) => items)
+    .filter((item) => item.includeInOverview !== false)
+    .map(
+      (item) => item.transactionBalanceAnchor?.asOf || item.balanceAsOf || "",
+    );
+  const latestValuation = balanceDates.filter(Boolean).sort().at(-1) || null;
   const netWorthSummary = {
     value: wealth.netWorth,
+    assets: wealth.totalAssets,
+    liabilities: wealth.totalLiabilities,
+    period: worthPeriod,
+    latestValuation,
+    staleCount: balanceDates.filter(
+      (date) => date && date < addDays(today, -14),
+    ).length,
+    undatedCount: balanceDates.filter((date) => !date).length,
     change: wealth.change,
     accountCoverage: wealth.accountCoverage,
     history: wealth.history.map(({ date, value }) => ({ date, value })),
@@ -172,10 +157,19 @@ function dashboardReport({
     spendingGroups,
     spendingMonth: p,
     sankey,
-    trend,
+    ...trend,
     budgets,
     budgetSummary,
     budgetMonth: monthKey,
+    budgetIncome: monthlyIncome(
+      db,
+      view,
+      monthKey,
+      today,
+      owner,
+      viewer,
+      budgetSummary.overall,
+    ),
     statementReviews: attention.statementReviews,
     monthlyOutlook,
     attention,
@@ -212,17 +206,22 @@ function dashboardHome(view, today) {
       estimate: Boolean(estimate),
     }));
   const accounts = view.accounts.filter((account) => !account.archived);
-  const invested = accounts
-    .filter(
-      (account) =>
-        account.type === "investment" && account.includeInOverview !== false,
-    )
-    .reduce(
-      (cents, account) =>
-        cents + Math.round((Number(account.balance) || 0) * 100),
-      0,
-    );
-  const holdings = view.holdings;
+  const investmentAccounts = accounts.filter(
+    (account) =>
+      account.type === "investment" && account.includeInOverview !== false,
+  );
+  const invested = investmentAccounts.reduce(
+    (cents, account) =>
+      cents + Math.round((Number(account.balance) || 0) * 100),
+    0,
+  );
+  const holdings = view.holdings.filter((row) =>
+    investmentAccounts.some((account) =>
+      row.accountId
+        ? account.id === row.accountId
+        : account.name === row.account,
+    ),
+  );
   const gain =
     holdings.length > 0 &&
     holdings.every(
@@ -240,7 +239,18 @@ function dashboardHome(view, today) {
     recent,
     upcoming,
     accountCount: accounts.length,
-    investments: { value: invested / 100, gain },
+    investments: {
+      value: invested / 100,
+      gain,
+      accounts: investmentAccounts
+        .map(({ id, name, balance, balanceAsOf }) => ({
+          id,
+          name,
+          value: Number(balance) || 0,
+          valuedAsOf: balanceAsOf || null,
+        }))
+        .sort((a, b) => b.value - a.value),
+    },
     goals: view.buckets.map(({ id, name, currentAmount, targetAmount }) => ({
       id,
       name,

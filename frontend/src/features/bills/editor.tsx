@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { FinancialDate } from "../../components/ui/financial-date";
 import { dateText, money } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { billsRequest } from "./api";
@@ -170,30 +171,26 @@ export function BillEditor({
               </select>
             </label>
             {chexy ? (
-              <label>
-                Provider payment date
-                <input
-                  type="date"
+              <div>
+                <FinancialDate
+                  label="Provider payment date"
                   value={draft.providerDueDate || ""}
                   required
-                  onChange={(e) => change("providerDueDate", e.target.value)}
+                  onChange={(date) => change("providerDueDate", date)}
                 />
                 {preview.data && (
                   <small>
                     Charge estimate {dateText(preview.data.chargeDate)}
                   </small>
                 )}
-              </label>
+              </div>
             ) : (
-              <label>
-                Next due date
-                <input
-                  type="date"
-                  value={draft.nextDueDate || ""}
-                  required={!oneTime}
-                  onChange={(e) => change("nextDueDate", e.target.value)}
-                />
-              </label>
+              <FinancialDate
+                label="Next due date"
+                value={draft.nextDueDate || ""}
+                required={!oneTime}
+                onChange={(date) => change("nextDueDate", date)}
+              />
             )}
             <label>
               Payment account

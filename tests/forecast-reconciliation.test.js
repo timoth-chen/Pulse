@@ -21,6 +21,35 @@ const plan = {
   incomeDate: '2026-11-20', incomeFrequency: 'biweekly',
 };
 
+test('daily ledger reconciles two statement payments and isolates the later purchase effect', () => {
+  const db = fixture(2364.68);
+  db.accounts[0].balanceAsOf = '2027-01-14';
+  for (const [id, balance] of [['demo-one', 310.28], ['demo-two', 197.21]]) {
+    db.accounts.push({
+      id, name: id, type: 'credit', balance, balanceAsOf: '2027-01-14',
+      payFromAccountId: 'cash', statementCloseDate: '2026-12-20',
+      paymentDueDate: '2027-01-14', statementBalance: balance, statementBalanceAsOf: '2026-12-20',
+    });
+  }
+  const result = project(db, db.accounts[0], {
+    start: '2027-01-14', end: '2027-01-16', opening: 2364.68,
+    purchases: [{ date: '2027-01-15', amount: 125 }],
+  });
+  const [paymentDay, purchaseDay, dayAfter] = result.timeline;
+  assert.equal(paymentDay.openingBalance, 2364.68);
+  assert.deepEqual(paymentDay.events.map((row) => row.amount), [-310.28, -197.21]);
+  assert.equal(paymentDay.incoming, 0);
+  assert.equal(paymentDay.outgoing, 507.49);
+  assert.equal(paymentDay.netChange, -507.49);
+  assert.equal(paymentDay.balance, 1857.19);
+  assert.equal(paymentDay.sameDayPurchaseEffect, 0);
+  assert.equal(purchaseDay.sameDayPurchaseEffect, -125);
+  assert.equal(dayAfter.openingBalance, 1732.19);
+  assert.equal(dayAfter.balance, 1732.19);
+  assert.equal(dayAfter.sameDayPurchaseEffect, 0);
+  assert.equal(result.baseline.timeline[2].balance, 1857.19);
+});
+
 function run(db, start = '2026-11-23', overrides = {}, purchases = []) {
   const { account, input, confirmed, warnings } = prepare(db, { ...plan, ...overrides }, start);
   return { ...project(db, account, { ...input, purchases }), confirmed, warnings };

@@ -274,7 +274,10 @@ try {
   await page
     .getByText("Investment account balances", { exact: false })
     .waitFor();
-  await page.getByText("$12,400.00", { exact: true }).waitFor();
+  await page
+    .locator("[data-widget=investments] .pulse-headline")
+    .getByText("$12,400.00", { exact: true })
+    .waitFor();
   assert.equal(await page.getByText("No financial data yet").count(), 0);
 
   const historyUrl = "/api/dashboard?range=month&date=2026-10-07";
@@ -355,7 +358,19 @@ try {
     past.monthlyOutlook.budgetTarget,
     current.monthlyOutlook.budgetTarget,
   );
-  assert.notEqual(past.monthlyOutlook.budgetTarget, pastBudget);
+  assert.equal(past.monthlyOutlook.budgetTarget, pastBudget);
+  assert.equal(past.budgetMonth, today.slice(0, 7));
+  const selectedBudget = await json(
+    request,
+    "GET",
+    `/api/dashboard?budgetMonth=${pastMonth}&worthPeriod=6m`,
+  );
+  assert.equal(selectedBudget.budgetMonth, pastMonth);
+  assert.equal(selectedBudget.netWorthSummary.period, "6m");
+  assert.equal(
+    selectedBudget.netWorthSummary.value,
+    current.netWorthSummary.value,
+  );
 
   const { items } = await json(request, "GET", "/api/accounts");
   const cash = items.find(({ type }) => type === "checking");
@@ -434,7 +449,7 @@ try {
     }
   }
 
-  const dates = page.getByRole("button", { name: "Dashboard dates" });
+  const dates = page.getByRole("button", { name: "Reporting period" });
   await page.reload();
   await page
     .locator("#dashboardFundsResults .cash-outlook-chart svg")
@@ -858,7 +873,7 @@ try {
   const touch = await mobile.newPage();
   touch.setDefaultTimeout(12_000);
   await touch.goto("/dashboard");
-  await touch.getByRole("button", { name: "Dashboard dates" }).tap();
+  await touch.getByRole("button", { name: "Reporting period" }).tap();
   await touch.getByRole("dialog").waitFor();
   await touch.getByLabel("Period", { exact: true }).selectOption("last-30");
   await customizeDashboard(touch);

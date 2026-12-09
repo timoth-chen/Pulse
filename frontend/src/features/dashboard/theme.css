@@ -211,6 +211,9 @@
   flex: 1 1 var(--summary-basis);
   min-inline-size: min-content;
 }
+.pulse-summary:has(+ .pulse-disclosure) {
+  border-bottom: 0;
+}
 .pulse-summary[data-columns="3"] {
   --summary-basis: max(8.5rem, calc((100% - 1.5rem) / 3));
 }
@@ -621,4 +624,87 @@
   .pulse-panel .pulse-values :is(th, td) {
     padding-inline: 0.25rem;
   }
+}
+.pulse-financial-date {
+  display: grid;
+  min-inline-size: 0;
+  align-content: end;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+.pulse-financial-date-control {
+  position: relative;
+  min-inline-size: 0;
+}
+.pulse-dashboard-ui .pulse-financial-date-control input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline-end: 2.625rem;
+  min-block-size: var(--dash-control-height);
+}
+.pulse-financial-date-control > button {
+  position: absolute;
+  inset: 0 0 auto auto;
+  min-block-size: var(--dash-control-height);
+}
+.pulse-financial-calendar {
+  padding: 0.75rem;
+  border: 1px solid var(--dash-line);
+  border-radius: 0.75rem;
+  background: var(--dash-panel);
+  color: var(--dash-ink);
+}
+.pulse-financial-calendar .rdp-root {
+  --rdp-accent-color: var(--dash-accent);
+  --rdp-day-width: 2.25rem;
+  --rdp-day-height: 2.25rem;
+  --rdp-day_button-width: 2.125rem;
+  --rdp-day_button-height: 2.125rem;
+}
+.pulse-financial-calendar :is(th, td, tr) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pulse-widget-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin-block: 0.5rem;
+  font-size: 0.8125rem;
+}
+.pulse-widget-period > :is(input, select) {
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+.pulse-budget-income {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.5rem;
+  padding-block-end: 0.5rem;
+  border-bottom: 1px solid var(--dash-line);
+  font-size: 0.875rem;
+}
+.pulse-budget-income :where(h3) {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pulse-currency-input {
+  display: block;
+  position: relative;
+}
+.pulse-currency-input > :where(span) {
+  position: absolute;
+  inset-inline-start: 0.625rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-muted);
+  pointer-events: none;
+}
+.pulse-dashboard-ui .pulse-currency-input > input {
+  inline-size: 100%;
+  padding-inline-start: 2.75rem;
 }

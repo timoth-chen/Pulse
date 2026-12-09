@@ -1,31 +1,22 @@
 import { CreditCard, Landmark, Pencil, Trash2 } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { CurrencyInput, positiveCad } from "../../components/ui/currency-input";
+import { FinancialDate } from "../../components/ui/financial-date";
 import { dateText, money, today } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import type { Forecast, ForecastAccount, Purchase } from "./types";
 
-const currencyInput = new Intl.NumberFormat("en-CA", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 type Fields = { amount: string; date: string; purchaseAccountId: string };
 
 function parseAmount(input: string) {
-  const text = input.trim().replace(/^\$\s*/, "");
-  if (
-    !/^(?:\d+(?:\.\d{0,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{0,2})?|\.\d{1,2})$/.test(
-      text,
-    )
-  )
-    throw new Error("Enter a CAD amount with up to two decimal places.");
-  const amount = Number(text.replaceAll(",", ""));
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e10)
-    throw new Error(
-      "Enter a positive purchase amount within the forecast limit.",
-    );
+  const amount = positiveCad(input);
+  if (amount > 1e10)
+    throw new Error("Enter a purchase amount within the forecast limit.");
   return amount;
 }
+
+const toInputAmount = (amount: number) => amount.toFixed(2);
 
 function PurchaseFields({
   fields,
@@ -42,45 +33,28 @@ function PurchaseFields({
   disabled?: boolean;
   focus?: React.RefObject<HTMLInputElement | null>;
 }) {
+  const generated = useId();
+  const amountId = ids?.amount ?? generated;
   return (
     <>
-      <label>
-        Amount · CAD
-        <input
-          ref={focus}
-          id={ids?.amount}
-          inputMode="decimal"
-          placeholder="0.00"
+      <label htmlFor={amountId}>
+        Amount
+        <CurrencyInput
+          inputRef={focus}
+          id={amountId}
           value={fields.amount}
-          required
           disabled={disabled}
-          onChange={(event) => set({ ...fields, amount: event.target.value })}
-          onFocus={() =>
-            set({ ...fields, amount: fields.amount.replaceAll(",", "") })
-          }
-          onBlur={() => {
-            try {
-              set({
-                ...fields,
-                amount: currencyInput.format(parseAmount(fields.amount)),
-              });
-            } catch {
-              /* Keep invalid drafts editable. */
-            }
-          }}
+          onChange={(amount) => set({ ...fields, amount })}
         />
       </label>
-      <label>
-        Purchase date
-        <input
-          id={ids?.date}
-          type="date"
-          value={fields.date}
-          required
-          disabled={disabled}
-          onChange={(event) => set({ ...fields, date: event.target.value })}
-        />
-      </label>
+      <FinancialDate
+        label="Purchase date"
+        id={ids?.date}
+        value={fields.date}
+        required
+        disabled={disabled}
+        onChange={(date) => set({ ...fields, date })}
+      />
       <label>
         Pay with
         <select
@@ -299,7 +273,7 @@ export function PurchasePanel({
                     setEditing(purchase.id);
                     setEditValues({
                       ...purchase,
-                      amount: currencyInput.format(purchase.amount),
+                      amount: toInputAmount(purchase.amount),
                     });
                   }}
                 >

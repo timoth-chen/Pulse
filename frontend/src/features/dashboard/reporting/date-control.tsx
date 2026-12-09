@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { FinancialDate } from "../../../components/ui/financial-date";
 import type { DashboardReport, Reporting } from "../types";
 import { presets, resetReporting, shiftReporting } from "./dates";
 
@@ -30,15 +31,15 @@ export function ReportingControl({
             variant="outline"
             aria-label={
               report
-                ? `Dashboard dates · ${report.period.label}`
-                : "Dashboard dates"
+                ? `Reporting period · ${report.period.label}`
+                : "Reporting period"
             }
           />
         }
       >
         <CalendarDays aria-hidden />
         <span className="tw:truncate">
-          {report?.period.label ?? "Reporting dates"}
+          {report?.period.label ?? "Reporting period"}
         </span>
       </Popover.Trigger>
       <Popover.Portal>
@@ -50,7 +51,7 @@ export function ReportingControl({
         >
           <Popover.Popup className="pulse-dashboard-ui tw:grid tw:w-[min(24rem,calc(100vw-1.5rem))] tw:gap-3 tw:rounded-xl tw:border tw:border-line tw:bg-panel tw:p-4 tw:text-ink tw:shadow-xl">
             <Popover.Title className="tw:text-base tw:font-semibold">
-              Reporting dates
+              Reporting period
             </Popover.Title>
             <label className="tw:grid tw:gap-1.5 tw:text-sm">
               Period
@@ -87,34 +88,20 @@ export function ReportingControl({
                   setOpen(false);
                 }}
               >
-                <label className="tw:grid tw:min-w-0 tw:gap-1.5 tw:text-sm">
-                  From
-                  <input
-                    className="pulse-field"
-                    type="date"
-                    data-no-clear
-                    required
-                    value={draft.from}
-                    max={draft.to}
-                    onChange={(event) =>
-                      setDraft({ ...draft, from: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="tw:grid tw:min-w-0 tw:gap-1.5 tw:text-sm">
-                  To
-                  <input
-                    className="pulse-field"
-                    type="date"
-                    data-no-clear
-                    required
-                    value={draft.to}
-                    min={draft.from}
-                    onChange={(event) =>
-                      setDraft({ ...draft, to: event.target.value })
-                    }
-                  />
-                </label>
+                <FinancialDate
+                  label="From"
+                  value={draft.from}
+                  max={draft.to}
+                  required
+                  onChange={(from) => setDraft({ ...draft, from })}
+                />
+                <FinancialDate
+                  label="To"
+                  value={draft.to}
+                  min={draft.from}
+                  required
+                  onChange={(to) => setDraft({ ...draft, to })}
+                />
                 <Button
                   type="submit"
                   className="tw:col-span-2 tw:justify-self-end"

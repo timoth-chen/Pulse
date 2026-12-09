@@ -41,6 +41,7 @@
           "loadDashboardForecast",
           "loadTransactions",
           "openAccountDetail",
+          "openAccountEditor",
           "openBillStatementReview",
           "openExpenseCapture",
           "openGoalSpend",

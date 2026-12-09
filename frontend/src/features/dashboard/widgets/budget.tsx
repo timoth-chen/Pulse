@@ -1,4 +1,4 @@
-import { money, monthText } from "../reporting/format";
+import { money, monthText, today } from "../reporting/format";
 import type { BudgetAmounts, DashboardReport } from "../types";
 import {
   ActionLink,
@@ -81,10 +81,12 @@ export function BudgetWidget({
   report,
   compact,
   run,
+  setMonth,
 }: {
   report: DashboardReport;
   compact: boolean;
   run: Run;
+  setMonth: (month: string) => void;
 }) {
   const {
     overall,
@@ -95,6 +97,7 @@ export function BudgetWidget({
     configuredAllocation,
     scheduledBillAllocation,
   } = report.budgetSummary;
+  const income = report.budgetIncome;
   return (
     <Panel
       id="budgets"
@@ -105,6 +108,74 @@ export function BudgetWidget({
         </ActionLink>
       }
     >
+      <label className="pulse-widget-period">
+        Budget month
+        <input
+          className="pulse-field"
+          type="month"
+          value={report.budgetMonth}
+          max={today().slice(0, 7)}
+          onChange={(event) =>
+            event.target.value && setMonth(event.target.value)
+          }
+        />
+      </label>
+      <section className="pulse-budget-income">
+        <h3>Income received</h3>
+        <p>
+          <strong className="pulse-money">{money(income.actual)}</strong>
+          {income.expected !== null && (
+            <>
+              {" "}
+              of <span className="pulse-money">{money(income.expected)}</span>{" "}
+              expected
+            </>
+          )}
+        </p>
+        {income.expected !== null && income.expected > 0 && (
+          <progress
+            className="pulse-progress"
+            aria-label="Monthly income progress"
+            value={Math.min(Math.max(0, income.actual), income.expected)}
+            max={income.expected}
+          />
+        )}
+        {income.remaining !== null ? (
+          <p>
+            <span className="pulse-money">{money(income.remaining)}</span>{" "}
+            expected to arrive
+          </p>
+        ) : (
+          <p className="tw:text-subtle">
+            {report.budgetMonth === today().slice(0, 7)
+              ? "Expected income unavailable for this scope"
+              : "Historical income plan unavailable"}
+          </p>
+        )}
+        <dl className="pulse-budget-values">
+          {income.plannedSurplus !== null && (
+            <div>
+              <dt>
+                Planned monthly{" "}
+                {income.plannedSurplus < 0 ? "deficit" : "surplus"}
+              </dt>
+              <dd className="pulse-money">
+                {money(Math.abs(income.plannedSurplus))}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Actual net cash flow</dt>
+            <dd className="pulse-money">{money(income.actualNet)}</dd>
+          </div>
+        </dl>
+      </section>
+      {report.budgetMonth !== today().slice(0, 7) && (
+        <p className="tw:text-xs tw:text-subtle">
+          Historical spending plan reconstructed from saved Budget Workspace
+          rules.
+        </p>
+      )}
       <BudgetProgress label="Overall budget" figures={overall} overall />
       {scheduledBillAllocation > 0 && (
         <p className="pulse-budget-unallocated">

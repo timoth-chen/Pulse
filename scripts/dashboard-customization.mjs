@@ -52,7 +52,12 @@ async function verifyTransactionRefresh(
     for (const [prior, next] of [
       [before.spending, after.spending],
       [before.budgetSummary.overall.actual, after.budgetSummary.overall.actual],
-      [before.trend.at(-1).spending, after.trend.at(-1).spending],
+      [
+        before.trend.find((row) => row.start <= today && row.end >= today)
+          .spending,
+        after.trend.find((row) => row.start <= today && row.end >= today)
+          .spending,
+      ],
       [
         before.monthlyOutlook.actualSpending,
         after.monthlyOutlook.actualSpending,
@@ -84,7 +89,7 @@ async function verifyTransactionRefresh(
     for (const [id, value] of [
       ["overview", after.spending],
       ["budgets", after.budgetSummary.overall.actual],
-      ["trend", after.trend.at(-1).spending],
+      ["trend", after.trend.findLast((row) => row.hasRecords).spending],
       ["outlook", after.monthlyOutlook.actualSpending],
       ["networth", after.netWorthSummary.value],
       ["funds", updatedForecast.startingBalance],

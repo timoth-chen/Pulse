@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { DashboardHome, WidgetId } from "../types";
+import { InvestmentHistory } from "./investment-history";
 import {
   ActionLink,
   DisclosedRows,
+  Disclosure,
   Empty,
   LedgerRow,
   Panel,
@@ -14,17 +17,23 @@ export function HomeWidget({
   home,
   compact,
   run,
+  profile,
+  owner,
 }: {
   id: WidgetId;
   home: DashboardHome;
   compact: boolean;
   run: Run;
+  profile: string;
+  owner: string;
 }) {
+  const [showPortfolio, setShowPortfolio] = useState(false);
   switch (id) {
     case "activity":
       return (
         <Panel
           id={id}
+          note="Latest recorded transactions"
           action={
             <ActionLink run={run} view="transactions">
               Transactions
@@ -101,6 +110,7 @@ export function HomeWidget({
       return (
         <Panel
           id={id}
+          note="Current portfolio"
           action={
             <ActionLink run={run} view="investments">
               Holdings
@@ -133,6 +143,38 @@ export function HomeWidget({
                 </>
               )}
             </p>
+          )}
+          {!!home.investments.accounts?.length && (
+            <Disclosure label="Investment accounts">
+              <ul>
+                {home.investments.accounts.map(
+                  ({ id, name, value, valuedAsOf }) => (
+                    <LedgerRow
+                      key={id}
+                      name={name}
+                      value={money(value)}
+                      detail={
+                        valuedAsOf
+                          ? `Valued ${dateText(valuedAsOf)}`
+                          : "Valuation date unavailable"
+                      }
+                      open={() => run({ type: "account", id })}
+                    />
+                  ),
+                )}
+              </ul>
+            </Disclosure>
+          )}
+          {!compact && !!home.investments.accounts?.length && (
+            <details
+              className="pulse-disclosure tw:mt-2 tw:border-t tw:border-line tw:pt-1"
+              onToggle={(event) => setShowPortfolio(event.currentTarget.open)}
+            >
+              <summary>Portfolio value history</summary>
+              {showPortfolio && (
+                <InvestmentHistory profile={profile} owner={owner} />
+              )}
+            </details>
           )}
         </Panel>
       );

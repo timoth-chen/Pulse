@@ -3,6 +3,7 @@ import { ForecastChart } from "./chart";
 import {
   Assumptions,
   CashTimeline,
+  DailyBalances,
   OpeningBalance,
   PayrollExceptions,
 } from "./details";
@@ -43,6 +44,13 @@ function ForecastStatus({ result }: { result: Forecast }) {
       className={`cash-forecast-status ${failure ? "short" : result.complete && result.minimum > result.buffer ? "covered" : "review"}`}
     >
       <strong>{status}</strong>
+      {result.complete && !failure && (
+        <>
+          {" "}
+          · projected low {money(result.minimum)} · configured buffer{" "}
+          {money(result.buffer)}
+        </>
+      )}
       {warnings.length > 0 && (
         <ul>
           {warnings.map((warning) => (
@@ -70,26 +78,13 @@ export function ForecastResult({
         <strong>{result.account.name}</strong> · {scopeLabel}
         <br />
         {dateText(result.start)} – {dateText(result.end)}
-        {result.balanceDate && (
-          <>
-            {" "}
-            · Verified balance{" "}
-            <span className="forecast-money">
-              {money(result.recordedBalance)}
-            </span>{" "}
-            on {dateText(result.verifiedCutoff || result.balanceDate)}
-          </>
-        )}
-        {result.includedThrough &&
-          result.includedThrough !== result.verifiedCutoff && (
-            <> · Posted through {dateText(result.includedThrough)}</>
-          )}
       </p>
       <ForecastMetrics result={result} compare={compare} />
       <ForecastStatus result={result} />
       <ForecastChart result={result} compare={compare} />
       <div className="cash-forecast-notes">
         <OpeningBalance result={result} />
+        <DailyBalances result={result} compare={compare} />
         <Assumptions result={result} />
         {advanced && (
           <>

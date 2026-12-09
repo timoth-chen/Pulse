@@ -59,8 +59,9 @@ const axisTip = {
   valueFormatter: tipMoney,
 };
 
-export function worthChart(
-  report: DashboardReport,
+export function valueHistoryChart(
+  history: { date: string; value: number }[],
+  label: string,
   palette: ChartPalette,
 ): ChartOptions {
   return {
@@ -77,12 +78,9 @@ export function worthChart(
     },
     series: [
       seriesLine(
-        "Net worth",
+        label,
         palette.accent,
-        report.netWorthSummary.history.map(({ date, value }) => [
-          utcDate(date),
-          value,
-        ]),
+        history.map(({ date, value }) => [utcDate(date), value]),
       ),
     ],
   };

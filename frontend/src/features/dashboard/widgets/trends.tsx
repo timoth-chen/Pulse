@@ -33,7 +33,7 @@ export function Outlook({
           {outlook.hasRecords ? money(outlook.actualSpending) : "—"}
         </Metric>
         <Metric
-          label="Spending at daily pace"
+          label="Daily-pace estimate"
           detail={
             outlook.budgetTarget > 0
               ? `Target ${money(outlook.budgetTarget)}`
@@ -71,8 +71,9 @@ export function Outlook({
       />
       <Disclosure label="Pace estimate and daily values">
         <p className="tw:mb-2">
-          {outlook.method}. The pace can change sharply after a large payment.
-          Scheduled bills and payroll are handled separately in Cash Outlook.
+          {outlook.method}. It spreads recorded spending, including fixed and
+          non-monthly expenses, across elapsed calendar days. Upcoming bills,
+          payroll and seasonal timing are excluded from the estimate.
         </p>
         <ValuesTable
           columns={["Date", "Recorded", "Projected", "Budget target"]}
@@ -98,28 +99,54 @@ const intervalLabel = (label: string) =>
 export function Trend({
   report,
   compact,
+  grouping,
+  setGrouping,
 }: {
   report: DashboardReport;
   compact: boolean;
+  grouping: string;
+  setGrouping: (grouping: string) => void;
 }) {
-  const latest = report.trend.at(-1);
+  const latest = report.trend.findLast((row) => row.hasRecords);
   return (
-    <Panel
-      id="trend"
-      note={latest && `Latest interval · ${intervalLabel(latest.label)}`}
-    >
+    <Panel id="trend" note={report.period.label}>
+      <label className="pulse-widget-period">
+        Group by
+        <select
+          className="pulse-field"
+          value={report.trendGroupings.includes(grouping) ? grouping : "auto"}
+          onChange={(event) => setGrouping(event.target.value)}
+        >
+          {report.trendGroupings.map((option) => (
+            <option key={option} value={option}>
+              {option === "auto"
+                ? `Auto · ${report.trendGrouping}`
+                : option[0].toUpperCase() + option.slice(1)}
+            </option>
+          ))}
+        </select>
+      </label>
       {latest?.hasRecords && (
         <dl className="pulse-summary" data-columns="3">
-          <Metric label="Income">{money(latest.income)}</Metric>
+          <Metric
+            label="Income"
+            detail={
+              latest.start === latest.end
+                ? dateText(latest.start)
+                : `${dateText(latest.start)} – ${dateText(latest.end)}`
+            }
+          >
+            {money(latest.income)}
+          </Metric>
           <Metric label="Spending">{money(latest.spending)}</Metric>
           <Metric label="Net cash flow" tone={latest.income - latest.spending}>
             {signedMoney(latest.income - latest.spending)}
           </Metric>
         </dl>
       )}
-      {latest && !latest.hasRecords && (
+      {!latest && (
         <p className="tw:text-sm tw:text-subtle">
-          No records in the latest interval
+          No recorded activity in this reporting period
         </p>
       )}
       {!compact && (
@@ -138,10 +165,16 @@ export function Trend({
         <ValuesTable
           columns={["Period", "Income", "Spending", "Coverage"]}
           rows={report.trend.map((row) => [
-            intervalLabel(row.label),
+            row.start === row.end
+              ? intervalLabel(row.start)
+              : `${dateText(row.start)} – ${dateText(row.end)}`,
             row.hasRecords ? money(row.income) : "—",
             row.hasRecords ? money(row.spending) : "—",
-            row.hasRecords ? "Recorded" : "No records",
+            row.hasRecords
+              ? row.partial
+                ? "Recorded · partial interval"
+                : "Recorded"
+              : "No records",
           ])}
         />
       </Disclosure>

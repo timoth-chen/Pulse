@@ -12,7 +12,13 @@ export type ForecastEvent = {
 
 export type ForecastDay = {
   date: string;
+  openingBalance: number;
+  incoming: number;
+  outgoing: number;
+  netChange: number;
   balance: number;
+  intradayLow: number;
+  sameDayPurchaseEffect?: number;
   events: ForecastEvent[];
 };
 export type Projection = {

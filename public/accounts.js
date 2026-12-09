@@ -95,19 +95,31 @@ function renderAccountsSummary() {
   $('accountsSummary').innerHTML=section('Assets',d.totalAssets,d.assets)+section('Liabilities',d.totalLiabilities,d.liabilities)+`<div class="summary-heading summary-net"><strong>Net worth</strong><strong>${money(d.netWorth)}</strong></div>`;
   $('summaryTotals').setAttribute('aria-pressed',String(!summaryInPercent));$('summaryPercent').setAttribute('aria-pressed',String(summaryInPercent));
 }
-function openAccountEditor(a) {
+let balanceUpdateMode=false;
+function openAccountEditor(a,{updateBalance=false}={}) {
+  balanceUpdateMode=updateBalance;
   accountEditorId=a?.id||null;$('accountForm').reset();$('accountFormMsg').textContent='';$('accountDeleteConfirm').classList.add('hidden');
-  $('accountDialogTitle').textContent=a?'Edit account':'Add an account';$('deleteAccountBtn').classList.toggle('hidden',!a);
+  $('accountDialogTitle').textContent=updateBalance?'Update balance · '+a.name:a?'Edit account':'Add an account';$('deleteAccountBtn').classList.toggle('hidden',!a||updateBalance);
   const fields={aName:'name',aType:'type',aInst:'institution',aBalance:'balance',aMin:'minimumPayment',aPayFrom:'payFromAccountId',aBalanceDate:'balanceAsOf',aStatementClose:'statementCloseDate',aStatementIssue:'statementIssueDate',aPaymentDue:'paymentDueDate',aStatementBalance:'statementBalance',aLimitType:'creditLimitType',aLimitAmount:'creditLimit'};
   for(const [id,key] of Object.entries(fields)) $(id).value=a?.[key]??(id==='aType'?'checking':id==='aPerson'?activeOwnerName():'');
   $('aLimitType').value=a?.creditLimitType||(a?.creditLimit>0?'fixed':'unknown');updateCardLimitField();$('aSourceName').value=a?.sourceName||a?.nameHistory?.[0]?.from||a?.nameAliases?.[0]||a?.name||'';renderAccountOwners(a);updateCreditFields();$('creditAccountOptions').open=!!(a?.payFromAccountId||a?.statementCloseDate||a?.paymentDueDate);
+  $('aBalanceDate').required=updateBalance;
+  $('aBalanceDate').max=updateBalance?localToday():'';
+  if(updateBalance){$('aBalance').value='';$('aBalanceDate').value=localToday();}
+  $('addAccountBtn').textContent=updateBalance?'Save observed balance':'Save account';
+  $('accountForm').classList.toggle('balance-update-form',updateBalance);
   $('accountDialog').showModal();
+  if(updateBalance)$('aBalance').focus();
 }
 $('accountForm').onsubmit=async e=>{
   e.preventDefault();const button=$('addAccountBtn');button.disabled=true;
   try {
     const values={displayName:$('aName').value.trim(),name:$('aName').value.trim(),type:$('aType').value,owners:[...document.querySelectorAll('[data-account-owner]:checked')].map(c=>c.value),institution:$('aInst').value.trim(),balance:Number($('aBalance').value),balanceAsOf:$('aBalanceDate').value,...($('aType').value==='credit'?{creditLimitType:$('aLimitType').value,creditLimit:$('aLimitType').value==='fixed'?Number($('aLimitAmount').value):null,minimumPayment:Number($('aMin').value||0),payFromAccountId:$('aPayFrom').value,balanceAsOf:$('aBalanceDate').value,statementCloseDate:$('aStatementClose').value,statementIssueDate:$('aStatementIssue').value,paymentDueDate:$('aPaymentDue').value,statementBalanceAsOf:$('aStatementBalance').value===''?'':($('aStatementBalance').value===String(accountsCache.find(a=>a.id===accountEditorId)?.statementBalance??'')?accountsCache.find(a=>a.id===accountEditorId)?.statementBalanceAsOf||localToday():localToday()),statementBalance:$('aStatementBalance').value===''?null:Number($('aStatementBalance').value)}:{minimumPayment:0,payFromAccountId:''})};
-    if(accountEditorId)await put('/api/accounts/'+accountEditorId,values);else await post('/api/accounts',values);
+    const version=ownerScopeVersion;
+    const accountPath='/api/accounts/'+encodeURIComponent(accountEditorId);
+    if(balanceUpdateMode)await put(accountPath+'?'+new URLSearchParams({scopeOwner:selectedOwner}),{balance:values.balance,balanceAsOf:values.balanceAsOf,confirmBalance:true});
+    else if(accountEditorId)await put(accountPath,values);else await post('/api/accounts',values);
+    if(version!==ownerScopeVersion)return;
     $('accountDialog').close();await refreshOwnerChoices();await refreshAccounts();if(activeAccountKey==='account:'+accountEditorId&&!accountsCache.some(a=>a.id===accountEditorId))goView('accounts');await loadAccountsLoans();await refreshOpenAccountDetail();loadDashboard();
   }catch(e){$('accountFormMsg').textContent=e.message;}finally{button.disabled=false;}
 };

@@ -89,7 +89,7 @@ export type Action =
         | "calendar"
         | "import";
     }
-  | { type: "transaction" | "account" | "bill"; id: string }
+  | { type: "transaction" | "account" | "bill" | "update-balance"; id: string }
   | { type: "review" | "expense" }
   | { type: "statement"; id: string; statementDate: string }
   | { type: "category"; label: string; from: string; to: string }
@@ -116,10 +116,15 @@ export type DashboardReport = {
   sankey: { sources: Total[]; destinations: Total[]; deficit: number };
   trend: {
     label: string;
+    start: string;
+    end: string;
+    partial: boolean;
     income: number;
     spending: number;
     hasRecords: boolean;
   }[];
+  trendGrouping: string;
+  trendGroupings: string[];
   budgetSummary: {
     overall: BudgetAmounts;
     fixed: BudgetAmounts;
@@ -131,6 +136,13 @@ export type DashboardReport = {
     unallocatedSpending: number;
   };
   budgetMonth: string;
+  budgetIncome: {
+    actual: number;
+    expected: number | null;
+    remaining: number | null;
+    plannedSurplus: number | null;
+    actualNet: number;
+  };
   monthlyOutlook: {
     asOf: string;
     actualSpending: number;
@@ -160,6 +172,12 @@ export type DashboardReport = {
   };
   netWorthSummary: {
     value: number;
+    assets: number;
+    liabilities: number;
+    period: string;
+    latestValuation: string | null;
+    staleCount: number;
+    undatedCount: number;
     change: number | null;
     accountCoverage: { added: number; removed: number };
     history: { date: string; value: number }[];
@@ -178,6 +196,15 @@ export type DashboardHome = {
     estimate: boolean;
   }[];
   accountCount: number;
-  investments: { value: number; gain: number | null };
+  investments: {
+    value: number;
+    gain: number | null;
+    accounts: {
+      id: string;
+      name: string;
+      value: number;
+      valuedAsOf: string | null;
+    }[];
+  };
   goals: Goal[];
 };

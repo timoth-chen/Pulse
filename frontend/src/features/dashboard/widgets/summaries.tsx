@@ -1,4 +1,4 @@
-import { worthChart } from "../charts/options";
+import { valueHistoryChart } from "../charts/options";
 import { Plot, ValuesTable } from "../charts/presentation";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { DashboardReport } from "../types";
@@ -45,12 +45,25 @@ export function Worth({
   report,
   compact,
   run,
+  setPeriod,
 }: {
   report: DashboardReport;
   compact: boolean;
   run: Run;
+  setPeriod: (period: string) => void;
 }) {
-  const { value, change, history, accountCoverage } = report.netWorthSummary;
+  const {
+    value,
+    assets,
+    liabilities,
+    period,
+    latestValuation,
+    staleCount,
+    undatedCount,
+    change,
+    history,
+    accountCoverage,
+  } = report.netWorthSummary;
   const coverageChanged =
     accountCoverage.added > 0 || accountCoverage.removed > 0;
   return (
@@ -64,8 +77,42 @@ export function Worth({
     >
       <p className="pulse-amount pulse-money pulse-headline">{money(value)}</p>
       <p className="tw:mt-1 tw:text-xs tw:text-subtle">
-        Latest recorded balances · 30-day history
+        Latest recorded position
+        {latestValuation &&
+          ` · newest observation ${dateText(latestValuation)}`}
       </p>
+      <dl className="pulse-summary">
+        <Metric label="Assets">{money(assets)}</Metric>
+        <Metric label="Liabilities">{money(liabilities)}</Metric>
+      </dl>
+      {!!(staleCount || undatedCount) && (
+        <p className="tw:text-xs tw:text-subtle">
+          {staleCount > 0 && `${staleCount} older than 14 days`}
+          {staleCount > 0 && undatedCount > 0 && " · "}
+          {undatedCount > 0 && `${undatedCount} without an observation date`}
+        </p>
+      )}
+      <label className="pulse-widget-period">
+        Net worth history
+        <select
+          className="pulse-field"
+          value={period}
+          onChange={(event) => setPeriod(event.target.value)}
+        >
+          {Object.entries({
+            "1m": "1M",
+            "3m": "3M",
+            "6m": "6M",
+            ytd: "YTD",
+            "1y": "1Y",
+            all: "All",
+          }).map(([value, label]) => (
+            <option value={value} key={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       {change != null && (
         <div className="tw:mt-2 tw:text-sm">
           <strong className="pulse-money">{signedMoney(change)}</strong>{" "}
@@ -93,8 +140,10 @@ export function Worth({
         !compact && (
           <>
             <Plot
-              title="Net worth over the last 30 days"
-              options={(palette) => worthChart(report, palette)}
+              title="Net worth for the selected history period"
+              options={(palette) =>
+                valueHistoryChart(history, "Net worth", palette)
+              }
             />
             <Disclosure label="Recorded net worth by date">
               <ValuesTable

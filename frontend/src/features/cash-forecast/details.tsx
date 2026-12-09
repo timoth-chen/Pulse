@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
-import { dateText, money } from "../dashboard/reporting/format";
+import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import type { Forecast, PayrollOccurrence } from "./types";
 
 export function OpeningBalance({ result }: { result: Forecast }) {
   const rows: [string, number][] = [
-    ["Last verified balance", result.recordedBalance],
+    [
+      result.balanceDate
+        ? "Last verified balance"
+        : "Balance without a verified date",
+      result.recordedBalance,
+    ],
     ["Posted activity since verification", result.activitySinceBalance],
     ["Recorded cash", result.recordedCash],
     ["Unmatched expected income", result.estimatedIncome],
@@ -15,6 +20,14 @@ export function OpeningBalance({ result }: { result: Forecast }) {
   ];
   return (
     <Disclosure label="Opening balance breakdown">
+      {result.balanceDate && (
+        <p>
+          Verified {dateText(result.verifiedCutoff || result.balanceDate)}
+          {result.includedThrough && (
+            <> · Posted through {dateText(result.includedThrough)}</>
+          )}
+        </p>
+      )}
       <dl className="forecast-breakdown">
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -45,6 +58,101 @@ export function OpeningBalance({ result }: { result: Forecast }) {
           beyond recorded activity.
         </p>
       )}
+    </Disclosure>
+  );
+}
+
+export function DailyBalances({
+  result,
+  compare,
+}: {
+  result: Forecast;
+  compare: boolean;
+}) {
+  const [date, setDate] = useState("");
+  const current =
+    result.timeline.find((row) => row.date === date) ?? result.timeline[0];
+  if (!current) return null;
+  const baseline =
+    (compare &&
+      result.baseline.timeline.find((row) => row.date === current.date)) ||
+    current;
+  return (
+    <Disclosure label="Daily balances">
+      <label>
+        Forecast date
+        <select
+          value={current.date}
+          onChange={(event) => setDate(event.target.value)}
+        >
+          {result.timeline.map((row) => (
+            <option value={row.date} key={row.date}>
+              {dateText(row.date)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <dl className="forecast-breakdown">
+        <div>
+          <dt>{compare ? "Baseline opening balance" : "Opening balance"}</dt>
+          <dd>{money(baseline.openingBalance)}</dd>
+        </div>
+        {baseline.events.map((event) => (
+          <div key={event.id}>
+            <dt>{event.label}</dt>
+            <dd>{signedMoney(event.amount)}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Total incoming</dt>
+          <dd>{signedMoney(baseline.incoming)}</dd>
+        </div>
+        <div>
+          <dt>Total outgoing</dt>
+          <dd>{signedMoney(-baseline.outgoing)}</dd>
+        </div>
+        <div>
+          <dt>Net change</dt>
+          <dd>{signedMoney(baseline.netChange)}</dd>
+        </div>
+        <div>
+          <dt>{compare ? "Baseline closing balance" : "Closing balance"}</dt>
+          <dd>{money(baseline.balance)}</dd>
+        </div>
+        {baseline.intradayLow <
+          Math.min(baseline.openingBalance, baseline.balance) && (
+          <div>
+            <dt>Intraday low</dt>
+            <dd>{money(baseline.intradayLow)}</dd>
+          </div>
+        )}
+        {compare && (
+          <>
+            <div>
+              <dt>Simulated opening balance</dt>
+              <dd>{money(current.openingBalance)}</dd>
+            </div>
+            <div>
+              <dt>Purchase effect this day</dt>
+              <dd>{signedMoney(current.sameDayPurchaseEffect ?? 0)}</dd>
+            </div>
+            <div>
+              <dt>Simulated closing balance</dt>
+              <dd>{money(current.balance)}</dd>
+            </div>
+            <div>
+              <dt>Cumulative difference</dt>
+              <dd>
+                {signedMoney(
+                  (Math.round(current.balance * 100) -
+                    Math.round(baseline.balance * 100)) /
+                    100,
+                )}
+              </dd>
+            </div>
+          </>
+        )}
+      </dl>
     </Disclosure>
   );
 }

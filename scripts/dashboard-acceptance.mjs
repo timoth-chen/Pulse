@@ -495,12 +495,28 @@ async function reviewActions(page, baseURL, fixture) {
     ids: ["flagged"],
     reviewed: true,
   });
-  await send(request, "PUT", "/api/accounts/avery-cash", {
-    balance: 1842.19,
-    balanceAsOf: today,
-  });
   await page.goto("/dashboard");
   await ready(page);
+  const balanceDisclosure = card.locator("summary").filter({
+    hasText: /^(Balance reminders|Snoozed balances)/,
+  });
+  await balanceDisclosure.click();
+  await card
+    .getByRole("button", {
+      name: "Update balance · Juniper Chequing",
+      exact: true,
+    })
+    .press("Enter");
+  const accountForm = page.locator("#accountDialog");
+  await accountForm.waitFor();
+  assert.equal(await accountForm.locator("#aBalanceDate").inputValue(), today);
+  assert.equal(await accountForm.locator("#aBalance").inputValue(), "");
+  await accountForm.screenshot({ path: join(states, "update-balance.png") });
+  await accountForm.locator("#aBalance").fill("1842.19");
+  await accountForm
+    .getByRole("button", { name: "Save observed balance" })
+    .click();
+  await accountForm.waitFor({ state: "hidden" });
   await card.getByText("No open actions").waitFor();
   const resolved = await getReport();
   assert.equal(resolved.attention.statementReviews.length, 0);
@@ -526,6 +542,83 @@ async function reviewActions(page, baseURL, fixture) {
       2,
     ),
   );
+}
+
+async function captureReportingStates(page) {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.getByRole("button", { name: /^Reporting period/ }).click();
+  await page.getByLabel("Period", { exact: true }).selectOption("custom");
+  await page.getByRole("button", { name: "From calendar" }).click();
+  const calendar = page.locator(".pulse-financial-calendar");
+  await calendar.getByRole("grid").waitFor();
+  await page.screenshot({ path: join(states, "reporting-calendar.png") });
+  const { violations } = await new AxeBuilder({ page })
+    .include(".pulse-financial-calendar")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  assert.deepEqual(
+    violations.map(({ id }) => id),
+    [],
+  );
+  await page.keyboard.press("Escape");
+  await calendar.waitFor({ state: "hidden" });
+  await page
+    .getByLabel("From", { exact: true })
+    .fill(`${Number(today.slice(0, 4)) - 1}-01-01`);
+  await page.getByLabel("To", { exact: true }).fill(today);
+  await page.getByRole("button", { name: "Apply dates" }).click();
+  const trend = page.locator('[data-widget="trend"]');
+  await trend
+    .getByLabel("Group by")
+    .locator('option[value="auto"]')
+    .filter({ hasText: "Auto · quarterly" })
+    .waitFor({ state: "attached" });
+  await trend.screenshot({
+    path: join(states, "reporting-quarterly-trend.png"),
+    style: cardCaptureStyle,
+  });
+  const worth = page.locator('[data-widget="networth"]');
+  await worth.getByLabel("Net worth history").selectOption("6m");
+  await worth.screenshot({
+    path: join(states, "net-worth-six-months.png"),
+    style: cardCaptureStyle,
+  });
+  const investments = page.locator('[data-widget="investments"]');
+  await investments
+    .locator("summary")
+    .filter({ hasText: "Portfolio value history" })
+    .click();
+  await investments.getByLabel("Portfolio history").selectOption("6m");
+  await investments
+    .getByText(/Loading recorded values/)
+    .waitFor({ state: "hidden" });
+  await investments.screenshot({
+    path: join(states, "investment-history.png"),
+    style: cardCaptureStyle,
+  });
+  const cash = page.locator('[data-widget="funds"]');
+  const chart = cash.getByRole("slider");
+  await chart.scrollIntoViewIfNeeded();
+  await chart.press("Home");
+  const tooltip = cash.locator(".cash-outlook-tooltip");
+  for (let index = 0; index < 31; index++) {
+    if (
+      (await tooltip.isVisible()) &&
+      (await tooltip.textContent())?.includes("Opening balance")
+    )
+      break;
+    await chart.press("ArrowRight");
+  }
+  await tooltip.waitFor();
+  await page.screenshot({ path: join(states, "cash-day-tooltip.png") });
+  await chart.press("Escape");
+  await cash.locator("summary").filter({ hasText: "Daily balances" }).click();
+  await cash.screenshot({
+    path: join(states, "cash-daily-balances.png"),
+    style: cardCaptureStyle,
+  });
+  await page.reload();
+  await ready(page);
 }
 
 async function captureWalkthrough(browser, baseURL) {
@@ -719,6 +812,7 @@ try {
         await browserSmoke(baseURL);
       } else {
         await captureWalkthrough(browser, baseURL);
+        await captureReportingStates(page);
         await reviewActions(page, baseURL, seed);
         if (extended) {
           await exercisePhaseWorkflows({

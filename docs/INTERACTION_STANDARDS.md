@@ -34,3 +34,11 @@ When a purchase scenario is active, compare before and after amounts supplied by
 Cash Outlook and Cash Forecast share the active scenario and comparison labels. Keep purchase creation, editing and removal inside the scenario section. Put account, payroll and recurring flow settings in the Advanced setup dialog. The detailed view has expandable event and paycheque records.
 
 Bills puts Add bill and Filters in the shared navbar. Bill details, inline editing, amount checks and payment status stay with each obligation. Statement review from Dashboard focuses the matching amount review action. A scoped view change clears prior results before the new owner data loads.
+
+## Shared financial forms
+
+Use a visible label and a calendar-day value for shared financial dates. Support keyboard calendar navigation and direct date entry, visible limits, invalid-state feedback and focus restoration. The shared picker operates on ISO day strings and uses Toronto to define today. Keep native dialogs where a compatibility bridge still owns modal lifecycle. [Component catalogue](COMPONENT_CATALOG.md#shell-bills-and-forecast-controls)
+
+Use a labelled cent-precision currency input with grouped paste. Keep monetary signs and currency context visible, and validate the submitted value again on the server. Put primary and cancel actions in a consistent footer or row with the normal control height.
+
+Cash Outlook offers the same timeline by chart and by a keyboard-accessible dated disclosure. Provide exact amounts and explain the verified opening and estimates in context. Action Centre’s balance action opens the observed amount and observation date. A successful save refreshes the condition directly.

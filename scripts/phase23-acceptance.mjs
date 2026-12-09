@@ -75,9 +75,19 @@ export async function capturePhaseMatrix(page, output, fixture) {
     );
     await mkdir(directory, { recursive: true });
     for (const width of widths) {
+      await page.mouse.move(300, 2);
       await page.setViewportSize({ width, height: 960 });
+      if (width <= 900) {
+        await page.waitForFunction(() => {
+          const nav = document.getElementById("mainNavigation");
+          const backdrop = document.getElementById("sidebarBackdrop");
+          return (
+            nav.getBoundingClientRect().right <= 1 &&
+            getComputedStyle(backdrop).display === "none"
+          );
+        });
+      }
       for (const theme of ["light", "dark"]) {
-        await page.mouse.move(2, 2);
         await page.evaluate((theme) => {
           document.documentElement.dataset.theme = theme;
           window.scrollTo(0, 0);
@@ -97,6 +107,11 @@ export async function capturePhaseMatrix(page, output, fixture) {
           `${fixture} ${view} ${width}px clipped money`,
         );
         const row = { view, fixture, width, theme, ...result };
+        await page.screenshot({
+          path: join(directory, `${width}-${theme}.png`),
+          fullPage: true,
+          animations: "disabled",
+        });
         if ([1440, 390].includes(width)) {
           const { violations, incomplete } = await new AxeBuilder({ page })
             .include(root)
@@ -117,11 +132,6 @@ export async function capturePhaseMatrix(page, output, fixture) {
           );
         }
         measurements.push(row);
-        await page.screenshot({
-          path: join(directory, `${width}-${theme}.png`),
-          fullPage: true,
-          animations: "disabled",
-        });
       }
     }
   }
