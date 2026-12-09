@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { FinancialDate } from "../../components/ui/financial-date";
 import { dateText, money, today } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { forecastRequest } from "./api";
@@ -126,15 +127,12 @@ function FlowEditor({
                   }
                 />
               </label>
-              <label>
-                First date
-                <input
-                  type="date"
-                  value={row.date}
-                  required
-                  onChange={(event) => replace({ date: event.target.value })}
-                />
-              </label>
+              <FinancialDate
+                label="First date"
+                value={row.date}
+                required
+                onChange={(date) => replace({ date })}
+              />
               <Repeat
                 label="Repeat"
                 value={row.frequency}
@@ -508,15 +506,12 @@ export function ForecastSetup({
                   }
                 />
               </label>
-              <label>
-                First expected pay date
-                <input
-                  type="date"
-                  value={setup.incomeDate || ""}
-                  required={!!setup.incomeAmount}
-                  onChange={(event) => change("incomeDate", event.target.value)}
-                />
-              </label>
+              <FinancialDate
+                label="First expected pay date"
+                value={setup.incomeDate || ""}
+                required={!!setup.incomeAmount}
+                onChange={(date) => change("incomeDate", date)}
+              />
               <Repeat
                 label="Pay frequency"
                 value={setup.incomeFrequency || "biweekly"}

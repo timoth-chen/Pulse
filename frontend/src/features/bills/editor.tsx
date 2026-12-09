@@ -274,30 +274,21 @@ export function BillEditor({
               </label>
               {!oneTime && (
                 <>
-                  <label>
-                    First eligible date
-                    <input
-                      type="date"
-                      value={draft.startDate || ""}
-                      onChange={(e) => change("startDate", e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Last charge date
-                    <input
-                      type="date"
-                      value={draft.endDate || ""}
-                      onChange={(e) => change("endDate", e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Statement issue date
-                    <input
-                      type="date"
-                      value={draft.statementDate || ""}
-                      onChange={(e) => change("statementDate", e.target.value)}
-                    />
-                  </label>
+                  <FinancialDate
+                    label="First eligible date"
+                    value={draft.startDate || ""}
+                    onChange={(date) => change("startDate", date)}
+                  />
+                  <FinancialDate
+                    label="Last charge date"
+                    value={draft.endDate || ""}
+                    onChange={(date) => change("endDate", date)}
+                  />
+                  <FinancialDate
+                    label="Statement issue date"
+                    value={draft.statementDate || ""}
+                    onChange={(date) => change("statementDate", date)}
+                  />
                 </>
               )}
               {chexy && !oneTime && (

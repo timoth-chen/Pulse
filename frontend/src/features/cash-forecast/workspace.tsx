@@ -4,6 +4,7 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
+import { FinancialDate } from "../../components/ui/financial-date";
 import { today } from "../dashboard/reporting/format";
 import {
   cancelForecastRequests,
@@ -141,19 +142,14 @@ function ForecastSurface(props: ViewProps) {
               ))}
             </select>
             {period === "custom" && (
-              <label>
-                Forecast ends
-                <input
-                  id={dedicated ? "fcForecastEnd" : "dashboardFundsEnd"}
-                  type="date"
-                  value={end}
-                  min={endAfter(7)}
-                  max={endAfter(365)}
-                  onChange={(event) =>
-                    changePeriod("custom", event.target.value)
-                  }
-                />
-              </label>
+              <FinancialDate
+                label="Forecast ends"
+                id={dedicated ? "fcForecastEnd" : "dashboardFundsEnd"}
+                value={end}
+                min={endAfter(7)}
+                max={endAfter(365)}
+                onChange={(date) => changePeriod("custom", date)}
+              />
             )}
           </div>
           <Button

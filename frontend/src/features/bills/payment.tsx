@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { FinancialDate } from "../../components/ui/financial-date";
 import { dateText, today } from "../dashboard/reporting/format";
 import { FormStatus } from "./rows";
 import type { AgendaRow } from "./types";
@@ -21,13 +22,14 @@ export function RecordPayment({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [date, setDate] = useState(today);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setSaving(true);
     setError("");
     try {
-      await submit(String(data.get("date")), Number(data.get("amount")));
+      await submit(date, Number(data.get("amount")));
       close();
     } catch (error) {
       setError(
@@ -73,10 +75,12 @@ export function RecordPayment({
                 required
               />
             </label>
-            <label>
-              Payment date
-              <input name="date" type="date" defaultValue={today()} required />
-            </label>
+            <FinancialDate
+              label="Payment date"
+              value={date}
+              onChange={setDate}
+              required
+            />
           </div>
           {error && <FormStatus>{error}</FormStatus>}
         </form>

@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { FinancialDate } from "../../components/ui/financial-date";
 import { dateText, money } from "../dashboard/reporting/format";
 import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
 import type { Account, AgendaRow, Bill } from "./types";
@@ -23,11 +24,13 @@ function RowEditor({
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const chexy = bill.paymentMethod === "chexy";
+  const [date, setDate] = useState(
+    (chexy ? bill.providerDueDate : bill.nextDueDate) || "",
+  );
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!bill.id) return;
     const form = new FormData(event.currentTarget);
-    const date = String(form.get("date") || "");
     setBusy(true);
     setError(false);
     setMessage("");
@@ -69,15 +72,12 @@ function RowEditor({
             required
           />
         </label>
-        <label>
-          {chexy ? "Provider payment date" : "Next due date"}
-          <input
-            name="date"
-            type="date"
-            defaultValue={chexy ? bill.providerDueDate : bill.nextDueDate}
-            required={chexy || bill.frequency !== "one-time"}
-          />
-        </label>
+        <FinancialDate
+          label={chexy ? "Provider payment date" : "Next due date"}
+          value={date}
+          onChange={setDate}
+          required={chexy || bill.frequency !== "one-time"}
+        />
         <label>
           Payment account
           <select name="funding" defaultValue={bill.payFromAccountId || ""}>

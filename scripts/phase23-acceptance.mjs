@@ -222,6 +222,21 @@ export async function exercisePhaseWorkflows({
   };
 
   await goPhaseView(page, "funds");
+  const duration = page.locator("#fcForecastDays");
+  await duration.selectOption("custom");
+  const forecastEnd = page.getByLabel("Forecast ends", { exact: true });
+  await forecastEnd.fill(fixture.day(42));
+  await forecastEnd.press("Tab");
+  await page
+    .getByRole("button", { name: "Forecast ends calendar", exact: true })
+    .click();
+  await page.locator(".pulse-financial-calendar").getByRole("grid").waitFor();
+  await page.screenshot({ path: state("forecast-end-picker.png") });
+  await page.keyboard.press("Escape");
+  await duration.selectOption("60");
+  await page
+    .locator("#fcQuickResults[aria-busy=true]")
+    .waitFor({ state: "hidden" });
   const base = await project();
   const futureDate = fixture.day(13);
   const followingDate = fixture.day(27);
