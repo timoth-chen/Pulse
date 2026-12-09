@@ -721,7 +721,7 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  min-width:0;padding:10px 12px;border:1px solid var(--border);
  border-radius:8px;background:var(--surface-muted);
 }
-#transactionListWorkspace #transactionStats strong{font-size:clamp(14px,1.2vw,18px);overflow-wrap:anywhere}
+#transactionListWorkspace #transactionStats dd{margin:0;font-size:clamp(14px,1.2vw,18px);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:400px){
  #transactionListWorkspace #transactionStats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

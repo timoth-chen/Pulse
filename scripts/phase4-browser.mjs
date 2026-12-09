@@ -171,6 +171,127 @@ try {
   );
   assert.equal(updated.transaction.category, "Coffee Shops");
   assert.equal(updated.transaction.amount, -19.44);
+  const transactionId = updated.transaction.id;
+  const transactionURL = `/api/transactions/${transactionId}`;
+  const foreignScope = `?scopeOwner=${encodeURIComponent(fixture.morgan)}`;
+  for (const [method, path, data] of [
+    ["PUT", transactionURL + foreignScope, { tags: "Wrong scope" }],
+    [
+      "PUT",
+      `${transactionURL}/splits${foreignScope}`,
+      { splits: [{ amount: -10 }, { amount: -9.44 }] },
+    ],
+    ["DELETE", transactionURL + foreignScope],
+  ]) {
+    const response = await main.request.fetch(path, { method, data });
+    assert.equal(response.status(), 404);
+  }
+  const invalidEdit = await main.request.put(transactionURL, {
+    data: { displayName: "Rejected change", purchaseDetails: {} },
+  });
+  assert.equal(invalidEdit.status(), 400);
+  assert.equal(
+    (await fetch(main, "GET", transactionURL)).transaction.displayName,
+    "Demo Café",
+  );
+  const { transaction: split } = await fetch(
+    main,
+    "POST",
+    "/api/transactions",
+    {
+      date: today,
+      merchant: "Shared synthetic receipt",
+      amount: -50,
+      account: "Juniper Chequing",
+      person: fixture.avery,
+      category: "Groceries",
+    },
+  );
+  await fetch(main, "PUT", `/api/transactions/${split.id}/splits`, {
+    splits: [
+      { person: fixture.avery, category: "Groceries", amount: -25 },
+      { person: fixture.morgan, category: "Groceries", amount: -25 },
+    ],
+  });
+  const partial = await main.request.put(
+    `/api/transactions/${split.id}?scopeOwner=${encodeURIComponent(fixture.avery)}`,
+    { data: { amount: -60 } },
+  );
+  assert.equal(partial.status(), 400);
+  assert.equal(
+    (await fetch(main, "GET", `/api/transactions/${split.id}`)).transaction
+      .amount,
+    -50,
+  );
+  await fetch(main, "DELETE", `/api/transactions/${split.id}`);
+
+  await page.goto("/transactions");
+  const ledgerSummary = page.locator("#transactionStats");
+  await ledgerSummary
+    .getByText("Matching transactions", { exact: true })
+    .waitFor();
+  const selectScope = (name) =>
+    page.getByRole("button", { name: `View ${name}`, exact: true });
+  await selectScope(fixture.avery).click();
+  const row = page.locator(`[data-transaction-row="${transactionId}"]`);
+  await row.waitFor();
+  await page.locator("#searchBox").fill("Demo Café");
+  await page.waitForFunction(() => {
+    const summary = document.querySelector("#transactionStats");
+    return (
+      summary?.querySelector("dd")?.textContent === "1" &&
+      [...summary.querySelectorAll("dd")].filter(
+        (el) => el.textContent === "$19.44",
+      ).length >= 2
+    );
+  });
+  await row
+    .getByRole("button", { name: "Open Demo Café", exact: true })
+    .press("Enter");
+  await page.locator("#transactionDialog[open]").waitFor();
+  await page.getByRole("button", { name: "Close transaction" }).press("Enter");
+  await page.locator("#transactionDialog[open]").waitFor({ state: "hidden" });
+  if (output) {
+    await page.locator(".transaction-statistics").screenshot({
+      path: join(output, "transaction-summary-desktop.png"),
+    });
+  }
+  const summaryAxe = await new AxeBuilder({ page })
+    .include(".transaction-statistics")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  assert.deepEqual(
+    summaryAxe.violations.map(({ id }) => id),
+    [],
+  );
+  await selectScope(fixture.morgan).click();
+  await row.waitFor({ state: "detached" });
+  await page.waitForFunction(
+    () => document.querySelector("#transactionStats dd")?.textContent === "0",
+  );
+  await selectScope(fixture.avery).click();
+  await row.waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (
+    (await page.locator("#toggleSidebar").getAttribute("aria-expanded")) ===
+    "true"
+  )
+    await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () =>
+      document.getElementById("mainNavigation").getBoundingClientRect().right <=
+      1,
+  );
+  const summaryBounds = await ledgerSummary.evaluate((element) => {
+    const width = element.getBoundingClientRect().width;
+    return { width, scrollWidth: element.scrollWidth };
+  });
+  assert.ok(summaryBounds.scrollWidth <= Math.ceil(summaryBounds.width));
+  if (output) {
+    await page.locator(".transaction-statistics").screenshot({
+      path: join(output, "transaction-summary-mobile.png"),
+    });
+  }
   const following = await fetch(main, "POST", "/api/transaction-imports", {
     ...body,
     filename: "another-synthetic-cafe.csv",
@@ -180,7 +301,7 @@ try {
   assert.equal(following.stage.rows[0].matchedRules.length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Verified CSV stage and commit, duplicate prevention, profile isolation, Upload history keyboard and Axe checks, and rule creation, application and subsequent imports.",
+    "Verified CSV review and commit, duplicates, rule creation and application, scoped transaction writes, rejected edits, split integrity, and ledger and Upload history keyboard, geometry and Axe checks.",
   );
 } finally {
   await browser?.close();

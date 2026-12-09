@@ -2,6 +2,147 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
+const cad = new Intl.NumberFormat("en-CA", {
+  style: "currency",
+  currency: "CAD",
+});
+const cents = (amount) => Math.round(amount * 100);
+
+async function verifyTransactionRefresh(
+  page,
+  send,
+  today,
+  widget,
+  getProjection,
+) {
+  const request = page.request;
+  const read = () =>
+    Promise.all([
+      send(request, "GET", "/api/dashboard"),
+      send(request, "GET", "/api/dashboard/home"),
+      getProjection(),
+    ]);
+  const [before, home, forecast] = await read();
+  const merchant = "Synthetic continuing education payment";
+  const amount = 1234.56;
+  const { transaction } = await page.evaluate(
+    ({ date, merchant, amount, account }) =>
+      window.api("/api/transactions", {
+        method: "POST",
+        body: JSON.stringify({
+          date,
+          merchant,
+          amount: -amount,
+          category: "Education",
+          account,
+        }),
+      }),
+    { date: today, merchant, amount, account: forecast.account.name },
+  );
+  try {
+    await page.evaluate(
+      (id) =>
+        window.api(`/api/transactions/${id}`, {
+          method: "PUT",
+          body: JSON.stringify({ reviewRequired: true }),
+        }),
+      transaction.id,
+    );
+    const [after, updatedHome, updatedForecast] = await read();
+    for (const [prior, next] of [
+      [before.spending, after.spending],
+      [before.budgetSummary.overall.actual, after.budgetSummary.overall.actual],
+      [before.trend.at(-1).spending, after.trend.at(-1).spending],
+      [
+        before.monthlyOutlook.actualSpending,
+        after.monthlyOutlook.actualSpending,
+      ],
+      [after.netWorthSummary.value, before.netWorthSummary.value],
+      [updatedForecast.startingBalance, forecast.startingBalance],
+    ]) {
+      assert.equal(cents(next) - cents(prior), cents(amount));
+    }
+    assert.equal(
+      after.attention.reviewTransactions,
+      before.attention.reviewTransactions + 1,
+    );
+    assert.equal(
+      after.budgetSummary.configuredAllocation,
+      before.budgetSummary.configuredAllocation,
+    );
+    assert.ok(updatedHome.recent.some((row) => row.id === transaction.id));
+    for (const key of ["upcoming", "investments", "goals", "accountCount"])
+      assert.deepEqual(updatedHome[key], home[key]);
+    const group = after.spendingGroups.find(
+      ({ label }) => label === "Learning & work",
+    );
+    assert.equal(group?.total, amount);
+    const owner = after.spendingByPerson.find(
+      ({ label }) => label === "Household / Joint",
+    );
+    assert.ok(owner);
+    for (const [id, value] of [
+      ["overview", after.spending],
+      ["budgets", after.budgetSummary.overall.actual],
+      ["trend", after.trend.at(-1).spending],
+      ["outlook", after.monthlyOutlook.actualSpending],
+      ["networth", after.netWorthSummary.value],
+      ["funds", updatedForecast.startingBalance],
+      ["spending", group.total],
+      ["breakdown", owner.total],
+    ]) {
+      await widget(id)
+        .getByText(cad.format(value), { exact: true })
+        .first()
+        .waitFor();
+    }
+    for (const id of ["activity", "largest"])
+      await widget(id).getByText(merchant, { exact: true }).waitFor();
+    await widget("attention")
+      .getByText(
+        `${after.attention.reviewTransactions} transactions need review`,
+        { exact: true },
+      )
+      .waitFor();
+    const flow = widget("flow");
+    await flow.getByText("Sources and destinations", { exact: true }).click();
+    await flow
+      .getByRole("cell", { name: cad.format(amount), exact: true })
+      .first()
+      .waitFor();
+    assert.equal(
+      await widget("funds").locator(".cash-purchase-item").count(),
+      3,
+    );
+    return {
+      amount,
+      refreshed: [
+        "overview",
+        "budgets",
+        "trend",
+        "outlook",
+        "networth",
+        "funds",
+        "spending",
+        "breakdown",
+        "activity",
+        "largest",
+        "attention",
+        "flow",
+      ],
+      stable: ["bills", "investments", "savings"],
+    };
+  } finally {
+    await page.evaluate(
+      (id) => window.api(`/api/transactions/${id}`, { method: "DELETE" }),
+      transaction.id,
+    );
+    await widget("activity")
+      .getByText(merchant, { exact: true })
+      .waitFor({ state: "detached" });
+  }
+}
+
 export async function customizeFixture({
   page,
   fixture,
@@ -23,6 +164,8 @@ export async function customizeFixture({
       send(request, "GET", "/api/bills"),
       send(request, "GET", "/api/funds-setup"),
       send(request, "GET", "/api/dashboard"),
+      send(request, "GET", "/api/budgets"),
+      send(request, "GET", `/api/payroll?year=${today.slice(0, 4)}`),
     ]);
   const baseline = await readRecords();
   const start = await preferences();
@@ -185,6 +328,13 @@ export async function customizeFixture({
     .click();
   await reflow(page);
   await captureMatrix(page, `custom-${fixture}`);
+  const refresh = await verifyTransactionRefresh(
+    page,
+    send,
+    today,
+    widget,
+    getProjection,
+  );
 
   await open();
   await button("Reset defaults").click();
@@ -203,6 +353,7 @@ export async function customizeFixture({
     forecastScenarioSurvivedHideRestore: true,
     resetPersisted: true,
     financeRecordsIdentical: true,
+    refresh,
     ranges: [390, 430, 768, 1024, 1280, 1440, 1920],
   };
 }

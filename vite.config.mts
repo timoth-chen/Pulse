@@ -16,6 +16,7 @@ export default defineConfig({
         forecast: "frontend/src/features/cash-forecast/workspace.tsx",
         bills: "frontend/src/features/bills/main.tsx",
         "import-history": "frontend/src/features/imports/history.tsx",
+        "transaction-summary": "frontend/src/features/transactions/summary.tsx",
       },
       preserveEntrySignatures: "strict",
       output: {

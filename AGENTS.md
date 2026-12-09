@@ -26,3 +26,4 @@ Use scoped Action Centre persistence independently of financial records, and ver
 Use the [95/100 independent acceptance framework](docs/ROADMAP.md#independent-acceptance-framework) and verify each mandatory gate. Keep Dashboard, Cash Forecast and Bills aligned with the documented forecast and reconciliation rules.
 
 Use the [Dashboard width matrix](docs/COMPONENT_CATALOG.md#dashboard-widget-widths) and [container-responsive layout rules](docs/DESIGN_SYSTEM.md#container-responsive-widgets) for customized Dashboard or reusable financial UI. Verify a saved custom layout with every widget, including supported width preferences and the compact/full forecast state.
+Use a synthetic transaction write to verify that the visible customized widgets refresh from their financial sources.

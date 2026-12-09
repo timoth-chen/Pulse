@@ -1,14 +1,35 @@
 let transactionOffset=0,transactionMerchantFilter='',transactionSplitDraft=null;
 let transactionRows=[],transactionRequest=0,transactionSelection=new Set(),editingTransaction=null,transactionLoading=false,transactionNextOffset=0,transactionTotal=0,transactionAutoLimit=2000,transactionScrollError=false;
+let transactionSummaryModule,transactionSummaryView;
+function clearTransactionWorkspace(){
+ ++transactionRequest;
+ if(typeof activeTransactionSearch==='function')activeTransactionSearch();
+ $('transactionAnnotationTooltip')?.remove();
+ transactionRows=[];
+ transactionSelection.clear();
+ transactionOffset=transactionNextOffset=transactionTotal=0;
+ transactionLoading=transactionScrollError=false;
+ editingTransaction=transactionSplitDraft=null;
+ ++transactionDetailRevision;
+ transactionSummaryView?.clear();
+ $('txTable').replaceChildren();
+ $('txTable').setAttribute('aria-busy','false');
+ $('transactionMsg').textContent='';
+ const title=document.querySelector('.list-controls-title');
+ if(title)title.textContent='Transactions';
+ updateTransactionBulk();
+ if(typeof updateTransactionScroll==='function')updateTransactionScroll();
+}
 const txDateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
 function transactionFilterParams(){return new URLSearchParams({q:$('searchBox').value,merchant:transactionMerchantFilter,category:$('fCategory').value,categoryGroup:typeof transactionInsightContext!=='undefined'&&transactionInsightContext?.kind==='category-group'?transactionInsightContext.name:'',person:$('fPerson').value,account:$('fAccount').value,minAmount:$('txMinAmount').value,maxAmount:$('txMaxAmount').value,sort:$('txSort').value,from:$('txFrom').value,to:$('txTo').value,review:$('txReview').value,status:$('txStatus').value,includePending:String($('summaryIncludePending').checked),offset:String(transactionOffset),limit:'200',chartFrom:typeof transactionChartRange==='undefined'?'':transactionChartRange?.from||'',chartTo:typeof transactionChartRange==='undefined'?'':transactionChartRange?.to||'',facets:JSON.stringify(typeof txFacets==='undefined'?{}:txFacets)});}
 async function loadTransactionWorkspace(append=false){
  if(append&&transactionLoading)return;if(!append){transactionOffset=0;transactionNextOffset=0;transactionAutoLimit=2000;}else transactionOffset=transactionNextOffset;
- const request=++transactionRequest;$('txTable').setAttribute('aria-busy','true');transactionLoading=true;transactionScrollError=false;
+ const request=++transactionRequest,scope=ownerScopeVersion;
+ const current=()=>request===transactionRequest&&scope===ownerScopeVersion;
+ $('txTable').setAttribute('aria-busy','true');transactionLoading=true;transactionScrollError=false;
  const params=transactionFilterParams();
  try{
-  const d=await api('/api/transactions?'+params);if(request!==transactionRequest)return;const scrollBeforeRender=window.scrollY;transactionRows=append?[...transactionRows,...d.transactions.filter(t=>!transactionRows.some(old=>old.id===t.id))]:d.transactions;transactionNextOffset=d.offset+d.transactions.length;transactionTotal=d.total;document.querySelector('.list-controls-title').textContent=d.total.toLocaleString()+' transactions';transactionCategories=d.categoryCatalog||transactionCategories;if(!append)transactionSelection.clear();updateTransactionBulk();await fillTxFilters(d);if(request!==transactionRequest)return;
-  $('transactionSummary').innerHTML=[['Income',money(d.summary.income)],['Spending',money(d.summary.spending)],['Net',money(d.summary.net)]].map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('');
+  const d=await api('/api/transactions?'+params);if(!current())return;const scrollBeforeRender=window.scrollY;transactionRows=append?[...transactionRows,...d.transactions.filter(t=>!transactionRows.some(old=>old.id===t.id))]:d.transactions;transactionNextOffset=d.offset+d.transactions.length;transactionTotal=d.total;document.querySelector('.list-controls-title').textContent=d.total.toLocaleString()+' transactions';transactionCategories=d.categoryCatalog||transactionCategories;if(!append)transactionSelection.clear();updateTransactionBulk();await fillTxFilters(d);if(!current())return;
   if(!transactionRows.length){$('txTable').innerHTML='<div class="detail-empty"><h3>No transactions in this view</h3><p class="muted">Adjust your filters or import a transactions CSV. A balances CSV adds account history without creating purchases.</p><button id="emptyTxImport">Import transactions</button></div>';$('emptyTxImport').onclick=()=>openUploadCenter('transactions');}
   else{
    let lastDate='';const dailyTotals=new Map();for(const tx of transactionRows)dailyTotals.set(tx.date,(dailyTotals.get(tx.date)||0)+tx.amount);
@@ -24,14 +45,21 @@ async function loadTransactionWorkspace(append=false){
    $('selectAllTransactions').onchange=()=>{const checked=$('selectAllTransactions').checked;document.querySelectorAll('[data-select-transaction]:not(:disabled)').forEach(c=>{c.checked=checked;if(checked)transactionSelection.add(c.dataset.selectTransaction);else transactionSelection.delete(c.dataset.selectTransaction);});updateTransactionBulk();};
   }
   $('transactionMsg').textContent=d.total?`${transactionRows.length.toLocaleString()} of ${d.total.toLocaleString()} transactions loaded`:'0 transactions';
-  if($('transactionStats')){const shortDate=value=>value?new Date(value+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'—';$('transactionStats').innerHTML=[['Matching transactions',d.total.toLocaleString()],['Largest transaction',money(d.summary.largestTransaction)],['Average transaction',money(d.summary.averageTransaction)],['Total spending',money(d.summary.spending)],['First transaction',shortDate(d.summary.firstDate)],['Last transaction',shortDate(d.summary.lastDate)]].map(([k,v])=>`<div><span>${k}</span><strong>${esc(v)}</strong></div>`).join('');}
   if(typeof bindInlineTransactions==='function')bindInlineTransactions();
   if(typeof bindTransactionEntities==='function')bindTransactionEntities();
   if(!append&&typeof loadTransactionInsight==='function')loadTransactionInsight();
   if(typeof renderActiveTransactionFilters==='function')renderActiveTransactionFilters();
   updateTransactionBulk();window.scrollTo({top:scrollBeforeRender,behavior:'instant'});
   loadTransfers();
- }catch(e){if(request===transactionRequest){$('transactionMsg').textContent=e.message;transactionScrollError=!!append;}}finally{if(request===transactionRequest){transactionLoading=false;$('txTable').setAttribute('aria-busy','false');if(typeof updateTransactionScroll==='function')updateTransactionScroll();}}
+  transactionSummaryModule||=import('/dashboard-assets/transaction-summary.js').catch(error=>{
+   transactionSummaryModule=null;
+   throw error;
+  });
+  const {mountTransactionSummary}=await transactionSummaryModule;
+  if(!current())return;
+  transactionSummaryView||=mountTransactionSummary($('transactionStats'));
+  transactionSummaryView.render({...d.summary,total:d.total});
+ }catch(e){if(current()){$('transactionMsg').textContent=e.message;transactionScrollError=!!append;}}finally{if(current()){transactionLoading=false;$('txTable').setAttribute('aria-busy','false');if(typeof updateTransactionScroll==='function')updateTransactionScroll();}}
 }
 function updateTransactionBulk(){
  if(typeof syncTransactionControls==='function')syncTransactionControls();

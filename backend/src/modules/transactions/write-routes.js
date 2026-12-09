@@ -1,0 +1,407 @@
+"use strict";
+
+const { createHash } = require("node:crypto");
+const { canonicalCategory } = require("../../../../lib/category-settings");
+const { validate: validateSplits } = require("./split-validation");
+
+function validTransaction(tx, res) {
+  const date = tx.date;
+  if (
+    typeof tx.merchant !== "string" ||
+    !tx.merchant.trim() ||
+    typeof date !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !Number.isFinite(Date.parse(date)) ||
+    new Date(date).toISOString().slice(0, 10) !== date ||
+    tx.amount === null ||
+    tx.amount === "" ||
+    !Number.isFinite(Number(tx.amount))
+  ) {
+    res
+      .status(400)
+      .json({ error: "Enter a valid date, merchant, and amount." });
+    return false;
+  }
+  if (
+    tx.displayName !== undefined &&
+    (typeof tx.displayName !== "string" ||
+      !tx.displayName.trim() ||
+      tx.displayName.length > 200)
+  ) {
+    res
+      .status(400)
+      .json({ error: "Enter a display name up to 200 characters." });
+    return false;
+  }
+  if (
+    tx.mcc !== undefined &&
+    tx.mcc !== "" &&
+    !/^\d{4}$/.test(String(tx.mcc))
+  ) {
+    res.status(400).json({ error: "MCC must be four digits, or blank." });
+    return false;
+  }
+  for (const key of ["category", "account", "person", "notes", "tags"])
+    if (tx[key] !== undefined && typeof tx[key] !== "string") {
+      res.status(400).json({ error: "Transaction fields must be text." });
+      return false;
+    }
+  return true;
+}
+
+module.exports = function registerTransactionWriteRoutes(
+  app,
+  {
+    requireAuth,
+    getDb,
+    readDb,
+    saveDb,
+    id,
+    nowIso,
+    resolvedPerson,
+    isTransferTx,
+    round,
+  },
+) {
+  function editableTransaction(req, res, db) {
+    const visible = readDb(req).transactions.find(
+      (t) => t.id === req.params.id,
+    );
+    if (!visible) {
+      res.status(404).json({ error: "Not found" });
+      return null;
+    }
+    if (visible.scopePartial) {
+      res
+        .status(400)
+        .json({ error: "Choose Everyone to edit the full transaction." });
+      return null;
+    }
+    return db.transactions.find((t) => t.id === visible.id);
+  }
+  const linkedTransaction = (db, tx) =>
+    tx.transferLinkId ||
+    tx.repaymentOriginal ||
+    db.reimbursements.some((c) => c.transactionId === tx.id);
+
+  app.post("/api/transactions/review", requireAuth, (req, res) => {
+    const db = getDb();
+    const ids = req.body.ids;
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 2000 ||
+      typeof req.body.reviewed !== "boolean"
+    )
+      return res
+        .status(400)
+        .json({ error: "Select transactions and a review state." });
+    const visible = readDb(req).transactions;
+    if (ids.some((id) => !visible.some((t) => t.id === id && !t.scopePartial)))
+      return res
+        .status(400)
+        .json({
+          error:
+            "Choose Everyone to review a transaction shared across owners.",
+        });
+    const selected = new Set(ids);
+    for (const tx of db.transactions)
+      if (selected.has(tx.id)) {
+        db.transactionEvents.push({
+          id: id(),
+          transactionId: tx.id,
+          kind: "review",
+          at: nowIso(),
+          actor: req.user.name,
+          before: { reviewed: tx.reviewed ?? false },
+          after: { reviewed: req.body.reviewed },
+        });
+        tx.reviewed = req.body.reviewed;
+        if (!req.body.reviewed) tx.reviewRequired = true;
+      }
+    saveDb();
+    res.json({ updated: selected.size });
+  });
+  app.post("/api/transactions", requireAuth, (req, res) => {
+    const db = getDb();
+    const { date, merchant, category, amount, account, notes, person } =
+      req.body || {};
+    if (!validTransaction(req.body || {}, res)) return;
+    const selectedAccount = db.accounts.find(
+      (a) => a.name === account && !a.archived,
+    );
+    if (!selectedAccount)
+      return res
+        .status(400)
+        .json({ error: "Choose the account this transaction belongs to." });
+    const tx = {
+      id: id(),
+      date,
+      merchant,
+      category: category || "Uncategorized",
+      account,
+      accountId: selectedAccount.id,
+      person: person || "",
+      originalName: merchant,
+      displayName: merchant,
+      notes: notes || "",
+      tags: "",
+      amount: parseFloat(amount),
+      source: "manual",
+      addedBy: req.user.name,
+      createdAt: nowIso(),
+    };
+    tx.isTransfer = isTransferTx(tx);
+    tx.dedupeKey = createHash("sha256")
+      .update(
+        [tx.date, tx.merchant, tx.amount, tx.account, tx.category, tx.id].join(
+          "|",
+        ),
+      )
+      .digest("hex");
+    db.transactions.push(tx);
+    saveDb();
+    res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
+  });
+  app.put("/api/transactions/:id", requireAuth, (req, res) => {
+    const db = getDb();
+    const tx = editableTransaction(req, res, db);
+    if (!tx) return;
+    if (
+      req.body.originalName !== undefined &&
+      req.body.originalName !==
+        (tx.originalName || tx.originalStatement || tx.merchant)
+    )
+      return res
+        .status(400)
+        .json({
+          error:
+            "Original bank names stay unchanged. Edit the display name instead.",
+        });
+    if (req.body.displayName !== undefined)
+      req.body.merchant = req.body.displayName;
+    if (req.body.category)
+      req.body.category = canonicalCategory(db, req.body.category);
+    if (!validTransaction({ ...tx, ...req.body }, res)) return;
+    if (
+      req.body.reviewAssignee &&
+      !db.users.some((u) => u.name === req.body.reviewAssignee)
+    )
+      return res.status(400).json({ error: "Choose an existing reviewer." });
+    if (req.body.goalId && !db.buckets.some((g) => g.id === req.body.goalId))
+      return res.status(400).json({ error: "Goal not found." });
+    const linked = linkedTransaction(db, tx);
+    if (
+      linked &&
+      [
+        "amount",
+        "date",
+        "account",
+        "category",
+        "person",
+        "manualTransfer",
+      ].some(
+        (k) =>
+          req.body[k] !== undefined &&
+          req.body[k] !== tx[k] &&
+          !(k === "amount" && Number(req.body[k]) === tx.amount),
+      )
+    )
+      return res
+        .status(400)
+        .json({
+          error:
+            "Unlink this money movement/shared purchase before changing its amount, date, account or allocation.",
+        });
+    let savedSplits;
+    if (req.body.splits !== undefined) {
+      if (linked)
+        return res
+          .status(400)
+          .json({
+            error:
+              "Unlink the money movement/shared purchase before editing its split.",
+          });
+      try {
+        savedSplits = validateSplits(
+          { ...tx, amount: req.body.amount ?? tx.amount },
+          req.body.splits,
+          (name) => canonicalCategory(db, name),
+        );
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    }
+    const destination =
+      req.body.account !== undefined && req.body.account !== tx.account
+        ? db.accounts.find((a) => a.name === req.body.account && !a.archived)
+        : null;
+    if (
+      req.body.account !== undefined &&
+      req.body.account !== tx.account &&
+      !destination
+    )
+      return res
+        .status(400)
+        .json({ error: "Choose an active transaction account." });
+    if (req.body.purchaseDetails !== undefined) {
+      const p = req.body.purchaseDetails;
+      if (
+        !p ||
+        !["receipt", "retail"].includes(p.kind) ||
+        typeof p.reference !== "string" ||
+        typeof p.items !== "string" ||
+        p.items.length > 20000 ||
+        p.reference.length > 500
+      )
+        return res.status(400).json({ error: "Enter valid purchase details." });
+    }
+    if (
+      savedSplits === undefined &&
+      req.body.amount !== undefined &&
+      tx.splits?.length &&
+      Math.round(Number(req.body.amount) * 100) !== Math.round(tx.amount * 100)
+    )
+      return res
+        .status(400)
+        .json({
+          error: "Remove or update the split before changing the total amount.",
+        });
+    const before = structuredClone(tx);
+    tx.originalName ||= tx.originalStatement || tx.merchant;
+    if (req.body.merchant !== undefined) tx.displayName = req.body.merchant;
+    for (const f of [
+      "date",
+      "merchant",
+      "category",
+      "account",
+      "person",
+      "notes",
+      "tags",
+      "mcc",
+      "reviewAssignee",
+      "goalId",
+      "displayName",
+    ])
+      if (req.body[f] !== undefined) tx[f] = req.body[f];
+
+    if (destination) tx.accountId = destination.id;
+    if (req.body.amount !== undefined) tx.amount = Number(req.body.amount);
+    if (savedSplits !== undefined) tx.splits = savedSplits;
+    if (req.body.purchaseDetails !== undefined)
+      tx.purchaseDetails = req.body.purchaseDetails;
+    if (req.body.hidden !== undefined) tx.hidden = req.body.hidden === true;
+    if (req.body.reviewRequired !== undefined)
+      tx.reviewRequired = req.body.reviewRequired === true;
+    if (req.body.reviewed !== undefined) {
+      tx.reviewed = req.body.reviewed === true;
+      tx.reviewedAt = nowIso();
+      tx.reviewedBy = req.user.name;
+    }
+    if (req.body.manualTransfer !== undefined)
+      tx.manualTransfer = req.body.manualTransfer === true;
+    tx.isTransfer = isTransferTx(tx);
+    db.transactionEvents.push({
+      id: id(),
+      transactionId: tx.id,
+      at: nowIso(),
+      actor: req.user.name,
+      kind: "edit",
+      before,
+      after: { ...tx },
+    });
+    saveDb();
+    res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
+  });
+  app.put("/api/transactions/:id/splits", requireAuth, (req, res) => {
+    const db = getDb();
+    const tx = editableTransaction(req, res, db);
+    if (!tx) return;
+    if (linkedTransaction(db, tx))
+      return res
+        .status(400)
+        .json({
+          error:
+            "Unlink the money movement/shared purchase before editing its split.",
+        });
+    const splits = (req.body && req.body.splits) || [];
+    if (!Array.isArray(splits))
+      return res.status(400).json({ error: "splits must be a list." });
+    if (splits.length === 0) {
+      db.transactionEvents.push({
+        id: id(),
+        transactionId: tx.id,
+        at: nowIso(),
+        actor: req.user.name,
+        kind: "remove-split",
+        before: { splits: tx.splits || [] },
+        after: { splits: [] },
+      });
+      tx.splits = [];
+      saveDb();
+      return res.json({ transaction: tx });
+    }
+    if (splits.length < 2)
+      return res
+        .status(400)
+        .json({
+          error: "A split needs at least 2 parts — or clear the split instead.",
+        });
+    if (splits.some((s) => !s || typeof s !== "object"))
+      return res
+        .status(400)
+        .json({ error: "Every part needs a non-zero amount." });
+    const cleaned = splits.map((s) => ({
+      category: s.category || tx.category,
+      person: s.person || "",
+      amount: Number(s.amount),
+      note: s.note || "",
+    }));
+    if (
+      cleaned.some(
+        (s) =>
+          !Number.isFinite(s.amount) ||
+          s.amount === 0 ||
+          typeof s.category !== "string" ||
+          typeof s.person !== "string" ||
+          typeof s.note !== "string",
+      )
+    )
+      return res
+        .status(400)
+        .json({ error: "Every part needs a non-zero amount." });
+    const sum = round(cleaned.reduce((a, s) => a + s.amount, 0));
+    if (Math.round(sum * 100) !== Math.round(tx.amount * 100))
+      return res
+        .status(400)
+        .json({
+          error: `Parts add up to ${sum}, but the transaction is ${tx.amount}. They must match exactly so nothing is double-counted.`,
+        });
+    db.transactionEvents.push({
+      id: id(),
+      transactionId: tx.id,
+      at: nowIso(),
+      actor: req.user.name,
+      kind: "split",
+      before: { splits: tx.splits || [] },
+      after: { splits: cleaned },
+    });
+    tx.splits = cleaned;
+    saveDb();
+    res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
+  });
+  app.delete("/api/transactions/:id", requireAuth, (req, res) => {
+    const db = getDb();
+    const tx = editableTransaction(req, res, db);
+    if (!tx) return;
+    if (linkedTransaction(db, tx))
+      return res
+        .status(400)
+        .json({
+          error: "Unlink this shared payment or transfer before deleting it.",
+        });
+    db.transactions = db.transactions.filter((t) => t.id !== tx.id);
+    saveDb();
+    res.json({ ok: true });
+  });
+};

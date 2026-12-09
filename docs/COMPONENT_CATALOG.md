@@ -64,3 +64,5 @@ Feature paths are relative to `frontend/src/features/dashboard/` unless marked o
 Wide uses the full row. The defaults can use grouped compositions. Compact details use existing supported widget settings. Width choices and legacy value handling come from `public/layout-model.js`. Unsupported older values fall back per widget. Saving validates new preferences at the API boundary.
 
 Upload history uses the shared financial row, Base UI Button and a scoped TanStack Query. It wraps file names, keeps actions alongside file status, and uses the existing review handoff. The legacy import form and review steps retain their controls until their migration covers CSV mapping, JSON cleanup and consent.
+
+The Transactions summary uses a native description list inside the existing disclosure. Its React view reuses the server-filtered ledger totals and shared CAD and date formatters. The existing native table and editor controllers retain their keyboard interactions during the staged migration. Evaluate TanStack Table when filter, selection, inline typing and scrolling parity can be measured together.

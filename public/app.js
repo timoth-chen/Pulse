@@ -27,6 +27,7 @@ const del=u=>api(u,{method:'DELETE'});
 
 // ---------- sign-in: profile picker with optional household password setup ----------
 function showAuth(){
+  if(typeof clearTransactionWorkspace==='function')clearTransactionWorkspace();
   document.body.classList.remove('signed-in'); $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); $('userBar').classList.add('hidden'); $('ownerSwitcher').classList.add('hidden');
   void initApplicationShell();
   loadProfiles();

@@ -137,14 +137,6 @@ function validAccount(a, res) {
   return true;
 }
 
-function validTransaction(tx,res){
-  const date=tx.date;
-  if(typeof tx.merchant!=='string'||!tx.merchant.trim()||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||tx.amount===null||tx.amount===''||!Number.isFinite(Number(tx.amount))){res.status(400).json({error:'Enter a valid date, merchant, and amount.'});return false;}
-  if(tx.displayName!==undefined&&(typeof tx.displayName!=='string'||!tx.displayName.trim()||tx.displayName.length>200)){res.status(400).json({error:'Enter a display name up to 200 characters.'});return false;}
-  if(tx.mcc!==undefined&&tx.mcc!==''&&!/^\d{4}$/.test(String(tx.mcc))){res.status(400).json({error:'MCC must be four digits, or blank.'});return false;}
-  for(const key of ['category','account','person','notes','tags'])if(tx[key]!==undefined&&typeof tx[key]!=='string'){res.status(400).json({error:'Transaction fields must be text.'});return false;}
-  return true;
-}
 function validLoan(loan,res){
   const numeric=['originalAmount','apr','monthlyPayment'];
   if(typeof loan.name!=='string'||!loan.name.trim()||!Number.isFinite(Number(loan.balance))||numeric.some(k=>loan[k]!==undefined&&loan[k]!==null&&loan[k]!==''&&(!Number.isFinite(Number(loan[k]))||Number(loan[k])<0))){res.status(400).json({error:'Enter a loan name, finite balance, and nonnegative APR, payment and original principal when known.'});return false;}
@@ -476,89 +468,8 @@ app.get('/api/summary-reconciliation',requireAuth,(req,res)=>{
 app.get('/api/transaction-options',requireAuth,(req,res)=>{const view=readDb(req);res.json({categories:categoryCatalog(db),merchants:[...new Set(view.transactions.map(t=>t.displayName||t.merchant).filter(Boolean))].sort(),accounts:view.accounts.map(a=>({id:a.id,name:a.name})),owners:[...new Set(view.transactions.flatMap(t=>[resolvedPerson(t),...(t.splits||[]).map(s=>s.person)]).filter(Boolean))].sort(),tags:[...new Set(view.transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean)))].sort(),goals:view.buckets.map(g=>({id:g.id,name:g.name}))});});
 app.get('/api/transaction-insight',requireAuth,(req,res)=>{try{const view=readDb(req),rows=require('./backend/src/modules/transactions/query').filterTransactions(view.transactions.map(t=>({...t,personResolved:resolvedPerson(t)})),req.query,categoryCatalog(db)),period=req.query.period||'monthly';res.json({period,timeline:require('./backend/src/modules/transactions/insight').transactionTimeline(rows,period,db.categories,req.query.includePending==='true'),summary:summarise(rows,{includePending:req.query.includePending==='true'})});}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/transactions/:id',requireAuth,(req,res)=>{const t=readDb(req).transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
-app.post('/api/transactions/review',requireAuth,(req,res)=>{
- const ids=req.body.ids;if(!Array.isArray(ids)||!ids.length||ids.length>2000||typeof req.body.reviewed!=='boolean')return res.status(400).json({error:'Select transactions and a review state.'});
- const visible=readDb(req).transactions;
- if(ids.some(id=>!visible.some(t=>t.id===id&&!t.scopePartial)))return res.status(400).json({error:'Choose Everyone to review a transaction shared across owners.'});
- const selected=new Set(ids);for(const tx of db.transactions)if(selected.has(tx.id)){db.transactionEvents.push({id:id(),transactionId:tx.id,kind:'review',at:nowIso(),actor:req.user.name,before:{reviewed:tx.reviewed??false},after:{reviewed:req.body.reviewed}});tx.reviewed=req.body.reviewed;if(!req.body.reviewed)tx.reviewRequired=true;}
- saveDb();res.json({updated:selected.size});
-});
-app.post('/api/transactions', requireAuth, (req, res) => {
-  const { date, merchant, category, amount, account, notes, person } = req.body || {};
-  if(!validTransaction(req.body,res))return;
-  const selectedAccount=db.accounts.find(a=>a.name===account&&!a.archived);
-  if(!selectedAccount)return res.status(400).json({error:'Choose the account this transaction belongs to.'});
-  const tx = { id: id(), date, merchant, category: category || 'Uncategorized', account, accountId:selectedAccount.id, person: person || '',
-    originalName:merchant,displayName:merchant,notes: notes || '', tags: '', amount: parseFloat(amount), source: 'manual', addedBy: req.user.name, createdAt: nowIso() };
-  tx.isTransfer = isTransferTx(tx);
-  tx.dedupeKey = crypto.createHash('sha256').update([tx.date, tx.merchant, tx.amount, tx.account, tx.category, tx.id].join('|')).digest('hex');
-  ensureAccount(tx.account, tx.person);
-  db.transactions.push(tx); saveDb();
-  res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
-});
-app.put('/api/transactions/:id', requireAuth, (req, res) => {
-  const tx = db.transactions.find(t => t.id === req.params.id);
-  if (!tx) return res.status(404).json({ error: 'Not found' });
-  if(req.body.originalName!==undefined&&req.body.originalName!==(tx.originalName||tx.originalStatement||tx.merchant))return res.status(400).json({error:'Original bank names stay unchanged. Edit the display name instead.'});
-  if(req.body.displayName!==undefined)req.body.merchant=req.body.displayName;
-  if(req.body.category)req.body.category=require('./lib/category-settings').canonicalCategory(db,req.body.category);
-  if(!validTransaction({...tx,...req.body},res))return;
-  if(req.body.reviewAssignee&&!db.users.some(u=>u.name===req.body.reviewAssignee))return res.status(400).json({error:'Choose an existing reviewer.'});
-  if(req.body.goalId&&!db.buckets.some(g=>g.id===req.body.goalId))return res.status(400).json({error:'Goal not found.'});
-  if((tx.transferLinkId||tx.repaymentOriginal||db.reimbursements.some(c=>c.transactionId===tx.id))&&['amount','date','account','category','person','manualTransfer'].some(k=>req.body[k]!==undefined&&req.body[k]!==tx[k]&&!(k==='amount'&&Number(req.body[k])===tx.amount)))return res.status(400).json({error:'Unlink this money movement/shared purchase before changing its amount, date, account or allocation.'});
-  let savedSplits;
-  if(req.body.splits!==undefined){
-    if(tx.transferLinkId||tx.repaymentOriginal||db.reimbursements.some(c=>c.transactionId===tx.id))return res.status(400).json({error:'Unlink the money movement/shared purchase before editing its split.'});
-    try{savedSplits=require('./backend/src/modules/transactions/split-validation').validate({...tx,amount:req.body.amount??tx.amount},req.body.splits,name=>require('./lib/category-settings').canonicalCategory(db,name));}catch(e){return res.status(400).json({error:e.message});}
-  }
-  const destination=req.body.account!==undefined&&req.body.account!==tx.account?
-    db.accounts.find(a=>a.name===req.body.account&&!a.archived):null;
-  if(req.body.account!==undefined&&req.body.account!==tx.account&&!destination)return res.status(400).json({error:'Choose an active transaction account.'});
-  const before=JSON.parse(JSON.stringify(tx));
-  tx.originalName||=tx.originalStatement||tx.merchant;
-  if(req.body.merchant!==undefined)tx.displayName=req.body.merchant;
-  if(req.body.purchaseDetails!==undefined){const p=req.body.purchaseDetails;if(!p||!['receipt','retail'].includes(p.kind)||typeof p.reference!=='string'||typeof p.items!=='string'||p.items.length>20000||p.reference.length>500)return res.status(400).json({error:'Enter valid purchase details.'});}
-  if(savedSplits===undefined&&req.body.amount!==undefined&&tx.splits?.length&&Math.round(Number(req.body.amount)*100)!==Math.round(tx.amount*100))return res.status(400).json({error:'Remove or update the split before changing the total amount.'});
-  for (const f of ['date','merchant','category','account','person','notes','tags','mcc','reviewAssignee','goalId','displayName']) if (req.body[f] !== undefined) tx[f] = req.body[f];
-
-  if(destination)tx.accountId=destination.id;
-  if (req.body.amount !== undefined) tx.amount = Number(req.body.amount);
-  if(savedSplits!==undefined)tx.splits=savedSplits;
-  if(req.body.purchaseDetails!==undefined)tx.purchaseDetails=req.body.purchaseDetails;
-  if(req.body.hidden!==undefined)tx.hidden=req.body.hidden===true;
-  if(req.body.reviewRequired!==undefined)tx.reviewRequired=req.body.reviewRequired===true;
-  if(req.body.reviewed!==undefined){tx.reviewed=req.body.reviewed===true;tx.reviewedAt=nowIso();tx.reviewedBy=req.user.name;}
-  if (req.body.manualTransfer !== undefined) tx.manualTransfer = req.body.manualTransfer === true;
-  tx.isTransfer = isTransferTx(tx);
-  db.transactionEvents.push({id:id(),transactionId:tx.id,at:nowIso(),actor:req.user.name,kind:'edit',before,after:{...tx}});
-  saveDb(); res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
-});
-// Split one transaction into parts (e.g. Costco $200 -> $120 Groceries/Timothy + $80 Household/Partner).
-// Parts must sum to the original amount, signs included, so nothing is counted twice or lost.
-app.put('/api/transactions/:id/splits', requireAuth, (req, res) => {
-  const tx = db.transactions.find(t => t.id === req.params.id);
-  if (!tx) return res.status(404).json({ error: 'Not found' });
-  if(tx.transferLinkId||tx.repaymentOriginal||db.reimbursements.some(c=>c.transactionId===tx.id))return res.status(400).json({error:'Unlink the money movement/shared purchase before editing its split.'});
-  const splits = (req.body && req.body.splits) || [];
-  if (!Array.isArray(splits)) return res.status(400).json({ error: 'splits must be a list.' });
-  if (splits.length === 0) { db.transactionEvents.push({id:id(),transactionId:tx.id,at:nowIso(),actor:req.user.name,kind:'remove-split',before:{splits:tx.splits||[]},after:{splits:[]}});tx.splits = []; saveDb(); return res.json({ transaction: tx }); }
-  if (splits.length < 2) return res.status(400).json({ error: 'A split needs at least 2 parts — or clear the split instead.' });
-  const cleaned = splits.map(s => ({ category: s.category || tx.category, person: s.person || '',
-    amount: Number(s.amount), note: s.note || '' }));
-  if (cleaned.some(s => !Number.isFinite(s.amount) || s.amount === 0||typeof s.category!=='string'||typeof s.person!=='string'||typeof s.note!=='string'))
-    return res.status(400).json({ error: 'Every part needs a non-zero amount.' });
-  const sum = round(cleaned.reduce((a, s) => a + s.amount, 0));
-  if (Math.round(sum*100)!==Math.round(tx.amount*100))
-    return res.status(400).json({ error: `Parts add up to ${sum}, but the transaction is ${tx.amount}. They must match exactly so nothing is double-counted.` });
-  db.transactionEvents.push({id:id(),transactionId:tx.id,at:nowIso(),actor:req.user.name,kind:'split',before:{splits:tx.splits||[]},after:{splits:cleaned}});tx.splits = cleaned; saveDb();
-  res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
-});
-app.delete('/api/transactions/:id', requireAuth, (req, res) => {
-  const linked=db.transactions.find(t=>t.id===req.params.id);if(linked&&(linked.transferLinkId||linked.repaymentOriginal||db.reimbursements.some(c=>c.transactionId===linked.id)))return res.status(400).json({error:'Unlink this shared payment or transfer before deleting it.'});
-  const before = db.transactions.length;
-  db.transactions = db.transactions.filter(t => t.id !== req.params.id);
-  if (db.transactions.length === before) return res.status(404).json({ error: 'Not found' });
-  saveDb(); res.json({ ok: true });
+require('./backend/src/modules/transactions/write-routes')(app,{
+  requireAuth,getDb:()=>db,readDb,saveDb,id,nowIso,resolvedPerson,isTransferTx,round,
 });
 
 // ---------- dashboard ----------

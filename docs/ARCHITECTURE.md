@@ -11,8 +11,9 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
 | `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
 | `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
+| `frontend/src/features/transactions/` | Ledger summary from the scoped transaction query |
 | `frontend/src/features/imports/` | React upload history and launch actions for legacy draft review |
-| `backend/src/modules/transactions/` | Ledger read routes, query, statistics, rule application, attachments and transaction validation |
+| `backend/src/modules/transactions/` | Ledger read and write routes, query, statistics, review, rules, attachments and transaction validation |
 | `backend/src/modules/imports/` | File inspection, CSV staging, cleanup and AI routes, reconciliation, commit and upload history |
 | `backend/src/modules/forecast/` and `backend/src/modules/bills/` | Forecast and bill routes, scheduling, projection and reconciliation |
 | `backend/src/modules/dashboard/` | Dashboard reports, budget projection of Workspace data, spending pace and Action Centre conditions |
@@ -90,4 +91,10 @@ Bills uses the same agenda and statements for its workspace and Dashboard. It re
 
 The Dashboard feature uses a named container and CSS Grid for widget placement. Individual panels use their own measured container for internal layout. The preference model shares supported widths with the editor and the server validator. Unsupported saved settings fall back by widget while preserving valid order, visibility and detail preferences. The forecast bridge keeps the same mounted forecast surface when its Dashboard presentation becomes hidden or moves.
 
-Phase 4 starts with the ledger read and import route boundaries, with CommonJS and existing Express contracts retained. The Imports domain owns source matching, capture reconciliation, staging, cleanup proposals and commit. Transactions owns filtering, statistics, rule evaluation and application, split validation and attachment routing. Core transaction writes and several cross-domain routes remain part of Express composition while their UI consumers migrate. Remaining classic clients still own transaction table rendering, edit and bulk actions, CSV mapping and draft review. The React import history renders scoped metadata and hands those actions to their existing controllers.
+## Transactions and Imports boundaries
+
+The Imports domain owns source matching, capture reconciliation, staging, cleanup proposals and commit. Transactions owns ledger query and statistics, transaction create, edit, delete and review, split validation, rules and attachment routing. Express keeps authentication and database persistence at the composition root. Explicit owner scope applies to transaction writes, including split and delete. Edits validate before changing the stored record.
+
+The React transaction summary consumes the same scoped server response as the existing ledger table. The classic controller still owns filters, pagination, table rendering, inline and detail editing, and bulk actions. The scope change clears the summary and ledger together before the new results render. React Upload history opens the existing CSV mapping and draft review controllers. Category settings, expense capture and linked money movements still use their shared legacy routes.
+
+Keep the backend route modules on CommonJS until the application can type and check an entire route boundary with its persistence and scope dependencies. Try a read-only ledger contract first. Verify the compiled module in Express startup, Node tests and the Docker runtime before moving transaction writes or import commits to TypeScript.

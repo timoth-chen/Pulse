@@ -103,4 +103,6 @@ The independent Dashboard assessment was provisionally 91/100. The owner authori
 - [x] Removed generic expense outliers from Dashboard and retained the existing scoped acknowledgment records and rules.
 - [x] Verified the container-width matrix and committed the Dashboard checkpoint at `200c3c0`. Layout preference edits preserve existing records and same-session Cash Outlook simulations. See the [customization acceptance evidence](DASHBOARD_ACCEPTANCE.md#customization-and-phase-4-start--dec-8-2026).
 - [x] Completed the Phase 4 inventory and moved ledger read, rules and imports into their backend feature domains. React Upload history uses the shared UI.
+- [x] Moved the transaction write routes and rendered the ledger summary in React. Verified rejected edits, explicit owner scopes, split totals, and mobile summary geometry.
+- [x] Rechecked default and customized layouts. Posted a synthetic expense in both customized fixtures and verified source values and rendered results across the affected widgets. See the [customization recheck](DASHBOARD_ACCEPTANCE.md#customization-recheck-and-transaction-summary).
 - [ ] Continue with the full Transactions table and editing, import staging and review UI, and their remaining legacy route consumers. Independent review, native Safari and assistive-technology testing remain open.

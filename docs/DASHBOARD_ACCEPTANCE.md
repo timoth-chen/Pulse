@@ -2,6 +2,20 @@
 
 Reviewed on Dec 7, 2026 on `codex/dashboard-modernization`. The implementation and regression results are available in the [modernization report](DASHBOARD_MODERNIZATION.md). The review uses independent synthetic fixtures and includes an annotated evidence index in the acceptance ZIP. Explicit owner acceptance remains pending.
 
+## Customization recheck and Transaction summary
+
+The recheck builds on Dashboard checkpoint `200c3c0` and the Phase 4 boundary at `5377882`. The updated review archive is `outputs/Pulse-Dashboard-Customization-Recheck.zip`. It includes the Action Centre in its open, snoozed and resolved states. The [widget width matrix](COMPONENT_CATALOG.md#dashboard-widget-widths) documents the supported layouts.
+
+| Area | Verified result |
+| --- | --- |
+| Layout | Chrome captured 56 combinations across everyday and stress fixtures, default and customized layouts, seven widths and both themes. Geometry checks covered whole currency values, clipping, overflow and equal-height rows. Keyboard and pointer reorder, explicit move buttons, visibility, width, compact detail, save, cancel, reset and reload passed. |
+| Financial state | The account, transaction, budget, bill, forecast setup and payroll snapshots matched before and after layout edits. Three active purchase scenarios survived hiding and restoring Cash Outlook in each fixture. A synthetic $1,234.56 chequing expense refreshed 12 transaction-dependent widgets. Upcoming Bills, Investments and Savings retained their source values. |
+| Action Centre | Statement and transaction links opened their resolution workflows. Seven-day snooze, restoration and owner isolation passed. Resolving a statement, transaction and stale balance cleared their alerts. The forecast remained equal across presentation state changes. Expense acknowledgment history remained stored. |
+| Phase 4 | A typed React ledger summary uses the existing filtered query. The Transactions backend module owns create, edit, delete, review and splits. Synthetic browser tests covered exact staged and posted amounts, duplicate prevention, rule creation and application, owner-scoped writes, rejected edits and split totals. |
+| Verification | The isolated checkpoint passed 441 Node tests, Biome, strict frontend TypeScript and Vite. The working tree with the separate payroll and Wealthsimple fixes passed 443 Node tests, the Dashboard and Phase 4 Chrome suites, and isolated Docker build and runtime checks. Firefox and WebKit passed geometry and keyboard smoke at 1440 and 390 CSS px. All 16 scoped Dashboard Axe scans and the Transaction summary and Upload history scans reported zero automated violations. |
+
+The 95/100 independent target remains open. Native Safari and manual assistive-technology verification are outstanding. The [Phase 4 inventory](ROADMAP.md#phase-4-inventory-and-unresolved-decisions) and [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) identify the remaining table, editor, bulk actions, category settings, expense capture and import-review controllers.
+
 ## Customization and Phase 4 start · Dec 8, 2026
 
 The Dashboard customization checkpoint is `200c3c0`. Generic expense outlier controls are absent from Dashboard. Scoped acknowledgment history is retained. Bills and statement confirmation, stale balances and reviewable transactions use their existing resolution workflows. Cash reconciliation warnings remain with the projection.
