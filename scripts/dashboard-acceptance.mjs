@@ -592,6 +592,12 @@ async function captureReportingStates(page) {
   await investments
     .getByText(/Loading recorded values/)
     .waitFor({ state: "hidden" });
+  await investments.locator("svg text").first().waitFor();
+  const ticks = (
+    await investments.locator("svg text").allTextContents()
+  ).filter((text) => text.includes("$"));
+  assert.ok(ticks.length > 1);
+  assert.equal(new Set(ticks).size, ticks.length);
   await investments.screenshot({
     path: join(states, "investment-history.png"),
     style: cardCaptureStyle,

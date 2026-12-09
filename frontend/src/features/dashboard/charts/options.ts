@@ -9,6 +9,12 @@ const compactCurrency = new Intl.NumberFormat("en-CA", {
   maximumFractionDigits: 1,
 });
 const axisMoney = (value: number) => compactCurrency.format(value);
+const historyCurrency = new Intl.NumberFormat("en-CA", {
+  style: "currency",
+  currency: "CAD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
 const utcDate = (value: string) => Date.parse(`${value}T00:00:00Z`);
 const axisDate = (value: number) =>
   new Intl.DateTimeFormat("en-CA", {
@@ -64,10 +70,15 @@ export function valueHistoryChart(
   label: string,
   palette: ChartPalette,
 ): ChartOptions {
+  const axis = amountAxis(palette);
   return {
     grid,
     xAxis: dateAxis(palette),
-    yAxis: { ...amountAxis(palette), scale: true },
+    yAxis: {
+      ...axis,
+      scale: true,
+      axisLabel: { ...axis.axisLabel, formatter: historyCurrency.format },
+    },
     tooltip: {
       ...axisTip,
       trigger: "axis",

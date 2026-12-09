@@ -224,7 +224,7 @@ export async function exercisePhaseWorkflows({
   await goPhaseView(page, "funds");
   const duration = page.locator("#fcForecastDays");
   await duration.selectOption("custom");
-  const forecastEnd = page.getByLabel("Forecast ends", { exact: true });
+  const forecastEnd = page.locator("#fcForecastEnd");
   await forecastEnd.fill(fixture.day(42));
   await forecastEnd.press("Tab");
   await page
