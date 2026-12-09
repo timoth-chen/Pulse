@@ -84,6 +84,39 @@ module.exports = function registerTransactionWriteRoutes(
     tx.repaymentOriginal ||
     db.reimbursements.some((c) => c.transactionId === tx.id);
 
+  app.post("/api/transactions/bulk-edit", requireAuth, (req, res) => {
+    const { ids, changes } = req.body || {};
+    if (!Array.isArray(ids) || !ids.length || ids.length > 2000 ||
+        !changes || typeof changes !== "object" || Array.isArray(changes) || !Object.keys(changes).length)
+      return res.status(400).json({ error: "Choose transactions and changes." });
+    const fields = Object.entries(changes);
+    if (fields.some(([field, value]) =>
+      ["reviewed","hidden"].includes(field) ? typeof value !== "boolean" :
+      !["category","person","tags"].includes(field) || typeof value !== "string" || value.length > 1000,
+    )) return res.status(400).json({ error: "Unsupported bulk change." });
+
+    const db = getDb();
+    const editable = new Set(readDb(req).transactions.filter((row) => !row.scopePartial).map((row) => row.id));
+    const selected = new Set(ids);
+    const rows = db.transactions.filter((row) => selected.has(row.id));
+    if (rows.length !== selected.size || rows.some((row) =>
+      !editable.has(row.id) || row.splits?.length || linkedTransaction(db, row),
+    )) return res.status(400).json({ error: "Choose full, unsplit transactions in this owner view." });
+
+    const applied = { ...changes };
+    if (applied.category) applied.category = canonicalCategory(db, applied.category);
+    for (const row of rows) {
+      const before = Object.fromEntries(fields.map(([field]) => [field, row[field] ?? null]));
+      Object.assign(row, applied);
+      if (applied.reviewed === false) row.reviewRequired = true;
+      if (applied.category !== undefined) row.isTransfer = isTransferTx(row);
+      db.transactionEvents.push({ id:id(), transactionId:row.id, at:nowIso(), actor:req.user.name,
+        kind:"bulk-edit", before, after:applied });
+    }
+    saveDb();
+    res.json({ updated: rows.length });
+  });
+
   app.post("/api/transactions/review", requireAuth, (req, res) => {
     const db = getDb();
     const ids = req.body.ids;

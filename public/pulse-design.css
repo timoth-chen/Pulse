@@ -1540,3 +1540,15 @@ fieldset.theme-switch{min-inline-size:0}
 .balance-update-form label:has(#aBalanceDate) {
  display:grid;
 }
+.transaction-row-date,
+.import-source-description {
+ display:block;
+ color:var(--text-2);
+ font-size:0.75rem;
+ overflow-wrap:anywhere;
+}
+.transaction-table .transaction-split-breakdown {
+ margin:0;
+ padding:0;
+ list-style:none;
+}

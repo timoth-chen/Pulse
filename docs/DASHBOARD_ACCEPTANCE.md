@@ -1,5 +1,48 @@
 # Dashboard acceptance review
 
+## Dashboard reporting and Phase 4 review · Dec 9, 2026
+
+The Reporting period now controls the six historical report widgets. Grouping is independent. Budget, Net Worth history and portfolio history use their own periods. Cash Outlook keeps its existing independent forecast duration and displays an exact daily reconciliation. Action Centre opens a balance observation form and refreshes the stale condition from the saved record. [Dashboard reporting standard](DASHBOARD_REPORTING.md)
+
+The React ledger, transaction editor fields, manual capture, staged preview and cleanup proposal comparison are available through the existing routes. The server validates and stages cleanup suggestions atomically. Bulk actions and expense capture live in the Transactions backend domain. [Architecture and remaining bridges](ARCHITECTURE.md#transactions-and-imports-boundaries)
+
+### Independent financial examples
+
+| Synthetic case | Source arithmetic | Verified result |
+| --- | --- | --- |
+| Current-month income | Posted payroll $1,512.50 + posted other income $75.00. A $5,000 internal transfer is excluded. Remaining unmatched pay $1,500.00. | Actual $1,587.50. Expected $3,087.50. |
+| Current-month plan | $3,087.50 expected income less $1,600.00 planned. $1,587.50 actual income less $500.00 actual spending. | $1,487.50 planned surplus. $1,087.50 actual net. |
+| Budget allocation | $2,897.78 available less $2,542.00 actual. $44.00 unallocated is included in actual. | $355.78 remaining. |
+| Daily baseline · Jan 14 | $2,364.68 opening less posted or scheduled outflows of $310.28 and $197.21. | Incoming $0.00. Outgoing $507.49. Net −$507.49. Closing and intraday low $1,857.19. |
+| Purchase comparison | $125.00 debited on the next day. | Same-day purchase impact −$125.00 on that day and $0.00 the following day. Cumulative difference remains −$125.00. |
+| Stale balance | Previous checkpoint reused the prior observation date. Saving a new synthetic observation sets its account/date anchor. | Reminder clears through source state. Snoozing by itself preserves the entire forecast response. |
+| Source identity | Capture or import a signed amount once, then retry, reconcile or reimport. | Source matching, duplicate prevention and partial split invariants are covered by the domain tests and synthetic browser flows. |
+
+The arithmetic is checked in `tests/dashboard-periods.test.js`, `tests/forecast-reconciliation.test.js`, `scripts/dashboard-acceptance.mjs` and `scripts/phase4-browser.mjs`. The planned surplus compares expected income to the existing allocation. An integrated schedule-aware monthly spending forecast requires a shared Budget engine. Portfolio history is an observation series, while period returns require verified cash flows and valuations.
+
+### Verification and remaining gates
+
+The review ZIP includes logs, source inventories, financial evidence, and a visual baseline captured from `7bad560` against the same synthetic household. Review widths are 1920, 1440, 1280, 1024, 768, 430 and 390 CSS px. Browser evidence includes Chrome’s two-theme matrices for default and customized Dashboards, Cash Forecast and Bills, and Firefox and WebKit route smoke tests. The Phase 4 script covers the ledger and Upload History separately. The Node suite passed all 449 tests. Biome, strict frontend TypeScript, the Vite build, the synthetic Docker runtime and the import tooling check passed.
+
+The verified CSV is a synthetic test fixture. Connected AI was tested with mocked responses, including protected-field rejection. No real import, production deployment, merge or independent acceptance occurred. Native Safari, VoiceOver and a live connected cleanup request are outside this evidence. Shared LLM Wiki synchronization is pending a destination. Repository documentation is current.
+
+### Provisional self-assessment
+
+| Category | Score |
+| --- | ---: |
+| Visual design and polish | 14/15 |
+| UI component and library compliance | 13/15 |
+| Code architecture and organization | 11/15 |
+| Information hierarchy | 10/10 |
+| Usability and interactions | 13/15 |
+| Responsive design | 9/10 |
+| Chart and financial presentation | 9/10 |
+| Accessibility | 4/5 |
+| Brand consistency | 5/5 |
+| **Total** | **88/100** |
+
+This is an implementation self-assessment against the 95/100 independent target. The remaining classic transaction and import controllers, backend TypeScript runtime evaluation, scope of manual accessibility checks and unverified dense Phase 4 reflow keep the acceptance gate open. The repository’s finance, authorization and regression gates apply to every future migration increment. [Roadmap and acceptance framework](ROADMAP.md#independent-acceptance-framework)
+
 Reviewed on Dec 7, 2026 on `codex/dashboard-modernization`. The implementation and regression results are available in the [modernization report](DASHBOARD_MODERNIZATION.md). The review uses independent synthetic fixtures and includes an annotated evidence index in the acceptance ZIP. Explicit owner acceptance remains pending.
 
 ## Customization recheck and Transaction summary

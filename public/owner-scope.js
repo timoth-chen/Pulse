@@ -45,6 +45,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  clearFundsScope();
  clearBillsWorkspace();
  clearUploadHistory();
+ if(typeof clearImportReview==='function')clearImportReview();
  clearTransactionWorkspace();
  if(typeof resetPlanningEditors==='function')resetPlanningEditors();
  renderOwnerSwitcher();

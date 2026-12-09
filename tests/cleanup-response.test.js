@@ -16,3 +16,34 @@ test('MCC replies preserve source values and require evidence before acceptance'
  s.rows[1].proposals=[];require('../backend/src/modules/transactions/workflow').propose(s,parsed.proposals);require('../backend/src/modules/imports/proposal-decisions').decide(s,'accept');assert.equal(s.rows[0].transaction.mcc,'5814');assert.equal(s.rows[0].transaction.mccSource,'suggested');assert.equal(s.rows[0].transaction.amount,-5);
 });
 test('both prompt formats request evidenced Canadian-context MCC and brand research',()=>{const s=stage();s.rows[0].include=true;for(const prompt of [require('../lib/chatgpt-cleanup').cleanupPrompt(s,db),require('../backend/src/modules/imports/cleanup-csv').csvPrompt(s,db)]){assert.match(prompt,/Canadian merchant context/);assert.match(prompt,/already clear and normalized/);assert.match(prompt,/never bank-verified/);assert.match(prompt,/mcc/);}});
+
+test('legacy JSON suggestion upload rejects protected fields and preserves draft state atomically', () => {
+  const routes = new Map();
+  const item = (id) => ({
+    id, include: true, matchedRules: [], proposals: [],
+    transaction: { merchant: 'Unlabelled shop', category: 'Uncategorized', tags: 'Work', amount: -7.25 },
+  });
+  const stage = { id: 'draft', status: 'staged', rows: [item('first'), item('second')] };
+  const db = { categories: [], transactions: [] };
+  let writes = 0;
+  require('../backend/src/modules/imports/cleanup-routes')(
+    (method, path, handler) => routes.set(method + path, handler),
+    { stageFor: () => stage, getDb: () => db, saveDb: () => writes++ },
+  );
+  const submit = routes.get('post/api/transaction-imports/:id/proposals');
+  const valid = { rowId: 'first', changes: { merchant: 'Test shop' } };
+  const second = (changes) => ({ rowId: 'second', changes });
+  for (const changes of [
+    { person: 'Another owner' }, { include: false }, { notes: 'Proposed note' },
+    { originalStatement: 'Replacement' }, { tags: 'Holiday' },
+  ]) {
+    assert.throws(() => submit({ body: { proposals: [valid, second(changes)] } }, { json() {} }),
+      /Only merchant|Keep existing tags/);
+    assert.equal(writes, 0);
+    assert.equal(stage.rows.flatMap((row) => row.proposals).length, 0);
+  }
+  submit({ body: { importId: 'draft', proposals: [valid] } }, { json() {} });
+  assert.equal(writes, 1);
+  assert.equal(stage.rows[0].proposals[0].status, 'pending');
+  assert.equal(stage.rows[0].transaction.merchant, 'Unlabelled shop');
+});

@@ -11,8 +11,8 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
 | `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
 | `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
-| `frontend/src/features/transactions/` | Ledger summary from the scoped transaction query |
-| `frontend/src/features/imports/` | React upload history and launch actions for legacy draft review |
+| `frontend/src/features/transactions/` | Ledger table, scoped summary, transaction editor fields and expense capture |
+| `frontend/src/features/imports/` | Upload History, staged file summary, transaction preview and cleanup proposal comparison |
 | `backend/src/modules/transactions/` | Ledger read and write routes, query, statistics, review, rules, attachments and transaction validation |
 | `backend/src/modules/imports/` | File inspection, CSV staging, cleanup and AI routes, reconciliation, commit and upload history |
 | `backend/src/modules/forecast/` and `backend/src/modules/bills/` | Forecast and bill routes, scheduling, projection and reconciliation |
@@ -95,6 +95,8 @@ The Dashboard feature uses a named container and CSS Grid for widget placement. 
 
 The Imports domain owns source matching, capture reconciliation, staging, cleanup proposals and commit. Transactions owns ledger query and statistics, transaction create, edit, delete and review, split validation, rules and attachment routing. Express keeps authentication and database persistence at the composition root. Explicit owner scope applies to transaction writes, including split and delete. Edits validate before changing the stored record.
 
-The React transaction summary consumes the same scoped server response as the existing ledger table. The classic controller still owns filters, pagination, table rendering, inline and detail editing, and bulk actions. The scope change clears the summary and ledger together before the new results render. React Upload history opens the existing CSV mapping and draft review controllers. Category settings, expense capture and linked money movements still use their shared legacy routes.
+The React ledger table and summary consume one scoped server response. React renders detail fields and expense capture. Classic controllers still own search and filter state, pagination, selection, inline editing, attachment and split workflows, and rule dialogs. The scope change clears the summary and ledger together. Bulk writes and manual expense capture are domain routes in `backend/src/modules/transactions/`.
+
+React renders the import preview, proposal comparison and Upload History. Classic controllers still own file selection, mapping, duplicate decisions, AI workflow state and commit. The server validates cleanup label proposals before staging the whole batch. In-flight draft markup clears when the owner changes. Keep scope-safe write and financial invalidation bridges until the remaining callers migrate.
 
 Keep the backend route modules on CommonJS until the application can type and check an entire route boundary with its persistence and scope dependencies. Try a read-only ledger contract first. Verify the compiled module in Express startup, Node tests and the Docker runtime before moving transaction writes or import commits to TypeScript.

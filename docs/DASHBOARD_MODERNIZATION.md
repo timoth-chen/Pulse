@@ -1,6 +1,6 @@
 # Dashboard modernization
 
-Branch `codex/dashboard-modernization` starts from local `39247a0` and carries forward the existing uncommitted Cash Outlook work. The reference brief was supplied with the Phase 1 request. Use [progress](PROGRESS.md) to reach the project standards.
+Branch `codex/dashboard-modernization` starts from local `39247a0` and carries forward the existing uncommitted Cash Outlook work. The reference brief was supplied with the Phase 1 request. Use [progress](PROGRESS.md) to reach the project standards. The current reporting rules and Phase 4 review build on this Phase 1 report. [Dashboard reporting standard](DASHBOARD_REPORTING.md) · [Acceptance evidence](DASHBOARD_ACCEPTANCE.md)
 
 ## Checklist
 

@@ -106,3 +106,9 @@ The independent Dashboard assessment was provisionally 91/100. The owner authori
 - [x] Moved the transaction write routes and rendered the ledger summary in React. Verified rejected edits, explicit owner scopes, split totals, and mobile summary geometry.
 - [x] Rechecked default and customized layouts. Posted a synthetic expense in both customized fixtures and verified source values and rendered results across the affected widgets. See the [customization recheck](DASHBOARD_ACCEPTANCE.md#customization-recheck-and-transaction-summary).
 - [ ] Continue with the full Transactions table and editing, import staging and review UI, and their remaining legacy route consumers. Independent review, native Safari and assistive-technology testing remain open.
+
+## Dashboard reporting, financial controls and Phase 4 · Dec 9, 2026
+
+Historical reporting dates, trend groups, budget month, portfolio and Net Worth history use independent queries. Finance forms share the calendar and CAD amount fields where required. Daily balances reconcile directly from the server projection, and Action Centre’s observed-balance update resolves against its source account. [Reporting standard](DASHBOARD_REPORTING.md)
+
+The ledger table, transaction detail fields, capture form, import preview and proposal comparison now render in React. The existing controllers retain mapping, duplicate decisions, consent, selection and specialized edits while the corresponding UI moves. Bulk writes and expense capture now have Transactions domain routes. The separate payroll and Wealthsimple checkpoints precede this work. [Acceptance and outstanding gates](DASHBOARD_ACCEPTANCE.md#dashboard-reporting-and-phase-4-review--dec-9-2026)

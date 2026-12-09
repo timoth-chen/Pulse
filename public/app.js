@@ -12,6 +12,11 @@ async function api(url, opts={}) {
   const original=url,version=ownerScopeVersion;
   const scoped=url.startsWith('/api/')&&!/^\/api\/(me|owners|profiles|preferences)(?:[/?]|$)/.test(url)&&((!opts.method||opts.method==='GET')||(url.startsWith('/api/funds-check')||/^\/api\/loans\/[^/]+\/preview$/.test(url)));
   if(scoped){const parsed=new URL(url,location.origin);if(parsed.searchParams.has('importOwner'))parsed.searchParams.set('scopeOwner',parsed.searchParams.get('importOwner')==='__everyone__'?'':parsed.searchParams.get('importOwner'));else if(selectedOwner)parsed.searchParams.set('scopeOwner',selectedOwner);url=parsed.pathname+parsed.search;}
+  if(selectedOwner&&((opts.method==='PUT'||opts.method==='DELETE')&&/^\/api\/transactions\/[^/?]+(?:\/splits)?(?:\?|$)/.test(url)||opts.method==='POST'&&/^\/api\/transactions\/review(?:\?|$)/.test(url))){
+    const parsed=new URL(url,location.origin);
+    if(!parsed.searchParams.has('scopeOwner'))parsed.searchParams.set('scopeOwner',selectedOwner);
+    url=parsed.pathname+parsed.search;
+  }
   const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});
   const d=await r.json().catch(()=>({}));
   if(scoped&&version!==ownerScopeVersion)return api(original,opts);

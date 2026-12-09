@@ -40,7 +40,33 @@ const wizardPrepare=$('unifiedUploadPreview').onclick;$('unifiedUploadPreview').
  try{await wizardPrepare();const message=$('uploadCenterMessage').textContent;if(/ready|received|already been imported/.test(message)||kind==='investments'&&document.querySelector('dialog[open]'))uploadWizardStep=3;}finally{uploadWizardBusy=false;renderUploadWizard();}
 };
 $('uploadStepBack').onclick=()=>navigateImportStage(Math.max(1,uploadWizardStep-1));
-const wizardRenderImport=renderImport;renderImport=function(){wizardRenderImport();if(!$('view-import').classList.contains('hidden')){if(uploadRenderedDraft!==activeImport?.id){uploadCleanupMethod=sessionStorage.getItem('pulse-cleanup-choice:'+activeImport.id)||(activeImport.cleanupBatch||activeImport.rows.some(r=>r.cleanupReviewed)?'chat':'');uploadWizardStep=3;uploadRenderedDraft=activeImport?.id;}uploadDraftValid=true;uploadWizardStep=activeImport?.status==='staged'?Math.max(3,uploadWizardStep):6;if(uploadWizardStep===6)$('uploadCenterMessage').textContent=activeImport?.providerKind==='investment'?'✓ Investment activity saved separately. Open Investments to review it.':'✓ Import complete. Your transactions have been saved.';renderUploadWizard();}};
+function clearImportReview(){
+ unmountImportReview?.();
+ unmountImportReview=null;
+ activeImport=null;
+ uploadRenderedDraft='';
+ uploadWizardStep=1;
+ uploadDraftValid=false;
+ $('transactionImportReview').replaceChildren();
+ renderUploadWizard();
+}
+let importReviewLoading;
+const wizardRenderImport=renderImport;renderImport=function(){
+ if(!activeImport)return;
+ if(!importReviewMount){
+  const version=ownerScopeVersion,draft=activeImport.id,profile=signedInUser?.id;
+  $('transactionImportReview').textContent='Loading import review…';
+  importReviewLoading||=import('/dashboard-assets/import-review.js').then(module=>{
+   importReviewMount=module.mountImportReview;
+  }).catch(error=>{importReviewLoading=null;throw error;});
+  importReviewLoading.then(()=>{
+   if(version===ownerScopeVersion&&draft===activeImport?.id&&profile===signedInUser?.id)renderImport();
+  }).catch(error=>{
+   if(version===ownerScopeVersion&&draft===activeImport?.id)$('uploadCenterMessage').textContent=error.message;
+  });
+  return;
+ }
+ wizardRenderImport();if(!$('view-import').classList.contains('hidden')){if(uploadRenderedDraft!==activeImport?.id){uploadCleanupMethod=sessionStorage.getItem('pulse-cleanup-choice:'+activeImport.id)||(activeImport.cleanupBatch||activeImport.rows.some(r=>r.cleanupReviewed)?'chat':'');uploadWizardStep=3;uploadRenderedDraft=activeImport?.id;}uploadDraftValid=true;uploadWizardStep=activeImport?.status==='staged'?Math.max(3,uploadWizardStep):6;if(uploadWizardStep===6)$('uploadCenterMessage').textContent=activeImport?.providerKind==='investment'?'✓ Investment activity saved separately. Open Investments to review it.':'✓ Import complete. Your transactions have been saved.';renderUploadWizard();}};
 new MutationObserver(()=>{if(/Balances saved|Pay statement saved|Document attached/.test($('uploadCenterMessage').textContent)){uploadWizardStep=4;renderUploadWizard();}}).observe($('uploadCenterMessage'),{childList:true,subtree:true,characterData:true});
 const wizardBaseLoad=loadImportOptions;loadImportOptions=async function(){await wizardBaseLoad();await loadImportPersonOptions();renderUploadWizard();};
 renderUploadWizard();

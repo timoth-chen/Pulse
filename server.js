@@ -404,7 +404,7 @@ require('./backend/src/modules/bills/routes')(app,{
 require('./lib/cushion-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/imports/upload-routes')(app,{requireAuth,getDb:()=>db,readDb});
-require('./lib/expense-capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
+require('./backend/src/modules/transactions/capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/payroll-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/budget-workspace-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/planning-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});

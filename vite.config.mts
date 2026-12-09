@@ -16,7 +16,10 @@ export default defineConfig({
         forecast: "frontend/src/features/cash-forecast/workspace.tsx",
         bills: "frontend/src/features/bills/main.tsx",
         "import-history": "frontend/src/features/imports/history.tsx",
+        "import-review": "frontend/src/features/imports/review.tsx",
         "transaction-summary": "frontend/src/features/transactions/summary.tsx",
+        "transaction-ledger": "frontend/src/features/transactions/ledger.tsx",
+        "expense-entry": "frontend/src/features/transactions/expense-entry.tsx",
       },
       preserveEntrySignatures: "strict",
       output: {

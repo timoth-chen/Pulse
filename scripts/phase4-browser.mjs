@@ -97,10 +97,26 @@ try {
   await draft.waitFor();
   await draft.press("Enter");
   await page.locator("#transactionImportReview").waitFor();
+  await page
+    .getByRole("button", { name: "Continue to editing", exact: true })
+    .click();
+  const importPreview = page.getByRole("table", { name: "Import preview" });
+  await importPreview
+    .getByRole("button", { name: "Edit merchant name" })
+    .waitFor();
+  assert.equal(
+    await importPreview
+      .getByRole("checkbox", { name: /Include Demo Café/ })
+      .isChecked(),
+    true,
+  );
   if (output) {
     await mkdir(output, { recursive: true });
     await history.screenshot({
       path: join(output, "upload-history-draft.png"),
+    });
+    await importPreview.screenshot({
+      path: join(output, "staged-import-preview.png"),
     });
   }
   const { result } = await fetch(
@@ -174,6 +190,13 @@ try {
   const transactionId = updated.transaction.id;
   const transactionURL = `/api/transactions/${transactionId}`;
   const foreignScope = `?scopeOwner=${encodeURIComponent(fixture.morgan)}`;
+  const bulkDenied = await main.request.post(
+    `/api/transactions/bulk-edit${foreignScope}`,
+    {
+      data: { ids: [transactionId], changes: { tags: "Wrong scope" } },
+    },
+  );
+  assert.equal(bulkDenied.status(), 400);
   for (const [method, path, data] of [
     ["PUT", transactionURL + foreignScope, { tags: "Wrong scope" }],
     [
@@ -249,9 +272,39 @@ try {
     .getByRole("button", { name: "Open Demo Café", exact: true })
     .press("Enter");
   await page.locator("#transactionDialog[open]").waitFor();
+  const drawer = page.locator("#transactionDialog");
+  await drawer.getByLabel("Transaction date", { exact: true }).waitFor();
+  if (output) {
+    await drawer.screenshot({ path: join(output, "transaction-editor.png") });
+    await drawer
+      .getByRole("button", { name: "Transaction date calendar" })
+      .click();
+    await page.locator(".pulse-financial-calendar").getByRole("grid").waitFor();
+    await page.screenshot({
+      path: join(output, "transaction-date-picker.png"),
+    });
+    await page.keyboard.press("Escape");
+    await drawer.waitFor();
+  }
+  await drawer
+    .getByLabel("Notes", { exact: true })
+    .fill("Verified synthetic drawer edit.");
+  await drawer.getByRole("button", { name: "Save changes" }).click();
+  await drawer.waitFor({ state: "hidden" });
+  const savedDrawer = (await fetch(main, "GET", transactionURL)).transaction;
+  assert.equal(savedDrawer.notes, "Verified synthetic drawer edit.");
+  assert.equal(
+    savedDrawer.originalStatement,
+    updated.transaction.originalStatement,
+  );
+  await row
+    .getByRole("button", { name: "Open Demo Café", exact: true })
+    .press("Enter");
+  await drawer.waitFor();
   await page.getByRole("button", { name: "Close transaction" }).press("Enter");
   await page.locator("#transactionDialog[open]").waitFor({ state: "hidden" });
   if (output) {
+    await row.screenshot({ path: join(output, "filtered-ledger-row.png") });
     await page.locator(".transaction-statistics").screenshot({
       path: join(output, "transaction-summary-desktop.png"),
     });
@@ -299,9 +352,124 @@ try {
   });
   assert.equal(following.stage.rows[0].transaction.category, "Coffee Shops");
   assert.equal(following.stage.rows[0].matchedRules.length, 1);
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/dashboard");
+  await page
+    .locator("#dashboardHeaderActions")
+    .getByRole("button", { name: "Log an expense", exact: true })
+    .click();
+  const expense = page.locator(".expense-capture-dialog[open]");
+  await expense.getByLabel("What was it for?").fill("Synthetic capture kiosk");
+  await expense.getByLabel("Amount (CAD)").fill("19.04");
+  await expense.getByLabel("Paid with").selectOption("Juniper Chequing");
+  await expense.locator('select[name="category"]').selectOption("Coffee Shops");
+  if (output)
+    await expense.screenshot({ path: join(output, "manual-expense.png") });
+  await expense.getByRole("button", { name: "Save expense" }).click();
+  await page.getByText("Expense saved · $19.04", { exact: true }).waitFor();
+  const capture = await fetch(
+    main,
+    "GET",
+    "/api/transactions?q=Synthetic%20capture%20kiosk",
+  );
+  assert.equal(capture.total, 1);
+
+  await page.goto("/import");
+  await page.locator("#uploadPerson").selectOption(fixture.avery);
+  await page.getByLabel("Choose an import file").setInputFiles({
+    name: "synthetic-browser-upload.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      `Date,Merchant,Amount,Account,Category\n${today},Synthetic UI merchant,-41.27,Juniper Chequing,Coffee Shops`,
+    ),
+  });
+  await page.locator("#unifiedUploadPreview").click();
+  await page.getByText("Check the details below.", { exact: true }).waitFor();
+  if (output)
+    await page.screenshot({
+      path: join(output, "upload-mapping-step.png"),
+    });
+  await page.locator("#unifiedUploadPreview").click();
+  await page.getByRole("button", { name: "Continue to editing" }).click();
+  await page
+    .getByRole("table", { name: "Import preview" })
+    .getByText("Synthetic UI merchant", { exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "Continue without AI", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Review import", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Submit import", exact: true })
+    .click();
+  await page.locator("#importSavedNotice").waitFor();
+  if (output)
+    await page.screenshot({ path: join(output, "upload-commit.png") });
+  assert.equal(
+    (await fetch(main, "GET", "/api/transactions?q=Synthetic%20UI%20merchant"))
+      .total,
+    1,
+  );
+
+  const { stage: cleanup } = await fetch(
+    main,
+    "POST",
+    "/api/transaction-imports",
+    {
+      ...body,
+      filename: "synthetic-cleanup.csv",
+      csvText: body.csvText
+        .replace("Demo Café", "SYNTHETIC LABEL 124")
+        .replace("19.44", "11.34"),
+    },
+  );
+  const cleanupUrl = `/api/transaction-imports/${cleanup.id}`;
+  await fetch(main, "GET", `${cleanupUrl}/chatgpt-prompt`);
+  const response = await fetch(main, "POST", `${cleanupUrl}/cleanup-response`, {
+    text: JSON.stringify({
+      importId: cleanup.id,
+      proposals: [
+        {
+          rowId: cleanup.rows[0].id,
+          changes: { merchant: "Synthetic Label", category: "Coffee Shops" },
+          reason: "Synthetic cleanup example",
+        },
+      ],
+    }),
+  });
+  assert.equal(response.count, 1);
+  await page.goto("/import");
+  await page.getByText("Upload history", { exact: true }).first().click();
+  await page
+    .getByRole("button", { name: "Review synthetic-cleanup.csv", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Continue to editing", exact: true })
+    .click();
+  const proposal = page
+    .locator(".import-proposal")
+    .filter({ hasText: "Synthetic cleanup example" });
+  await proposal.getByText("SYNTHETIC LABEL 124", { exact: true }).waitFor();
+  assert.equal(
+    await proposal.getByText("Coffee Shops", { exact: false }).isVisible(),
+    true,
+  );
+  if (output)
+    await proposal.screenshot({ path: join(output, "cleanup-proposal.png") });
+  await proposal.getByRole("button", { name: "Accept", exact: true }).click();
+  await page
+    .getByText("Suggestion accepted. Draft row updated.", { exact: true })
+    .waitFor();
+  assert.equal(
+    (await fetch(main, "GET", "/api/transactions?q=Synthetic%20Label")).total,
+    0,
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "Verified CSV review and commit, duplicates, rule creation and application, scoped transaction writes, rejected edits, split integrity, and ledger and Upload history keyboard, geometry and Axe checks.",
+    "Verified CSV file selection through commit, manual expense capture, local cleanup review without ledger mutation, duplicates, rule creation and application, scoped writes, rejected edits, split integrity, and ledger and Upload History keyboard, geometry and Axe checks.",
   );
 } finally {
   await browser?.close();
