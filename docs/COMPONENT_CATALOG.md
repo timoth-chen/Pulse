@@ -10,7 +10,7 @@
 | Dates | `FinancialDate` using React DayPicker and Base UI Popover | Share `FinancialDate` for migrated financial forms |
 | Icons | Existing SVG patterns and neutral fallback | Lucide React, verified licensed brands |
 
-Use ECharts for new and migrated financial charts. Evaluate optional entries from the table when a use case warrants adoption. Reuse library options for axes, series, markers, tooltips and pointer interactions. Keep calculations in the finance domain and retain accessible keyboard navigation and text summaries. Legacy charts outside the Dashboard and Cash Forecast remain until their page is migrated. Purchase rows use shared date and amount fields and native selects. The small account-type glyph is a generic SVG fallback without brand artwork. Record new exceptions here. Include the affected surfaces, preferred alternatives considered, rationale, verification and a retirement condition.
+Use ECharts for new and migrated financial charts. Evaluate optional entries from the table when a use case warrants adoption. Reuse library options for axes, series, markers, tooltips and pointer interactions. Keep calculations in the finance domain and retain accessible keyboard navigation and text summaries. Legacy charts outside the Dashboard and Cash Forecast remain until their page is migrated. Purchase rows use shared date and amount fields and a Base UI account Select. The small account-type glyph is a generic SVG fallback without brand artwork. Record new exceptions here. Include the affected surfaces, preferred alternatives considered, rationale, verification and a retirement condition.
 
 Cash Outlook and Cash Forecast share React controls, ECharts, purchase rows, and comparison metrics in `frontend/src/features/cash-forecast/`. Bills uses the shared financial rows, disclosures, buttons and form layout.
 
@@ -83,3 +83,18 @@ The maintained calendar owns day-grid navigation and accessible day labels. Its 
 | Balance breakdown and forecast assumptions | `details.tsx` and native disclosure | Preserve exact labels and amounts with the standard keyboard behavior. |
 | Form validation | `purchases.tsx`, `setup.tsx` and server Forecast routes | Use native constraints and explicit errors. Introduce a schema form when cross-field validation creates shared complexity. |
 | Daily chart interaction | `chart.tsx`, SVG ECharts and `details.tsx` | Use library tooltip and axis pointer, keyboard dates and an accessible event ledger. |
+
+## Shared financial control ownership
+
+| Source | Implementation and approved use |
+| --- | --- |
+| `frontend/src/components/ui/currency-input.tsx` | Native text field with decimal keyboard, a flex adornment, grouped paste, cent validation and separate positive or signed validation. Reviewed react-currency-input-field, whose typing normalization is unnecessary for this draft model. Keep user input editable and reject invalid precision explicitly. [Currency input package](https://www.npmjs.com/package/react-currency-input-field) |
+| `frontend/src/components/ui/financial-date.tsx` | Base UI Popover, React DayPicker, native editable input and the shared Button. Toronto defines today and ISO calendar days cross the API boundary. [shadcn date picker](https://ui.shadcn.com/docs/components/base/date-picker) |
+| `frontend/src/components/ui/select.tsx` | Base UI Select and Lucide chevron, with content sizing for reporting periods and wrapping for financial accounts. Audit keyboard operation in a browser and retain native selects on scopes or mapping forms where they meet the requirements. [Base UI Select](https://base-ui.com/react/components/select) |
+| `frontend/src/components/ui/financial-month.tsx` | Base UI Popover, native year control and existing Button primitives. The installed day picker addresses days. This composition preserves arbitrary supported historical months and restricts future selection. |
+| `frontend/src/components/ui/badge.tsx` | Shared semantic text span and design tokens. No interaction or custom focus behavior. |
+| `frontend/src/features/dashboard/widgets/budget.tsx` | Native progress and shared semantic tokens. Keep accessible progress descriptions and exact signed ledger meaning when workspace variants are migrated. |
+| `frontend/src/features/transactions/date-filter.tsx`, `frontend/src/features/transactions/bulk-actions.tsx` | Base UI Popover, shared FinancialDate and Button with Toronto date presets. The bulk toolbar uses the shared Base UI Dialog for selected-record confirmations. |
+| `frontend/src/features/imports/mapping.tsx`, `frontend/src/features/imports/inline-editor.tsx` | Native selects for inspecting source mappings, shared Calendar and CurrencyInput for draft updates, and native text fields with category suggestions. Original source metadata remains intact. |
+
+The native server-paged Transactions and Imports tables retain existing columns and local horizontal scrolling. TanStack Table would add state and integration work without changing filtering, financial sorting, export or paging ownership. Reevaluate when the remaining React search or table controllers need library-managed table state.

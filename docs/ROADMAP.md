@@ -7,7 +7,7 @@
 | 1 · Dashboard acceptance | Complete design, interaction, financial and engineering review. The independent target is 95/100, with financial correctness and data integrity mandatory. |
 | 2 · Shared application shell | Migrate navigation, profile controls, authentication integration and layout. Preserve legacy URLs and page operation while shell consumers are replaced. |
 | 3 · Cash Outlook, Cash Forecast and Bills | Migrate the shared legacy forecast and related bill surfaces together. Preserve one forecast engine and evaluate TypeScript for the moved backend modules. Include Calendar callers in the dependency audit. |
-| 4 · Transactions and Imports | Migrate editing, filtering, taxonomy, transaction review, import staging, provenance and the Dashboard expense integration. Move the corresponding server domains. |
+| 4 · Transactions and Imports | Migrate editing, filtering, taxonomy, transaction review, import staging, provenance and the Dashboard expense integration. Establish strict backend typing with the read-only ledger boundary. Exit requires retiring superseded controllers with verified scope, financial and accessibility parity. |
 | 5 · Accounts and Budget | Migrate accounts, balance updates, allocations, Budget Workspace and their server ownership. Consolidate the cross-boundary Budget partitioning contract. |
 | 6 · Investments, Savings and Reporting | Migrate remaining financial surfaces and their backend domains. Assign or migrate remaining tools such as Payroll, Payoff and Calendar according to the financial consumers established in earlier phases. |
 | 7 · Legacy retirement | Remove superseded browser scripts, CSS, adapters and dependencies after their final consumers have verified parity. Relocate direct static assets and complete the serving transition. |
@@ -64,3 +64,5 @@ The minimum independent score is 95/100. Verify mandatory pass/fail gates separa
 | Backend | Transactions owns ledger reads and writes. Imports owns staging, account mapping, source reconciliation and AI route composition. Keep the Express contracts during migration. Start the TypeScript evaluation with a read-only ledger contract and verify its Node and Docker runtime before converting financial writes. |
 
 Two product choices remain for later UI work. Decide where the optional expense outlier filter belongs and how it should explain its rule. Measure selection, inline editing and scrolling parity before retiring the table controller. The initial safe migration can proceed independently of these decisions.
+
+Phase 4 remains open. The current [Transactions and Imports boundaries](ARCHITECTURE.md#transactions-and-imports-boundaries) identify outstanding interaction ownership. Independent acceptance remains an explicit owner decision. The next feature phase starts after those gates are met.

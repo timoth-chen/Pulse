@@ -31,11 +31,13 @@
     "db:backup": "node scripts/backup-db.js",
     "test": "node --test tests/*.test.js",
     "imports:check": "node scripts/check-import-tools.js",
-    "build": "vite build",
+    "build": "npm run build:backend && vite build",
     "prestart": "npm run build",
     "predev": "npm run build",
-    "check:dashboard": "biome check && tsc",
-    "test:dashboard:browser": "node scripts/dashboard-browser.mjs"
+    "check:dashboard": "biome check && tsc && tsc -p backend/tsconfig.json --noEmit",
+    "test:dashboard:browser": "node scripts/dashboard-browser.mjs",
+    "build:backend": "tsc -p backend/tsconfig.json",
+    "pretest": "npm run build:backend"
   },
   "type": "commonjs",
   "version": "3.3.0",

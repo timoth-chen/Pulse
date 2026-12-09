@@ -12,7 +12,7 @@ Apply these standards to every page and control during the future overhaul. Use 
 
 Use the same component patterns across compact and full views of a feature. Baseline desktop controls are 40px, with 44px touch targets where space is constrained. Use consistent padding, borders, focus and disabled states. Align financial metric labels and use tabular currency figures. Use indigo solid lines, amber dashed scenario lines, matching diamond purchase markers and a quieter dashed zero reference in cash forecasts.
 
-Display CAD with grouped thousands and two decimal places. Currency inputs keep typing undisturbed and format outside active editing. Keep date values in ISO calendar-day form. Use concise local date labels (for example, Nov 30, 2026) and let native date fields use the browser locale. Prefer native selectors with verified or fallback account icons, stable account names and ellipsis for long selections.
+Display CAD with grouped thousands and two decimal places. Currency inputs keep typing undisturbed and format outside active editing. Keep date values in ISO calendar-day form. Use concise local date labels (for example, Nov 30, 2026) and let native date fields use the browser locale. Use the approved Base UI Select where field width, clear indication or long financial account names benefit. Let long labels wrap within the trigger and options.
 
 Use primary buttons for the main action, outline or ghost buttons for secondary actions, quiet links for navigation and accessible icon buttons for compact repeated actions. Give destructive actions a semantic treatment. Keep essential amounts and warnings visible. Place assumptions and secondary payment details in disclosures; keep chart tooltips compact and amounts unbroken.
 
@@ -54,3 +54,13 @@ The dashboard's available inline size determines how many columns fit. A standar
 Keep row stretching from the shared grid. Let disclosures grow a row and use equivalent text or tabular data alongside charts. The supported minimum for an inline card is approximately 21 rem, provided by the grid thresholds. Test the existing 390 px baseline even when the sidebar or surrounding content changes available width.
 
 Use one separator per boundary between summaries, disclosures and financial rows. Keep adjacent disclosures in one shared composition. Put concise period labels and a widget’s independent selector beside its heading or supporting text. [Dashboard reporting periods](DASHBOARD_REPORTING.md)
+
+## Separators and contextual controls
+
+Use whitespace, typography and alignment for related metrics, progress indicators and disclosures. Add one separator only where a boundary changes the task, information group or reading position. Shared disclosures have no border by default. Keep subtle lines between list or table rows when they help scanning. Keep form controls, dialogs and other interactive boundaries identifiable. Present each widget as one surface with natural internal height.
+
+Place compact independent selectors in a widget or chart header. Use a visible dropdown indicator and an accessible name. A short selector sizes to its content and keeps the standard 40px control height, with the 44px mobile baseline. Financial month controls display a readable month and year while keeping the canonical month value.
+
+Use semantic progress tokens for income (green), overall allocation (indigo), fixed expenses (blue), flexible expenses (amber), non-monthly expenses (teal), and overspending (red). Keep exact amounts and explicit progress labels in both themes. Clamp the painted fill to its range and use summary text to communicate overage or net credits. Use the same roles and tokens when migrating Budget Workspace.
+
+A status badge communicates one short condition. Use semantic success, warning and danger tones with text. Put supporting numbers in a nearby disclosure when readers already have the key amounts in the surrounding view.

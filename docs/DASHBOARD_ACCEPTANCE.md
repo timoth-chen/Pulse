@@ -278,3 +278,37 @@ The following findings and observations describe the pre-correction review and a
 - The [shared Wiki synchronization list](PROGRESS.md#dashboard-acceptance-review) is pending a reachable destination.
 
 The original acceptance review was an audit. The correction pass above changed presentation and request handling while retaining the shared financial calculation engine. The next migration still requires explicit acceptance.
+
+## Phase 4 refinement and engineering review
+
+The refinement continues on `codex/dashboard-modernization` from `5408954`. The review package contains synthetic before and after images, control close-ups, walkthroughs, build and verification results, and the remaining controller inventory. The supplied text described household screenshots. The prior synthetic captures reproduced the visual issues and the report uses those captures for comparison.
+
+| Area | Verified evidence |
+| --- | --- |
+| Budget | The isolated fixed allocation of $2,736.83 and a posted $87.50 expense credit reproduce −$87.50 net spending and $2,824.33 remaining. The browser labels the result as a net spending credit. The source of the household value remains unverified. |
+| Cash | The server uses the projected minimum in cents. The threshold examples include $146.66 above the default $0.00, equal to $146.66, and $3.34 below $150.00. A synthetic purchase of $146.67 leaves a projected low of −$0.01. The stress case shows negative balance and incomplete forecast together. |
+| Dashboard | Everyday and stress fixtures, both themes and all seven widths. Both saved custom layouts included the optional widgets. Checked scoped transaction refresh, same-input compact/full forecast parity, source-based Action Centre resolution, geometry, keyboard interaction and scoped Axe. |
+| Transactions and Imports | Chrome verified both themes and all seven widths for both synthetic households, including scope isolation, date and facet filters, bulk edit confirmation, staged merchant and date edits, unique match decisions, upload through commit, expense capture, rule creation and application, and local cleanup review. |
+| Engineering | 451 Node regressions, Biome, strict frontend and backend TypeScript, production build, isolated Docker startup, import tool availability and a synthetic SQLite and sidecar recovery. |
+| Additional browsers | Playwright Firefox and WebKit verified Dashboard, Forecast and Bills at 1440 and 390 px with a keyboard smoke test. Native Safari WebDriver reported that the Develop setting Allow Remote Automation is disabled. VoiceOver and live connected AI remain unverified. |
+
+### Remaining exit criteria
+
+The remaining Transactions query adapter, searchable cell editors, edit submission, split and attachment workflows, rule dialogs and drill-down still depend on classic controllers. Imports still uses the classic upload wizard for file and owner routing, step transitions, batch cleanup and commit. Unsynchronized Fieldnotes documents older assumptions. Independent design and accessibility review remains open. [Architecture and retirement boundaries](ARCHITECTURE.md#transactions-and-imports-boundaries)
+
+### Provisional self-assessment
+
+| Category | Score |
+| --- | ---: |
+| Visual design and polish | 14/15 |
+| UI component and library compliance | 14/15 |
+| Code architecture and organization | 12/15 |
+| Information hierarchy | 9/10 |
+| Usability and interactions | 13/15 |
+| Responsive design | 9/10 |
+| Chart and financial presentation | 9/10 |
+| Accessibility | 4/5 |
+| Brand consistency | 5/5 |
+| **Total** | **89/100** |
+
+This is an implementation self-assessment. Phase 4 and its 95/100 independent acceptance gate remain open. The source and regression checks passed for exercised cases. Full retirement and assistive-technology coverage remain mandatory. [Acceptance framework](ROADMAP.md#independent-acceptance-framework)

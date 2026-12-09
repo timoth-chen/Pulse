@@ -112,3 +112,14 @@ The independent Dashboard assessment was provisionally 91/100. The owner authori
 Historical reporting dates, trend groups, budget month, portfolio and Net Worth history use independent queries. Finance forms share the calendar and CAD amount fields where required. Daily balances reconcile directly from the server projection, and Action Centre’s observed-balance update resolves against its source account. [Reporting standard](DASHBOARD_REPORTING.md)
 
 The ledger table, transaction detail fields, capture form, import preview and proposal comparison now render in React. The existing controllers retain mapping, duplicate decisions, consent, selection and specialized edits while the corresponding UI moves. Bulk writes and expense capture now have Transactions domain routes. The separate payroll and Wealthsimple checkpoints precede this work. [Acceptance and outstanding gates](DASHBOARD_ACCEPTANCE.md#dashboard-reporting-and-phase-4-review--dec-9-2026)
+
+## Phase 4 refinement checkpoint · Dec 9, 2026
+
+Started from a clean `codex/dashboard-modernization` at `5408954`. The previous December 9 package supplied synthetic before captures. The specification attachment was text-only. Reproduced the real-use defects visible in the synthetic references, including the currency overlap, compact-selector problems, separator density and unformatted import dates.
+
+- [x] Shared currency, date, account and month controls. Budget progress tokens and labelled net credits. Server-provided Cash Outlook and Cash Forecast buffer status. Opt-in Spending Pace for new layouts.
+- [x] React-owned transaction date and facet filters, selection, row review, bulk confirmation and financial summary. React-owned import column and investment mapping, duplicate decisions, row inclusion, inline corrections and individual proposal decisions.
+- [x] Strict backend TypeScript foundation for the read-only ledger page, compiled CommonJS packaging, import domain consolidation and isolated SQLite and sidecar restore.
+- [ ] Retire remaining classic query orchestration, searchable inline transaction edits, editor submissions, attachment and split workflows, rule and entity controls, and the import wizard’s file selection, owner routing, stage, batch cleanup and commit orchestration. The [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) documents ownership and retirement conditions.
+- [ ] Synchronize shared Fieldnotes (LLM Wiki). A local snapshot was readable and still describes older runtime assumptions. The connected Pages account listed no Spaces and returned no Wiki title match. The Pulse repository remains canonical.
+- [ ] Native Safari automation, VoiceOver and other assistive technology, live connected cleanup, and independent acceptance remain open. See the [review](DASHBOARD_ACCEPTANCE.md#phase-4-refinement-and-engineering-review).

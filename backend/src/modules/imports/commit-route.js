@@ -146,7 +146,7 @@ module.exports = (
       if (!db.accounts.some((a) => a.id === m.accountId))
         throw Error('Mapped account no longer exists.');
     const merchantRules =
-      require('../../../../lib/merchant-normalization').planRules(db, s);
+      require('./merchant-normalization').planRules(db, s);
     require('./reconcile').apply(db, s, sourceBindings);
     db.transactionRules.push(...merchantRules);
     db.investmentActivities ||= [];

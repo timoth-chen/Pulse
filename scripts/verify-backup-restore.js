@@ -1,0 +1,134 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
+const { Store } = require("../lib/storage");
+
+const fixture = fs.mkdtempSync(
+  path.join(os.tmpdir(), "pulse-backup-verification-"),
+);
+try {
+  const source = path.join(fixture, "source");
+  const restored = path.join(fixture, "restored");
+  const documents = {
+    attachments: { "receipt.txt": "Synthetic transaction receipt" },
+    imports: { "source.txt": "Synthetic import source" },
+    "payroll-documents": { "pay.txt": "Synthetic pay statement" },
+    "investment-documents": {
+      "statement.txt": "Synthetic investment statement",
+    },
+  };
+  const store = new Store(source);
+  let expected;
+  try {
+    const records = store.load();
+    records.users.push({
+      id: "profile",
+      name: "Backup Demo",
+      personalLayout: { dashboard: { hidden: ["outlook"] } },
+    });
+    records.accounts.push({
+      id: "account",
+      name: "Synthetic account",
+      type: "checking",
+      balance: 100.75,
+    });
+    records.categories.push({ id: "category", name: "Synthetic category" });
+    records.transactions.push({
+      id: "transaction",
+      date: "2026-12-09",
+      accountId: "account",
+      category: "Synthetic category",
+      amount: -19.44,
+      tags: "SyntheticTag",
+      originalStatement: "Synthetic source statement",
+    });
+    records.transactionAttachments.push({
+      id: "attachment",
+      transactionId: "transaction",
+      filename: "receipt.txt",
+    });
+    records.transactionImports.push({
+      id: "import",
+      filename: "source.csv",
+      rows: [
+        {
+          id: "source-row",
+          transactionId: "transaction",
+          original: { merchant: "Synthetic source statement" },
+        },
+      ],
+    });
+    records.importFormats.push({
+      id: "format",
+      columns: { date: "Date", amount: "Amount" },
+    });
+    records.payrollImports.push({ id: "pay", filename: "pay.txt" });
+    records.investmentImports.push({
+      id: "statement",
+      filename: "statement.txt",
+    });
+    store.save(records);
+    expected = store.load();
+  } finally {
+    store.close();
+  }
+
+  for (const [folder, files] of Object.entries(documents)) {
+    const directory = path.join(source, folder, "fixture");
+    fs.mkdirSync(directory, { recursive: true });
+    for (const [name, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(directory, name), text);
+    }
+  }
+  execFileSync(process.execPath, [path.join(__dirname, "backup-db.js")], {
+    env: { ...process.env, HF_DATA_DIR: source },
+    stdio: "pipe",
+  });
+  const backups = path.join(source, "backups");
+  const [snapshot] = fs
+    .readdirSync(backups)
+    .filter((name) => name.endsWith(".sqlite"));
+  assert.ok(snapshot);
+  const database = path.join(restored, "pulse.sqlite");
+  fs.mkdirSync(restored);
+  fs.copyFileSync(path.join(backups, snapshot), database);
+  for (const [folder, files] of Object.entries(documents)) {
+    fs.cpSync(
+      path.join(backups, `${snapshot}.${folder}`),
+      path.join(restored, folder),
+      { recursive: true },
+    );
+    for (const [name, text] of Object.entries(files)) {
+      assert.equal(
+        fs.readFileSync(path.join(restored, folder, "fixture", name), "utf8"),
+        text,
+      );
+    }
+  }
+
+  const connection = new DatabaseSync(database, { readOnly: true });
+  try {
+    assert.equal(
+      connection.prepare("PRAGMA integrity_check").get().integrity_check,
+      "ok",
+    );
+  } finally {
+    connection.close();
+  }
+  const recovered = new Store(restored);
+  try {
+    assert.deepEqual(recovered.load(), expected);
+  } finally {
+    recovered.close();
+  }
+  console.log(
+    "Synthetic backup restored. SQLite integrity, category, tags, preferences, import configuration and provenance, attachments, import sources, and payroll and investment document bytes matched.",
+  );
+} finally {
+  fs.rmSync(fixture, { recursive: true, force: true });
+}

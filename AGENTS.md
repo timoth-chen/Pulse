@@ -27,3 +27,5 @@ Use the [95/100 independent acceptance framework](docs/ROADMAP.md#independent-ac
 
 Use the [Dashboard width matrix](docs/COMPONENT_CATALOG.md#dashboard-widget-widths) and [container-responsive layout rules](docs/DESIGN_SYSTEM.md#container-responsive-widgets) for customized Dashboard or reusable financial UI. Verify a saved custom layout with every widget, including supported width preferences and the compact/full forecast state.
 Use a synthetic transaction write to verify that the visible customized widgets refresh from their financial sources.
+
+When changing financial controls or status presentation, follow the [shared financial forms](docs/INTERACTION_STANDARDS.md#shared-financial-forms) and [visual hierarchy](docs/DESIGN_SYSTEM.md#separators-and-contextual-controls) standards. Capture and inspect close-ups of populated and invalid controls in addition to the viewport matrix. Use the [backup and recovery verification](docs/TESTING_STANDARDS.md#backup-and-recovery-verification) before large imports.

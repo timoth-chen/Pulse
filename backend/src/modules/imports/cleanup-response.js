@@ -1,7 +1,7 @@
 'use strict';
 
 const { categoryCatalog } = require('../../../../lib/categories');
-const { validate: validateMcc } = require('../../../../lib/mcc-cleanup');
+const { validate: validateMcc } = require('./mcc-cleanup');
 const fields = new Set(['merchant', 'category', 'tags', 'mcc']);
 const tags = (text) => new Set(String(text || '').split(',').map((tag) => tag.trim()).filter(Boolean));
 

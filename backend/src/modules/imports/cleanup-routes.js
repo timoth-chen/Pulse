@@ -20,7 +20,7 @@ module.exports = (route, { getDb, saveDb, stageFor }) => {
         promptVersion: 3,
         rowIds: rows.map((r) => r.id),
         csv: require('./cleanup-csv').csvPrompt(subset, getDb()),
-        json: require('../../../../lib/chatgpt-cleanup').cleanupPrompt(
+        json: require('./chatgpt-cleanup').cleanupPrompt(
           subset,
           getDb(),
         ),
@@ -43,7 +43,7 @@ module.exports = (route, { getDb, saveDb, stageFor }) => {
       };
       s.cleanupBatch.csv = require('./cleanup-csv').csvPrompt(subset, getDb());
       s.cleanupBatch.json =
-        require('../../../../lib/chatgpt-cleanup').cleanupPrompt(
+        require('./chatgpt-cleanup').cleanupPrompt(
           subset,
           getDb(),
         );

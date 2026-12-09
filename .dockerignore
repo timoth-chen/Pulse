@@ -9,3 +9,5 @@ public/dashboard-assets
 outputs
 pulse.env
 rogers-transaction.json
+
+backend/dist/

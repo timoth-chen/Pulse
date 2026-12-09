@@ -44,3 +44,5 @@ Investments shows the latest included investment balances by account and the rep
 ## Updating a stale balance
 
 Action Centre opens a scoped account-balance form with a blank amount and an explicit observation date. Saving a valid observation replaces the account’s verified anchor and refreshes recorded and projected cash. The reminder resolves from the source condition. Cancelling or a failed write leaves the reminder and forecast as they were. Snooze is a separate presentation action.
+
+Spending Pace is optional in newly initialized layouts. Explicitly saved layouts preserve their existing visibility settings. The Net Worth, portfolio and grouping controls are compact and independent, and Budget shows its selected month once in the header.

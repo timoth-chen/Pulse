@@ -1,5 +1,11 @@
 'use strict';
 
+const { existsSync } = require('node:fs');
+const compiledPage = require('node:path').join(__dirname, '../../../dist/modules/transactions/ledger-page.cjs');
+const { ledgerPage } = existsSync(compiledPage)
+  ? require(compiledPage)
+  : require('./ledger-page.cts');
+
 module.exports = (
   app,
   {
@@ -120,16 +126,8 @@ module.exports = (
         (req.query.includePending === 'true' || !t.pending) &&
         flowKind(t, db.categories) !== 'transfer',
     );
-    const offset = Math.max(0, Math.floor(Number(req.query.offset) || 0)),
-      limit = Math.min(
-        2000,
-        Math.max(1, Math.floor(Number(req.query.limit) || 200)),
-      );
     res.json({
-      offset,
-      limit,
-      transactions: list.slice(offset, offset + limit),
-      total: list.length,
+      ...ledgerPage(list, req.query),
       summary: {
         ...require('./statistics').transactionStatistics(list, totals.spending),
         income: totals.income,

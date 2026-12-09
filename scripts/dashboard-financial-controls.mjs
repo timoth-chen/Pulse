@@ -119,11 +119,9 @@ try {
     actual: -87.5,
     remaining: 2824.33,
   });
-  const fixed = budget
-    .locator("section.pulse-budget-progress")
-    .filter({
-      has: page.getByRole("heading", { name: "Fixed expenses", exact: true }),
-    });
+  const fixed = budget.locator("section.pulse-budget-progress").filter({
+    has: page.getByRole("heading", { name: "Fixed expenses", exact: true }),
+  });
   assert.equal(await fixed.locator("progress").count(), 0);
   if (output)
     await budget.screenshot({ path: join(output, "budget-net-credit.png") });

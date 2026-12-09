@@ -42,3 +42,7 @@ Use a visible label and a calendar-day value for shared financial dates. Support
 Use a labelled cent-precision currency input with grouped paste. Keep monetary signs and currency context visible, and validate the submitted value again on the server. Put primary and cancel actions in a consistent footer or row with the normal control height.
 
 Cash Outlook offers the same timeline by chart and by a keyboard-accessible dated disclosure. Provide exact amounts and explain the verified opening and estimates in context. Action Centre’s balance action opens the observed amount and observation date. A successful save refreshes the condition directly.
+
+Keep currency prefixes and calendar buttons in their own layout cells inside a single outlined control. Align labels above fields and keep required indicators adjacent to their labels when visible. When every field is required, visible asterisks may be omitted if validation and accessible semantics still identify required fields. The right-hand date icon opens the calendar and direct entry accepts a formatted date or ISO day. Native form validation and server validation both apply. Show ordinary financial dates in a human-readable form. Keep original import values intact and send canonical ISO days to the server.
+
+Use one primary action and a ghost or outline secondary action. Align actions with inputs when natural sizes fit the container and wrap them at smaller widths. Verify intact labels, currency prefixes and date text at all supported widths.

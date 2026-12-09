@@ -15,7 +15,7 @@ test('MCC replies preserve source values and require evidence before acceptance'
  s.rows[0].transaction.mcc='5812';assert.throws(()=>parse(s,reply({mcc:'5814'}),db),/existing MCC/);delete s.rows[0].transaction.mcc;
  s.rows[1].proposals=[];require('../backend/src/modules/transactions/workflow').propose(s,parsed.proposals);require('../backend/src/modules/imports/proposal-decisions').decide(s,'accept');assert.equal(s.rows[0].transaction.mcc,'5814');assert.equal(s.rows[0].transaction.mccSource,'suggested');assert.equal(s.rows[0].transaction.amount,-5);
 });
-test('both prompt formats request evidenced Canadian-context MCC and brand research',()=>{const s=stage();s.rows[0].include=true;for(const prompt of [require('../lib/chatgpt-cleanup').cleanupPrompt(s,db),require('../backend/src/modules/imports/cleanup-csv').csvPrompt(s,db)]){assert.match(prompt,/Canadian merchant context/);assert.match(prompt,/already clear and normalized/);assert.match(prompt,/never bank-verified/);assert.match(prompt,/mcc/);}});
+test('both prompt formats request evidenced Canadian-context MCC and brand research',()=>{const s=stage();s.rows[0].include=true;for(const prompt of [require('../backend/src/modules/imports/chatgpt-cleanup').cleanupPrompt(s,db),require('../backend/src/modules/imports/cleanup-csv').csvPrompt(s,db)]){assert.match(prompt,/Canadian merchant context/);assert.match(prompt,/already clear and normalized/);assert.match(prompt,/never bank-verified/);assert.match(prompt,/mcc/);}});
 
 test('legacy JSON suggestion upload rejects protected fields and preserves draft state atomically', () => {
   const routes = new Map();

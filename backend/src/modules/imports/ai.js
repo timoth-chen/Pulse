@@ -27,9 +27,9 @@ async function suggestCleanup(db, stage, options) {
   required: ['proposals'],
  };
  const lookup = options?.webLookup
-  ? await require('../../../../lib/merchant-lookup').lookupMerchants(rows, options)
+  ? await require('./merchant-lookup').lookupMerchants(rows, options)
   : null;
- const { guidance } = require('../../../../lib/mcc-cleanup');
+ const { guidance } = require('./mcc-cleanup');
  const result = await structuredResponse({
   name: 'pulse_cleanup',
   schema,

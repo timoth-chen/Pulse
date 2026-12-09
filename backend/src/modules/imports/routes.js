@@ -67,7 +67,7 @@ module.exports = function (
       readDb(req).transactions,
     );
     capture.annotate(db, stage, readDb(req).transactions);
-    require('../../../../lib/merchant-normalization').proposeKnown(stage, db);
+    require('./merchant-normalization').proposeKnown(stage, db);
     require('./owner').assertAccounts(db, stage.rows, req.query.importOwner);
     stage.importOwner = req.query.importOwner || null;
     stage.userId = req.user.id;
@@ -162,7 +162,7 @@ module.exports = function (
         ? matching.bulkDecisions(stage, req.body.bulk)
         : req.body.decisions;
     matching.choose(getDb(), stage, decisions, readDb(req).transactions);
-    require('../../../../lib/merchant-normalization').proposeKnown(
+    require('./merchant-normalization').proposeKnown(
       stage,
       getDb(),
     );
@@ -180,7 +180,7 @@ module.exports = function (
   route('get', '/api/transaction-imports/:id', (req, res) => {
     const stage = stageFor(req);
     if (
-      require('../../../../lib/merchant-normalization').proposeKnown(
+      require('./merchant-normalization').proposeKnown(
         stage,
         getDb(),
       )
