@@ -1,6 +1,6 @@
 // Row changes are saved first. Rules and changes to other rows require separate choices.
 function ruleDialogShell(title){
- const dialog=document.createElement('dialog');dialog.className='transaction-rule-dialog';dialog.innerHTML=`<div class="rule-modal-heading"><h2>${esc(title)}</h2><button type="button" class="icon-button" aria-label="Close">×</button></div><div class="rule-dialog-body"></div>`;document.body.append(dialog);dialog.querySelector('.rule-modal-heading button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();return dialog;
+ const dialog=document.createElement('dialog');dialog.className='transaction-rule-dialog';dialog.setAttribute('aria-label',title);dialog.innerHTML=`<div class="rule-modal-heading"><h2>${esc(title)}</h2><button type="button" class="icon-button" aria-label="Close">×</button></div><div class="rule-dialog-body"></div>`;document.body.append(dialog);dialog.querySelector('.rule-modal-heading button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();return dialog;
 }
 function suggestTransactionRule(before,changes){
  const changed=Object.fromEntries(Object.entries(changes).filter(([k,v])=>['displayName','merchant','category','person','tags','notes'].includes(k)&&v!==(k==='displayName'?before.displayName||before.merchant:before[k])));

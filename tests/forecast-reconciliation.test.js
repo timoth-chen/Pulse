@@ -217,3 +217,60 @@ test('dated older unpaid card statement is still due after the next closing date
   ]);
   assert.equal(result.endBalance, 550);
 });
+
+test('a posted card payment reserves missing chequing cash until its debit posts, then counts it once', () => {
+  const db = fixture(1000);
+  db.accounts.push({
+    id: 'td', name: 'TD Demo', type: 'credit', payFromAccountId: 'cash',
+    balance: 120.25, balanceAsOf: '2026-11-13', statementBalance: 120.25,
+    statementBalanceAsOf: '2026-11-13', statementCloseDate: '2026-11-10',
+    paymentDueDate: '2026-12-01',
+  });
+  const made = row('card-payment', '2026-11-20', 120.25, 'TD credit card payment', 'td', 'TD Demo');
+  const debit = row('bank-debit', '2026-11-22', -120.25, 'Credit card payment');
+  for (const entry of [made, debit]) entry.category = 'Credit Card Payment';
+  db.transactions.push(made);
+  sync(db, '2026-11-23');
+  const waiting = run(db, '2026-11-23', { incomeSource: 'none' });
+  assert.equal(waiting.recordedCash, 1000);
+  assert.equal(waiting.estimatedExpenses, 120.25);
+  assert.equal(waiting.startingBalance, 879.75);
+  assert.equal(waiting.cardPayments[0].statementRemaining, 0);
+  assert.equal(waiting.openingEstimates[0].date, '2026-11-20');
+  assert.match(waiting.openingEstimates[0].label, /payment awaiting chequing debit/);
+  assert.ok(waiting.timeline.every(({ balance }) => balance === 879.75));
+  // A different amount and a pending exact match cannot settle the posted credit.
+  const pending = { ...debit, pending: true };
+  db.transactions.push(pending);
+  assert.equal(run(db, '2026-11-23', { incomeSource: 'none' }).estimatedExpenses, 120.25);
+  pending.pending = false;
+  sync(db, '2026-11-23');
+  const settled = run(db, '2026-11-23', { incomeSource: 'none' });
+  assert.equal(settled.recordedCash, 879.75);
+  assert.equal(settled.estimatedExpenses, 0);
+  assert.equal(settled.startingBalance, waiting.startingBalance);
+  assert.equal(settled.endBalance, waiting.endBalance);
+});
+
+test('an ambiguous same-amount card match is exposed without adding a second debit', () => {
+  const db = fixture(1000);
+  for (const [id, name] of [['red', 'TD Demo'], ['blue', 'Scotia Demo']]) {
+    db.accounts.push({ id, name, type: 'credit', payFromAccountId: 'cash',
+      balance: 55, balanceAsOf: '2026-11-13', statementCloseDate: '2026-11-10',
+      paymentDueDate: '2026-12-01' });
+    db.transactions.push({
+      ...row(id, '2026-11-20', 55, 'Payment received', id, name),
+      category: 'Credit Card Payment',
+    });
+  }
+  db.transactions.push({
+    ...row('debit', '2026-11-22', -55, 'Credit card payment'),
+    category: 'Credit Card Payment',
+  });
+  sync(db, '2026-11-23');
+  const result = run(db, '2026-11-23', { incomeSource: 'none' });
+  assert.equal(result.startingBalance, 945);
+  assert.equal(result.estimatedExpenses, 0);
+  assert.equal(result.warnings.length, 2);
+  assert.ok(result.warnings.every(message => /ambiguous chequing match/.test(message)));
+});

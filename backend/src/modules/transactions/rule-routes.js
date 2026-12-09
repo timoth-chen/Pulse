@@ -1,7 +1,10 @@
 'use strict';
 const { alreadySeparated } = require('../../../../lib/splits');
 const { validateRule, matches, applyRules } = require('./workflow');
-module.exports = function (app, { requireAuth, getDb, readDb, saveDb, id }) {
+module.exports = function (
+  app,
+  { requireAuth, getDb, readDb, saveDb, id, isTransferTx },
+) {
   const route = (method, url, fn) =>
     app[method](url, requireAuth, (req, res) => {
       try {
@@ -97,25 +100,31 @@ module.exports = function (app, { requireAuth, getDb, readDb, saveDb, id }) {
     )
       throw Error('Preview the rule and select matching unsplit transactions.');
     const db = getDb();
-    for (const row of rows)
-      if (ids.includes(row.id)) {
-        const t = db.transactions.find((t) => t.id === row.id);
-        Object.assign(t, row.after);
-        if (row.after.reviewed === false) t.reviewRequired = true;
+    const selected = new Set(ids);
+    const changes = rows
+      .filter((row) => selected.has(row.id))
+      .map((row) => {
+        const transaction = db.transactions.find((t) => t.id === row.id);
+        const updated = { ...transaction, ...row.after };
+        if (row.after.reviewed === false) updated.reviewRequired = true;
         if (row.after.merchant !== undefined)
-          t.displayName = row.after.merchant;
-        t.isTransfer = isTransferTx({ ...t, isTransfer: false });
-        db.transactionEvents.push({
-          id: id(),
-          transactionId: t.id,
-          kind: 'rule',
-          actor: req.user.name,
-          at: new Date().toISOString(),
-          before: row.before,
-          after: row.after,
-        });
-      }
+          updated.displayName = row.after.merchant;
+        updated.isTransfer = isTransferTx({ ...updated, isTransfer: false });
+        return { transaction, updated, row };
+      });
+    for (const { transaction, updated, row } of changes) {
+      Object.assign(transaction, updated);
+      db.transactionEvents.push({
+        id: id(),
+        transactionId: transaction.id,
+        kind: 'rule',
+        actor: req.user.name,
+        at: new Date().toISOString(),
+        before: row.before,
+        after: row.after,
+      });
+    }
     saveDb();
-    res.json({ updated: new Set(ids).size });
+    res.json({ updated: changes.length });
   });
 };

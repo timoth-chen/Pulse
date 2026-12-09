@@ -456,7 +456,7 @@ function occurrences(billLike, fromStr, days) {
 require('./lib/tax-documents')(app,{requireAuth,getDb:()=>db,id,dataDir:DATA_DIR});
 
 // ---------- transactions ----------
-require('./backend/src/modules/transactions/rule-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/transactions/rule-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,isTransferTx});
 require('./backend/src/modules/imports/routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,ensureAccount,isTransferTx});
 // The legacy import URL now stages rows; it never commits purchases automatically.
 app.post('/api/import',requireAuth,(req,res)=>res.status(409).json({error:'Use /api/transaction-imports to preview and explicitly commit this CSV.'}));

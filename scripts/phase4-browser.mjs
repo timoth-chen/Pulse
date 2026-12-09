@@ -56,6 +56,7 @@ try {
     layout,
   });
   const page = await main.newPage();
+  page.setDefaultTimeout(12_000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/dashboard");
@@ -136,9 +137,50 @@ try {
     violations.map(({ id }) => id),
     [],
   );
+  await page.goto("/transactions/rules");
+  await page.getByRole("button", { name: "Create rule", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "New rule" });
+  await editor
+    .getByRole("textbox", { name: "Rule name" })
+    .fill("Demo café rule");
+  await editor
+    .getByRole("switch", { name: "Original statement", exact: true })
+    .check();
+  await editor
+    .getByRole("textbox", { name: "Original statement", exact: true })
+    .fill("Demo Café");
+  await editor
+    .getByRole("switch", { name: "Update category", exact: true })
+    .check();
+  await editor
+    .getByLabel("Update category", { exact: true })
+    .last()
+    .fill("Coffee Shops");
+  await editor.getByRole("button", { name: "Save rule", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Apply to 1 existing transactions",
+      exact: true,
+    })
+    .click();
+  await page.getByText("1 transactions updated.", { exact: true }).waitFor();
+  const updated = await fetch(
+    main,
+    "GET",
+    `/api/transactions/${posted.transactions[0].id}`,
+  );
+  assert.equal(updated.transaction.category, "Coffee Shops");
+  assert.equal(updated.transaction.amount, -19.44);
+  const following = await fetch(main, "POST", "/api/transaction-imports", {
+    ...body,
+    filename: "another-synthetic-cafe.csv",
+    csvText: body.csvText.replace("19.44", "20.44"),
+  });
+  assert.equal(following.stage.rows[0].transaction.category, "Coffee Shops");
+  assert.equal(following.stage.rows[0].matchedRules.length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Verified profile layout isolation, owner-scoped transaction visibility, CSV stage and commit, duplicate prevention, and React upload history keyboard and Axe checks.",
+    "Verified CSV stage and commit, duplicate prevention, profile isolation, Upload history keyboard and Axe checks, and rule creation, application and subsequent imports.",
   );
 } finally {
   await browser?.close();

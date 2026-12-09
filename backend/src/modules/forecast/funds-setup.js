@@ -9,6 +9,7 @@ const iso=d=>d.toISOString().slice(0,10),norm=s=>String(s||'').toLowerCase().rep
 const isInternalTransfer=transaction=>transaction.manualTransfer||transaction.isTransfer||transaction.transferLinkId;
 const {belongsToAccount,postedDate}=require('../../../../lib/account-ledger');
 const {matchOccurrence,matches,consumeOccurrence}=require('./forecast-reconciliation');
+const {unmatchedCardPayments}=require('./card-payment-reconciliation');
 function prepare(db,setup,date,viewer){let payrollPrediction=null;const incomeSource=setup.incomeSource||'manual';const account=db.accounts.find(a=>a.id===setup.accountId&&a.type==='checking');if(!account)throw Error('Your saved chequing account is missing. Update setup.');const endDate=new Date(date+'T12:00:00Z');endDate.setUTCDate(endDate.getUTCDate()+Number(setup.days||90));const end=iso(endDate),input={...setup,start:date,end,asOf:account.balanceAsOf||date,opening:account.balance,purchaseDate:date,cards:[],extra:[],plannedCharges:[]},confirmed=[],used=new Set();
  const dueCards=db.accounts.filter(a=>a.type==='credit'&&!a.archived&&a.payFromAccountId===account.id);for(const card of dueCards){const override={id:card.id};if(card.statementCloseDate&&card.paymentDueDate){let n=0;while(n<120&&add(card.statementCloseDate,n+1)<=date)n++;if(n===120&&add(card.statementCloseDate,n+1)<=date)throw Error('Update the statement dates for '+card.name+'.');if(n){override.statementCloseDate=add(card.statementCloseDate,n);if(card.statementIssueDate)override.statementIssueDate=add(card.statementIssueDate,n);override.paymentDueDate=add(card.paymentDueDate,n);override.statementBalance=null;override.cycleEstimated=true;}}input.cards.push(override);}
  if(incomeSource==='payroll'){payrollPrediction=require('../../../../lib/payroll-forecast').predict(db,setup.payrollOwner,setup.payrollEmployer,date,end);input.incomeAmount='';if(payrollPrediction.amount)setup={...setup,incomeAmount:payrollPrediction.amount,incomeDate:payrollPrediction.sourceDate,incomeFrequency:payrollPrediction.frequency};else setup={...setup,incomeAmount:0};}else if(incomeSource==='none'){input.incomeAmount='';setup={...setup,incomeAmount:0};}
@@ -28,6 +29,10 @@ function prepare(db,setup,date,viewer){let payrollPrediction=null;const incomeSo
   }
   return residual;
  };
+ for(const {id,date:expectedDate,label,amount,ambiguous} of unmatchedCardPayments(db,account,dueCards,sinceBalance,date)){
+  if(ambiguous)warnings.push(label+' has an ambiguous chequing match.');
+  else input.extra.push({id,date,expectedDate,label,amount,awaitingImport:true,frequency:'once'});
+ }
  const scheduled=require('../../../../lib/cash-calendar').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
  const confirmation=require('../bills/confirmation');
  const reconciledBills=new Set((db.billPayments||[]).filter(row=>confirmation.transactionConfirmed(db,row,date))
