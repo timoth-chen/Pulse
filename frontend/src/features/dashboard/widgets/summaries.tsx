@@ -1,3 +1,4 @@
+import { FieldSelect } from "../../../components/ui/select";
 import { valueHistoryChart } from "../charts/options";
 import { Plot, ValuesTable } from "../charts/presentation";
 import { dateText, money, signedMoney } from "../reporting/format";
@@ -10,6 +11,15 @@ import {
   Panel,
   type Run,
 } from "./widget-ui";
+export const historyPeriods = [
+  { value: "1m", label: "1M" },
+  { value: "3m", label: "3M" },
+  { value: "6m", label: "6M" },
+  { value: "ytd", label: "YTD" },
+  { value: "1y", label: "1Y" },
+  { value: "all", label: "All" },
+];
+
 export function Overview({ report }: { report: DashboardReport }) {
   return (
     <Panel id="overview" note={report.period.label}>
@@ -87,32 +97,23 @@ export function Worth({
       </dl>
       {!!(staleCount || undatedCount) && (
         <p className="tw:text-xs tw:text-subtle">
-          {staleCount > 0 && `${staleCount} older than 14 days`}
+          {staleCount > 0 &&
+            `${staleCount} ${staleCount === 1 ? "balance" : "balances"} older than 14 days`}
           {staleCount > 0 && undatedCount > 0 && " · "}
-          {undatedCount > 0 && `${undatedCount} without an observation date`}
+          {undatedCount > 0 &&
+            `${undatedCount} ${undatedCount === 1 ? "balance" : "balances"} without an observation date`}
         </p>
       )}
-      <label className="pulse-widget-period">
-        Net worth history
-        <select
-          className="pulse-field"
+      <div className="pulse-widget-period">
+        <span aria-hidden>Recorded history</span>
+        <FieldSelect
+          label="Net worth history"
+          compact
+          options={historyPeriods}
           value={period}
-          onChange={(event) => setPeriod(event.target.value)}
-        >
-          {Object.entries({
-            "1m": "1M",
-            "3m": "3M",
-            "6m": "6M",
-            ytd: "YTD",
-            "1y": "1Y",
-            all: "All",
-          }).map(([value, label]) => (
-            <option value={value} key={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setPeriod}
+        />
+      </div>
       {change != null && (
         <div className="tw:mt-2 tw:text-sm">
           <strong className="pulse-money">{signedMoney(change)}</strong>{" "}

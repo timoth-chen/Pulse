@@ -55,6 +55,10 @@ export type Forecast = Projection & {
   start: string;
   end: string;
   buffer: number;
+  bufferStatus: {
+    status: "above" | "at" | "below" | "negative" | "incomplete";
+    difference: number;
+  };
   baseline: Projection;
   startingBalance: number;
   balanceDate: string;

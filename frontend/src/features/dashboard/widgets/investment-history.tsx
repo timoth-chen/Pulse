@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { FieldSelect } from "../../../components/ui/select";
 import { valueHistoryChart } from "../charts/options";
 import { Plot, ValuesTable } from "../charts/presentation";
 import { dateText, money } from "../reporting/format";
 import { useInvestmentHistory } from "../reporting/queries";
+import { historyPeriods } from "./summaries";
 import { Disclosure, Empty } from "./widget-ui";
 
 export function InvestmentHistory({
@@ -16,27 +18,16 @@ export function InvestmentHistory({
   const values = useInvestmentHistory(profile, owner, period);
   return (
     <>
-      <label className="pulse-widget-period">
-        Portfolio history
-        <select
-          className="pulse-field"
+      <div className="pulse-widget-period">
+        <span aria-hidden>Portfolio history</span>
+        <FieldSelect
+          label="Portfolio history"
+          compact
+          options={historyPeriods}
           value={period}
-          onChange={(event) => setPeriod(event.target.value)}
-        >
-          {Object.entries({
-            "1m": "1M",
-            "3m": "3M",
-            "6m": "6M",
-            ytd: "YTD",
-            "1y": "1Y",
-            all: "All",
-          }).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setPeriod}
+        />
+      </div>
       {values.isPending && <p role="status">Loading recorded values…</p>}
       {values.isError && <p role="alert">{values.error.message}</p>}
       {values.data &&

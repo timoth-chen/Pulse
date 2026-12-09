@@ -1,5 +1,6 @@
 'use strict';
 const setupModel=require('./funds-setup');
+const {cashBufferStatus}=require('./buffer-status');
 module.exports=(app,{requireAuth,getDb,readDb,saveDb,id})=>{
  const find=req=>(getDb().fundsSetups||[]).find(s=>s.userId===req.user.id&&s.scope===String(req.query.scopeOwner||''));
  app.get('/api/funds-setup',requireAuth,(req,res)=>res.json({setup:find(req)||null}));
@@ -51,8 +52,8 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id})=>{
  input.dailyCardId=setup.payWith==='credit'?setup.cardId:'';
  input.payWith=payment.type==='credit'?'credit':'checking';
  input.cardId=payment.type==='credit'?payment.id:'';
- }const result=require('./cash-plan').project(db,prepared.account,input);const unassigned=view.accounts.filter(a=>a.type==='credit'&&!a.archived&&Number(a.balance)>0&&!a.payFromAccountId);for(const a of unassigned)result.unscheduledCards.push({id:a.id,name:a.name,reason:'Choose the account that pays this card.'});if(unassigned.length){result.complete=false;result.canAfford=null;}const dataWarnings=[...prepared.warnings];if(prepared.warnings.length){result.complete=false;result.canAfford=null;}if(prepared.payrollPrediction?.warning)dataWarnings.push(prepared.payrollPrediction.warning);if(setup.incomeSource==='payroll'&&!prepared.payrollPrediction?.amount){result.complete=false;result.canAfford=null;}if(!prepared.account.balanceAsOf){dataWarnings.push('Chequing balance has no observation date. Set its balance date in Accounts before relying on this check.');result.complete=false;result.canAfford=null;}result.purchaseImpacts=result.purchaseImpacts.map(impact=>{
+ }const result=require('./cash-plan').project(db,prepared.account,input);const unassigned=view.accounts.filter(a=>a.type==='credit'&&!a.archived&&Number(a.balance)>0&&!a.payFromAccountId);for(const a of unassigned)result.unscheduledCards.push({id:a.id,name:a.name,reason:'Choose the account that pays this card.'});if(unassigned.length||result.unassignedBills){result.complete=false;result.canAfford=null;}const dataWarnings=[...prepared.warnings];if(prepared.warnings.length){result.complete=false;result.canAfford=null;}if(prepared.payrollPrediction?.warning)dataWarnings.push(prepared.payrollPrediction.warning);if(setup.incomeSource==='payroll'&&!prepared.payrollPrediction?.amount){result.complete=false;result.canAfford=null;}if(!prepared.account.balanceAsOf){dataWarnings.push('Chequing balance has no observation date. Set its balance date in Accounts before relying on this check.');result.complete=false;result.canAfford=null;}result.purchaseImpacts=result.purchaseImpacts.map(impact=>{
  const account=view.accounts.find(a=>a.id===impact.accountId);
  return {...impact,account:account?.name||impact.account,accountType:account?.type||(impact.account?'credit':'checking')};
- });res.json({...result,purchaseDate,dataWarnings,balanceDate:prepared.account.balanceAsOf||'',confirmedForecasts:prepared.confirmed,payrollPrediction:prepared.payrollPrediction,payrollOccurrences:prepared.payrollOccurrences,setupSavedAt:setup.updatedAt});}catch(error){res.status(400).json({error:error.message});}});
+ });res.json({...result,bufferStatus:cashBufferStatus(result),purchaseDate,dataWarnings,balanceDate:prepared.account.balanceAsOf||'',confirmedForecasts:prepared.confirmed,payrollPrediction:prepared.payrollPrediction,payrollOccurrences:prepared.payrollOccurrences,setupSavedAt:setup.updatedAt});}catch(error){res.status(400).json({error:error.message});}});
 };

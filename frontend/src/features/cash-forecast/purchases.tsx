@@ -3,6 +3,7 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { CurrencyInput, positiveCad } from "../../components/ui/currency-input";
 import { FinancialDate } from "../../components/ui/financial-date";
+import { FieldSelect } from "../../components/ui/select";
 import { dateText, money, today } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import type { Forecast, ForecastAccount, Purchase } from "./types";
@@ -35,10 +36,11 @@ function PurchaseFields({
 }) {
   const generated = useId();
   const amountId = ids?.amount ?? generated;
+  const accountId = ids?.account ?? `${generated}-account`;
   return (
     <>
-      <label htmlFor={amountId}>
-        Amount
+      <div className="pulse-financial-field">
+        <label htmlFor={amountId}>Amount</label>
         <CurrencyInput
           inputRef={focus}
           id={amountId}
@@ -46,7 +48,7 @@ function PurchaseFields({
           disabled={disabled}
           onChange={(amount) => set({ ...fields, amount })}
         />
-      </label>
+      </div>
       <FinancialDate
         label="Purchase date"
         id={ids?.date}
@@ -55,24 +57,22 @@ function PurchaseFields({
         disabled={disabled}
         onChange={(date) => set({ ...fields, date })}
       />
-      <label>
-        Pay with
-        <select
-          id={ids?.account}
+      <div className="pulse-financial-field">
+        <label htmlFor={accountId} id={`${accountId}-label`}>
+          Pay with
+        </label>
+        <FieldSelect
+          id={accountId}
+          labelledBy={`${accountId}-label`}
+          options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
           value={fields.purchaseAccountId}
           required
           disabled={disabled}
-          onChange={(event) =>
-            set({ ...fields, purchaseAccountId: event.target.value })
+          onChange={(purchaseAccountId) =>
+            set({ ...fields, purchaseAccountId })
           }
-        >
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+      </div>
     </>
   );
 }
@@ -197,7 +197,7 @@ export function PurchasePanel({
             return (
               <form
                 key={purchase.id}
-                className="cash-inline-editor"
+                className="pulse-purchase-form"
                 onSubmit={(event) => finish(event, editValues, purchase.id)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
@@ -339,7 +339,7 @@ export function PurchasePanel({
         })}
       </div>
       <form
-        className="cash-purchase-row pulse-purchase-form"
+        className="pulse-purchase-form"
         onSubmit={(event) => finish(event, fields)}
       >
         <PurchaseFields

@@ -1,4 +1,6 @@
-import { dateText, money } from "../dashboard/reporting/format";
+import { Badge } from "../../components/ui/badge";
+import { dateText, money, signedMoney } from "../dashboard/reporting/format";
+import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { ForecastChart } from "./chart";
 import {
   Assumptions,
@@ -18,8 +20,23 @@ type Props = {
   updatePayroll: (date: string, skip: boolean) => Promise<void>;
 };
 
-function ForecastStatus({ result }: { result: Forecast }) {
-  const failure = result.firstAtOrBelowZero;
+const bufferBadges = {
+  above: { label: "Above buffer", tone: "success" },
+  at: { label: "At buffer", tone: "warning" },
+  below: { label: "Below buffer", tone: "warning" },
+  negative: { label: "Negative balance", tone: "danger" },
+  incomplete: { label: "Incomplete forecast", tone: "warning" },
+} as const;
+
+function ForecastStatus({
+  result,
+  compare,
+}: {
+  result: Forecast;
+  compare: boolean;
+}) {
+  const { status, difference } = result.bufferStatus;
+  const badge = bufferBadges[status];
   const warnings = [
     ...(result.dataWarnings ?? []),
     ...result.unscheduledCards.map(({ name, reason }) => `${name} · ${reason}`),
@@ -27,30 +44,15 @@ function ForecastStatus({ result }: { result: Forecast }) {
       ? ["Some recurring bills have no payment account."]
       : []),
   ];
-  const status =
-    failure?.label === "Starting balance" && result.startingBalance < 0
-      ? "Starting cash is below zero"
-      : failure
-        ? `Cash reaches zero on ${dateText(failure.date)}`
-        : !result.complete
-          ? "Forecast incomplete"
-          : result.minimum < result.buffer
-            ? "Below your cash buffer"
-            : result.minimum > result.buffer
-              ? "Above your cash buffer"
-              : "At your cash buffer";
   return (
-    <div
-      className={`cash-forecast-status ${failure ? "short" : result.complete && result.minimum > result.buffer ? "covered" : "review"}`}
-    >
-      <strong>{status}</strong>
-      {result.complete && !failure && (
-        <>
-          {" "}
-          · projected low {money(result.minimum)} · configured buffer{" "}
-          {money(result.buffer)}
-        </>
-      )}
+    <div className="cash-forecast-status">
+      <div className="cash-buffer-heading">
+        <Badge tone={badge.tone}>{badge.label}</Badge>
+        {compare && <span>After purchases</span>}
+        {status === "negative" && !result.complete && (
+          <Badge tone="warning">Incomplete forecast</Badge>
+        )}
+      </div>
       {warnings.length > 0 && (
         <ul>
           {warnings.map((warning) => (
@@ -58,6 +60,22 @@ function ForecastStatus({ result }: { result: Forecast }) {
           ))}
         </ul>
       )}
+      <Disclosure label="Cash buffer details">
+        <dl className="forecast-breakdown">
+          <div>
+            <dt>Effective buffer</dt>
+            <dd className="forecast-money">{money(result.buffer)}</dd>
+          </div>
+          <div>
+            <dt>Projected low · {dateText(result.minimumDate)}</dt>
+            <dd className="forecast-money">{money(result.minimum)}</dd>
+          </div>
+          <div>
+            <dt>Difference from buffer</dt>
+            <dd className="forecast-money">{signedMoney(difference)}</dd>
+          </div>
+        </dl>
+      </Disclosure>
     </div>
   );
 }
@@ -80,7 +98,7 @@ export function ForecastResult({
         {dateText(result.start)} – {dateText(result.end)}
       </p>
       <ForecastMetrics result={result} compare={compare} />
-      <ForecastStatus result={result} />
+      <ForecastStatus result={result} compare={compare} />
       <ForecastChart result={result} compare={compare} />
       <div className="cash-forecast-notes">
         <OpeningBalance result={result} />

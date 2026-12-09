@@ -1,4 +1,5 @@
-import { money, monthText, today } from "../reporting/format";
+import { FinancialMonth } from "../../../components/ui/financial-month";
+import { money, today } from "../reporting/format";
 import type { BudgetAmounts, DashboardReport } from "../types";
 import {
   ActionLink,
@@ -19,14 +20,17 @@ function BudgetProgress({
   figures,
   overall = false,
   detail,
+  tone,
 }: {
   label: string;
   figures: BudgetAmounts;
   overall?: boolean;
   detail?: string;
+  tone: "overall" | "fixed" | "flexible" | "non-monthly";
 }) {
   const { planned, available, actual, remaining } = figures;
   const over = remaining < 0;
+  const netCredit = actual < 0;
   const percent = available > 0 ? Math.round((actual / available) * 100) : null;
   return (
     <section className="pulse-budget-progress" data-overall={overall}>
@@ -40,10 +44,11 @@ function BudgetProgress({
           <span>{over ? "over budget" : "remaining"}</span>
         </p>
       </div>
-      {percent !== null && (
+      {percent !== null && !netCredit && (
         <progress
           className="pulse-progress"
           data-over={over}
+          data-tone={tone}
           max={100}
           value={Math.min(100, Math.max(0, percent))}
           aria-label={`${label} progress`}
@@ -56,8 +61,8 @@ function BudgetProgress({
           <dd className="pulse-money">{money(planned)}</dd>
         </div>
         <div>
-          <dt>Spent</dt>
-          <dd className="pulse-money">{money(actual)}</dd>
+          <dt>{netCredit ? "Net spending credit" : "Spent"}</dt>
+          <dd className="pulse-money">{money(netCredit ? -actual : actual)}</dd>
         </div>
         {available !== planned && (
           <div>
@@ -66,6 +71,9 @@ function BudgetProgress({
           </div>
         )}
       </dl>
+      {netCredit && (
+        <p className="tw:text-subtle">Recorded credits exceeded spending.</p>
+      )}
     </section>
   );
 }
@@ -101,25 +109,19 @@ export function BudgetWidget({
   return (
     <Panel
       id="budgets"
-      note={monthText(report.budgetMonth)}
       action={
-        <ActionLink run={run} view="budgets">
-          Budget
-        </ActionLink>
+        <div className="pulse-widget-actions">
+          <FinancialMonth
+            label="Budget month"
+            value={report.budgetMonth}
+            onChange={setMonth}
+          />
+          <ActionLink run={run} view="budgets">
+            Budget Workspace
+          </ActionLink>
+        </div>
       }
     >
-      <label className="pulse-widget-period">
-        Budget month
-        <input
-          className="pulse-field"
-          type="month"
-          value={report.budgetMonth}
-          max={today().slice(0, 7)}
-          onChange={(event) =>
-            event.target.value && setMonth(event.target.value)
-          }
-        />
-      </label>
       <section className="pulse-budget-income">
         <h3>Income received</h3>
         <p>
@@ -136,6 +138,7 @@ export function BudgetWidget({
           <progress
             className="pulse-progress"
             aria-label="Monthly income progress"
+            data-tone="income"
             value={Math.min(Math.max(0, income.actual), income.expected)}
             max={income.expected}
           />
@@ -176,7 +179,12 @@ export function BudgetWidget({
           rules.
         </p>
       )}
-      <BudgetProgress label="Overall budget" figures={overall} overall />
+      <BudgetProgress
+        label="Overall budget"
+        figures={overall}
+        tone="overall"
+        overall
+      />
       {scheduledBillAllocation > 0 && (
         <p className="pulse-budget-unallocated">
           <span className="pulse-money">{money(configuredAllocation)}</span>{" "}
@@ -187,7 +195,7 @@ export function BudgetWidget({
         </p>
       )}
       <div className="pulse-budget-groups">
-        <BudgetProgress label="Fixed expenses" figures={fixed} />
+        <BudgetProgress label="Fixed expenses" figures={fixed} tone="fixed" />
         {other
           .filter(
             (group) =>
@@ -205,6 +213,7 @@ export function BudgetWidget({
                   : "Non-monthly expenses"
               }
               figures={group}
+              tone={group.kind === "Flexible" ? "flexible" : "non-monthly"}
             />
           ))}
       </div>
@@ -228,6 +237,13 @@ export function BudgetWidget({
                 <BudgetProgress
                   label={category.name}
                   figures={category}
+                  tone={
+                    category.kind === "Fixed"
+                      ? "fixed"
+                      : category.kind === "Flexible"
+                        ? "flexible"
+                        : "non-monthly"
+                  }
                   detail={`${category.kind} · ${category.owner || "Shared"}`}
                 />
                 {!!category.children.length && (

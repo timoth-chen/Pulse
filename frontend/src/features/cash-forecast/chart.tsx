@@ -27,24 +27,43 @@ function tooltip(row: ChartDay, compare: boolean) {
   const date = document.createElement("b");
   date.textContent = dateText(row.date);
   node.append(date);
-  function item(label: string, amount: number, signed = false) {
+  let group: HTMLElement = node;
+  function section() {
+    group = document.createElement("div");
+    group.className = "cash-tooltip-group";
+    node.append(group);
+  }
+  function item(
+    label: string,
+    amount: number,
+    signed = false,
+    closing = false,
+  ) {
     const line = document.createElement("div");
     const description = document.createElement("span");
     const value = document.createElement("strong");
     description.textContent = label;
     value.textContent = signed ? signedMoney(amount) : money(amount);
     line.append(description, value);
-    node.append(line);
+    if (closing) line.className = "cash-tooltip-closing";
+    group.append(line);
   }
   const base = row.baselineDay;
-  if (!base.events.length && !row.events.length && !row.difference) {
-    item("Unchanged balance", row.balance);
+  if (!base.events.length && !row.events.length && !row.sameDayPurchaseEffect) {
+    if (compare && row.difference) {
+      item("Baseline closing balance", base.balance);
+      item("Simulated closing balance", row.balance, false, true);
+      item("Cumulative difference", row.difference, true);
+    } else {
+      item("Closing balance", row.balance, false, true);
+    }
     return node;
   }
   item(
     compare ? "Baseline opening balance" : "Opening balance",
     base.openingBalance,
   );
+  if (base.events.length) section();
   for (const event of base.events.slice(0, 4)) {
     const status =
       event.estimated ||
@@ -58,20 +77,27 @@ function tooltip(row: ChartDay, compare: boolean) {
   if (base.events.length > 4) {
     const hint = document.createElement("p");
     hint.textContent = `See Daily balances for all ${base.events.length} movements.`;
-    node.append(hint);
+    group.append(hint);
   }
+  section();
   item("Total incoming", base.incoming, true);
   item("Total outgoing", -base.outgoing, true);
   item("Net change", base.netChange, true);
-  item(compare ? "Baseline closing balance" : "Closing balance", base.balance);
+  item(
+    compare ? "Baseline closing balance" : "Closing balance",
+    base.balance,
+    false,
+    true,
+  );
   if (base.intradayLow < Math.min(base.openingBalance, base.balance))
     item("Intraday low", base.intradayLow);
   if (compare) {
+    section();
     if (row.openingBalance !== base.openingBalance)
       item("Simulated opening balance", row.openingBalance);
     if (row.sameDayPurchaseEffect)
       item("Purchase effect this day", row.sameDayPurchaseEffect, true);
-    item("Simulated closing balance", row.balance);
+    item("Simulated closing balance", row.balance, false, true);
     item("Cumulative difference", row.difference, true);
   }
   return node;

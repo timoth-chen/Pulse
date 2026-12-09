@@ -106,7 +106,7 @@ export function Disclosure({
   children: ReactNode;
 }) {
   return (
-    <details className="pulse-disclosure tw:mt-2 tw:border-t tw:border-line tw:pt-1 tw:text-sm tw:text-subtle">
+    <details className="pulse-disclosure tw:mt-1 tw:text-sm tw:text-subtle">
       <summary>
         <ChevronRight size={16} aria-hidden />
         <span>{label}</span>

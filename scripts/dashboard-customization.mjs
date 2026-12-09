@@ -251,6 +251,7 @@ export async function customizeFixture({
   await show("Largest expenses", true);
   await show("By person & account", true);
   await show("Follow the money", true);
+  await show("Spending pace and outlook", true);
   for (const name of [
     "Income & spending",
     "Net worth",

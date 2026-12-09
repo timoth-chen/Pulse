@@ -7,7 +7,10 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
-import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  chooseSelect,
+  seedAcceptance,
+} from "./dashboard-acceptance-fixtures.mjs";
 import { customizeFixture } from "./dashboard-customization.mjs";
 import {
   capturePhaseMatrix,
@@ -113,7 +116,7 @@ async function addPurchases(page, date, stress) {
     const input = page.locator("#quickAmount");
     await input.fill(amount);
     await page.locator("#dashboardFundsDate").fill(date);
-    await page.locator("#dashboardFundsAccount").selectOption(account);
+    await chooseSelect(page, page.locator("#dashboardFundsAccount"), account);
     const [projection] = await Promise.all([
       page.waitForResponse(
         (response) =>
@@ -569,16 +572,19 @@ async function captureReportingStates(page) {
   await page.getByRole("button", { name: "Apply dates" }).click();
   const trend = page.locator('[data-widget="trend"]');
   await trend
-    .getByLabel("Group by")
-    .locator('option[value="auto"]')
-    .filter({ hasText: "Auto · quarterly" })
+    .getByRole("combobox", { name: "Group income and spending by" })
+    .getByText("Auto · quarterly")
     .waitFor({ state: "attached" });
   await trend.screenshot({
     path: join(states, "reporting-quarterly-trend.png"),
     style: cardCaptureStyle,
   });
   const worth = page.locator('[data-widget="networth"]');
-  await worth.getByLabel("Net worth history").selectOption("6m");
+  await chooseSelect(
+    page,
+    worth.getByRole("combobox", { name: "Net worth history" }),
+    "6m",
+  );
   await worth.screenshot({
     path: join(states, "net-worth-six-months.png"),
     style: cardCaptureStyle,
@@ -588,7 +594,11 @@ async function captureReportingStates(page) {
     .locator("summary")
     .filter({ hasText: "Portfolio value history" })
     .click();
-  await investments.getByLabel("Portfolio history").selectOption("6m");
+  await chooseSelect(
+    page,
+    investments.getByRole("combobox", { name: "Portfolio history" }),
+    "6m",
+  );
   await investments
     .getByText(/Loading recorded values/)
     .waitFor({ state: "hidden" });

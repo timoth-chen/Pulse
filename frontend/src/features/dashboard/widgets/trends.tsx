@@ -1,3 +1,4 @@
+import { FieldSelect } from "../../../components/ui/select";
 import { paceChart, trendChart } from "../charts/options";
 import { Plot, SeriesKey, ValuesTable } from "../charts/presentation";
 import { dateText, money, monthText, signedMoney } from "../reporting/format";
@@ -109,23 +110,25 @@ export function Trend({
 }) {
   const latest = report.trend.findLast((row) => row.hasRecords);
   return (
-    <Panel id="trend" note={report.period.label}>
-      <label className="pulse-widget-period">
-        Group by
-        <select
-          className="pulse-field"
+    <Panel
+      id="trend"
+      note={report.period.label}
+      action={
+        <FieldSelect
+          label="Group income and spending by"
+          compact
           value={report.trendGroupings.includes(grouping) ? grouping : "auto"}
-          onChange={(event) => setGrouping(event.target.value)}
-        >
-          {report.trendGroupings.map((option) => (
-            <option key={option} value={option}>
-              {option === "auto"
+          options={report.trendGroupings.map((option) => ({
+            value: option,
+            label:
+              option === "auto"
                 ? `Auto · ${report.trendGrouping}`
-                : option[0].toUpperCase() + option.slice(1)}
-            </option>
-          ))}
-        </select>
-      </label>
+                : option[0].toUpperCase() + option.slice(1),
+          }))}
+          onChange={setGrouping}
+        />
+      }
+    >
       {latest?.hasRecords && (
         <dl className="pulse-summary" data-columns="3">
           <Metric

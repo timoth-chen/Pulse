@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
+import { chooseSelect } from "./dashboard-acceptance-fixtures.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const fixture = await mkdtemp(join(tmpdir(), "pulse-dashboard-browser-"));
@@ -81,8 +82,16 @@ async function checkOwnerTransitions(page, cash, ownCash) {
     new URL(request.url()).searchParams.get("scopeOwner") === scope;
 
   const assertCleared = async () => {
-    assert.equal(await dashboardAccount.locator("option").count(), 0);
-    assert.equal(await page.locator("#fcPurchaseAccount option").count(), 0);
+    assert.equal(
+      await dashboardAccount.getAttribute("data-selected-value"),
+      "",
+    );
+    assert.equal(
+      await page
+        .locator("#fcPurchaseAccount")
+        .getAttribute("data-selected-value"),
+      "",
+    );
     assert.equal(
       await page
         .locator("#dashboardFundsResults .dashboard-funds-metrics")
@@ -111,7 +120,10 @@ async function checkOwnerTransitions(page, cash, ownCash) {
     await page.unrouteAll({ behavior: "wait" });
   }
   await dashboardChart.waitFor();
-  assert.equal(await dashboardAccount.inputValue(), ownCash.id);
+  assert.equal(
+    await dashboardAccount.getAttribute("data-selected-value"),
+    ownCash.id,
+  );
   await page
     .locator("#dashboardFundsResults")
     .getByText("$2,100.00", { exact: true })
@@ -120,7 +132,10 @@ async function checkOwnerTransitions(page, cash, ownCash) {
 
   await choose("Everyone");
   await dashboardChart.waitFor();
-  assert.equal(await dashboardAccount.inputValue(), cash.id);
+  assert.equal(
+    await dashboardAccount.getAttribute("data-selected-value"),
+    cash.id,
+  );
 
   const forecast = /\/api\/funds-setup\/check(?:\?|$)/;
   const held = Promise.withResolvers();
@@ -141,7 +156,10 @@ async function checkOwnerTransitions(page, cash, ownCash) {
     await choose("Timothy");
     await held.promise;
     assert.equal(await page.locator("#view-dashboard").isVisible(), false);
-    assert.equal(await dashboardAccount.inputValue(), ownCash.id);
+    assert.equal(
+      await dashboardAccount.getAttribute("data-selected-value"),
+      ownCash.id,
+    );
     assert.equal(
       await page
         .locator("#dashboardFundsResults .dashboard-funds-metrics")
@@ -150,10 +168,16 @@ async function checkOwnerTransitions(page, cash, ownCash) {
     );
     await choose("Everyone");
     await dashboardChart.waitFor();
-    assert.equal(await dashboardAccount.inputValue(), cash.id);
+    assert.equal(
+      await dashboardAccount.getAttribute("data-selected-value"),
+      cash.id,
+    );
     release.resolve();
     await delivered.promise;
-    assert.equal(await dashboardAccount.inputValue(), cash.id);
+    assert.equal(
+      await dashboardAccount.getAttribute("data-selected-value"),
+      cash.id,
+    );
     await page
       .locator("#dashboardFundsResults")
       .getByText("$5,300.00", { exact: true })
@@ -193,7 +217,9 @@ async function checkOwnerTransitions(page, cash, ownCash) {
   await choose("Timothy");
   await fullResults.locator(".cash-outlook-chart svg").waitFor();
   assert.equal(
-    await page.locator("#fcPurchaseAccount").inputValue(),
+    await page
+      .locator("#fcPurchaseAccount")
+      .getAttribute("data-selected-value"),
     ownCash.id,
   );
   const dedicated = await fullResults
@@ -210,7 +236,10 @@ async function checkOwnerTransitions(page, cash, ownCash) {
 
   await choose("Everyone");
   await dashboardChart.waitFor();
-  assert.equal(await dashboardAccount.inputValue(), cash.id);
+  assert.equal(
+    await dashboardAccount.getAttribute("data-selected-value"),
+    cash.id,
+  );
   await page.locator("#dashboardFundsAdvanced").click();
   await fullResults.locator(".cash-outlook-chart svg").waitFor();
   const slowDedicated = /\/api\/accounts\?scopeOwner=Partner$/;
@@ -539,15 +568,19 @@ try {
   await funds.locator("#dashboardFundsDays").selectOption("90");
   await funds.locator("#quickAmount").fill("125.25");
   await funds.locator("#dashboardFundsDate").fill(forecastDate);
-  await funds.locator("#dashboardFundsAccount").selectOption(cash.id);
+  await chooseSelect(page, funds.locator("#dashboardFundsAccount"), cash.id);
   await funds.getByRole("button", { name: "+ Add purchase" }).click();
   await funds.locator("#quickAmount").fill("250");
   await funds.locator("#dashboardFundsDate").fill(forecastDate);
-  await funds.locator("#dashboardFundsAccount").selectOption(visa.id);
+  await chooseSelect(page, funds.locator("#dashboardFundsAccount"), visa.id);
   await funds.getByRole("button", { name: "+ Add purchase" }).click();
   await funds.locator("#quickAmount").fill("425.50");
   await funds.locator("#dashboardFundsDate").fill(forecastDate);
-  await funds.locator("#dashboardFundsAccount").selectOption(otherCard.id);
+  await chooseSelect(
+    page,
+    funds.locator("#dashboardFundsAccount"),
+    otherCard.id,
+  );
   await funds.getByRole("button", { name: "+ Add purchase" }).click();
   await funds
     .locator("#dashboardFundsResults.is-stale")

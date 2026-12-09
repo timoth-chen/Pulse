@@ -137,3 +137,65 @@ test("observing the same balance on the displayed date can replace an older ledg
   assert.equal(account.transactionBalanceAnchor.asOf, "2026-12-08");
   assert.equal(account.balance, 500);
 });
+
+test("a classified fixed-expense credit increases the remaining allocation by its exact amount", () => {
+  const {
+    dashboardBudget,
+  } = require("../backend/src/modules/dashboard/budget-summary");
+  const report = dashboardBudget(
+    {
+      users: [],
+      categories: [],
+      accounts: [],
+      loans: [],
+      bills: [],
+      payrollRecords: [],
+      budgets: [
+        {
+          id: "fixed",
+          category: "Groceries",
+          group: "Fixed",
+          monthlyLimit: 2736.83,
+          startMonth: "2026-11",
+        },
+      ],
+      transactions: [
+        {
+          id: "credit",
+          date: "2026-11-03",
+          category: "Groceries",
+          amount: 87.5,
+        },
+      ],
+    },
+    "2026-11",
+    "2026-11-08",
+  );
+  assert.deepEqual(report.fixed, {
+    kind: "Fixed",
+    planned: 2736.83,
+    available: 2736.83,
+    actual: -87.5,
+    remaining: 2824.33,
+  });
+});
+
+test("cash buffer status uses the projected low and keeps negative risks visible", () => {
+  const {
+    cashBufferStatus,
+  } = require("../backend/src/modules/forecast/buffer-status");
+  for (const [minimum, buffer, complete, status, difference] of [
+    [146.66, undefined, true, "above", 146.66],
+    [0, 0, true, "at", 0],
+    [146.66, 150, true, "below", -3.34],
+    [150, 150, true, "at", 0],
+    [150.01, 150, true, "above", 0.01],
+    [-0.01, 150, false, "negative", -150.01],
+    [50, 150, false, "incomplete", -100],
+  ]) {
+    assert.deepEqual(cashBufferStatus({ minimum, buffer, complete }), {
+      status,
+      difference,
+    });
+  }
+});

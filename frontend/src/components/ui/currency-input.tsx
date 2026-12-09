@@ -5,17 +5,23 @@ const formatter = new Intl.NumberFormat("en-CA", {
   maximumFractionDigits: 2,
 });
 
-export function positiveCad(input: string) {
-  const value = input.trim().replace(/^\$\s*/, "");
+export function cadAmount(input: string) {
+  const value = input.trim().replace(/^([+-]?)\$\s*/, "$1");
   if (
-    !/^(?:\d+(?:\.\d{0,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{0,2})?|\.\d{1,2})$/.test(
+    !/^[+-]?(?:\d+(?:\.\d{0,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{0,2})?|\.\d{1,2})$/.test(
       value,
     )
   )
     throw new Error("Enter a CAD amount with up to two decimal places.");
   const amount = Number(value.replaceAll(",", ""));
-  if (!Number.isFinite(amount) || amount <= 0)
-    throw new Error("Enter an amount greater than $0.00.");
+  if (!Number.isSafeInteger(Math.round(amount * 100)))
+    throw new Error("Enter an amount within the supported range.");
+  return amount;
+}
+
+export function positiveCad(input: string) {
+  const amount = cadAmount(input);
+  if (amount <= 0) throw new Error("Enter an amount greater than $0.00.");
   return amount;
 }
 
@@ -25,29 +31,41 @@ export function CurrencyInput({
   onChange,
   disabled,
   inputRef,
+  required = true,
+  invalid,
+  describedBy,
+  signed,
 }: {
   id?: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  required?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+  signed?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <span className="pulse-currency-input">
-      <span aria-hidden>CAD</span>
+      <span aria-hidden>$</span>
       <input
         ref={inputRef}
         id={id}
         value={value}
         inputMode="decimal"
         placeholder="0.00"
-        required
+        required={required}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.value)}
         onFocus={() => onChange(value.replaceAll(",", ""))}
         onBlur={() => {
           try {
-            onChange(formatter.format(positiveCad(value)));
+            onChange(
+              formatter.format(signed ? cadAmount(value) : positiveCad(value)),
+            );
           } catch {
             /* Keep incomplete or invalid drafts editable. */
           }

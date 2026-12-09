@@ -318,3 +318,12 @@ export function seedAcceptance(directory, today, stress) {
   }
   return { avery, morgan, unusualName, day };
 }
+
+export async function chooseSelect(page, trigger, value) {
+  if ((await trigger.getAttribute("data-selected-value")) === value) return;
+  await trigger.click();
+  await page
+    .getByRole("option")
+    .and(page.locator(`[data-option-value=${JSON.stringify(value)}]`))
+    .click();
+}

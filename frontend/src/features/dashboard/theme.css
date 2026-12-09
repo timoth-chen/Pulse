@@ -32,7 +32,13 @@
   --dash-income: #167153;
   --dash-negative: #a32f47;
   --dash-spending: #a84463;
-  --dash-warning: #a36712;
+  --dash-warning: #85560f;
+  --dash-progress-overall: var(--dash-accent);
+  --dash-progress-income: var(--dash-income);
+  --dash-progress-fixed: #416aa2;
+  --dash-progress-flexible: #a47126;
+  --dash-progress-non-monthly: #28766f;
+  --dash-progress-over: var(--dash-negative);
   --dash-series-1: #5350ce;
   --dash-series-2: #158170;
   --dash-series-3: #b37325;
@@ -63,6 +69,9 @@
   --dash-negative: var(--danger);
   --dash-spending: var(--danger);
   --dash-warning: var(--close);
+  --dash-progress-fixed: #8eafe5;
+  --dash-progress-flexible: #d2a863;
+  --dash-progress-non-monthly: #69b9ae;
   --dash-series-1: #a5b4fc;
   --dash-series-2: #5dc4ad;
   --dash-series-3: #ecb75f;
@@ -204,15 +213,11 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   --summary-basis: max(7.5rem, calc((100% - 0.75rem) / 2));
-  border-block: 1px solid var(--dash-line);
   padding-block: 0.5rem;
 }
 .pulse-summary > div {
   flex: 1 1 var(--summary-basis);
   min-inline-size: min-content;
-}
-.pulse-summary:has(+ .pulse-disclosure) {
-  border-bottom: 0;
 }
 .pulse-summary[data-columns="3"] {
   --summary-basis: max(8.5rem, calc((100% - 1.5rem) / 3));
@@ -262,16 +267,25 @@
   background: var(--dash-quiet);
 }
 .pulse-progress::-webkit-progress-value {
-  background: var(--dash-accent);
+  background: var(--progress-fill, var(--dash-progress-overall));
 }
 .pulse-progress::-moz-progress-bar {
-  background: var(--dash-accent);
+  background: var(--progress-fill, var(--dash-progress-overall));
 }
-.pulse-progress[data-over="true"]::-webkit-progress-value {
-  background: var(--dash-negative);
+.pulse-progress[data-tone="income"] {
+  --progress-fill: var(--dash-progress-income);
 }
-.pulse-progress[data-over="true"]::-moz-progress-bar {
-  background: var(--dash-negative);
+.pulse-progress[data-tone="fixed"] {
+  --progress-fill: var(--dash-progress-fixed);
+}
+.pulse-progress[data-tone="flexible"] {
+  --progress-fill: var(--dash-progress-flexible);
+}
+.pulse-progress[data-tone="non-monthly"] {
+  --progress-fill: var(--dash-progress-non-monthly);
+}
+.pulse-progress[data-over="true"] {
+  --progress-fill: var(--dash-progress-over);
 }
 .pulse-dashboard-ui .pulse-forecast-slot .dashboard-funds {
   container: forecast / inline-size;
@@ -579,8 +593,7 @@
   padding-block: 0.75rem;
 }
 .pulse-budget-groups {
-  border-block: 1px solid var(--dash-line);
-  margin-top: 0.75rem;
+  margin-top: 0.5rem;
 }
 .pulse-budget-category + .pulse-budget-category {
   border-top: 1px solid var(--dash-line);
@@ -625,86 +638,50 @@
     padding-inline: 0.25rem;
   }
 }
-.pulse-financial-date {
-  display: grid;
-  min-inline-size: 0;
-  align-content: end;
-  gap: 0.375rem;
-  font-size: 0.875rem;
-}
-.pulse-financial-date-control {
-  position: relative;
-  min-inline-size: 0;
-}
-.pulse-dashboard-ui .pulse-financial-date-control input {
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding-inline-end: 2.625rem;
-  min-block-size: var(--dash-control-height);
-}
-.pulse-financial-date-control > button {
-  position: absolute;
-  inset: 0 0 auto auto;
-  min-block-size: var(--dash-control-height);
-}
-.pulse-financial-calendar {
-  padding: 0.75rem;
-  border: 1px solid var(--dash-line);
-  border-radius: 0.75rem;
-  background: var(--dash-panel);
-  color: var(--dash-ink);
-}
-.pulse-financial-calendar .rdp-root {
-  --rdp-accent-color: var(--dash-accent);
-  --rdp-day-width: 2.25rem;
-  --rdp-day-height: 2.25rem;
-  --rdp-day_button-width: 2.125rem;
-  --rdp-day_button-height: 2.125rem;
-}
-.pulse-financial-calendar :is(th, td, tr) {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
 .pulse-widget-period {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.375rem 0.75rem;
   margin-block: 0.5rem;
+  color: var(--dash-muted);
   font-size: 0.8125rem;
 }
-.pulse-widget-period > :is(input, select) {
-  inline-size: auto;
-  max-inline-size: 100%;
+.pulse-widget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
 }
 .pulse-budget-income {
   display: grid;
   gap: 0.25rem;
   margin-block: 0.5rem;
   padding-block-end: 0.5rem;
-  border-bottom: 1px solid var(--dash-line);
   font-size: 0.875rem;
 }
 .pulse-budget-income :where(h3) {
   font-size: 0.875rem;
   font-weight: 600;
 }
-.pulse-currency-input {
-  display: block;
-  position: relative;
+
+.pulse-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  padding: 0.2rem 0.5rem;
+  color: var(--badge-tone);
+  background: color-mix(in srgb, var(--badge-tone) 10%, var(--dash-panel));
+  font-size: 0.8125rem;
+  font-weight: 650;
 }
-.pulse-currency-input > :where(span) {
-  position: absolute;
-  inset-inline-start: 0.625rem;
-  inset-block-start: 50%;
-  translate: 0 -50%;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--dash-muted);
-  pointer-events: none;
+.pulse-badge[data-tone="success"] {
+  --badge-tone: var(--dash-income);
 }
-.pulse-dashboard-ui .pulse-currency-input > input {
-  inline-size: 100%;
-  padding-inline-start: 2.75rem;
+.pulse-badge[data-tone="warning"] {
+  --badge-tone: var(--dash-warning);
+}
+.pulse-badge[data-tone="danger"] {
+  --badge-tone: var(--dash-negative);
 }

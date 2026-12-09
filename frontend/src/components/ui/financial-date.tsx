@@ -11,7 +11,7 @@ import {
 } from "../../features/dashboard/reporting/format";
 import { Button } from "./button";
 
-function parseDate(text: string) {
+export function parseFinancialDate(text: string) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
     const date = day(text);
     return Number.isFinite(date.valueOf()) && iso(date) === text ? text : "";
@@ -32,6 +32,7 @@ export function FinancialDate({
   max,
   required,
   disabled,
+  inputRef,
 }: {
   label: string;
   value: string;
@@ -41,35 +42,38 @@ export function FinancialDate({
   max?: string;
   required?: boolean;
   disabled?: boolean;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   const generated = useId();
   const inputId = id ?? generated;
-  const input = useRef<HTMLInputElement>(null);
+  const defaultRef = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? defaultRef;
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const shown = value ? dateText(value) : "";
   const select = (date?: Date) => {
     onChange(date ? iso(date) : "");
     input.current?.setCustomValidity("");
+    input.current?.removeAttribute("aria-invalid");
     setDraft(null);
     setOpen(false);
   };
   return (
-    <div className="pulse-financial-date">
+    <div className="pulse-financial-field">
       <label htmlFor={inputId}>{label}</label>
       <div className="pulse-financial-date-control">
         <input
           ref={input}
           id={inputId}
           autoComplete="off"
-          placeholder="Dec 8, 2026"
+          placeholder={dateText(today())}
           value={draft ?? shown}
           required={required}
           disabled={disabled}
           onChange={(event) => {
             const field = event.currentTarget;
             const text = field.value.trim();
-            const canonical = parseDate(text);
+            const canonical = parseFinancialDate(text);
             const invalid =
               text &&
               (!canonical ||
@@ -78,6 +82,8 @@ export function FinancialDate({
             field.setCustomValidity(
               invalid ? "Enter a valid date in the allowed range." : "",
             );
+            if (invalid) field.setAttribute("aria-invalid", "true");
+            else field.removeAttribute("aria-invalid");
             setDraft(field.value);
             if (!invalid) onChange(canonical);
           }}
