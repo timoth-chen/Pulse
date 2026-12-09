@@ -16,7 +16,12 @@ type Transaction = {
   originalStatement?: string;
   splits?: { category: string; amount: number }[];
 };
-type Candidate = { ids: string[]; label: string; amount: number };
+type Candidate = {
+  ids: string[];
+  label: string;
+  amount: number;
+  date?: string;
+};
 export type ExistingRow = {
   id: string;
   transaction: Transaction;
@@ -56,6 +61,12 @@ type Props = {
   saveExisting: (decisions: Decision[]) => Promise<void>;
   saveCaptures: (choices: CaptureChoice[]) => Promise<void>;
 };
+
+function candidateLabel({ date, label }: Candidate) {
+  return date && label.endsWith(` · ${date}`)
+    ? `${label.slice(0, -date.length)}${dateText(date)}`
+    : label;
+}
 
 function selected(row: ExistingRow) {
   if (row.existingDecision !== "match") return row.existingDecision || "";
@@ -366,7 +377,7 @@ function ExistingMatches({
                         key={candidate.ids.join("|")}
                         value={`match:${index}`}
                       >
-                        Use existing: {candidate.label} ·{" "}
+                        Use existing: {candidateLabel(candidate)} ·{" "}
                         {money(candidate.amount)}
                       </option>
                     ))}
