@@ -1,5 +1,5 @@
  'use strict';
-const fields=['merchant','category','tags','notes','mcc'];const splitModel=require('./import-splits');
+const fields=['merchant','category','tags','notes','mcc'];const splitModel=require('./splits');
 const snapshot=t=>JSON.stringify(Object.fromEntries(['date','amount','account','person','originalStatement','originalName','displayName','merchant','category','tags','notes','mcc','mccSource','mccEvidence','splits','transferLinkId','repaymentOriginal','sharedClaimId','manualTransfer'].map(k=>[k,t[k]??null])));
 function annotate(db,stage,visible=db.transactions){
  const counts=new Map();for(const row of stage.rows)if(row.pulseId)counts.set(row.pulseId,(counts.get(row.pulseId)||0)+1);

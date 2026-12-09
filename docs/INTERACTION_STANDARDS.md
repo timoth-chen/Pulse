@@ -6,7 +6,7 @@ Keep historical reporting dates separate from future forecast start. Compute pre
 
 Equivalent views share draft values, forecast period and financial results. Keep payment-account identity attached to each row and remove stale impact labels while updating. Keep input focus during recalculations and disclose payment details on demand. Use short status text for buffer and completeness, with critical warnings visible beside it. Test account changes, removal focus, keyboard editing, touch and date controls across both views.
 
-On the Dashboard, preset changes apply immediately. Custom ranges require explicit submission. The view distinguishes dates still loading, unavailable reports with a retry, and empty histories. Dashboard layout changes are applied on save. Use drag, keyboard reordering or the explicit move buttons in the same dialog.
+On the Dashboard, preset changes apply immediately. Custom ranges require explicit submission. The view distinguishes dates still loading, unavailable reports with a retry, and empty histories. Dashboard layout changes are applied on save. Use pointer or touch drag, Up and Down on a focused reorder handle, or the explicit Move up and Move down buttons. Keep focus on the moved item and announce its new position.
 
 ## Accessibility acceptance
 

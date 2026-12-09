@@ -1,5 +1,5 @@
  'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),ws=require('../lib/wealthsimple-csv'),reconcile=require('../lib/import-reconcile'),{prepareCsv}=require('../lib/transaction-workflow');
+const test=require('node:test'),assert=require('node:assert/strict'),ws=require('../backend/src/modules/imports/wealthsimple-csv'),reconcile=require('../backend/src/modules/imports/reconcile'),{prepareCsv}=require('../backend/src/modules/transactions/workflow');
 const credit='transaction_date,transaction_type,status,merchant,amount,currency,notes,category\n2026-11-10,Purchase,Completed,Chexy,-101.75,CAD,,Rent\n2026-11-09,Payment,Completed,,100,CAD,,Uncategorized';
 function db(){return {accounts:[{id:'card',name:'Card',type:'credit',person:'Timothy'},{id:'cash',name:'Cash',type:'checking',person:'Timothy'},{id:'inv',name:'TFSA',type:'investment',person:'Timothy'}],transactions:[],investmentActivities:[],transactionRules:[],categories:[],users:[{name:'Timothy'}]};}
 function staged(d,text=credit,account='Card'){const input=ws.prepare(d,text,{account}),s=prepareCsv(d,input.csvText,'bank.csv');reconcile.annotate(d,s,input);return {s,input};}

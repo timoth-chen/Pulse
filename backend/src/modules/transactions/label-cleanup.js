@@ -1,9 +1,9 @@
 'use strict';
-const naming=require('./payment-names'),crypto=require('node:crypto');
+const naming=require('../../../../lib/payment-names'),crypto=require('node:crypto');
 function apply(db){
  const before=structuredClone(db.transactions),rawByKey=new Map();for(const stage of db.transactionImports||[])for(const r of stage.rows||[])if(r.providerSource?.key)rawByKey.set(r.providerSource.key,r.providerSource.raw||{});
  const audit=[],at=new Date().toISOString();let payments=0,etransfers=0;
- for(const t of db.transactions){const raw=(t.importSources||[]).map(s=>rawByKey.get(s.key)).find(Boolean)||rawByKey.get(t.monarchId)||{},account=(db.accounts||[]).find(a=>a.id===t.accountId||require('./account-names').matches(a,t.account))||{},name=naming.name(t,account,raw);if(!name||name===(t.displayName||t.merchant)&&name===t.merchant)continue;
+ for(const t of db.transactions){const raw=(t.importSources||[]).map(s=>rawByKey.get(s.key)).find(Boolean)||rawByKey.get(t.monarchId)||{},account=(db.accounts||[]).find(a=>a.id===t.accountId||require('../../../../lib/account-names').matches(a,t.account))||{},name=naming.name(t,account,raw);if(!name||name===(t.displayName||t.merchant)&&name===t.merchant)continue;
   audit.push({id:crypto.randomUUID(),transactionId:t.id,kind:'normalize-display-name',actor:'Timothy',at,before:{merchant:t.merchant,displayName:t.displayName},after:{merchant:name,displayName:name}});t.merchant=name;t.displayName=name;if(t.category==='Credit Card Payment')payments++;else etransfers++;
  }
  for(const r of db.transactionRules||[])if(r.set?.merchant&&/credit card payment/i.test(r.set.merchant)){const name=naming.name({merchant:r.set.merchant,category:'Credit Card Payment'});if(name)r.set.merchant=name;}

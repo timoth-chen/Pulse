@@ -1,5 +1,5 @@
  'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{prepareCsv}=require('../lib/transaction-workflow'),{canonicalBankCsv}=require('../lib/bank-csv'),updates=require('../lib/import-updates'),splits=require('../lib/import-splits');
+const test=require('node:test'),assert=require('node:assert/strict'),{prepareCsv}=require('../backend/src/modules/transactions/workflow'),{canonicalBankCsv}=require('../backend/src/modules/imports/bank-csv'),updates=require('../backend/src/modules/imports/updates'),splits=require('../backend/src/modules/imports/splits');
 const header='Pulse Transaction ID,Date,Merchant,Category,Account,Amount,Original Statement,Split Number,Split Category,Split Amount,Split Owner,Split Note';
 const row=(n,category,amount,note='')=>['p1','2026-11-10','Chexy','Rent','Card','-101.75','CHEXY BILL',n,category,amount,'Timothy',note].join(',');
 const csv=()=>header+'\n'+row(1,'Rent','-100','Base')+'\n'+row(2,'Financial Fees','-1.75','Fee');

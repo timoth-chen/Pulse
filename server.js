@@ -361,11 +361,11 @@ app.get('/api/balance-imports', requireAuth, (req,res)=>{
  res.json({items:require('./lib/balance-import').listBalanceImports(db,String(req.query.scopeOwner||''))});
 });
 app.post('/api/balance-imports', requireAuth, (req,res)=>{
-  try { if(req.body.account&&!db.accounts.some(a=>a.name===req.body.account)&&!db.loans.some(a=>a.name===req.body.account))throw Error('Choose an existing account for missing account names.');if(req.body.owner&&!db.users.some(u=>u.name===req.body.owner))throw Error('Choose an existing owner.');const item=stageBalances(db,String(req.body.csvText||''),req.body.filename,{account:String(req.body.account||''),owner:String(req.body.owner||'')});require('./lib/import-owner').assertAccounts(db,item.mapping.map(m=>({transaction:{account:m.name},excluded:m.include===false})),req.query.importOwner);const staged=db.balanceImports.find(i=>i.id===item.id);if(staged)staged.importOwner=req.query.importOwner||null;store.save(db);res.json({item}); }
+  try { if(req.body.account&&!db.accounts.some(a=>a.name===req.body.account)&&!db.loans.some(a=>a.name===req.body.account))throw Error('Choose an existing account for missing account names.');if(req.body.owner&&!db.users.some(u=>u.name===req.body.owner))throw Error('Choose an existing owner.');const item=stageBalances(db,String(req.body.csvText||''),req.body.filename,{account:String(req.body.account||''),owner:String(req.body.owner||'')});require('./backend/src/modules/imports/owner').assertAccounts(db,item.mapping.map(m=>({transaction:{account:m.name},excluded:m.include===false})),req.query.importOwner);const staged=db.balanceImports.find(i=>i.id===item.id);if(staged)staged.importOwner=req.query.importOwner||null;store.save(db);res.json({item}); }
   catch(e){db=store.load();res.status(400).json({error:e.message});}
 });
 app.post('/api/balance-imports/:id/commit', requireAuth, (req,res)=>{
-  try { const staged=db.balanceImports.find(i=>i.id===req.params.id);require('./lib/import-owner').assertAccounts(db,(req.body.mapping||staged?.mapping||[]).map(m=>({transaction:{account:m.name},excluded:m.include===false})),staged?.importOwner);const result=importBalances(db,req.params.id,req.body);store.save(db);res.json({result}); }
+  try { const staged=db.balanceImports.find(i=>i.id===req.params.id);require('./backend/src/modules/imports/owner').assertAccounts(db,(req.body.mapping||staged?.mapping||[]).map(m=>({transaction:{account:m.name},excluded:m.include===false})),staged?.importOwner);const result=importBalances(db,req.params.id,req.body);store.save(db);res.json({result}); }
   catch(e){db=store.load();res.status(400).json({error:e.message});}
 });
 
@@ -406,15 +406,15 @@ require('./backend/src/modules/bills/routes')(app,{
 });
 require('./lib/cushion-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/upload-center-routes')(app,{requireAuth,getDb:()=>db,readDb});
+require('./backend/src/modules/imports/upload-routes')(app,{requireAuth,getDb:()=>db,readDb});
 require('./lib/expense-capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/payroll-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/budget-workspace-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/planning-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 
 require('./lib/movement-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/import-ai-routes')(app,{requireAuth,getDb:()=>db,saveDb,id,directory:DATA_DIR});
-require('./lib/attachment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
+require('./backend/src/modules/imports/ai-routes')(app,{requireAuth,getDb:()=>db,saveDb,id,directory:DATA_DIR});
+require('./backend/src/modules/transactions/attachment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 
 // Record the purchase and goal withdrawal in a single persisted change.
 app.post('/api/buckets/:id/spend', requireAuth, (req, res) => {
@@ -456,29 +456,14 @@ function occurrences(billLike, fromStr, days) {
 require('./lib/tax-documents')(app,{requireAuth,getDb:()=>db,id,dataDir:DATA_DIR});
 
 // ---------- transactions ----------
-require('./lib/transaction-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,ensureAccount,isTransferTx});
+require('./backend/src/modules/transactions/rule-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/imports/routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,ensureAccount,isTransferTx});
 // The legacy import URL now stages rows; it never commits purchases automatically.
 app.post('/api/import',requireAuth,(req,res)=>res.status(409).json({error:'Use /api/transaction-imports to preview and explicitly commit this CSV.'}));
 function decorateTransaction(t){const link=db.transferLinks.find(l=>l.id===t.transferLinkId);const account=db.accounts.find(a=>a.name===t.account);return {...t,sharedClaimId:db.reimbursements.find(c=>c.transactionId===t.id)?.id||'',accountId:account?.id||'',accountOwners:account?.owners?.length?account.owners:account?.person?[account.person]:[],displayName:t.displayName||t.merchant||t.originalStatement||'Unknown',bankStatus:t.bankStatus||'',originalName:t.originalName||t.originalStatement||t.merchant,reviewRequired:!t.reviewed&&!!(t.reviewRequired||t.reviewAssignee),relatedAccounts:link?[link.fromAccountId,link.toAccountId].map(id=>db.accounts.find(a=>a.id===id)).filter(Boolean).map(a=>({id:a.id,name:a.name,type:a.type})):[],transferLink:link?{id:link.id,kind:link.kind,fromAccountId:link.fromAccountId,toAccountId:link.toAccountId}:null};}
-app.get('/api/transactions', requireAuth, (req, res) => {
-  const view=readDb(req);
-  let list = [...view.transactions].sort((a, b) => b.date.localeCompare(a.date))
-    .map(t => ({ ...decorateTransaction(t), personResolved: resolvedPerson(t), isTransfer: isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions) }));
-  const { from, to, month, category, person, account, q, minAmount, maxAmount, review,status, sort='date-desc' } = req.query;
-  try{list=require('./lib/transaction-query').filterTransactions(list,req.query,categoryCatalog(db));}catch(e){return res.status(400).json({error:e.message});}
-  if(['receipt','retail'].includes(req.query.purchaseKind))list=list.filter(t=>t.purchaseDetails?.kind===req.query.purchaseKind||(req.query.purchaseKind==='receipt'&&db.transactionAttachments.some(a=>a.transactionId===t.id)));
-
-  const ordering={'date-desc':(a,b)=>b.date.localeCompare(a.date),'date-asc':(a,b)=>a.date.localeCompare(b.date),'amount-desc':(a,b)=>Math.abs(b.amount)-Math.abs(a.amount),'amount-asc':(a,b)=>Math.abs(a.amount)-Math.abs(b.amount),'account-asc':(a,b)=>(a.account||'').localeCompare(b.account||''),'account-desc':(a,b)=>(b.account||'').localeCompare(a.account||'')};
-  list.sort(ordering[sort]||ordering['date-desc']);
-  if(req.query.format==='csv'){const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"',headers=['Pulse Transaction ID','Date','Merchant','Category','Account','Owner','Amount','Tags','Notes','Original Statement','Pulse Row Scope','Split Number','Split Category','Split Amount','Split Owner','Split Note'];return res.json({csv:[headers.map(cell).join(','),...list.flatMap(t=>{const original=db.transactions.find(r=>r.id===t.id)||t,base=[t.id,t.date,t.displayName||t.merchant,t.category,t.account,original.person||'',t.amount,t.tags,t.notes,original.originalStatement||'',t.scopePartial?'partial':'full'];return t.splits?.length?t.splits.map((p,i)=>[...base,i+1,p.category,p.amount,p.person||original.person||'',p.note||''].map(cell).join(',')):[[...base,'','','','',''].map(cell).join(',')];})].join('\r\n')});}
-  const totals=summarise(list,{includePending:req.query.includePending==='true'});const eligible=list.filter(t=>!t.hidden&&(req.query.includePending==='true'||!t.pending)&&flowKind(t,db.categories)!=='transfer');
-  const offset=Math.max(0,Math.floor(Number(req.query.offset)||0)),limit=Math.min(2000,Math.max(1,Math.floor(Number(req.query.limit)||200)));
-  res.json({ offset,limit,transactions: list.slice(offset,offset+limit), total: list.length,summary:{...require('./lib/transaction-statistics').transactionStatistics(list,totals.spending),income:totals.income,spending:totals.spending,net:totals.net,expenseRefunds:totals.expenseRefunds,pendingExcluded:totals.pendingExcluded,hiddenExcluded:totals.hiddenExcluded,transfersExcluded:totals.transfersExcluded,needsReview:list.filter(t=>!t.reviewed&&(t.reviewRequired||t.reviewAssignee)).length,largestIncome:eligible.reduce((n,t)=>Math.max(n,t.amount),0),largestExpense:Math.abs(eligible.reduce((n,t)=>Math.min(n,t.amount),0)),average:list.length?round(list.reduce((n,t)=>n+t.amount,0)/list.length):0,firstDate:list.length?list.reduce((d,t)=>t.date<d?t.date:d,list[0].date):'',lastDate:list.length?list.reduce((d,t)=>t.date>d?t.date:d,list[0].date):''},
-    tags:[...new Set(view.transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(s=>s.trim()).filter(Boolean)))].sort(),categoryCatalog:categoryCatalog(db),categories: [...new Set(view.transactions.flatMap(t => [t.category,...(t.splits||[]).map(s=>s.category)]))].sort(),
-    persons: [...new Set(view.transactions.map(t => resolvedPerson(t)))].sort(),
-    accounts: [...new Set(view.transactions.map(t => t.account).filter(Boolean))].sort() });
+require('./backend/src/modules/transactions/read-routes')(app,{
+  requireAuth,getDb:()=>db,readDb,decorateTransaction,resolvedPerson,isTransferTx,alreadySeparated,categoryCatalog,summarise,flowKind,round,
 });
-app.get('/api/transaction-tags',requireAuth,(req,res)=>res.json({tags:[...new Set(readDb(req).transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(s=>s.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b))}));
 app.get('/api/categories',requireAuth,(_req,res)=>res.json({categories:categoryCatalog(db)}));
 app.put('/api/categories',requireAuth,(req,res)=>{try{const categories=require('./lib/category-settings').saveCategory(db,req.body,id);saveDb();res.json({categories});}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/categories/usage',requireAuth,(req,res)=>res.json(require('./lib/category-settings').categoryUsage(db,String(req.query.name||''))));
@@ -489,7 +474,7 @@ app.get('/api/summary-reconciliation',requireAuth,(req,res)=>{
  const view=readDb(req),included=summarise(view.transactions,{includePending:true});const imports=db.transactionImports.filter(i=>i.status==='committed'),source=[...imports].reverse().find(i=>i.format==='monarch'||!i.format&&/transactions.*csv$/i.test(i.filename))||imports.at(-1);const rows=(source?.rows||[]).filter(r=>!r.error&&(!req.query.scopeOwner||r.transaction.person===req.query.scopeOwner)).map(r=>({...r.original,person:r.transaction.person}));const excluded=(source?.rows||[]).filter(r=>r.excluded&&(!req.query.scopeOwner||r.transaction.person===req.query.scopeOwner));res.json({current:{count:view.transactions.length,posted:summarise(view.transactions),includingPending:included},source:{filename:source?.filename||'',count:rows.length,summary:summarise(rows,{includePending:true}),excludedRows:excluded.length,lastDate:rows.reduce((d,t)=>t.date>d?t.date:d,'')},explanation:'Expense-category refunds reduce spending. Income-category reversals reduce income. Transfers are excluded. Pending entries are optional. Account exclusions remain in force.'});
 });
 app.get('/api/transaction-options',requireAuth,(req,res)=>{const view=readDb(req);res.json({categories:categoryCatalog(db),merchants:[...new Set(view.transactions.map(t=>t.displayName||t.merchant).filter(Boolean))].sort(),accounts:view.accounts.map(a=>({id:a.id,name:a.name})),owners:[...new Set(view.transactions.flatMap(t=>[resolvedPerson(t),...(t.splits||[]).map(s=>s.person)]).filter(Boolean))].sort(),tags:[...new Set(view.transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean)))].sort(),goals:view.buckets.map(g=>({id:g.id,name:g.name}))});});
-app.get('/api/transaction-insight',requireAuth,(req,res)=>{try{const view=readDb(req),rows=require('./lib/transaction-query').filterTransactions(view.transactions.map(t=>({...t,personResolved:resolvedPerson(t)})),req.query,categoryCatalog(db)),period=req.query.period||'monthly';res.json({period,timeline:require('./lib/transaction-insight').transactionTimeline(rows,period,db.categories,req.query.includePending==='true'),summary:summarise(rows,{includePending:req.query.includePending==='true'})});}catch(e){res.status(400).json({error:e.message});}});
+app.get('/api/transaction-insight',requireAuth,(req,res)=>{try{const view=readDb(req),rows=require('./backend/src/modules/transactions/query').filterTransactions(view.transactions.map(t=>({...t,personResolved:resolvedPerson(t)})),req.query,categoryCatalog(db)),period=req.query.period||'monthly';res.json({period,timeline:require('./backend/src/modules/transactions/insight').transactionTimeline(rows,period,db.categories,req.query.includePending==='true'),summary:summarise(rows,{includePending:req.query.includePending==='true'})});}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/transactions/:id',requireAuth,(req,res)=>{const t=readDb(req).transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
 app.post('/api/transactions/review',requireAuth,(req,res)=>{
  const ids=req.body.ids;if(!Array.isArray(ids)||!ids.length||ids.length>2000||typeof req.body.reviewed!=='boolean')return res.status(400).json({error:'Select transactions and a review state.'});
@@ -524,7 +509,7 @@ app.put('/api/transactions/:id', requireAuth, (req, res) => {
   let savedSplits;
   if(req.body.splits!==undefined){
     if(tx.transferLinkId||tx.repaymentOriginal||db.reimbursements.some(c=>c.transactionId===tx.id))return res.status(400).json({error:'Unlink the money movement/shared purchase before editing its split.'});
-    try{savedSplits=require('./lib/transaction-split-validation').validate({...tx,amount:req.body.amount??tx.amount},req.body.splits,name=>require('./lib/category-settings').canonicalCategory(db,name));}catch(e){return res.status(400).json({error:e.message});}
+    try{savedSplits=require('./backend/src/modules/transactions/split-validation').validate({...tx,amount:req.body.amount??tx.amount},req.body.splits,name=>require('./lib/category-settings').canonicalCategory(db,name));}catch(e){return res.status(400).json({error:e.message});}
   }
   const destination=req.body.account!==undefined&&req.body.account!==tx.account?
     db.accounts.find(a=>a.name===req.body.account&&!a.archived):null;

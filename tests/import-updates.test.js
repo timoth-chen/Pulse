@@ -1,5 +1,5 @@
  'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{prepareCsv}=require('../lib/transaction-workflow'),updates=require('../lib/import-updates'),{canonicalBankCsv}=require('../lib/bank-csv');
+const test=require('node:test'),assert=require('node:assert/strict'),{prepareCsv}=require('../backend/src/modules/transactions/workflow'),updates=require('../backend/src/modules/imports/updates'),{canonicalBankCsv}=require('../backend/src/modules/imports/bank-csv');
 const header='Pulse Transaction ID,Date,Merchant,Category,Account,Amount,Tags,Notes,Original Statement';
 const existing=()=>({id:'pulse-1',date:'2026-11-10',merchant:'No Frills',displayName:'No Frills',category:'Groceries',account:'Card',amount:-20,person:'Timothy',tags:'',notes:'',originalStatement:'NOFRILLS 123',originalName:'NOFRILLS 123',dedupeKey:'source-key'});
 const database=()=>({transactions:[existing()],transactionRules:[],categories:[],users:[{name:'Timothy'}]});

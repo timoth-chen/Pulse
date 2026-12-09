@@ -7,6 +7,7 @@
       "tests/dashboard*.test.js",
       "scripts/dashboard*.mjs",
       "scripts/phase23-acceptance.mjs",
+      "scripts/phase4-browser.mjs",
       "public/dashboard-shell.js"
     ]
   },

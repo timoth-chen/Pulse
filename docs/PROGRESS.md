@@ -97,3 +97,10 @@ The independent Dashboard assessment was provisionally 91/100. The owner authori
 - [x] Migrated the shared shell and the Cash Outlook, Cash Forecast and Bills surfaces. Organized their paired backend domains and retired their previous browser renderers.
 - [x] Verified the forecast and Bills lifecycles, three-route visual matrix, cross-browser smoke and local Docker build and runtime. See the [Phase 2–3 acceptance evidence](DASHBOARD_ACCEPTANCE.md#phase-23-handoff--dec-8-2026).
 - [ ] Independent acceptance, manual Safari and assistive technology checks, and shared LLM Wiki synchronization.
+
+## Dashboard customization and Phase 4 start
+
+- [x] Removed generic expense outliers from Dashboard and retained the existing scoped acknowledgment records and rules.
+- [x] Verified the container-width matrix and committed the Dashboard checkpoint at `200c3c0`. Layout preference edits preserve existing records and same-session Cash Outlook simulations. See the [customization acceptance evidence](DASHBOARD_ACCEPTANCE.md#customization-and-phase-4-start--dec-8-2026).
+- [x] Completed the Phase 4 inventory and moved ledger read, rules and imports into their backend feature domains. React Upload history uses the shared UI.
+- [ ] Continue with the full Transactions table and editing, import staging and review UI, and their remaining legacy route consumers. Independent review, native Safari and assistive-technology testing remain open.

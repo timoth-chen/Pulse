@@ -2,6 +2,18 @@
 
 Reviewed on Dec 7, 2026 on `codex/dashboard-modernization`. The implementation and regression results are available in the [modernization report](DASHBOARD_MODERNIZATION.md). The review uses independent synthetic fixtures and includes an annotated evidence index in the acceptance ZIP. Explicit owner acceptance remains pending.
 
+## Customization and Phase 4 start · Dec 8, 2026
+
+The Dashboard customization checkpoint is `200c3c0`. Generic expense outlier controls are absent from Dashboard. Scoped acknowledgment history is retained. Bills and statement confirmation, stale balances and reviewable transactions use their existing resolution workflows. Cash reconciliation warnings remain with the projection.
+
+The layout editor supports shared pointer and touch drag, arrow-key reorder on focused handles, explicit move buttons and width choices by widget. Unsupported legacy sizes use their widget defaults. The CSS container controls the grid and individual panels adapt to their own width. The [component catalogue](COMPONENT_CATALOG.md#dashboard-widget-widths) specifies full, standard and narrow constraints.
+
+The everyday and stress fixtures each verified every widget in a customized arrangement. The matrix covers 56 full-page captures across default and customized layouts, both themes and seven widths. It exercises pointer and keyboard reordering, visibility, width, compact detail, saving, canceling, reset and reload. The forecast scenario survived hiding and restoring Cash Outlook in the same session. Account, transaction, bill, forecast setup and Dashboard records compared equal across layout changes. Profile preference isolation and owner-scoped lookup were verified separately.
+
+438 Node tests, strict frontend TypeScript, Biome, Vite, the main Chrome regression, Firefox and WebKit targeted smoke checks, and local Docker verification passed. The matrix recorded 16 scoped Axe runs, and the separate Upload history check reported zero automated A or AA violations. Native Safari and manual assistive technology checks remain open. The independent acceptance target remains 95/100.
+
+The first Phase 4 slice organizes Transactions and Imports under their backend domain paths and supplies React Upload history. The [Phase 4 inventory](ROADMAP.md#phase-4-inventory-and-unresolved-decisions) and [architecture](ARCHITECTURE.md) record the legacy table, editing, capture, bulk and import-review work that remains. The synthetic evidence archive is `outputs/Pulse-Customization-Phase-4-Review.zip`.
+
 ## Phase 2–3 handoff · Dec 8, 2026
 
 The provisional independent Dashboard score was 91/100. The owner authorized implementation through the Phase 2–3 checkpoint. This handoff is for a new independent review against the [95/100 framework](ROADMAP.md#independent-acceptance-framework).

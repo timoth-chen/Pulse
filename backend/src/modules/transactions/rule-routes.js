@@ -1,0 +1,121 @@
+'use strict';
+const { alreadySeparated } = require('../../../../lib/splits');
+const { validateRule, matches, applyRules } = require('./workflow');
+module.exports = function (app, { requireAuth, getDb, readDb, saveDb, id }) {
+  const route = (method, url, fn) =>
+    app[method](url, requireAuth, (req, res) => {
+      try {
+        fn(req, res);
+      } catch (e) {
+        res.status(400).json({ error: e.message });
+      }
+    });
+  route('get', '/api/transaction-rules', (req, res) =>
+    res.json({ rules: getDb().transactionRules }),
+  );
+  route('post', '/api/transaction-rules', (req, res) => {
+    const rule = validateRule(req.body);
+    rule.id = id();
+    getDb().transactionRules.push(rule);
+    saveDb();
+    res.json({ rule });
+  });
+  route('put', '/api/transaction-rules/:id', (req, res) => {
+    const a = getDb().transactionRules,
+      i = a.findIndex((r) => r.id === req.params.id);
+    if (i < 0) throw Error('Rule not found.');
+    a[i] = validateRule({ ...req.body, id: req.params.id });
+    saveDb();
+    res.json({ rule: a[i] });
+  });
+  route('delete', '/api/transaction-rules/:id', (req, res) => {
+    getDb().transactionRules = getDb().transactionRules.filter(
+      (r) => r.id !== req.params.id,
+    );
+    saveDb();
+    res.json({ ok: true });
+  });
+  const previewRule = (req, draft) => {
+    const db = getDb(),
+      rule = draft || db.transactionRules.find((r) => r.id === req.params.id);
+    if (!rule) throw Error('Rule not found.');
+    return readDb(req)
+      .transactions.filter(
+        (t) =>
+          !t.scopePartial &&
+          !t.splits?.length &&
+          !t.transferLinkId &&
+          !t.repaymentOriginal &&
+          !t.sharedClaimId &&
+          matches(t, rule),
+      )
+      .map((t) => ({
+        id: t.id,
+        merchant: t.merchant,
+        date: t.date,
+        before: Object.fromEntries(
+          [...Object.keys(rule.set), ...(rule.split ? ['splits'] : [])].map(
+            (k) => [k, t[k] ?? null],
+          ),
+        ),
+        after: applyRules(t, [rule], {
+          skipSplit: alreadySeparated(t, db.transactions),
+        }).transaction,
+      }))
+      .filter((r) =>
+        [...Object.keys(rule.set), ...(rule.split ? ['splits'] : [])].some(
+          (k) =>
+            JSON.stringify(r.before[k] ?? null) !==
+            JSON.stringify(r.after[k] ?? null),
+        ),
+      )
+      .map((r) => ({
+        ...r,
+        after: Object.fromEntries(
+          [...Object.keys(rule.set), ...(rule.split ? ['splits'] : [])].map(
+            (k) => [k, r.after[k]],
+          ),
+        ),
+      }));
+  };
+  route('post', '/api/transaction-rules/preview-draft', (req, res) => {
+    const rows = previewRule(req, validateRule({ ...req.body, enabled: true }));
+    res.json({ total: rows.length, rows: rows.slice(0, 2000) });
+  });
+  route('post', '/api/transaction-rules/:id/preview', (req, res) => {
+    const rows = previewRule(req);
+    res.json({ total: rows.length, rows: rows.slice(0, 2000) });
+  });
+  route('post', '/api/transaction-rules/:id/apply', (req, res) => {
+    const rows = previewRule(req),
+      ids = req.body.ids;
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 2000 ||
+      ids.some((id) => !rows.some((r) => r.id === id))
+    )
+      throw Error('Preview the rule and select matching unsplit transactions.');
+    const db = getDb();
+    for (const row of rows)
+      if (ids.includes(row.id)) {
+        const t = db.transactions.find((t) => t.id === row.id);
+        Object.assign(t, row.after);
+        if (row.after.reviewed === false) t.reviewRequired = true;
+        if (row.after.merchant !== undefined)
+          t.displayName = row.after.merchant;
+        t.isTransfer = isTransferTx({ ...t, isTransfer: false });
+        db.transactionEvents.push({
+          id: id(),
+          transactionId: t.id,
+          kind: 'rule',
+          actor: req.user.name,
+          at: new Date().toISOString(),
+          before: row.before,
+          after: row.after,
+        });
+      }
+    saveDb();
+    res.json({ updated: new Set(ids).size });
+  });
+};

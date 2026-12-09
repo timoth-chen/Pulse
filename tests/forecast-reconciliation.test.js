@@ -5,8 +5,8 @@ const test = require('node:test');
 const { sync } = require('../lib/account-ledger');
 const { prepare } = require('../backend/src/modules/forecast/funds-setup');
 const { project } = require('../backend/src/modules/forecast/cash-plan');
-const capture = require('../lib/capture-reconcile');
-const { prepareCsv } = require('../lib/transaction-workflow');
+const capture = require('../backend/src/modules/imports/capture-reconcile');
+const { prepareCsv } = require('../backend/src/modules/transactions/workflow');
 
 function fixture(balance = 409) {
   return {

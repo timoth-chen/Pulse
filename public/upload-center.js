@@ -1,5 +1,4 @@
 let uploadCenterContext=null,uploadCenterVersion=0,receiptSearchVersion=0,uploadHostCapabilities=null,uploadCenterScope=null;
-const uploadKindNames={investments:'Investment document',transactions:'Transactions CSV',balances:'Balance history',payroll:'Pay stub',screenshot:'Transaction screenshot',receipt:'Receipt / document','payroll-draft':'Pay-stub draft'};
 const uploadKinds={investments:{accept:'.csv,application/pdf,image/png,image/jpeg',hint:'Holdings CSV, PDF, PNG or JPEG · up to 8 MB',help:'Choose one investment account. Holdings CSV rows and account values are reviewed before saving. PDF/photos are saved as dated, verified account snapshots; no trades or cash transactions are created.',destination:'View investments →'},transactions:{accept:'.csv,text/csv',hint:'CSV · bank export · up to 8 MB',help:'Bank exports and Pulse CSVs welcome. We’ll help match the columns and check for existing transactions.',destination:'View transactions →'},balances:{accept:'.csv,text/csv',hint:'CSV · Date, Balance, and optionally Account · up to 8 MB',help:'Choose an account only if the CSV has no account names. Multi-account files are mapped one account at a time during review. Balances do not create transactions.',destination:'View accounts →'},payroll:{accept:'application/pdf,image/png,image/jpeg',hint:'PDF, PNG or JPEG · up to 8 MB · up to 20 PDF pages',help:'Choose the employee who owns this pay stub. Employer and figures are checked during review. A bank account is not required; match the net-pay deposit afterward.',destination:'View payroll →'},screenshot:{accept:'image/png,image/jpeg,image/webp',hint:'PNG, JPEG or WebP · up to 5 MB',help:'Assign the account for these transaction rows. This optional reader requires separate consent to use external AI. CSV is preferable when available.',destination:'View transactions →'},receipt:{accept:'application/pdf,image/png,image/jpeg,image/webp',hint:'PDF or photo · up to 5 MB',help:'Choose the existing purchase this document belongs to. Its account and owner are retained. This adds an attachment, not a second expense.',destination:'View transaction →'}};
 function updateUploadKind(){const kind=$('uploadKind').value,config=uploadKinds[kind];if($('bankImportAccount').options[0])$('bankImportAccount').options[0].textContent=kind==='receipt'?'All accounts':['screenshot','investments'].includes(kind)?'Choose an account':'Use accounts in file';if($('bankImportOwner').options[0])$('bankImportOwner').options[0].textContent=kind==='payroll'?'Choose owner':'Use source / account owner';$('unifiedUploadFile').accept=config.accept;$('uploadFileHint').textContent=config.hint;$('uploadKindHelp').textContent=config.help;$('uploadAccountLabel').classList.toggle('hidden',kind==='payroll');$('uploadOwnerLabel').classList.toggle('hidden',kind==='receipt');$('uploadAccountLabel').firstChild.textContent=kind==='receipt'?'Filter transactions by account':kind==='investments'?'Investment account':kind==='screenshot'?'Account for screenshot rows':'Account for rows without an account';$('uploadOwnerLabel').firstChild.textContent=kind==='payroll'?'Pay-stub owner':'Owner for rows without an owner';$('uploadManualPayroll').classList.toggle('hidden',kind!=='payroll');$('uploadOpenDestination').textContent=config.destination;$('uploadReceiptContext').classList.toggle('hidden',kind!=='receipt');$('uploadTransactionsPanel').classList.toggle('hidden',!['transactions','screenshot'].includes(kind));$('uploadBalancesPanel').classList.toggle('hidden',kind!=='balances');$('uploadScreenshotPanel').classList.toggle('hidden',kind!=='screenshot');$('uploadCsvOptions').classList.toggle('hidden',kind!=='transactions');$('unifiedUploadPreview').textContent=kind==='receipt'?'Review attachment':kind==='payroll'?'Read pay stub':kind==='screenshot'?'Select screenshot for extraction':'Preview file';if(kind==='payroll'&&!$('bankImportOwner').value)$('bankImportOwner').value=activeOwnerName()||signedInUser?.name||'';if(kind==='receipt')loadReceiptTransactions();if(kind==='screenshot')$('unifiedUploadPreview').hidden=true;else $('unifiedUploadPreview').hidden=false;renderUploadHostStatus();}
 async function loadUploadHostStatus(){try{uploadHostCapabilities=await api('/api/import-capabilities');renderUploadHostStatus();}catch(error){$('uploadHostStatus').textContent=error.message;}}
@@ -17,8 +16,76 @@ async function loadReceiptTransactions(){const version=++receiptSearchVersion;if
 let receiptSearchTimer;$('receiptTransactionSearch').oninput=()=>{++receiptSearchVersion;clearTimeout(receiptSearchTimer);receiptSearchTimer=setTimeout(loadReceiptTransactions,250);};$('bankImportAccount').onchange=()=>{if($('uploadKind').value==='receipt')loadReceiptTransactions();};
 async function reviewReceiptUpload(file,id){const t=(await api('/api/transactions/'+encodeURIComponent(id))).transaction;if(t.scopePartial)throw Error('Choose Everyone to attach a document to the complete transaction.');const d=payrollDialog('Review attachment'),body=d.querySelector('.payroll-dialog-body'),url=URL.createObjectURL(file);d.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});body.innerHTML=`<p><strong>${esc(t.displayName||t.merchant)}</strong> · ${esc(txDateLabel(t.date))} · ${money(t.amount)}</p><p class="muted">${esc(t.account)} · ${esc(t.person||'Account owner')} · ${esc(file.name)}</p>${(file.type==='application/pdf'||/\.pdf$/i.test(file.name))?`<iframe class="payroll-original" title="Receipt preview" src="${url}"></iframe>`:`<img class="payroll-original" alt="Receipt preview" src="${url}"/>`}<p role="status"></p><div class="dialog-actions"><button data-cancel-receipt>Cancel</button><button data-save-receipt class="primary">Attach to this transaction</button></div>`;body.querySelector('[data-cancel-receipt]').onclick=()=>d.close();body.querySelector('[data-save-receipt]').onclick=async event=>{event.target.disabled=true;try{await post('/api/transactions/'+encodeURIComponent(id)+'/attachments',{name:file.name,data:await uploadBase64(file)});$('uploadCenterMessage').textContent='Document attached. No transaction or account balance was created.';d.close();loadUnifiedImportHistory();}catch(error){body.querySelector('[role=status]').textContent=error.message;event.target.disabled=false;}};}
 $('uploadOpenDestination').onclick=async()=>{const kind=$('uploadKind').value;if(kind==='investments')goView('investments');else if(kind==='payroll')goView('payroll');else if(kind==='balances')goView('accounts');else{const id=kind==='receipt'?$('receiptTransactionSelect').value:'';goView('transactions');if(id){const d=await api('/api/transactions/'+encodeURIComponent(id));openTransactionDetail(d.transaction);}}};$('uploadManualPayroll').onclick=()=>$('manualPayroll').click();$('uploadPayroll').onclick=()=>openUploadCenter('payroll',{owner:activeOwnerName()||signedInUser?.name||''});
-async function loadUnifiedImportHistory(){try{const d=await api('/api/import-history');$('unifiedImportHistory').innerHTML=d.items.length?`<div class="upload-history-scroll"><table><thead><tr><th>File</th><th>Type</th><th>Status</th><th>Uploaded</th><th></th></tr></thead><tbody>${d.items.map((item,i)=>`<tr><td>${esc(item.name)}${item.owner?`<small>${esc(item.owner)}</small>`:''}</td><td>${uploadKindNames[item.kind]||item.kind}</td><td>${esc(item.status)}</td><td>${esc(new Date(item.date).toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'}))}</td><td><button class="text-action" data-open-import-history="${i}">${item.status==='Review draft'?'Review':'View'}</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Your upload drafts and saved files will appear here.</p>';document.querySelectorAll('[data-open-import-history]').forEach(b=>b.onclick=async()=>{const item=d.items[Number(b.dataset.openImportHistory)];try{if(item.kind==='investments'){if(item.status==='Saved')goView('investments');else{const d=await api('/api/investments/imports/'+item.id);openInvestmentImport(d.stage);}}else if(item.kind==='payroll-draft'){const s=await api('/api/payroll/imports/'+item.id);openPayrollReview(s.stage);}else if(item.kind==='payroll'){goView('payroll');const r=await api('/api/payroll/'+item.id);payrollSelected=r.record.id;if(!Array.from($('payrollYear').options).some(o=>o.value===r.record.payDate.slice(0,4)))$('payrollYear').add(new Option(r.record.payDate.slice(0,4),r.record.payDate.slice(0,4)));$('payrollYear').value=r.record.payDate.slice(0,4);await loadPayroll();}else if(item.kind==='balances'){$('uploadKind').value='balances';updateUploadKind();await loadBalanceImports();$('balanceImportList').scrollIntoView({block:'start'});}else if(item.kind==='receipt'){goView('transactions');const r=await api('/api/transactions/'+item.transactionId);openTransactionDetail(r.transaction);}else{$('uploadKind').value=item.kind==='screenshot'?'screenshot':'transactions';updateUploadKind();const s=await api('/api/transaction-imports/'+item.id);activeImport=s.stage;renderImport();$('transactionImportReview').scrollIntoView({block:'start'});}}catch(error){$('uploadCenterMessage').textContent=error.message;}});}catch(error){$('unifiedImportHistory').textContent=error.message;}}
-$('refreshUnifiedImports').onclick=loadUnifiedImportHistory;document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){$('uploadCenterMessage').textContent='Pay statement saved. Open Payroll to see your gross-to-net breakdown.';loadUnifiedImportHistory();}});updateUploadKind();
+let uploadHistoryModule;
+let uploadHistory;
+let uploadHistoryVersion=0;
+
+function clearUploadHistory(){
+ uploadHistoryVersion++;
+ uploadHistory?.clear();
+}
+
+async function loadUnifiedImportHistory(){
+ if(!signedInUser||$('view-import').classList.contains('hidden'))return;
+ const version=uploadHistoryVersion,profile=signedInUser.id,owner=selectedOwner;
+ try{
+  uploadHistoryModule||=import('/dashboard-assets/import-history.js').catch(error=>{
+   uploadHistoryModule=null;
+   throw error;
+  });
+  const {mountUploadHistory}=await uploadHistoryModule;
+  if(version!==uploadHistoryVersion||profile!==signedInUser?.id||owner!==selectedOwner||$('view-import').classList.contains('hidden'))return;
+  uploadHistory||=mountUploadHistory($('unifiedImportHistory'));
+  await uploadHistory.render({profile,owner,open:openUploadHistoryItem});
+ }catch(error){
+  if(version===uploadHistoryVersion)$('uploadCenterMessage').textContent=error.message;
+ }
+}
+
+async function openUploadHistoryItem(item){
+ const version=ownerScopeVersion;
+ const current=()=>version===ownerScopeVersion;
+ const itemId=encodeURIComponent(item.id);
+ if(item.kind==='investments'){
+  if(item.status==='Saved')goView('investments');
+  else{
+   const {stage}=await api('/api/investments/imports/'+itemId);
+   if(current())openInvestmentImport(stage);
+  }
+ }else if(item.kind==='payroll-draft'){
+  const {stage}=await api('/api/payroll/imports/'+itemId);
+  if(current())openPayrollReview(stage);
+ }else if(item.kind==='payroll'){
+  const {record}=await api('/api/payroll/'+itemId);
+  if(!current())return;
+  goView('payroll');
+  payrollSelected=record.id;
+  const year=record.payDate.slice(0,4);
+  if(!Array.from($('payrollYear').options).some(option=>option.value===year))$('payrollYear').add(new Option(year,year));
+  $('payrollYear').value=year;
+  await loadPayroll();
+ }else if(item.kind==='balances'){
+  $('uploadKind').value='balances';
+  updateUploadKind();
+  await loadBalanceImports();
+  if(current())$('balanceImportList').scrollIntoView({block:'start'});
+ }else if(item.kind==='receipt'){
+  const {transaction}=await api('/api/transactions/'+encodeURIComponent(item.transactionId));
+  if(!current())return;
+  goView('transactions');
+  openTransactionDetail(transaction);
+ }else{
+  const {stage}=await api('/api/transaction-imports/'+itemId);
+  if(!current())return;
+  $('uploadKind').value=item.kind==='screenshot'?'screenshot':'transactions';
+  updateUploadKind();
+  activeImport=stage;
+  renderImport();
+  $('transactionImportReview').scrollIntoView({block:'start'});
+ }
+}
+
+document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){$('uploadCenterMessage').textContent='Pay statement saved. Open Payroll to see your gross-to-net breakdown.';loadUnifiedImportHistory();}});updateUploadKind();
 
 const originalUploadTransactionHistory=loadTransactionImports;loadTransactionImports=async function(){await originalUploadTransactionHistory();if(!$('view-import').classList.contains('hidden'))await loadUnifiedImportHistory();};
 const originalUploadBalanceHistory=loadBalanceImports;loadBalanceImports=async function(){await originalUploadBalanceHistory();if(!$('view-import').classList.contains('hidden'))await loadUnifiedImportHistory();};

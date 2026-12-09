@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {unknownRows,suggestCleanup,extractScreenshot}=require('./import-ai');const {prepareCsv,propose}=require('./transaction-workflow');
+const {unknownRows,suggestCleanup,extractScreenshot}=require('./ai');const {prepareCsv,propose}=require('../transactions/workflow');
 module.exports=(app,{requireAuth,getDb,saveDb,id,directory})=>{
  const stageFor=req=>{const s=getDb().transactionImports.find(s=>s.id===req.params.id&&s.userId===req.user.id);if(!s||s.status!=='staged')throw Error('Staged import not found.');return s;};
  app.get('/api/import-ai/status',requireAuth,(_req,res)=>res.json({configured:!!process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL||'gpt-4.1-mini',maxRows:50}));

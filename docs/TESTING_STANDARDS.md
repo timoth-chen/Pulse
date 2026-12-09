@@ -32,3 +32,5 @@ Compare projection milestones and their dates to explicit source-event ledgers. 
 ## Custom Dashboard verification
 
 Use `PULSE_REVIEW_CUSTOM_LAYOUT=1` with the synthetic acceptance script. Capture customized and default rows for all seven widths in light and dark mode, including every optional widget. Verify pointer and keyboard reorder, move controls, cancel, save, reload and committed reset. Compare financial records and the projection before and after preference writes. Verify current scenario state when Cash Outlook is hidden and restored during the same session. Review complete currency ranges, text clipping, equal-height rows, container reflow and Axe manual items.
+
+Run `node scripts/phase4-browser.mjs` after the Vite build. Its fixtures verify preference isolation between signed-in profiles, visibility across owner views, keyboard handoff from upload history to a draft, staged and committed amounts, duplicate prevention and scoped Axe checks.

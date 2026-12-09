@@ -44,6 +44,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  accountsCache=[];
  clearFundsScope();
  clearBillsWorkspace();
+ clearUploadHistory();
  if(typeof resetPlanningEditors==='function')resetPlanningEditors();
  renderOwnerSwitcher();
  $('scopeStatus').textContent=`Loading ${label}…`;

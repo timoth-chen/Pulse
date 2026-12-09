@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto');
-const {feeSplit,alreadySeparated}=require('./splits');
-const {parseCsv}=require('./csv');
+const {feeSplit,alreadySeparated}=require('../../../../lib/splits');
+const {parseCsv}=require('../../../../lib/csv');
 const uid=()=>crypto.randomUUID();
 const editable=['merchant','category','person','notes','tags'];
 function validateRule(input){
@@ -28,7 +28,7 @@ function matches(tx,rule){return rule.enabled!==false&&Object.entries(rule.match
 function applyRules(tx,rules,{skipSplit=false}={}){const out={...tx},matched=[];for(const r of rules)if(matches(out,r)&&!(r.split&&(skipSplit||/finance fee/i.test(out.merchant)))){const previousTags=out.tags;Object.assign(out,r.set);if(r.set.tags!==undefined)out.tags=[...new Set([previousTags,r.set.tags].flatMap(v=>String(v||'').split(/[,;]/).map(s=>s.trim()).filter(Boolean)))].join(', ');if(r.set.reviewed===false)out.reviewRequired=true;if(r.set.merchant!==undefined)out.displayName=r.set.merchant;if(r.split&&!skipSplit&&!out.splits?.length&&!/finance fee/i.test(out.merchant))out.splits=feeSplit(out,r.split);matched.push(r.id);}return {transaction:out,matched};}
 function stageCsv(csvText,filename,existing,rules,options={}){
  if(typeof csvText!=='string'||csvText.length>8000000)throw Error('Choose a CSV smaller than 8 MB.');
- csvText=require('./import-splits').normalizeCsv(csvText);const rows=parseCsv(csvText);if(rows.length<2||rows.length>50001)throw Error('Choose a CSV with 1–50,000 transactions.');
+ csvText=require('../imports/splits').normalizeCsv(csvText);const rows=parseCsv(csvText);if(rows.length<2||rows.length>50001)throw Error('Choose a CSV with 1–50,000 transactions.');
  const headers=rows.shift().map(x=>x.trim().toLowerCase());
  const get=(r,...names)=>{for(const n of names){const i=headers.indexOf(n.toLowerCase());if(i>=0)return String(r[i]||'').trim();}return '';};
  if(!headers.includes('amount')||!headers.some(h=>['date','transaction date'].includes(h)))throw Error('CSV needs Date and Amount columns.');
@@ -36,7 +36,7 @@ function stageCsv(csvText,filename,existing,rules,options={}){
  const staged=rows.map((r,i)=>{
   const tx={date:get(r,'Date','Transaction Date').slice(0,10),bankPostedDate:get(r,'Bank Posted Date','Posted Date','Posting Date').slice(0,10)||undefined,merchant:get(r,'Merchant','Description','Name')||'Unknown',category:get(r,'Category')||'Uncategorized',account:get(r,'Account','Account Name')||options.account||'',person:get(r,'Person','Owner','Household Member')||options.owner||'',notes:get(r,'Notes','Memo'),tags:get(r,'Tags','Tag','Labels'),originalStatement:get(r,'Original Statement'),monarchId:get(r,'Id'),mcc:get(r,'MCC','Merchant Category Code'),sourceHasPending:headers.includes('pending'),pending:get(r,'Pending').toLowerCase()==='true',reviewed:['true','reviewed'].includes(get(r,'Reviewed').toLowerCase()),reviewedAt:get(r,'Reviewed At'),reviewedBy:get(r,'Reviewed By'),amount:get(r,'Amount')===''?null:Number(get(r,'Amount').replace(/[$,]/g,''))};
   const sourceAccount=tx.account;tx.account=options.accountAliases?.[sourceAccount.trim().toLowerCase()]||sourceAccount;if(tx.account!==sourceAccount)tx.sourceAccount=sourceAccount;
-  tx.category=require('./category-settings').canonicalCategory({categories:options.categories||[]},tx.category);tx.displayName=tx.merchant;tx.originalName=tx.originalStatement||tx.merchant;tx.reviewRequired=get(r,'Reviewed').toLowerCase()==='needs review';tx.sourceOwner=tx.person;
+  tx.category=require('../../../../lib/category-settings').canonicalCategory({categories:options.categories||[]},tx.category);tx.displayName=tx.merchant;tx.originalName=tx.originalStatement||tx.merchant;tx.reviewRequired=get(r,'Reviewed').toLowerCase()==='needs review';tx.sourceOwner=tx.person;
   if(options.ownerMap&&Object.hasOwn(options.ownerMap,tx.person))tx.person=options.ownerMap[tx.person];
   const excluded=(options.excludeAccounts||[]).includes(tx.account);
   const error=tx.bankPostedDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(tx.bankPostedDate)||!Number.isFinite(Date.parse(tx.bankPostedDate))||new Date(tx.bankPostedDate).toISOString().slice(0,10)!==tx.bankPostedDate)?'Invalid posted date':!/^\d{4}-\d{2}-\d{2}$/.test(tx.date)||!Number.isFinite(Date.parse(tx.date))||new Date(tx.date).toISOString().slice(0,10)!==tx.date||!get(r,'Amount')||!Number.isFinite(tx.amount)?'Invalid date or amount':'';
@@ -79,7 +79,7 @@ function prepareCsv(db,csvText,filename,options={}){
    row.possibleMatches=[...new Set(row.possibleMatches)];if(row.possibleMatches.length)row.include=false;
   }
  }
- require('./import-updates').annotate(db,stage,options.visibleTransactions||db.transactions);return stage;
+ require('../imports/updates').annotate(db,stage,options.visibleTransactions||db.transactions);return stage;
 }
 
 function reconcilePosted(db,stage){
