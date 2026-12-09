@@ -22,7 +22,7 @@ The arithmetic is checked in `tests/dashboard-periods.test.js`, `tests/forecast-
 
 ### Verification and remaining gates
 
-The review ZIP includes logs, source inventories, financial evidence, and a visual baseline captured from `7bad560` against the same synthetic household. Review widths are 1920, 1440, 1280, 1024, 768, 430 and 390 CSS px. Browser evidence includes Chrome’s two-theme matrices for default and customized Dashboards, Cash Forecast and Bills, and Firefox and WebKit route smoke tests. The Phase 4 script covers the ledger and Upload History separately. The Node suite passed all 449 tests. Biome, strict frontend TypeScript, the Vite build, the synthetic Docker runtime and the import tooling check passed.
+The review ZIP includes logs, source inventories, financial evidence, and a visual baseline captured from `7bad560` against the same synthetic household. Review widths are 1920, 1440, 1280, 1024, 768, 430 and 390 CSS px. Browser evidence includes Chrome’s two-theme matrices for default and customized Dashboards, Cash Forecast and Bills, and Firefox and WebKit route smoke tests. The Phase 4 runs verify both themes and all seven widths for the ledger and staged review in both households. Table columns scroll within their region while the page fits. The two Phase 4 runs also cover upload, capture, scoped writes and local cleanup. The Node suite passed all 449 tests. Biome, strict frontend TypeScript, the Vite build, the synthetic Docker runtime and the import tooling check passed.
 
 The verified CSV is a synthetic test fixture. Connected AI was tested with mocked responses, including protected-field rejection. No real import, production deployment, merge or independent acceptance occurred. Native Safari, VoiceOver and a live connected cleanup request are outside this evidence. Shared LLM Wiki synchronization is pending a destination. Repository documentation is current.
 
@@ -41,7 +41,7 @@ The verified CSV is a synthetic test fixture. Connected AI was tested with mocke
 | Brand consistency | 5/5 |
 | **Total** | **88/100** |
 
-This is an implementation self-assessment against the 95/100 independent target. The remaining classic transaction and import controllers, backend TypeScript runtime evaluation, scope of manual accessibility checks and unverified dense Phase 4 reflow keep the acceptance gate open. The repository’s finance, authorization and regression gates apply to every future migration increment. [Roadmap and acceptance framework](ROADMAP.md#independent-acceptance-framework)
+This is an implementation self-assessment against the 95/100 independent target. The remaining classic transaction and import controllers, backend TypeScript runtime evaluation and scope of manual accessibility checks keep the acceptance gate open. The repository’s finance, authorization and regression gates apply to every future migration increment. [Roadmap and acceptance framework](ROADMAP.md#independent-acceptance-framework)
 
 Reviewed on Dec 7, 2026 on `codex/dashboard-modernization`. The implementation and regression results are available in the [modernization report](DASHBOARD_MODERNIZATION.md). The review uses independent synthetic fixtures and includes an annotated evidence index in the acceptance ZIP. Explicit owner acceptance remains pending.
 

@@ -206,9 +206,7 @@ function Ledger({
               aria-label="Select all editable transactions"
             />
           </th>
-          <th scope="col" className="tx-review-heading">
-            <span className="sr-only">Review</span>
-          </th>
+          <th scope="col" className="tx-review-heading" aria-label="Review" />
           <th scope="col">Transaction</th>
           <th scope="col">Category</th>
           <th scope="col">Account</th>
@@ -216,9 +214,7 @@ function Ledger({
           <th scope="col" className="tx-money-heading">
             Amount
           </th>
-          <th scope="col">
-            <span className="sr-only">Details</span>
-          </th>
+          <th scope="col" aria-label="Details" />
         </tr>
       </thead>
       <tbody>

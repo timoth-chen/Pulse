@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -9,11 +9,13 @@ import { chromium } from "playwright";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 
 const output = process.env.PULSE_PHASE4_OUTPUT;
+const stress = process.env.PULSE_PHASE4_STRESS === "1";
+const measurements = [];
 const data = await mkdtemp(join(tmpdir(), "pulse-phase4-fixture-"));
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 }).format(new Date());
-const fixture = seedAcceptance(data, today, false);
+const fixture = seedAcceptance(data, today, stress);
 const server = spawn(process.execPath, ["server.js"], {
   env: {
     PATH: process.env.PATH,
@@ -24,6 +26,81 @@ const server = spawn(process.execPath, ["server.js"], {
   stdio: ["ignore", "pipe", "inherit"],
 });
 let browser;
+
+async function checkTableWidths(page, name, selector) {
+  if (!output || process.env.PULSE_PHASE4_MATRIX !== "1") return;
+  const folder = join(output, "matrix", name);
+  await mkdir(folder, { recursive: true });
+  for (const width of [1920, 1440, 1280, 1024, 768, 430, 390]) {
+    await page.mouse.move(300, 2);
+    await page.setViewportSize({ width, height: 960 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+        window.scrollTo(0, 0);
+      }, theme);
+      await page.locator(selector).waitFor();
+      await page.screenshot({
+        path: join(folder, `${width}-${theme}.png`),
+        fullPage: false,
+        animations: "disabled",
+      });
+      const measurement = await page.locator(selector).evaluate((element) => {
+        const { clientWidth, scrollWidth } = document.documentElement;
+        const previous = element.scrollLeft;
+        element.scrollLeft = element.scrollWidth;
+        const scrollEnd = element.scrollLeft;
+        element.scrollLeft = previous;
+        return {
+          clientWidth,
+          scrollWidth,
+          tableWidth: element.clientWidth,
+          tableScrollWidth: element.scrollWidth,
+          scrollEnd,
+        };
+      });
+      if (measurement.scrollWidth > measurement.clientWidth) {
+        console.log(
+          measurement,
+          await page.evaluate(() =>
+            Array.from(document.querySelectorAll("body *"))
+              .filter(
+                (node) =>
+                  node.getBoundingClientRect().right >
+                  document.documentElement.clientWidth + 2,
+              )
+              .slice(0, 12)
+              .map((node) => [
+                node.id || node.className,
+                Math.round(node.getBoundingClientRect().right),
+              ]),
+          ),
+        );
+      }
+      assert.equal(
+        measurement.scrollWidth,
+        measurement.clientWidth,
+        `${name} page overflow at ${width}px ${theme}`,
+      );
+      assert.equal(
+        measurement.scrollEnd,
+        measurement.tableScrollWidth - measurement.tableWidth,
+        `${name} can reach its last column`,
+      );
+      if (name === "ledger" && width <= 430) {
+        const exportButton = page.getByRole("button", {
+          name: "Export CSV",
+          exact: true,
+        });
+        assert.equal(await exportButton.locator("span").isVisible(), false);
+        assert.equal(await exportButton.locator("svg").isVisible(), true);
+      }
+      measurements.push({ name, width, theme, ...measurement });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+}
+
 try {
   const [chunk] = await once(server.stdout, "data");
   const baseURL = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
@@ -253,6 +330,11 @@ try {
   await ledgerSummary
     .getByText("Matching transactions", { exact: true })
     .waitFor();
+  await checkTableWidths(
+    page,
+    "ledger",
+    "#view-transactions .transaction-table-wrap",
+  );
   const selectScope = (name) =>
     page.getByRole("button", { name: `View ${name}`, exact: true });
   await selectScope(fixture.avery).click();
@@ -396,6 +478,7 @@ try {
     .getByRole("table", { name: "Import preview" })
     .getByText("Synthetic UI merchant", { exact: true })
     .waitFor();
+  await checkTableWidths(page, "import-review", ".import-preview-scroll");
   await page
     .getByRole("button", { name: "Continue without AI", exact: true })
     .click();
@@ -468,6 +551,15 @@ try {
     0,
   );
   assert.deepEqual(errors, []);
+  if (measurements.length) {
+    await writeFile(
+      join(output, "matrix", "measurements.json"),
+      JSON.stringify(measurements, null, 2),
+    );
+    console.log(
+      `Verified ${measurements.length} two-theme ledger and import review states for the ${stress ? "stress" : "everyday"} fixture.`,
+    );
+  }
   console.log(
     "Verified CSV file selection through commit, manual expense capture, local cleanup review without ledger mutation, duplicates, rule creation and application, scoped writes, rejected edits, split integrity, and ledger and Upload History keyboard, geometry and Axe checks.",
   );

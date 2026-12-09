@@ -335,6 +335,7 @@ body>header .transaction-header-tools>.search-field {flex:1 1 120px;width:auto;m
 body>header .page-actions {flex:0 0 auto;gap:8px;flex-wrap:nowrap;margin:0}
 body>header .page-actions:not(:has(>button:not(.hidden):not([hidden]))) {display:none}
 body>header .page-actions button {white-space:nowrap;font-size:13px}
+#downloadTxCsv>svg {width:16px;height:16px;flex:none}
 .signed-in>header .topbar>.owner-switcher {flex:0 0 auto;width:auto;margin-left:0;gap:4px}
 body>header .page-heading.hidden+.workspace-tabs {margin-left:0}
 #transactionListControls .transaction-statistics {position:relative;flex:0 0 auto;width:auto;min-width:0;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
@@ -700,9 +701,11 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  .signed-in>header .topbar .page-heading h2{font-size:16px}
  .signed-in:has(#view-transactions:not(.hidden))>header .topbar .workspace-tabs>button,.signed-in:has(#view-transactions:not(.hidden))>header .topbar .workspace-tabs summary{font-size:12px;height:31px;min-height:31px}
 }
-#txTable .tx-merchant .transaction-cell>[data-inline-field=displayName]>span:last-child,
 .account-transactions .tx-merchant .transaction-cell>[data-inline-field=displayName]>span:last-child{
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal;min-width:0;
+}
+#txTable .tx-merchant .transaction-cell>[data-inline-field=displayName]>span:last-child{
+ white-space:normal;overflow-wrap:anywhere;min-width:0;
 }
 #txTable .tx-merchant .transaction-cell{min-width:0}
 #txTable .tx-merchant .transaction-cell>[data-inline-field=displayName]{min-width:0;flex:1}
@@ -1551,4 +1554,8 @@ fieldset.theme-switch{min-inline-size:0}
  margin:0;
  padding:0;
  list-style:none;
+}
+#txTable {
+  position: relative;
+  overflow-x: auto;
 }
