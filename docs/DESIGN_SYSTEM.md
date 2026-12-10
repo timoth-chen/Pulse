@@ -1,5 +1,7 @@
 # Design system
 
+Use shared tokens and existing component variants for spacing, sizing, state and color. Prefer compact composition, restrained separators, visible focus and established currency and date formats. Use themed Tailwind utilities for layout in new React features. Record the purpose and retirement condition for new compatibility selectors or CSS covering behavior the shared components cannot express. Keep the financial surface readable when an editor, disclosure, progress indicator or error appears.
+
 Use Slate neutrals and Indigo for primary actions. Centralize light/dark background, surface, foreground, muted text, borders, primary/secondary actions, accent, positive, negative, warning, destructive, focus, chart, sidebar and selection tokens. The migrated Dashboard and shared React primitives use `frontend/src/features/dashboard/theme.css`. The existing shell and legacy controls use `public/pulse-design.css`, with older base styles in `public/styles.css`. Reserve amber for hypothetical cash effects or warnings and distinguish series by shape or line style.
 
 Use Inter Variable, tabular amounts, readable body sizes and restrained weights. Use consistent control heights, 4px spacing increments, modest radii and shadows, visible focus and comfortable touch targets. Prefer hierarchy and alignment to nested cards, empty decoration, badges or gradients. Follow [interaction standards](INTERACTION_STANDARDS.md).

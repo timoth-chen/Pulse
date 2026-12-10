@@ -16,6 +16,8 @@ See [architecture](ARCHITECTURE.md) for the current boundary between migrated an
 
 Check the catalogue, official library components, supported composition and variants, then maintained third-party and native controls before designing a primitive. Connect components through tokens and stable interfaces. Prefer small, readable boundaries and use comments for business rules and non-obvious constraints.
 
+Use supported component composition and theme tokens for every modernized surface. Remove unused custom controls and handwritten component CSS once their callers migrate. Keep a justified exception traceable to its source, consumer, accessible behavior, verification and retirement condition. Evaluate complex table libraries against the source that performs filtering, sorting, paging, grouping, selection and persistence. Preserve server ownership of financial facts and measure representative interaction latency before adopting a second table state model.
+
 Before adding a dependency, verify maintenance status, licence, accessibility, runtime compatibility, transitive dependencies, bundle cost, and known vulnerabilities. Use the package manager and update its lockfile. Reuse packages that already meet the need. For an adopted dependency record the use case and verification in the catalogue or decision log. Document justified deviations from the standard in the [catalogue](COMPONENT_CATALOG.md), with scope, reason, alternatives, verification and a retirement condition.
 
 ## API, state and integrity

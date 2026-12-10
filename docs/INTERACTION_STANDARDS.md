@@ -1,5 +1,13 @@
 # Interaction standards
 
+## Purpose and common actions
+
+Keep a visible control, heading, icon, divider or status only when it helps the user understand the state, navigate, act or avoid a financial mistake. Give common tasks a direct path of approximately three meaningful interactions from the relevant starting point. Treat opening a menu, selecting an item, applying a preset and confirming a change as meaningful interactions. Record the start state, actions, result and reason for longer paths when testing. Preserve explicit consent, confirmation, duplicate resolution and validation where extra steps protect financial records.
+
+Keep global navigation and owner scope in the shared navbar. Place search, filters, sort and column controls at the table. Show selection count and bulk actions after selection. Use recognizable icons with accessible names for open, edit and drill-down actions. Keep searchable choices grouped when the grouping helps selection. Show the current value, empty and error states, keyboard navigation and focus return.
+
+Lead a transaction detail surface with editable name, signed amount and current account, then the fields used most often. Place original source metadata, relationships and advanced actions in labeled disclosures or contextual menus. Keep one visible primary save action and keep unsaved changes together. A split draft shows total, allocated and remaining amounts. Keep part owner, category and signed amount together and confirm replacing saved parts. Offer a relevant Chexy preset directly with its rate visible and allow amount, category, owner and note corrections before saving.
+
 Use [catalogued](COMPONENT_CATALOG.md) controls and native behavior for focus, keyboard, touch, selection, dialogs, dismissal and date entry. Give controls accessible names, predictable tab order and visible focus. Restore focus when removing a focused item. Provide clear empty, loading, stale and error states. Use polite announcements for asynchronous results.
 
 Keep historical reporting dates separate from future forecast start. Compute previews from one input state and ignore superseded responses. Keep color and motion supplementary. Respect reduced motion and use brief, targeted transitions only. Test narrow and wide layouts and both themes.

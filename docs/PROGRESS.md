@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Dashboard regressions and Phase 4 workflow review · Dec 9, 2026
+
+Cash Outlook now contains setup errors locally and tolerates older forecast responses. A linked shared contribution stays outside spending and earned income before its bill posts, and configured Budget progress tracks remain visible. The Transactions ledger gained real searchable editors, a clearer toolbar, a persistent sidebar save, a direct Chexy preset and a shared confirmation for applying rules to existing transactions. Imports gained typed stage validation and progress, a shared category picker, cleanup decisions and submission with retry. The remaining classic controllers and independent gates are tracked in the [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) and [acceptance report](DASHBOARD_ACCEPTANCE.md#dashboard-regressions-and-phase-4-workflow-review--dec-9-2026). Shared Fieldnotes synchronization remains pending. The Pages connection returned no Spaces and inconclusive title searches.
+
 - [x] Trace forecast entry points, account scope, schedule preparation, transaction bridging, card scheduling and SQLite paths.
 - [x] Record permanent standards and modernization sequence.
 - [x] Verify financial regressions and scoped multi-card identity in the automated suite.

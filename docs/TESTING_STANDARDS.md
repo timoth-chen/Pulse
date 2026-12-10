@@ -1,5 +1,9 @@
 # Testing standards
 
+For a workspace change, operate each affected selector, editor, menu and disclosure in a browser. Check keyboard and pointer paths, current values, focus restoration, large lists, errors and retry. Capture open controls and complete save or cancel paths using synthetic records. Record meaningful actions for frequent tasks and retain additional actions required to protect financial data. Report browser engines, viewports and assistive technology exercised. Separate local or mocked cleanup results from connected AI verification.
+
+Use independent cent arithmetic for household contributions, credits, signed splits and staged import reconciliation. Confirm cash moves as recorded and that posting, allocation and matching affect reports only once. Exercise representative ledger volume and measure its server and browser behavior before accepting a table architecture decision.
+
 ## Automated and financial verification
 
 Use synthetic fixtures and isolated SQLite storage. Run `npm test`, the relevant regression suites, `npm run check:dashboard` for migrated code and `npm run build` for frontend assets. Exercise authorization and scope, duplicates, pending versus posted entries, statement boundaries, out-of-horizon obligations, future-only lows and same-day order where applicable. Check Toronto calendar behavior at month/year boundaries and daylight-saving changes. Verify reconciliation against subsequent imports, and exercise backup and restore before production imports.

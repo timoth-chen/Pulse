@@ -1,5 +1,46 @@
 # Dashboard acceptance review
 
+## Dashboard regressions and Phase 4 workflow review · Dec 9, 2026
+
+The regression review starts from `d8cba7d`, a descendant of `5408954`. The shared Cash Forecast setup could reject from its independent load into the main Dashboard handler, which replaced the whole Dashboard. A projection without the new buffer fields also could fail to render. Cash Outlook now keeps a local loading, error and retry state. An older response retains the chart and known figures with a status explanation. The synthetic browser exercise forces both conditions and verifies that Budget stays visible throughout.
+
+### Independent financial checks
+
+| Case | Expected amount and evidence |
+| --- | --- |
+| Explicit $87.50 advance before a posted charge | $2,736.83 planned − $0.00 actual = $2,736.83 remaining. Show $87.50 unapplied and an empty Fixed progress track. The original incoming bank movement stays +$87.50. Verified by synthetic browser and API. |
+| Posted $175.00 bill with 50% shares | Each owner spends $87.50 once the sender’s advance or repayment covers their share. Combined spending is $175.00. For equal and opposite bank entries, the movement increases the receiving balance by $87.50 and decreases the sending balance by $87.50, a combined change of $0.00 before payment. |
+| Payment after expense, above agreed share | $2,800.00 × 50% = $1,400.00 per owner. A linked $1,500.00 repayment applies $1,400.00 and leaves $100.00 unapplied. The underlying combined expense remains $2,800.00. |
+| Merchant credit before spending | $2,736.83 − (−$87.50) = $2,824.33 remaining. Fixed progress stays visible at zero fill and the summary says net spending credit. |
+| Advance in an earlier month | A December advance explicitly linked to January’s bill stays unapplied before the charge. Allocate January’s posted charge to January when it arrives. Without a specific target month, use the posting month and leave an unmatched portion unapplied. |
+| Incoming record with no contribution link | Preserve the existing categorization until the receiving transaction, sending participant and relevant bill are identified. No date, name or amount rule infers that link. |
+| Chexy parking charge at 1.75% | $178.06 ÷ 1.0175 rounds to a $175.00 base amount. The fee is $3.06. For a debit, the two ledger splits are −$175.00 and −$3.06. The browser verifies those values and saves the same signed total. The server also handles the positive sign and rejects requests for a transaction outside the requested owner view. |
+
+The $87.50 household transfer was described by the owner. The examples and screenshots use synthetic records. A posted real contribution can be linked through the shared bill’s Manage shared contributions action after identifying the correct transaction, sender and bill month. The review did not reclassify a live transaction.
+
+### Provisional workspace scores
+
+| Criterion | Dashboard | Cash Forecast | Bills | Transactions | Imports |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Visual design and polish /15 | 14 | 14 | 14 | 13 | 13 |
+| Component and library compliance /15 | 14 | 14 | 14 | 13 | 13 |
+| Architecture and organization /15 | 14 | 14 | 13 | 11 | 11 |
+| Information hierarchy /10 | 10 | 9 | 9 | 9 | 9 |
+| Usability and interactions /15 | 14 | 14 | 13 | 13 | 12 |
+| Responsive design /10 | 10 | 10 | 10 | 9 | 9 |
+| Financial and chart presentation /10 | 9 | 9 | 9 | 10 | 9 |
+| Accessibility /5 | 4 | 4 | 4 | 4 | 4 |
+| Brand consistency /5 | 5 | 5 | 5 | 5 | 5 |
+| **Total /100** | **94** | **93** | **91** | **87** | **85** |
+
+- Dashboard uses shared visual rules and passed saved customization, financial source refresh, both themes and seven widths. The live contribution and independent manual review remain open.
+- Cash Forecast shares the scenario, calculation and accessible chart presentation with Cash Outlook. Setup retry, same-input parity, negative state, threshold cases and both fixtures have direct evidence. The remaining shell integration and manual accessibility affect its score.
+- Bills uses the shared UI, agenda and reconciliation rules. The fixture exercises statement review, declared and partial payments, and dependent refresh. Native review and the remaining calendar and Budget handoffs affect its score.
+- Transactions uses shared editors, server-supplied financial facts, open-selector tests, explicit split arithmetic and a measured 3,900-record fixture. Query orchestration, rule and relationship dialogs, and some drawer controllers remain classic. Detailed browser evidence covers the exercised flows.
+- Imports uses shared financial form controls and a scope-safe staged preview. Synthetic evidence covers mapping, duplicate choices, a retry and final submission, plus local proposal acceptance. File and owner routing and AI batch orchestration remain classic. Live connected AI and manual assistive technology remain unverified.
+
+The branch remains in Phase 4. Independent acceptance requires each workspace to reach 95/100 and pass its mandatory gates. Manual VoiceOver or switch-control coverage, native Safari and full controller retirement remain open. Refer to the current [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) and [catalogue](COMPONENT_CATALOG.md#transactions-table-decision) for exact ownership and the table decision.
+
 ## Dashboard reporting and Phase 4 review · Dec 9, 2026
 
 The Reporting period now controls the six historical report widgets. Grouping is independent. Budget, Net Worth history and portfolio history use their own periods. Cash Outlook keeps its existing independent forecast duration and displays an exact daily reconciliation. Action Centre opens a balance observation form and refreshes the stale condition from the saved record. [Dashboard reporting standard](DASHBOARD_REPORTING.md)

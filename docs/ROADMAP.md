@@ -49,14 +49,14 @@ For each approved migration, start from the [feature and domain boundaries](ARCH
 | Accessibility | 5% |
 | Brand consistency | 5% |
 
-The minimum independent score is 95/100. Verify mandatory pass/fail gates separately. Financial correctness, data integrity, owner isolation, critical functionality, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI exceptions and canonical repository architecture require explicit review. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
+The minimum independent score is 95/100 per workspace. Score Dashboard, Cash Forecast, Bills, Transactions and Imports separately. Verify mandatory pass/fail gates separately. Review financial correctness, data integrity, owner isolation, import reconciliation, protected provenance, split arithmetic, availability of Cash Outlook, household contribution treatment, critical workflows, meaningful loading and error states, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI and CSS exceptions, and canonical repository architecture. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
 
 ## Phase 4 inventory and unresolved decisions
 
 | Existing workflow | Current boundary and migration obligation |
 | --- | --- |
-| Ledger, filters, search and entity drill-down | The React table and summary share owner-scoped data. The classic bridge owns filters, pagination, scrolling, bulk selection and drill-down. Preserve URLs, search syntax and exports while that controller moves. |
-| Transaction detail and manual capture | React renders editor fields and manual expense capture. Existing dialog workflows still handle receipt links, splits, rules, transfer links and audit history. Preserve one recorded ledger and invalidate dependent views after writes. |
+| Ledger, filters, search and entity drill-down | The React table, summary and inline editors share owner-scoped data. The classic bridge owns global query and filter state, pagination, scrolling and drill-down. Preserve URLs, search syntax and exports while that controller moves. |
+| Transaction detail and manual capture | React renders editor fields, split drafts and manual expense capture. Existing dialog workflows still handle detail submission, attachments, rules, transfer links and audit history. Preserve one recorded ledger and invalidate dependent views after writes. |
 | Review, bulk actions and rules | Keep review assignment, exclusion, source-specific cleanup, selective bulk changes and rule preview/apply. Define the optional outlier filter before adding it. |
 | CSV and JSON | Keep header mapping, account and owner validation, investment routing, export identity, review drafts, corrected rows and imported source provenance. JSON app exports and AI cleanup response JSON have different permissions and data handling. |
 | Deduplication and source reconciliation | Test one-to-one source matching, within-window pending transitions, manual capture reconciliation, gross and split fee pairs and retries. Preserve already cleaned fields and attachment identity. |

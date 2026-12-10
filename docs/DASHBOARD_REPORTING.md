@@ -31,6 +31,8 @@ Auto uses daily for 1–31 days, weekly for 32–90 days, monthly through one ca
 
 ## Budget and Spending Pace
 
+When posted charges leave a linked shared contribution unapplied, show its amount separately from Budget spending and progress. The period uses the contribution’s posting date for the unapplied disclosure and the explicitly linked bill month for allocation. Keep a configured track visible for zero usage and genuine net credits. [Financial rules](FINANCIAL_RULES.md#shared-household-contributions)
+
 Planned and available with rollover are separate. Fixed, Flexible and Non-monthly retain the Budget Workspace’s grouping and allocations. Actual income and spending use posted activity through Toronto today. Actual net is actual income less actual spending. For a configured current month, expected income is actual income plus unmatched future scheduled or estimated payroll from the same Forecast setup. Planned surplus is expected income less the planned spending allocation. Missing setup, unresolved payroll or a historical month leaves expected income and planned surplus unavailable. This approach projects configured payroll and includes other income after it posts. A complete Budget Workspace income-plan engine and scheduled remaining expenses are needed for a schedule-aware monthly outlook.
 
 Spending Pace divides recorded month-to-date spending by elapsed Toronto calendar days and multiplies by days in the current month. Its daily-pace estimate is sensitive to lump-sum and non-monthly spending. Cash Outlook remains the schedule-based cash projection for the selected funding account.
