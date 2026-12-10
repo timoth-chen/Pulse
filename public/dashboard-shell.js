@@ -16,7 +16,7 @@ function renderModernDashboard({ immediate = false } = {}) {
       layout: personalLayout.dashboard,
       defaults: PulseLayout.defaults().dashboard,
       widgetWidths: PulseLayout.widths,
-      forecast: document.querySelector(".dashboard-funds"),
+      forecast: $("pulse-outlook"),
       layoutEditRequest: dashboardLayoutRequest,
       act: runDashboardAction,
       saveLayout: saveModernDashboardLayout,
@@ -39,7 +39,6 @@ async function refreshModernDashboard() {
       void modernDashboard.refresh(signedInUser.id, selectedOwner);
     }
     renderModernDashboard();
-    await loadDashboardForecast();
   } catch (error) {
     dashboardModule = null;
     const status = document.createElement("p");
@@ -47,7 +46,9 @@ async function refreshModernDashboard() {
     status.textContent = "Dashboard unavailable. Reload Pulse to try again.";
     host.replaceChildren(status);
     console.error(error);
+    return;
   }
+  await loadDashboardForecast();
 }
 
 window.openModernDashboardLayout = () => {

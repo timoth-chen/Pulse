@@ -114,6 +114,12 @@ function dashboardBudget(data, month, today) {
       (cents(totals.plannedExpenses) - scheduledBillCents) / 100,
     scheduledBillAllocation: scheduledBillCents / 100,
     unallocatedSpending: totals.unplannedSpending,
+    unappliedContributions: sum(
+      (data.budgetContributions || []).filter(
+        ({ date }) => date.startsWith(month) && date <= today,
+      ),
+      "amount",
+    ),
     legacy: legacyRows.map((family) => ({
       id: family.key,
       category: family.group,

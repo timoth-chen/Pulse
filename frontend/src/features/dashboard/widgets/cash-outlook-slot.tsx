@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 export function ForecastSlot({ surface }: { surface: HTMLElement }) {
   const slot = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = slot.current;
     const home = surface.parentElement;
     target?.append(surface);

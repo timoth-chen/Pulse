@@ -134,6 +134,7 @@ export type DashboardReport = {
     configuredAllocation: number;
     scheduledBillAllocation: number;
     unallocatedSpending: number;
+    unappliedContributions?: number;
   };
   budgetMonth: string;
   budgetIncome: {

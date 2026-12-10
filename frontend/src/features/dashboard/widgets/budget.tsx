@@ -44,7 +44,7 @@ function BudgetProgress({
           <span>{over ? "over budget" : "remaining"}</span>
         </p>
       </div>
-      {percent !== null && !netCredit && (
+      {percent !== null && (
         <progress
           className="pulse-progress"
           data-over={over}
@@ -52,7 +52,11 @@ function BudgetProgress({
           max={100}
           value={Math.min(100, Math.max(0, percent))}
           aria-label={`${label} progress`}
-          aria-valuetext={`${wholePercent.format(percent)}% used, ${money(actual)} spent of ${money(available)} available`}
+          aria-valuetext={
+            netCredit
+              ? `0% used, ${money(-actual)} net spending credit of ${money(available)} available`
+              : `${wholePercent.format(percent)}% used, ${money(actual)} spent of ${money(available)} available`
+          }
         />
       )}
       <dl className="pulse-budget-values">
@@ -73,6 +77,9 @@ function BudgetProgress({
       </dl>
       {netCredit && (
         <p className="tw:text-subtle">Recorded credits exceeded spending.</p>
+      )}
+      {percent === null && (
+        <p className="tw:text-subtle">No spending allocation.</p>
       )}
     </section>
   );
@@ -102,6 +109,7 @@ export function BudgetWidget({
     other,
     categories,
     unallocatedSpending,
+    unappliedContributions,
     configuredAllocation,
     scheduledBillAllocation,
   } = report.budgetSummary;
@@ -217,6 +225,12 @@ export function BudgetWidget({
             />
           ))}
       </div>
+      {!!unappliedContributions && (
+        <p className="pulse-budget-unallocated">
+          <span className="pulse-money">{money(unappliedContributions)}</span>{" "}
+          in unapplied shared contributions
+        </p>
+      )}
       {unallocatedSpending !== 0 && (
         <p className="pulse-budget-unallocated">
           <span className="pulse-money">{money(unallocatedSpending)}</span>{" "}

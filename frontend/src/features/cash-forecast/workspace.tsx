@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { Component, type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
@@ -205,9 +205,14 @@ function ForecastSurface(props: ViewProps) {
         {message}
       </p>
       {error && (
-        <p role="alert" className="tw:text-negative">
-          {error}
-        </p>
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <p role="alert" className="tw:text-negative">
+            {error}
+          </p>
+          <Button variant="outline" onClick={refresh}>
+            Retry forecast
+          </Button>
+        </div>
       )}
       <PurchasePanel
         accounts={ordered}
@@ -235,6 +240,34 @@ function ForecastSurface(props: ViewProps) {
       )}
     </div>
   );
+}
+
+class ForecastBoundary extends Component<
+  { children: ReactNode; retry: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className="pulse-dashboard-ui" aria-label="Cash forecast status">
+        <h3>Cash forecast</h3>
+        <p role="alert">The projection could not be displayed.</p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            this.setState({ failed: false });
+            this.props.retry();
+          }}
+        >
+          Retry forecast
+        </Button>
+      </section>
+    );
+  }
 }
 
 export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
@@ -265,42 +298,46 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
       for (const variant of ["dashboard", "dedicated"] as const)
         roots[variant].render(
           <QueryClientProvider client={forecastQueryClient}>
-            <ForecastSurface
+            <ForecastBoundary
               key={contextGeneration}
-              mode={variant}
-              data={data}
-              accounts={accounts}
-              setup={setup}
-              ready={ready}
-              result={result}
-              pending={pending}
-              compare={compare}
-              message={message}
-              error={error}
-              period={period}
-              end={end}
-              purchases={purchases}
-              changePeriod={(value, date) => {
-                period = value;
-                if (value !== "custom")
-                  try {
-                    localStorage.setItem("pulse-cash-outlook-period", value);
-                  } catch {
-                    /* Private browsing may disable storage. */
-                  }
-                end = date;
-                void project();
-              }}
-              changePurchases={(updated) => {
-                purchases = updated;
-                void project();
-              }}
-              save={saveSetup}
-              refresh={() =>
-                void refresh(data, mode, true).catch(() => undefined)
-              }
-              updatePayroll={changePayroll}
-            />
+              retry={() => void refresh(data, mode, true)}
+            >
+              <ForecastSurface
+                mode={variant}
+                data={data}
+                accounts={accounts}
+                setup={setup}
+                ready={ready}
+                result={result}
+                pending={pending}
+                compare={compare}
+                message={message}
+                error={error}
+                period={period}
+                end={end}
+                purchases={purchases}
+                changePeriod={(value, date) => {
+                  period = value;
+                  if (value !== "custom")
+                    try {
+                      localStorage.setItem("pulse-cash-outlook-period", value);
+                    } catch {
+                      /* Private browsing may disable storage. */
+                    }
+                  end = date;
+                  void project();
+                }}
+                changePurchases={(updated) => {
+                  purchases = updated;
+                  void project();
+                }}
+                save={saveSetup}
+                refresh={() =>
+                  void refresh(data, mode, true).catch(() => undefined)
+                }
+                updatePayroll={changePayroll}
+              />
+            </ForecastBoundary>
           </QueryClientProvider>,
         );
     });
@@ -459,7 +496,6 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
         error = errorText(failure);
         message = "";
         draw();
-        throw failure;
       } finally {
         if (generation === contextGeneration) activeRequest = undefined;
       }

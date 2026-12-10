@@ -169,7 +169,34 @@ function bindAccountCategoryOverlay(box,summary,menu){
 // Everyone combines household categories; individual views retain recorded ownership.
 function combinedBudgetFamilies(families){if(activeOwnerName())return families;const map=new Map(),other=[];for(const f of families){if(f.parent){other.push(f);continue;}const key=f.type+'\0'+f.group;if(!map.has(key))map.set(key,{...f,key:'combined\0'+key,person:'',children:[],actual:0,planned:0,available:0,carry:0,remaining:0,unallocated:0});const out=map.get(key);for(const field of ['actual','planned','available','carry','remaining','unallocated'])out[field]=Math.round((out[field]+Number(f[field]||0))*100)/100;for(const c of f.children){let child=out.children.find(r=>r.category===c.category&&r.group===c.group);if(!child){child={...c,person:'',ids:[],planned:0,actual:0,available:0,carry:0,remaining:0};out.children.push(child);}for(const field of ['actual','planned','available','carry','remaining'])child[field]=Math.round((child[field]+Number(c[field]||0))*100)/100;child.ids.push(...(c.ids||[]));child.unplanned=child.unplanned&&c.unplanned;}}return [...map.values(),...other];}
 
-async function openBudgetRepayments(billId){const dialog=payrollDialog('Shared repayments'),body=dialog.querySelector('.payroll-dialog-body');body.textContent='Loading…';try{const data=await api('/api/budget-workspace/repayments/'+encodeURIComponent(billId));body.innerHTML='<p>Choose who sent each repayment for '+esc(data.bill.name)+'. This updates each person’s budget contribution.</p>'+data.rows.map(r=>`<label>${esc(r.date)} · ${esc(r.merchant)} · ${money(r.amount)}<select data-repayment-transaction="${esc(r.id)}" data-split-index="${r.splitIndex??''}"><option value="">Not a shared repayment</option>${data.people.filter(p=>p!==r.person).map(p=>`<option ${r.paidBy===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>`).join('')+(data.rows.length?'':'<p class="muted">No incoming transactions in this category.</p>')+'<p role="status"></p>';body.querySelectorAll('select').forEach(select=>select.onchange=async()=>{try{select.disabled=true;await post('/api/budget-workspace/repayment',{billId,transactionId:select.dataset.repaymentTransaction,splitIndex:select.dataset.splitIndex===''?null:Number(select.dataset.splitIndex),person:select.value});await loadBudgets();body.querySelector('[role=status]').textContent='Saved';}catch(e){body.querySelector('[role=status]').textContent=e.message;}finally{select.disabled=false;}});}catch(e){body.textContent=e.message;}}
+async function openBudgetRepayments(billId){
+ const dialog=payrollDialog('Shared contributions'),body=dialog.querySelector('.payroll-dialog-body');
+ body.textContent='Loading…';
+ try{
+  const data=await api('/api/budget-workspace/repayments/'+encodeURIComponent(billId));
+  body.innerHTML='<p>Link household payments for '+esc(data.bill.name)+'. Contributions stay outside spending until the bill is recorded.</p>'+
+   data.rows.map(row=>`<form class="formgrid" data-repayment-transaction="${esc(row.id)}" data-split-index="${row.splitIndex??''}">
+    <p>${esc(row.date)} · ${esc(row.merchant)} · ${money(row.amount)}</p>
+    <label>Sent by<select name="person"><option value="">Unlinked</option>${data.people.filter(person=>person!==row.person).map(person=>`<option ${row.paidBy===person?'selected':''}>${esc(person)}</option>`).join('')}</select></label>
+    <label>Bill month<input type="month" name="month" value="${esc(row.budgetMonth||row.date.slice(0,7))}"/></label>
+    <button type="submit">Save link</button>
+   </form>`).join('')+(data.rows.length?'':'<p class="muted">No incoming transactions in this category.</p>')+'<p role="status"></p>';
+  body.querySelectorAll('form').forEach(form=>form.onsubmit=async(event)=>{
+   event.preventDefault();
+   const action=form.querySelector('button');
+   action.disabled=true;
+   try{
+    await post('/api/budget-workspace/repayment',{
+     billId,transactionId:form.dataset.repaymentTransaction,splitIndex:form.dataset.splitIndex===''?null:Number(form.dataset.splitIndex),
+     person:form.elements.person.value,month:form.elements.month.value
+    });
+    await loadBudgets();
+    body.querySelector('[role=status]').textContent='Saved';
+   }catch(error){body.querySelector('[role=status]').textContent=error.message;}
+   finally{action.disabled=false;}
+  });
+ }catch(error){body.textContent=error.message;}
+}
 
 function sharedCapEditRow(row){
  const cap=row.sharedCap;
@@ -315,7 +342,7 @@ function showBudgetRowActions(button){
        $('budgetWorkspaceStatus').textContent=error.message;
      }
    };
-   if(bill.shared)add('Manage recorded repayments'+suffix,()=>openBudgetRepayments(bill.id));
+   if(bill.shared)add('Manage shared contributions'+suffix,()=>openBudgetRepayments(bill.id));
    add('Edit bill'+suffix,async()=>{
      try{
        const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));

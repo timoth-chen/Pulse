@@ -21,7 +21,7 @@ async function api(url, opts={}) {
   const d=await r.json().catch(()=>({}));
   if(scoped&&version!==ownerScopeVersion)return api(original,opts);
   if(!r.ok)throw new Error(d.error||(r.status===404&&!r.headers.get('content-type')?.includes('application/json')?'This feature needs the updated Pulse server. Restart Pulse and reload.':'Request failed ('+r.status+').'));
-  if(opts.method&&opts.method!=='GET'&&/^(?:\/api\/(?:transactions(?:[/?]|$)|expenses(?:[/?]|$)|transfers(?:[/?]|$)|accounts(?:[/?]|$))|\/api\/(?:transaction-imports|balance-imports)\/[^/?]+\/commit(?:\?|$))/.test(original)){
+  if(opts.method&&opts.method!=='GET'&&/^(?:\/api\/(?:transactions(?:[/?]|$)|expenses(?:[/?]|$)|budget-workspace\/repayment(?:[/?]|$)|transfers(?:[/?]|$)|accounts(?:[/?]|$))|\/api\/(?:transaction-imports|balance-imports)\/[^/?]+\/commit(?:\?|$))/.test(original)){
    document.dispatchEvent(new Event('pulse:financial-records-changed'));
   }
   return d;

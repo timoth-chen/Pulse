@@ -55,7 +55,7 @@ export type Forecast = Projection & {
   start: string;
   end: string;
   buffer: number;
-  bufferStatus: {
+  bufferStatus?: {
     status: "above" | "at" | "below" | "negative" | "incomplete";
     difference: number;
   };

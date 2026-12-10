@@ -122,11 +122,51 @@ try {
   const fixed = budget.locator("section.pulse-budget-progress").filter({
     has: page.getByRole("heading", { name: "Fixed expenses", exact: true }),
   });
-  assert.equal(await fixed.locator("progress").count(), 0);
+  const track = fixed.getByRole("progressbar", {
+    name: "Fixed expenses progress",
+  });
+  assert.equal(await track.getAttribute("value"), "0");
+  assert.match(
+    await track.getAttribute("aria-valuetext"),
+    /net spending credit/,
+  );
   if (output)
     await budget.screenshot({ path: join(output, "budget-net-credit.png") });
 
   const cash = page.locator('[data-widget="funds"]');
+  const setupFailure = "**/api/funds-setup";
+  await page.route(setupFailure, (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: "Synthetic setup unavailable." },
+    }),
+  );
+  await page.reload();
+  await cash
+    .getByText("Synthetic setup unavailable.", { exact: true })
+    .waitFor();
+  await budget.getByText("$2,824.33", { exact: true }).first().waitFor();
+  if (output)
+    await cash.screenshot({ path: join(output, "cash-setup-error.png") });
+  await page.unroute(setupFailure);
+  await cash.getByRole("button", { name: "Retry forecast" }).click();
+  await cash.getByText("Above buffer", { exact: true }).waitFor();
+
+  const oldProjection = "**/api/funds-setup/check";
+  await page.route(oldProjection, async (route) => {
+    const response = await route.fetch();
+    const result = await response.json();
+    delete result.bufferStatus;
+    await route.fulfill({ response, json: result });
+  });
+  await cash.getByRole("button", { name: "Refresh forecast" }).click();
+  await cash
+    .getByText("Cash buffer status unavailable", { exact: true })
+    .waitFor();
+  await cash.getByText("$146.66", { exact: true }).first().waitFor();
+  await page.unroute(oldProjection);
+  await cash.getByRole("button", { name: "Refresh forecast" }).click();
+  await cash.getByText("Above buffer", { exact: true }).waitFor();
   const cases = [
     {
       buffer: undefined,

@@ -42,6 +42,13 @@ function saveDb(confirmedAccountId) {
   try { store.save(db); } catch(e) { db=store.load(); throw e; }
 }
 const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(require('./lib/loan-ledger').sync(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
+const markContributions = require('./lib/budget-repayments').markContributions;
+function readFinancialDb(req) {
+  const view = readDb(req);
+  const classified = markContributions(db);
+  return classified === db ? view : scopedDb(classified, String(req.query.scopeOwner || ''));
+}
+
 const id = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 const round = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -457,9 +464,15 @@ require('./backend/src/modules/transactions/rule-routes')(app,{requireAuth,getDb
 require('./backend/src/modules/imports/routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,ensureAccount,isTransferTx});
 // The legacy import URL now stages rows; it never commits purchases automatically.
 app.post('/api/import',requireAuth,(req,res)=>res.status(409).json({error:'Use /api/transaction-imports to preview and explicitly commit this CSV.'}));
-function decorateTransaction(t){const link=db.transferLinks.find(l=>l.id===t.transferLinkId);const account=db.accounts.find(a=>a.name===t.account);return {...t,sharedClaimId:db.reimbursements.find(c=>c.transactionId===t.id)?.id||'',accountId:account?.id||'',accountOwners:account?.owners?.length?account.owners:account?.person?[account.person]:[],displayName:t.displayName||t.merchant||t.originalStatement||'Unknown',bankStatus:t.bankStatus||'',originalName:t.originalName||t.originalStatement||t.merchant,reviewRequired:!t.reviewed&&!!(t.reviewRequired||t.reviewAssignee),relatedAccounts:link?[link.fromAccountId,link.toAccountId].map(id=>db.accounts.find(a=>a.id===id)).filter(Boolean).map(a=>({id:a.id,name:a.name,type:a.type})):[],transferLink:link?{id:link.id,kind:link.kind,fromAccountId:link.fromAccountId,toAccountId:link.toAccountId}:null};}
+function configuredChexyRate(t) {
+  if (!/chexy/i.test([t.merchant,t.displayName,t.originalName,t.originalStatement].join(' '))) return undefined;
+  const candidates=db.bills.filter(b=>b.paymentMethod==='chexy'&&b.category===t.category&&b.person===resolvedPerson(t)&&
+    Number(b.processingFeePercent)>0&&Math.abs(Math.round(require('./backend/src/modules/bills/cost')(b)*100)-Math.round(Math.abs(t.amount)*100))<=1);
+  return candidates.length===1?candidates[0].processingFeePercent:undefined;
+}
+function decorateTransaction(t){const link=db.transferLinks.find(l=>l.id===t.transferLinkId);const account=db.accounts.find(a=>a.name===t.account);return {...t,chexyFeePercent:configuredChexyRate(t),sharedClaimId:db.reimbursements.find(c=>c.transactionId===t.id)?.id||'',accountId:account?.id||'',accountOwners:account?.owners?.length?account.owners:account?.person?[account.person]:[],displayName:t.displayName||t.merchant||t.originalStatement||'Unknown',bankStatus:t.bankStatus||'',originalName:t.originalName||t.originalStatement||t.merchant,reviewRequired:!t.reviewed&&!!(t.reviewRequired||t.reviewAssignee),relatedAccounts:link?[link.fromAccountId,link.toAccountId].map(id=>db.accounts.find(a=>a.id===id)).filter(Boolean).map(a=>({id:a.id,name:a.name,type:a.type})):[],transferLink:link?{id:link.id,kind:link.kind,fromAccountId:link.fromAccountId,toAccountId:link.toAccountId}:null};}
 require('./backend/src/modules/transactions/read-routes')(app,{
-  requireAuth,getDb:()=>db,readDb,decorateTransaction,resolvedPerson,isTransferTx,alreadySeparated,categoryCatalog,summarise,flowKind,round,
+  requireAuth,getDb:()=>db,readDb:readFinancialDb,decorateTransaction,resolvedPerson,isTransferTx,alreadySeparated,categoryCatalog,summarise,flowKind,round,
 });
 app.get('/api/categories',requireAuth,(_req,res)=>res.json({categories:categoryCatalog(db)}));
 app.put('/api/categories',requireAuth,(req,res)=>{try{const categories=require('./lib/category-settings').saveCategory(db,req.body,id);saveDb();res.json({categories});}catch(e){res.status(400).json({error:e.message});}});
@@ -472,7 +485,7 @@ app.get('/api/summary-reconciliation',requireAuth,(req,res)=>{
 });
 app.get('/api/transaction-options',requireAuth,(req,res)=>{const view=readDb(req);res.json({categories:categoryCatalog(db),merchants:[...new Set(view.transactions.map(t=>t.displayName||t.merchant).filter(Boolean))].sort(),accounts:view.accounts.map(a=>({id:a.id,name:a.name})),owners:[...new Set(view.transactions.flatMap(t=>[resolvedPerson(t),...(t.splits||[]).map(s=>s.person)]).filter(Boolean))].sort(),tags:[...new Set(view.transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean)))].sort(),goals:view.buckets.map(g=>({id:g.id,name:g.name}))});});
 app.get('/api/transaction-insight',requireAuth,(req,res)=>{try{const view=readDb(req),rows=require('./backend/src/modules/transactions/query').filterTransactions(view.transactions.map(t=>({...t,personResolved:resolvedPerson(t)})),req.query,categoryCatalog(db)),period=req.query.period||'monthly';res.json({period,timeline:require('./backend/src/modules/transactions/insight').transactionTimeline(rows,period,db.categories,req.query.includePending==='true'),summary:summarise(rows,{includePending:req.query.includePending==='true'})});}catch(e){res.status(400).json({error:e.message});}});
-app.get('/api/transactions/:id',requireAuth,(req,res)=>{const t=readDb(req).transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
+app.get('/api/transactions/:id',requireAuth,(req,res)=>{const t=readFinancialDb(req).transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
 require('./backend/src/modules/transactions/write-routes')(app,{
   requireAuth,getDb:()=>db,readDb,saveDb,id,nowIso,resolvedPerson,isTransferTx,round,
 });
@@ -508,14 +521,14 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   if((Date.parse(period.end)-Date.parse(period.start))/86400000>366*120)
     return res.status(400).json({error:'Choose a reporting range of at most 120 years.'});
   return res.json(dashboardReport({
-    db, view: readDb(req), owner: String(req.query.scopeOwner || ''), range, anchor, period, today,
+    db, view: readFinancialDb(req), owner: String(req.query.scopeOwner || ''), range, anchor, period, today,
     viewer:req.user,grouping,budgetMonth,worthPeriod,
     periodFor, shiftAnchor, summarise, round, addDays, addMonths, isTransferTx, partnerBalances,
     alertStates: store.dashboardAlertStates(req.user.id, dashboardAlertScope(req)),
   }));
 });
 app.get('/api/dashboard/home', requireAuth, (req, res) => {
-  res.json(dashboardHome(readDb(req), torontoDay.format(new Date())));
+  res.json(dashboardHome(readFinancialDb(req), torontoDay.format(new Date())));
 });
 app.get('/api/dashboard/investment-history', requireAuth, (req, res) => {
   const period=String(req.query.period||'3m');
@@ -540,15 +553,15 @@ app.put('/api/dashboard/alert-state', requireAuth, (req, res) => {
   store.setDashboardAlertState(req.user.id, scope, key, condition, state);
   res.json({ ok: true });
 });
-app.get('/api/cash-flow',requireAuth,(req,res)=>{try{res.json(require('./lib/cash-flow').cashFlow(readDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
+app.get('/api/cash-flow',requireAuth,(req,res)=>{try{res.json(require('./lib/cash-flow').cashFlow(readFinancialDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
 // Owner-scoped reporting uses split portions and excludes transfers.
-app.get('/api/reports',requireAuth,(req,res)=>{try{res.json(require('./lib/reports').report(readDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
+app.get('/api/reports',requireAuth,(req,res)=>{try{res.json(require('./lib/reports').report(readFinancialDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/report-views',requireAuth,(req,res)=>res.json({items:db.reportViews.filter(v=>v.userId===req.user.id)}));
 app.post('/api/report-views',requireAuth,(req,res)=>{const name=String(req.body.name||'').trim();if(!name||name.length>80)return res.status(400).json({error:'Name the report (80 characters or fewer).'});const config={};for(const key of ['from','to','account','category','period','grouping','visual','mode','preset'])if(typeof req.body.config?.[key]==='string')config[key]=req.body.config[key].slice(0,500);const item={id:id(),userId:req.user.id,name,config};db.reportViews.push(item);saveDb();res.json({item});});
 app.delete('/api/report-views/:id',requireAuth,(req,res)=>{db.reportViews=db.reportViews.filter(v=>v.id!==req.params.id||v.userId!==req.user.id);saveDb();res.json({ok:true});});
 // Backwards-compatible monthly summary (v1)
 app.get('/api/summary', requireAuth, (req, res) => {
-  const view=readDb(req);
+  const view=readFinancialDb(req);
   const months = [...new Set(view.transactions.map(t => t.date.slice(0, 7)))].sort();
   const month = req.query.month || months[months.length - 1] || todayStr().slice(0, 7);
   const s = summarise(view.transactions.filter(t => t.date.startsWith(month)));

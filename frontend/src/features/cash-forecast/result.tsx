@@ -35,7 +35,10 @@ function ForecastStatus({
   result: Forecast;
   compare: boolean;
 }) {
-  const { status, difference } = result.bufferStatus;
+  const status =
+    result.bufferStatus?.status ??
+    (result.minimum < 0 ? "negative" : "incomplete");
+  const difference = result.bufferStatus?.difference;
   const badge = bufferBadges[status];
   const warnings = [
     ...(result.dataWarnings ?? []),
@@ -47,7 +50,11 @@ function ForecastStatus({
   return (
     <div className="cash-forecast-status">
       <div className="cash-buffer-heading">
-        <Badge tone={badge.tone}>{badge.label}</Badge>
+        <Badge tone={badge.tone}>
+          {result.bufferStatus || status === "negative"
+            ? badge.label
+            : "Cash buffer status unavailable"}
+        </Badge>
         {compare && <span>After purchases</span>}
         {status === "negative" && !result.complete && (
           <Badge tone="warning">Incomplete forecast</Badge>
@@ -70,10 +77,17 @@ function ForecastStatus({
             <dt>Projected low · {dateText(result.minimumDate)}</dt>
             <dd className="forecast-money">{money(result.minimum)}</dd>
           </div>
-          <div>
-            <dt>Difference from buffer</dt>
-            <dd className="forecast-money">{signedMoney(difference)}</dd>
-          </div>
+          {difference === undefined ? (
+            <div>
+              <dt>Buffer status</dt>
+              <dd>Refresh against the current Pulse server.</dd>
+            </div>
+          ) : (
+            <div>
+              <dt>Difference from buffer</dt>
+              <dd className="forecast-money">{signedMoney(difference)}</dd>
+            </div>
+          )}
         </dl>
       </Disclosure>
     </div>

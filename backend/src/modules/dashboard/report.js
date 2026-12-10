@@ -92,7 +92,7 @@ function dashboardReport({
   };
   const trend = reportingTrend(inPeriod, categories, p, grouping);
   const monthKey = budgetMonth || today.slice(0, 7);
-  const budgetData = budgetView(db, owner);
+  const budgetData = budgetView(db, owner, today);
   const { legacy: budgets, ...budgetSummary } = dashboardBudget(
     budgetData,
     monthKey,

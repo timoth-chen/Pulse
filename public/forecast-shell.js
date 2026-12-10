@@ -18,10 +18,24 @@ async function showCashForecast(mode, force) {
     forecastShellModule = null;
     throw error;
   });
-  const { mountForecast } = await forecastShellModule;
-  if (generation !== forecastScopeGeneration) return;
-  forecastViews ||= mountForecast($("pulse-outlook"), $("pulse-forecast"));
-  return forecastViews.refresh(context, mode, force);
+  try {
+    const { mountForecast } = await forecastShellModule;
+    if (generation !== forecastScopeGeneration) return;
+    forecastViews ||= mountForecast($("pulse-outlook"), $("pulse-forecast"));
+    return await forecastViews.refresh(context, mode, force);
+  } catch (error) {
+    if (generation !== forecastScopeGeneration || forecastViews) return;
+    const surface = $(mode === "dashboard" ? "pulse-outlook" : "pulse-forecast");
+    const message = document.createElement("p");
+    message.setAttribute("role", "alert");
+    message.textContent = "Cash forecast controls could not load.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Retry forecast";
+    retry.onclick = () => void showCashForecast(mode, true);
+    surface.replaceChildren(message, retry);
+    console.error(error);
+  }
 }
 
 function clearFundsScope() {
