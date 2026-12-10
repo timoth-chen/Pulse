@@ -982,6 +982,7 @@ try {
   const recordedTransfer = await transferResult.json();
   assert.ok(transferResult.ok(), JSON.stringify(recordedTransfer));
   assert.equal(recordedTransfer.item.amount, 25);
+  assert.equal(recordedTransfer.item.updateBalances, false);
   const transferRow = page.locator(".repayment-row").filter({
     has: page.locator(`[data-remove-movement="${recordedTransfer.item.id}"]`),
   });
@@ -990,7 +991,28 @@ try {
     (await transferRow.textContent()) ?? "",
     /Juniper Chequing → Harbour Chequing/,
   );
-  assert.deepEqual(await fetch(main, "GET", "/api/accounts"), openingBalances);
+  const balances = await fetch(main, "GET", "/api/accounts");
+  const openingById = new Map(
+    openingBalances.items.map((account) => [account.id, account]),
+  );
+  for (const account of balances.items) {
+    const opening = openingById.get(account.id);
+    const delta =
+      account.id === recordedTransfer.item.fromAccountId
+        ? -2500
+        : account.id === recordedTransfer.item.toAccountId
+          ? 2500
+          : 0;
+    assert.equal(
+      Math.round(account.balance * 100) - Math.round(opening.balance * 100),
+      delta,
+    );
+    assert.equal(account.balanceAsOf, opening.balanceAsOf);
+    assert.equal(
+      account.transactionBalanceAnchor?.balanceCents,
+      opening.transactionBalanceAnchor?.balanceCents,
+    );
+  }
   if (output)
     await page.screenshot({ path: join(output, "manual-transfer.png") });
   assert.deepEqual(errors, []);
