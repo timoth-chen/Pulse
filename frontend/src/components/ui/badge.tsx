@@ -4,7 +4,7 @@ export function Badge({
   tone,
   children,
 }: {
-  tone: "success" | "warning" | "danger";
+  tone: "success" | "warning" | "danger" | "neutral";
   children: ReactNode;
 }) {
   return (

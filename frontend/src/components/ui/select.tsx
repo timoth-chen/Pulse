@@ -29,7 +29,7 @@ export function FieldSelect({
   return (
     <Select.Root
       items={options}
-      value={value || null}
+      value={options.some((option) => option.value === value) ? value : null}
       disabled={disabled}
       required={required}
       onValueChange={(next) => {

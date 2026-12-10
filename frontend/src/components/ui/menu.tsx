@@ -5,10 +5,13 @@ export const Menu = BaseMenu;
 
 export function MenuPopup({
   children,
+  container,
   ...props
-}: ComponentProps<typeof BaseMenu.Popup>) {
+}: ComponentProps<typeof BaseMenu.Popup> & {
+  container?: ComponentProps<typeof BaseMenu.Portal>["container"];
+}) {
   return (
-    <BaseMenu.Portal>
+    <BaseMenu.Portal container={container}>
       <BaseMenu.Positioner align="end" sideOffset={6} className="tw:z-[150]">
         <BaseMenu.Popup
           className="pulse-dashboard-ui tw:w-max tw:min-w-44 tw:max-w-[calc(100vw-24px)] tw:rounded-lg tw:border tw:border-line tw:bg-panel tw:p-1 tw:shadow-xl"

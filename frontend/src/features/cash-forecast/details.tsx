@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
+import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
@@ -14,12 +16,21 @@ export function OpeningBalance({ result }: { result: Forecast }) {
     ],
     ["Posted activity since verification", result.activitySinceBalance],
     ["Recorded cash", result.recordedCash],
-    ["Unmatched expected income", result.estimatedIncome],
-    ["Unmatched expected expenses", -result.estimatedExpenses],
-    ["Estimated cash at forecast start", result.startingBalance],
   ];
+  if (Math.round(result.estimatedIncome * 100))
+    rows.push(["Unmatched expected income", result.estimatedIncome]);
+  if (Math.round(result.estimatedExpenses * 100))
+    rows.push(["Unmatched expected expenses", -result.estimatedExpenses]);
   return (
-    <Disclosure label="Opening balance breakdown">
+    <div className="tw:grid tw:max-w-2xl tw:gap-2">
+      <div>
+        <p className="tw:text-sm tw:text-subtle">
+          Estimated cash at forecast start
+        </p>
+        <strong className="forecast-money tw:text-2xl tw:font-semibold">
+          {money(result.startingBalance)}
+        </strong>
+      </div>
       {result.balanceDate && (
         <p>
           Verified {dateText(result.verifiedCutoff || result.balanceDate)}
@@ -58,7 +69,7 @@ export function OpeningBalance({ result }: { result: Forecast }) {
           beyond recorded activity.
         </p>
       )}
-    </Disclosure>
+    </div>
   );
 }
 
@@ -78,7 +89,7 @@ export function DailyBalances({
       result.baseline.timeline.find((row) => row.date === current.date)) ||
     current;
   return (
-    <Disclosure label="Daily balances">
+    <div className="tw:max-w-2xl">
       <label>
         Forecast date
         <select
@@ -153,7 +164,7 @@ export function DailyBalances({
           </>
         )}
       </dl>
-    </Disclosure>
+    </div>
   );
 }
 
@@ -175,7 +186,7 @@ export function Assumptions({ result }: { result: Forecast }) {
     ]),
   );
   return (
-    <Disclosure label="Forecast assumptions">
+    <div className="tw:max-w-2xl">
       <p>
         Pulse projects full card statement payments. The timeline distinguishes
         scheduled or posted activity from estimates.
@@ -227,7 +238,63 @@ export function Assumptions({ result }: { result: Forecast }) {
           ))}
         </ul>
       ) : null}
-    </Disclosure>
+    </div>
+  );
+}
+
+const detailOptions = [
+  "Opening balance breakdown",
+  "Daily balances",
+  "Forecast assumptions",
+];
+
+export function ForecastDetails({
+  result,
+  compare,
+}: {
+  result: Forecast;
+  compare: boolean;
+}) {
+  const [active, setActive] = useState<string[]>([]);
+  const id = useId();
+  return (
+    <div className="tw:grid tw:gap-3">
+      <ToggleGroup
+        aria-label="Forecast details"
+        value={active}
+        onValueChange={setActive}
+        className="tw:flex tw:flex-wrap tw:gap-1"
+      >
+        {detailOptions.map((label) => (
+          <Toggle
+            key={label}
+            value={label}
+            aria-controls={id}
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="compact"
+                className="tw:aria-pressed:bg-quiet tw:aria-pressed:text-link"
+              />
+            }
+          >
+            {label}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+      <section
+        id={id}
+        aria-label={active[0] || "Forecast details"}
+        hidden={!active.length}
+      >
+        {active[0] === detailOptions[0] && <OpeningBalance result={result} />}
+        {active[0] === detailOptions[1] && (
+          <DailyBalances result={result} compare={compare} />
+        )}
+        {active[0] === detailOptions[2] && <Assumptions result={result} />}
+      </section>
+    </div>
   );
 }
 

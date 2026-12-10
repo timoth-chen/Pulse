@@ -2,7 +2,14 @@ import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown } from "lucide-react";
 import { type RefObject, useCallback, useId, useState } from "react";
 
-export type FinancialCategory = { name: string; group: string };
+import { Button } from "./button";
+import { CategoryLabel } from "./financial-identity";
+
+export type FinancialCategory = {
+  name: string;
+  group: string;
+  customIcon?: string;
+};
 
 export function CategorySelect({
   label,
@@ -24,7 +31,7 @@ export function CategorySelect({
   const attachInput = useCallback(
     (input: HTMLInputElement | null) => {
       if (inputRef) inputRef.current = input;
-      setPortal(input?.closest("dialog") ?? null);
+      setPortal(input?.closest('dialog, [role="dialog"]') ?? null);
     },
     [inputRef],
   );
@@ -60,15 +67,14 @@ export function CategorySelect({
     >
       <div className="pulse-financial-field">
         <label htmlFor={id}>{label}</label>
-        <Combobox.InputGroup className="tw:flex tw:items-center tw:gap-1">
+        <Combobox.InputGroup className="pulse-adorned-input">
           <Combobox.Input
             ref={attachInput}
             id={id}
-            className="pulse-field"
             placeholder="Choose category"
           />
           <Combobox.Trigger
-            className="tw:shrink-0"
+            render={<Button type="button" variant="ghost" size="icon" />}
             aria-label={`Show ${label.toLowerCase()} options`}
           >
             <ChevronDown aria-hidden size={16} />
@@ -101,7 +107,11 @@ export function CategorySelect({
                         <Combobox.ItemIndicator>
                           <Check aria-hidden size={15} />
                         </Combobox.ItemIndicator>
-                        <span>{item.name}</span>
+                        <CategoryLabel
+                          name={item.name}
+                          group={item.group}
+                          customIcon={item.customIcon}
+                        />
                       </Combobox.Item>
                     )}
                   </Combobox.Collection>

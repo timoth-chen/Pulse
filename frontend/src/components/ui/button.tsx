@@ -14,7 +14,8 @@ const buttonVariants = cva(
           "tw:bg-primary tw:text-primary-foreground tw:hover:bg-primary/90",
         outline:
           "tw:border-control tw:bg-panel tw:text-ink tw:hover:bg-quiet tw:aria-expanded:bg-quiet",
-        ghost: "tw:text-ink tw:hover:bg-quiet tw:aria-expanded:bg-quiet",
+        ghost:
+          "tw:bg-transparent! tw:text-ink tw:hover:bg-quiet! tw:aria-expanded:bg-quiet!",
         link: "tw:text-link tw:hover:underline",
       },
       size: {

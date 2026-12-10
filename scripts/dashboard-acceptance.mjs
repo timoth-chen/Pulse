@@ -659,7 +659,41 @@ async function captureReportingStates(page) {
   await tooltip.waitFor();
   await page.screenshot({ path: join(states, "cash-day-tooltip.png") });
   await chart.press("Escape");
-  await cash.locator("summary").filter({ hasText: "Daily balances" }).click();
+  const opening = cash.getByRole("button", {
+    name: "Opening balance breakdown",
+    exact: true,
+  });
+  const daily = cash.getByRole("button", {
+    name: "Daily balances",
+    exact: true,
+  });
+  const assumptions = cash.getByRole("button", {
+    name: "Forecast assumptions",
+    exact: true,
+  });
+  const controls = [opening, daily, assumptions];
+  const coordinates = () =>
+    Promise.all(
+      controls.map((button) =>
+        button.evaluate((node) => ({ x: node.offsetLeft, y: node.offsetTop })),
+      ),
+    );
+  const initialPositions = await coordinates();
+  await opening.click();
+  assert.deepEqual(await coordinates(), initialPositions);
+  await cash
+    .getByText("Estimated cash at forecast start", { exact: true })
+    .waitFor();
+  await cash.screenshot({
+    path: join(states, "cash-opening-balance.png"),
+    style: cardCaptureStyle,
+  });
+  await daily.click();
+  assert.deepEqual(await coordinates(), initialPositions);
+  await cash
+    .getByRole("region", { name: "Daily balances", exact: true })
+    .getByText(/^(Baseline )?Opening balance$/i)
+    .waitFor();
   await cash.screenshot({
     path: join(states, "cash-daily-balances.png"),
     style: cardCaptureStyle,

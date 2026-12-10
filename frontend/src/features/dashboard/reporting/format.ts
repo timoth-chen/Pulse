@@ -1,6 +1,7 @@
 const currency = new Intl.NumberFormat("en-CA", {
   style: "currency",
   currency: "CAD",
+  signDisplay: "negative",
 });
 const signedCurrency = new Intl.NumberFormat("en-CA", {
   style: "currency",

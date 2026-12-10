@@ -2,13 +2,7 @@ import { Badge } from "../../components/ui/badge";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { ForecastChart } from "./chart";
-import {
-  Assumptions,
-  CashTimeline,
-  DailyBalances,
-  OpeningBalance,
-  PayrollExceptions,
-} from "./details";
+import { CashTimeline, ForecastDetails, PayrollExceptions } from "./details";
 import { ForecastMetrics } from "./metrics";
 import type { Forecast } from "./types";
 
@@ -36,8 +30,9 @@ function ForecastStatus({
   compare: boolean;
 }) {
   const status =
-    result.bufferStatus?.status ??
-    (result.minimum < 0 ? "negative" : "incomplete");
+    Math.round(result.minimum * 100) < 0
+      ? "negative"
+      : (result.bufferStatus?.status ?? "incomplete");
   const difference = result.bufferStatus?.difference;
   const badge = bufferBadges[status];
   const warnings = [
@@ -115,9 +110,7 @@ export function ForecastResult({
       <ForecastStatus result={result} compare={compare} />
       <ForecastChart result={result} compare={compare} />
       <div className="cash-forecast-notes">
-        <OpeningBalance result={result} />
-        <DailyBalances result={result} compare={compare} />
-        <Assumptions result={result} />
+        <ForecastDetails result={result} compare={compare} />
         {advanced && (
           <>
             <CashTimeline result={result} />

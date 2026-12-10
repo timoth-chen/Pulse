@@ -61,7 +61,7 @@ export function FinancialDate({
   return (
     <div className="pulse-financial-field">
       <label htmlFor={inputId}>{label}</label>
-      <div className="pulse-financial-date-control">
+      <div className="pulse-adorned-input">
         <input
           ref={input}
           id={inputId}
@@ -106,7 +106,9 @@ export function FinancialDate({
             <CalendarDays aria-hidden />
           </Popover.Trigger>
           <Popover.Portal
-            container={input.current?.closest("dialog") ?? undefined}
+            container={
+              input.current?.closest('dialog, [role="dialog"]') ?? undefined
+            }
           >
             <Popover.Positioner
               sideOffset={4}
