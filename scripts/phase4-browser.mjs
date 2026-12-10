@@ -792,8 +792,28 @@ try {
       path: join(output, "transaction-sheet-desktop.png"),
     });
     await page.setViewportSize({ width: 390, height: 844 });
+    const footer = drawer.getByRole("button", {
+      name: "Save changes",
+      exact: true,
+    });
+    await footer.waitFor();
+    assert.ok(
+      await footer.evaluate((button) => {
+        const { top, bottom, left } = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(left + 10, (top + bottom) / 2);
+        return top > 0 && bottom <= innerHeight && button.contains(hit);
+      }),
+      "The Sheet footer remains visible and actionable at 390px",
+    );
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
     await page.screenshot({
       path: join(output, "transaction-sheet-mobile.png"),
+      animations: "disabled",
     });
     await page.setViewportSize({ width: 1440, height: 960 });
     await drawer
