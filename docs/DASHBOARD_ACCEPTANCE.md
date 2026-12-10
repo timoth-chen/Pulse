@@ -1,5 +1,20 @@
 # Dashboard acceptance review
 
+## Phase 4 component and workflow review · Dec 10, 2026
+
+Synthetic evidence is packaged as `outputs/Pulse-Phase-4-Component-Overhaul-Review.zip`. The acceptance framework still applies separately to each workspace. The scores in earlier sections describe earlier checkpoints.
+
+| Workspace | Evidence in this review | Independent assessment |
+| --- | --- | --- |
+| Dashboard | Seven widths and both themes in everyday and stress households. Custom layout, Action Centre, zero-usage tracks and an unapplied shared contribution are covered. | Awaiting owner review |
+| Cash Forecast | Stable disclosures, native date formatting, explicit zero-buffer outcomes, negative-zero formatting and compact/full parity with identical inputs. | Awaiting owner review |
+| Bills | Existing search, recurrence, reconciliation and forecast coordination remain covered by the Phase 2–3 matrix. | Awaiting owner review |
+| Transactions | Direct selectors, rejected-write rollback and retry, scoped writes, account identities, saved views, rule preview, Sheet, Chexy and receipts. A separate high-volume run measures editing in a 3,900-row ledger. | Awaiting owner review |
+| Imports | Mapping, duplicate resolution, protected rows, stage edits beyond row 500, manual cleanup proposals, commit retry, source identity and no premature ledger changes. | Awaiting owner review |
+
+Phase 4 remains open while classic cross-feature upload routing, exported cleanup handling, remaining transfer workspace controllers and transaction detail submission still have live consumers. See [architecture boundaries](ARCHITECTURE.md#transactions-and-imports-boundaries) and the [component catalogue](COMPONENT_CATALOG.md#phase-4-component-compliance). Native Safari returned a remote-automation requirement. VoiceOver and a live connected AI batch remain pending. This review does not use actual household transactions, credentials or source files. The user's previously reported contribution was left for an authorized household review.
+
+
 ## Dashboard regressions and Phase 4 workflow review · Dec 9, 2026
 
 The regression review starts from `d8cba7d`, a descendant of `5408954`. The shared Cash Forecast setup could reject from its independent load into the main Dashboard handler, which replaced the whole Dashboard. A projection without the new buffer fields also could fail to render. Cash Outlook now keeps a local loading, error and retry state. An older response retains the chart and known figures with a status explanation. The synthetic browser exercise forces both conditions and verifies that Budget stays visible throughout.

@@ -14,6 +14,8 @@ See [architecture](ARCHITECTURE.md) for the current boundary between migrated an
 
 ## Library-first development
 
+Review the official shadcn/Base UI examples for anatomy, spacing, states and interaction. Compose the supported trigger, overlay, input, list and footer with shared tokens. The allowed default for a feature is existing components and Tailwind utilities. Inventory handwritten component CSS, specify its active consumer and remove it when shared composition covers the behavior.
+
 Check the catalogue, official library components, supported composition and variants, then maintained third-party and native controls before designing a primitive. Connect components through tokens and stable interfaces. Prefer small, readable boundaries and use comments for business rules and non-obvious constraints.
 
 Use supported component composition and theme tokens for every modernized surface. Remove unused custom controls and handwritten component CSS once their callers migrate. Keep a justified exception traceable to its source, consumer, accessible behavior, verification and retirement condition. Evaluate complex table libraries against the source that performs filtering, sorting, paging, grouping, selection and persistence. Preserve server ownership of financial facts and measure representative interaction latency before adopting a second table state model.

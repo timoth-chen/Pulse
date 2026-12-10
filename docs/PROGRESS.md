@@ -1,5 +1,10 @@
 # Funds Check and household import readiness
 
+## Component system and Phase 4 workflow review · Dec 10, 2026
+
+The branch retains checkpoint `5408954` and the subsequent financial and regression changes. Approved shared controls now serve direct ledger and staged choices, transaction identity, the Transaction Sheet, Cash Outlook details, saved views, the rule editor and contextual relationships. The layered upload shell and selected transaction submission and routing adapters still have live consumers. See the [current acceptance entry](DASHBOARD_ACCEPTANCE.md#phase-4-component-and-workflow-review--dec-10-2026) and [retirement boundaries](ARCHITECTURE.md#transactions-and-imports-boundaries).
+
+
 ## Dashboard regressions and Phase 4 workflow review · Dec 9, 2026
 
 Cash Outlook now contains setup errors locally and tolerates older forecast responses. A linked shared contribution stays outside spending and earned income before its bill posts, and configured Budget progress tracks remain visible. The Transactions ledger gained real searchable editors, a clearer toolbar, a persistent sidebar save, a direct Chexy preset and a shared confirmation for applying rules to existing transactions. Imports gained typed stage validation and progress, a shared category picker, cleanup decisions and submission with retry. The remaining classic controllers and independent gates are tracked in the [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) and [acceptance report](DASHBOARD_ACCEPTANCE.md#dashboard-regressions-and-phase-4-workflow-review--dec-9-2026). Shared Fieldnotes synchronization remains pending. The Pages connection returned no Spaces and inconclusive title searches.

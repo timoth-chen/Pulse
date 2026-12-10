@@ -10,6 +10,8 @@ Use synthetic fixtures and isolated SQLite storage. Run `npm test`, the relevant
 
 ## Browser and accessibility verification
 
+For inline writes, measure opening, search and visible selection separately from the PUT response and targeted financial read. Use at least 3,900 synthetic ledger rows. Test keyboard editing, delayed requests on independent rows, rollback with retry, edits beyond the first page, selection and scope. Correct a staged import after row 500 and confirm it remains absent from the committed ledger until explicit submit.
+
 Use Playwright against the running, isolated app and axe-core for automated accessibility checks. Include keyboard focus and return, pointer and touch, zoom/reflow, hover and disclosure equivalence, loading, empty and error recovery, and light/dark themes. Automated checks cover part of the [WCAG 2.2 AA requirement](INTERACTION_STANDARDS.md#accessibility-acceptance); record the manual checks and any unverified assistive-technology or browser coverage.
 
 For Dashboard changes, run `npm run test:dashboard:browser`. It starts Express on loopback with an isolated database and uses installed Chrome or the explicitly selected Playwright channel. When requesting acceptance, capture all relevant states and use the approved viewport matrix for that review. Keep browser traces, screenshots, and recordings synthetic. Record tested paths, command results, known issues and blocked checks in [progress](PROGRESS.md).

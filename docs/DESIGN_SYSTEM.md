@@ -59,6 +59,10 @@ Use one separator per boundary between summaries, disclosures and financial rows
 
 ## Separators and contextual controls
 
+Use text for recognizable navigation. Use Lucide for action icons with consistent optical size and accessible names. Reserve chevrons for selection and hierarchical movement, ellipses for contextual menus and link arrows for real navigation. Transaction status labels stay with the merchant as supplementary metadata. Use shared avatar fallbacks and meaningful category icons for editable and locked rows. Account cells display the stored row's account and keep linked destinations in related transaction details.
+
+Input, date, category and currency adornments share one outline and one focus treatment. Dropdowns anchor in an overlay so the page stays stable. Show matching transaction metadata above the sticky control row, and derive its top offset from the rendered navbar height.
+
 Use whitespace, typography and alignment for related metrics, progress indicators and disclosures. Add one separator only where a boundary changes the task, information group or reading position. Shared disclosures have no border by default. Keep subtle lines between list or table rows when they help scanning. Keep form controls, dialogs and other interactive boundaries identifiable. Present each widget as one surface with natural internal height.
 
 Place compact independent selectors in a widget or chart header. Use a visible dropdown indicator and an accessible name. A short selector sizes to its content and keeps the standard 40px control height, with the 44px mobile baseline. Financial month controls display a readable month and year while keeping the canonical month value.

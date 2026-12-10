@@ -16,6 +16,14 @@ Equivalent views share draft values, forecast period and financial results. Keep
 
 On the Dashboard, preset changes apply immediately. Custom ranges require explicit submission. The view distinguishes dates still loading, unavailable reports with a retry, and empty histories. Dashboard layout changes are applied on save. Use pointer or touch drag, Up and Down on a focused reorder handle, or the explicit Move up and Move down buttons. Keep focus on the moved item and announce its new position.
 
+## Two-action ledger editing
+
+From a visible editable merchant, category, account or owner cell, open its anchored searchable selector and choose an existing value. Optional typing narrows the options. Selection closes the menu, submits just the changed field and keeps the current table view and focus. Clearly distinguish creating a merchant alias. Complex writes such as split drafts, amounts, bulk edits, rules, attachments and import commitments keep explicit confirmation.
+
+Display merchant and category changes while the request is pending. Keep recorded account and owner identities until the server confirms their scope and classification. Announce pending and failure states, roll back rejected edits, and offer a retry. Serialise writes to the same row and permit independent rows to update separately. Refresh the affected row, filtered counts, totals and downstream financial views. If the edit changes membership of the current filters, explain the row's removal.
+
+Keep Cash Outlook disclosure controls together above the content they toggle. Opening a disclosure keeps all trigger positions fixed. Use the same header, scrollable body and persistent footer anatomy for transaction Sheets. Group frequently edited fields before supporting evidence and advanced actions.
+
 ## Accessibility acceptance
 
 Migrated UI must meet [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/). Verify visible focus that stays reachable around sticky UI, sensible focus return, keyboard and touch operation, labelled inputs and errors, and adequate contrast in both themes. Give drag actions an equivalent single-pointer control. Use 44px touch targets as Pulse's control baseline, with applicable WCAG minimums checked separately. Supply text or table equivalents where charts convey financial decisions. Check reflow and browser zoom, reduced motion, and status announcements through the [browser workflow](TESTING_STANDARDS.md#browser-and-accessibility-verification).
