@@ -52,7 +52,6 @@ async function setOwnerScope(owner,{retry=false}={}){
  $('scopeStatus').textContent=`Loading ${label}…`;
  renderModernDashboard({immediate:true});
 
- $('splitCard').classList.add('hidden');splitTx=null;
  for(const id of ['fPerson','fAccount','fCategory','accountsSpecific','reportAccount','reportCategory'])if($(id))$(id).value='';
  for(const id of ['txPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
  try{

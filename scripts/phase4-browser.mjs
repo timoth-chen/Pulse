@@ -955,6 +955,44 @@ try {
     (await fetch(main, "GET", transactionURL)).transaction.amount,
     -19.44,
   );
+  await navigate("/transactions/transfers");
+  await page.getByText("Record a new transfer", { exact: true }).click();
+  const transfer = page.locator("#movementTransferForm");
+  await transfer
+    .getByLabel("From account")
+    .selectOption({ label: "Juniper Chequing" });
+  await transfer
+    .getByLabel("To account")
+    .selectOption({ label: "Harbour Chequing" });
+  await transfer.getByLabel("Amount", { exact: true }).fill("25.00");
+  assert.equal(
+    await transfer.locator('input[name="date"]').inputValue(),
+    today,
+  );
+  const openingBalances = await fetch(main, "GET", "/api/accounts");
+  const pendingTransfer = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/transfers" &&
+      response.request().method() === "POST",
+  );
+  await transfer
+    .getByRole("button", { name: "Record transfer", exact: true })
+    .click();
+  const transferResult = await pendingTransfer;
+  const recordedTransfer = await transferResult.json();
+  assert.ok(transferResult.ok(), JSON.stringify(recordedTransfer));
+  assert.equal(recordedTransfer.item.amount, 25);
+  const transferRow = page.locator(".repayment-row").filter({
+    has: page.locator(`[data-remove-movement="${recordedTransfer.item.id}"]`),
+  });
+  await transferRow.waitFor();
+  assert.match(
+    (await transferRow.textContent()) ?? "",
+    /Juniper Chequing → Harbour Chequing/,
+  );
+  assert.deepEqual(await fetch(main, "GET", "/api/accounts"), openingBalances);
+  if (output)
+    await page.screenshot({ path: join(output, "manual-transfer.png") });
   assert.deepEqual(errors, []);
   if (measurements.length) {
     await writeFile(
@@ -966,7 +1004,7 @@ try {
     );
   }
   console.log(
-    "Verified direct Chexy split, open ledger and drawer selectors, drawer cancel and save, receipt attachment, upload inspection retry and CSV commit, staged category and merchant editing, manual expense capture, local cleanup, duplicates, rules, scoped writes, and ledger and Upload History keyboard, geometry and Axe checks.",
+    "Verified direct Chexy split, open ledger and drawer selectors, drawer cancel and save, receipt attachment, upload inspection retry and CSV commit, staged category and merchant editing, manual expense capture, local cleanup, duplicates, rules, scoped writes, an account transfer with unchanged balance snapshots, and ledger and Upload History keyboard, geometry and Axe checks.",
   );
 } finally {
   await browser?.close();

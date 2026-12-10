@@ -102,7 +102,7 @@ function activatePulseView(v, billTarget){
 }
 async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCache=d.items.filter(a=>!a.archived);
   const opts='<option value="">— none —</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
-  ['blAccount','lAccount','aPayFrom','trFromAccount','trToAccount'].forEach(i=>{ if($(i)) $(i).innerHTML=opts; });
+  ['blAccount','lAccount','aPayFrom'].forEach(i=>{ if($(i)) $(i).innerHTML=opts; });
   const currentTxAccount=$('txAccount').value;
   $('txAccount').innerHTML='<option value="">No account</option>'+accountsCache.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');
   if(accountsCache.some(a=>a.name===currentTxAccount))$('txAccount').value=currentTxAccount;
@@ -144,64 +144,6 @@ async function fillTxFilters(d){
 }
 async function loadTransactions(){transactionOffset=0;return loadTransactionWorkspace();}
 
-// ---------- split editor ----------
-let splitTx=null;
-function splitRow(cat='',person='',amt=''){
-  const div=document.createElement('div'); div.className='formgrid split-row';
-  div.innerHTML=`<label>Category<input class="sp-cat" value="${esc(cat)}" placeholder="Groceries"/></label>
-    <label>Person<input class="sp-person" value="${esc(person)}" placeholder="Timothy"/></label>
-    <label>Part amount<input class="sp-amt" type="number" step="0.01" value="${amt}" placeholder="120"/></label>
-    <label>Note<input class="sp-note" placeholder="Optional"/></label>`;
-  div.querySelector('.sp-amt').oninput=updateSplitRemaining;
-  return div;
-}
-function updateSplitRemaining(){
-  if(!splitTx) return;
-  const sum=[...document.querySelectorAll('.sp-amt')].reduce((s,i)=>s+(Number(i.value)||0),0);
-  const left=Math.round((Math.abs(splitTx.amount)-sum)*100)/100;
-  $('splitRemaining').textContent=`Parts so far: ${money(sum)} of ${money(Math.abs(splitTx.amount))} — ${left===0?'perfect, adds up exactly ✓': left>0? money(left)+' still to assign' : money(-left)+' too much'}`;
-}
-function openSplit(tx){
-  if(!tx) return; splitTx=tx;
-  $('splitCard').classList.remove('hidden');
-  $('splitInfo').innerHTML=`<strong>${esc(tx.date)} · ${esc(tx.merchant)} · ${money(tx.amount)}</strong> (${esc(tx.category)} · ${esc(tx.personResolved)})`;
-  $('splitRows').innerHTML='';
-  const parts=(tx.splits&&tx.splits.length)? tx.splits : [{category:tx.category,person:tx.personResolved,amount:''},{category:'',person:'',amount:''}];
-  parts.forEach(p=>$('splitRows').appendChild(splitRow(p.category,p.person, p.amount===''? '' : Math.abs(p.amount))));
-  updateSplitRemaining();
-  $('splitCard').scrollIntoView({behavior:'smooth'});
-}
-$('splitAddRow').onclick=()=>{ $('splitRows').appendChild(splitRow()); };
-$('splitCancel').onclick=()=>{ $('splitCard').classList.add('hidden'); splitTx=null; };
-$('splitClear').onclick=async()=>{ if(!splitTx) return; await put('/api/transactions/'+splitTx.id+'/splits',{splits:[]}); $('splitCard').classList.add('hidden'); loadTransactions(); loadDashboard(); };
-$('splitSave').onclick=async()=>{
-  if(!splitTx) return;
-  const sign=splitTx.amount<0?-1:1;
-  const splits=[...document.querySelectorAll('.split-row')].map(r=>({category:r.querySelector('.sp-cat').value, person:r.querySelector('.sp-person').value, amount:sign*(Number(r.querySelector('.sp-amt').value)||0), note:r.querySelector('.sp-note').value}));
-  try{ await put('/api/transactions/'+splitTx.id+'/splits',{splits}); $('splitCard').classList.add('hidden'); loadTransactions(); loadDashboard(); }
-  catch(e){ $('splitRemaining').textContent=e.message; }
-};
-
-// ---------- transfers ----------
-$('trDate').value=new Date().toISOString().slice(0,10);
-async function loadTransfers(){
-  await refreshAccounts();
-  // refreshAccounts resets the selects; restore nothing selected by default
-  const d=await api('/api/transfers');
-  $('partnerBalance').innerHTML=d.partnerBalances.length? d.partnerBalances.map(p=>`<p class="item">Between you two: <strong>${esc(p.debtor)}</strong> owes <strong>${esc(p.creditor)}</strong> <strong>${money(p.amount)}</strong></p>`).join('') : '<p class="muted">Between you two: all settled up — nobody owes anybody right now.</p>';
-  $('transferList').innerHTML=d.items.length? d.items.map(t=>`<div class="item"><div class="row"><span>${esc(t.date)}</span><strong>${money(t.amount)}</strong>
-    <span class="pill">${t.kind==='account'?'Account transfer':t.kind==='lend'?'Lent / covered':'Payback'}</span>
-    <span>${t.kind==='account'? `${esc(t.fromAccountName)} → ${esc(t.toAccountName)}` : `${esc(t.fromPerson)} → ${esc(t.toPerson)}`}</span>
-    <span class="muted">${esc(t.note||'')}</span><button class="danger" data-deltransfer="${t.id}">Delete</button></div></div>`).join('') : '<p class="muted">No transfers recorded yet.</p>';
-  document.querySelectorAll('[data-deltransfer]').forEach(b=>b.onclick=async()=>{ await del('/api/transfers/'+b.dataset.deltransfer); loadTransfers(); loadAccountsLoans(); loadCoverage(); loadDashboard(); });
-}
-$('addTransferBtn').onclick=async()=>{
-  try{ await post('/api/transfers',{date:$('trDate').value, amount:Number($('trAmount').value), kind:$('trKind').value,
-    fromAccountId:$('trFromAccount').value, toAccountId:$('trToAccount').value,
-    fromPerson:$('trFromPerson').value, toPerson:$('trToPerson').value, note:$('trNote').value, updateBalances:$('trUpdateBalances').checked});
-    $('trMsg').textContent='Recorded — totals unchanged, it’s a transfer, not spending.'; loadTransfers(); loadAccountsLoans(); loadCoverage(); loadDashboard();
-  }catch(e){ $('trMsg').textContent=e.message; }
-};
 ['searchBox'].forEach(i=>$(i).oninput=loadTransactions);
 ['fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount'].forEach(i=>$(i).onchange=loadTransactions);
 $('addTxBtn').onclick=async()=>{ try{ await post('/api/transactions',{date:$('txDate').value,merchant:$('txMerchant').value,category:$('txCategory').value,person:$('txPerson').value||activeOwnerName(),amount:$('txAmount').value,account:$('txAccount').value,notes:$('txNotes').value});

@@ -637,8 +637,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,text
 .review-state::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--text-3); }
 .review-state.needs-review::before { background:#d7a452; }.review-state.reviewed { color:var(--text-3); }
 .transaction-bulk { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); font-size:13px; }
-.transfer-management>summary { cursor:pointer; padding:6px 0; font-weight:600; }
-.transfer-management[open]>summary { margin-bottom:20px; }
 dialog.transaction-drawer { position:fixed; left:auto; right:12px; top:12px; bottom:12px; margin:0; height:calc(100% - 24px); max-height:calc(100% - 24px); width:min(460px,calc(100% - 24px)); padding:24px; overflow-y:auto; }
 .transaction-detail-amount { font-size:36px; font-weight:600; letter-spacing:-1px; margin:24px 0; }
 .transaction-detail-actions { display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--border); margin-top:24px; padding-top:20px; }
@@ -704,7 +702,7 @@ button,.button-file{display:inline-flex;align-items:center;justify-content:cente
 button:hover,.button-file:hover{transform:none}button svg{flex:none}input[type=checkbox],input[type=radio]{min-height:0;width:18px;height:18px;flex:none}
 textarea{min-height:88px}.icon-button{padding:8px;border:0;background:transparent;width:44px;min-width:44px;box-shadow:none}.icon-button:hover{background:var(--surface-muted)}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.signed-in #pageSubtitle,.signed-in .brand-sub,.signed-in .page-heading .eyebrow{display:none}.transfer-management{display:none!important}
+.signed-in #pageSubtitle,.signed-in .brand-sub,.signed-in .page-heading .eyebrow{display:none}
 nav.tabs.scroll{width:var(--sidebar-width);height:100dvh;inset:0 auto auto 0;padding:96px 16px 18px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;align-items:stretch;z-index:60;transform:translateX(-100%);transition:transform .2s ease;box-sizing:border-box}
 nav.tabs.scroll .tab{align-self:stretch;justify-content:flex-start;flex-shrink:0}nav .sidebar-bottom{margin-top:auto;flex-shrink:0;padding-top:20px}nav .sidebar-brand{position:absolute;left:20px;top:22px}nav .sidebar-pin{position:absolute;right:12px;top:21px;font-size:22px}
 .signed-in.sidebar-pinned nav.tabs.scroll,.signed-in.sidebar-open nav.tabs.scroll{transform:translateX(0)}

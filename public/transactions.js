@@ -103,7 +103,6 @@ async function loadTransactionWorkspace(append=false){
   if(!append&&typeof loadTransactionInsight==='function')loadTransactionInsight();
   if(typeof renderActiveTransactionFilters==='function')renderActiveTransactionFilters();
   updateTransactionBulk();window.scrollTo({top:scrollBeforeRender,behavior:'instant'});
-  loadTransfers();
   transactionSummaryModule||=import('/dashboard-assets/transaction-summary.js').catch(error=>{
    transactionSummaryModule=null;
    throw error;
