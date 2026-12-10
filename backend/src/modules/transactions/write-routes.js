@@ -267,7 +267,7 @@ module.exports = function registerTransactionWriteRoutes(
     }
     const destination =
       req.body.account !== undefined && req.body.account !== tx.account
-        ? db.accounts.find((a) => a.name === req.body.account && !a.archived)
+        ? readDb(req).accounts.find((a) => a.name === req.body.account && !a.archived)
         : null;
     if (
       req.body.account !== undefined &&
@@ -345,6 +345,29 @@ module.exports = function registerTransactionWriteRoutes(
     });
     saveDb();
     res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
+  });
+  app.get("/api/transactions/:id/chexy-split-preview", requireAuth, (req, res) => {
+    const db = getDb();
+    const tx = editableTransaction(req, res, db);
+    if (!tx) return;
+    const { feeSplit, alreadySeparated } = require("../../../../lib/splits");
+    if (tx.pending || linkedTransaction(db, tx) ||
+        alreadySeparated(tx, db.transactions) ||
+        !/chexy/i.test([tx.merchant, tx.displayName, tx.originalName, tx.originalStatement].join(" "))) {
+      return res.status(400).json({ error: "Choose an eligible Chexy transaction." });
+    }
+    try {
+      const feePercent = Number(req.query.rate);
+      if (!Number.isFinite(feePercent) || feePercent <= 0 || feePercent > 100)
+        throw new Error("Enter a processing fee percentage between 0 and 100.");
+      const baseCategory = canonicalCategory(db, String(req.query.category || ""));
+      const amount = Number(req.query.amount);
+      const confirmed = { ...tx, amount, person: tx.person || resolvedPerson(tx) };
+      const splits = feeSplit(confirmed, { baseCategory, multiplier: 1 + feePercent / 100 });
+      res.json({ splits: validateSplits(confirmed, splits, category => canonicalCategory(db, category)) });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
   });
   app.put("/api/transactions/:id/splits", requireAuth, (req, res) => {
     const db = getDb();

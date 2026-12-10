@@ -2,7 +2,7 @@
 
 const { existsSync } = require('node:fs');
 const compiledPage = require('node:path').join(__dirname, '../../../dist/modules/transactions/ledger-page.cjs');
-const { ledgerPage } = existsSync(compiledPage)
+const { ledgerCsv, ledgerPage, orderLedger } = existsSync(compiledPage)
   ? require(compiledPage)
   : require('./ledger-page.cts');
 
@@ -51,72 +51,9 @@ module.exports = (
             db.transactionAttachments.some((a) => a.transactionId === t.id)),
       );
 
-    const ordering = {
-      'date-desc': (a, b) => b.date.localeCompare(a.date),
-      'date-asc': (a, b) => a.date.localeCompare(b.date),
-      'amount-desc': (a, b) => Math.abs(b.amount) - Math.abs(a.amount),
-      'amount-asc': (a, b) => Math.abs(a.amount) - Math.abs(b.amount),
-      'account-asc': (a, b) => (a.account || '').localeCompare(b.account || ''),
-      'account-desc': (a, b) =>
-        (b.account || '').localeCompare(a.account || ''),
-    };
-    list.sort(ordering[sort] || ordering['date-desc']);
-    if (req.query.format === 'csv') {
-      const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"',
-        headers = [
-          'Pulse Transaction ID',
-          'Date',
-          'Merchant',
-          'Category',
-          'Account',
-          'Owner',
-          'Amount',
-          'Tags',
-          'Notes',
-          'Original Statement',
-          'Pulse Row Scope',
-          'Split Number',
-          'Split Category',
-          'Split Amount',
-          'Split Owner',
-          'Split Note',
-        ];
-      return res.json({
-        csv: [
-          headers.map(cell).join(','),
-          ...list.flatMap((t) => {
-            const original = db.transactions.find((r) => r.id === t.id) || t,
-              base = [
-                t.id,
-                t.date,
-                t.displayName || t.merchant,
-                t.category,
-                t.account,
-                original.person || '',
-                t.amount,
-                t.tags,
-                t.notes,
-                original.originalStatement || '',
-                t.scopePartial ? 'partial' : 'full',
-              ];
-            return t.splits?.length
-              ? t.splits.map((p, i) =>
-                  [
-                    ...base,
-                    i + 1,
-                    p.category,
-                    p.amount,
-                    p.person || original.person || '',
-                    p.note || '',
-                  ]
-                    .map(cell)
-                    .join(','),
-                )
-              : [[...base, '', '', '', '', ''].map(cell).join(',')];
-          }),
-        ].join('\r\n'),
-      });
-    }
+    orderLedger(list, sort);
+    if (req.query.format === 'csv')
+      return res.json({ csv: ledgerCsv(list, db.transactions) });
     const totals = summarise(list, {
       includePending: req.query.includePending === 'true',
     });
