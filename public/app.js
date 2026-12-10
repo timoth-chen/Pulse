@@ -83,6 +83,7 @@ function activatePulseView(v, billTarget){
   if (!Object.hasOwn(pagePaths, v)) return;
   if(activePulseView!==v)clearBillsWorkspace();
   activePulseView = v;
+  document.body.dataset.activeView = v;
   renderApplicationShell();
   if(v==='transactions')document.querySelector('.transaction-statistics').open=true;recordPagePath(v);
   if(v==='transactions'&&!restoringPage&&typeof renderToolTabs==='function'){if(typeof clearTransactionInsight==='function')clearTransactionInsight();transactionToolTab='all';renderToolTabs();}

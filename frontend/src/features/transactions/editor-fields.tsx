@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import {
+  CategorySelect,
+  type FinancialCategory,
+} from "../../components/ui/category-select";
 import { FinancialDate } from "../../components/ui/financial-date";
 
 type EditorRecord = {
@@ -20,7 +24,9 @@ type EditorProps = {
   partial: boolean;
   locked: boolean;
   owners: { value: string; label: string }[];
-  categories: { name: string; group: string; icon?: string }[];
+  categories: FinancialCategory[];
+  splitRemoved?: boolean;
+  markChanged: () => void;
 };
 
 function EditorFields({
@@ -29,36 +35,30 @@ function EditorFields({
   locked,
   owners,
   categories,
+  splitRemoved,
+  markChanged,
 }: EditorProps) {
   const [date, setDate] = useState(transaction.date);
-  const split = !!transaction.splits?.length;
-  const groups = new Map<string, EditorProps["categories"]>();
-  for (const category of categories) {
-    const group = groups.get(category.group);
-    if (group) group.push(category);
-    else groups.set(category.group, [category]);
-  }
-  if (
-    transaction.category &&
-    !categories.some(({ name }) => name === transaction.category)
-  ) {
-    groups.set("Other", [
-      ...(groups.get("Other") ?? []),
-      { name: transaction.category, group: "Other" },
-    ]);
-  }
+  const [category, setCategory] = useState(transaction.category);
+  const split = !!transaction.splits?.length && !splitRemoved;
   return (
     <form id="transactionEditForm">
       <FinancialDate
         label="Transaction date"
         value={date}
-        onChange={setDate}
+        onChange={(value) => {
+          setDate(value);
+          markChanged();
+        }}
         disabled={locked}
         required
       />
       <input id="editTxDate" value={date} type="hidden" />
+      <input id="editTxCategory" value={category} type="hidden" />
       <div className="category-label">
-        <label htmlFor="editTxCategory">Category</label>
+        {split && (
+          <span>Split across {transaction.splits?.length} categories</span>
+        )}
         <button
           type="button"
           id="inlineSplitShortcut"
@@ -68,29 +68,18 @@ function EditorFields({
           {split ? "Edit split" : "Split"}
         </button>
       </div>
-      <select
-        id="editTxCategory"
-        aria-label="Category"
-        disabled={locked || split}
-        defaultValue={split ? "" : transaction.category}
-      >
-        {split ? (
-          <option value="">
-            Split across {transaction.splits?.length} categories
-          </option>
-        ) : (
-          [...groups].map(([name, rows]) => (
-            <optgroup key={name} label={name}>
-              {rows.map((row) => (
-                <option key={row.name} value={row.name}>
-                  {row.icon ? `${row.icon} ` : ""}
-                  {row.name}
-                </option>
-              ))}
-            </optgroup>
-          ))
-        )}
-      </select>
+      {!split && (
+        <CategorySelect
+          label="Category"
+          value={category}
+          onChange={(value) => {
+            setCategory(value);
+            markChanged();
+          }}
+          categories={categories}
+          disabled={locked}
+        />
+      )}
       <label className="mcc-field">
         MCC{" "}
         <input
@@ -180,6 +169,9 @@ export function mountTransactionEditor(
   props: EditorProps,
 ) {
   const root = createRoot(element);
-  flushSync(() => root.render(<EditorFields {...props} />));
-  return () => root.unmount();
+  const render = (next: EditorProps) => {
+    flushSync(() => root.render(<EditorFields {...next} />));
+  };
+  render(props);
+  return { render, unmount: () => root.unmount() };
 }

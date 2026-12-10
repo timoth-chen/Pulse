@@ -3,12 +3,15 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
+import type { FinancialCategory } from "../../components/ui/category-select";
 import { parseFinancialDate } from "../../components/ui/financial-date";
 import { dateText, money } from "../dashboard/reporting/format";
 import { fieldLabels, type ImportField, InlineEditor } from "./inline-editor";
 
 export { mountDuplicateReview } from "./duplicate-review";
 export { mountImportMapping } from "./mapping";
+export { mountImportProgress } from "./progress";
+export { mountCleanupGuide, mountImportSubmit } from "./workflow";
 
 type Row = {
   id: string;
@@ -37,7 +40,7 @@ type Proposal = {
 };
 
 type ReviewActions = {
-  categories: () => Promise<string[]>;
+  categories: () => Promise<FinancialCategory[]>;
   update: (
     rowId: string,
     patch:

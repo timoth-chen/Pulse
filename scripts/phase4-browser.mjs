@@ -5,11 +5,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 
 const output = process.env.PULSE_PHASE4_OUTPUT;
 const stress = process.env.PULSE_PHASE4_STRESS === "1";
+const engine = process.env.PULSE_PHASE4_ENGINE ?? "chrome";
 const measurements = [];
 const data = await mkdtemp(join(tmpdir(), "pulse-phase4-fixture-"));
 const today = new Intl.DateTimeFormat("en-CA", {
@@ -105,7 +106,12 @@ try {
   const [chunk] = await once(server.stdout, "data");
   const baseURL = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
   assert.ok(baseURL);
-  browser = await chromium.launch({ channel: "chrome" });
+  browser =
+    engine === "firefox"
+      ? await firefox.launch()
+      : engine === "webkit"
+        ? await webkit.launch()
+        : await chromium.launch({ channel: "chrome" });
   const main = await browser.newContext({
     baseURL,
     viewport: { width: 1440, height: 960 },
@@ -134,9 +140,14 @@ try {
   });
   const page = await main.newPage();
   page.setDefaultTimeout(12_000);
+  async function navigate(path) {
+    await page.waitForLoadState("networkidle");
+    await page.goto(path, { waitUntil: "networkidle" });
+  }
+
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/dashboard");
+  page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+  await navigate("/dashboard");
   await page.locator("[data-widget=spending] .pulse-chart svg").waitFor();
   assert.equal(await page.locator("[data-widget=funds]").isVisible(), false);
   await page
@@ -145,6 +156,106 @@ try {
   await page.locator("[data-widget=activity][data-width=narrow]").waitFor();
   assert.equal(await page.locator("[data-widget=funds]").isVisible(), false);
   assert.deepEqual(await fetch(other, "GET", "/api/preferences"), unchanged);
+  const { transaction: chexy } = await fetch(
+    main,
+    "POST",
+    "/api/transactions",
+    {
+      date: today,
+      merchant: "Parking via Chexy",
+      originalStatement: "Synthetic parking Chexy",
+      amount: -178.06,
+      category: "Parking & Tolls",
+      account: "Juniper Chequing",
+      person: fixture.avery,
+    },
+  );
+  const previewUrl = `/api/transactions/${chexy.id}/chexy-split-preview?amount=-178.06&rate=1.75&category=Parking%20%26%20Tolls`;
+  const deniedPreview = await other.request.get(
+    `${previewUrl}&scopeOwner=${encodeURIComponent(fixture.morgan)}`,
+  );
+  assert.equal(deniedPreview.status(), 404);
+  const positivePreview = await fetch(
+    main,
+    "GET",
+    previewUrl.replace("amount=-178.06", "amount=178.06"),
+  );
+  assert.deepEqual(
+    positivePreview.splits.map(({ amount }) => amount),
+    [175, 3.06],
+  );
+  await navigate("/transactions");
+  await page
+    .getByRole("button", { name: "Open Parking via Chexy", exact: true })
+    .press("Enter");
+  const chexyDrawer = page.locator("#transactionDialog");
+  await chexyDrawer
+    .getByRole("button", { name: "Apply Chexy preset (1.75%)", exact: true })
+    .click();
+  await chexyDrawer.getByText(/Parts match the total/).waitFor();
+  assert.equal(
+    await chexyDrawer
+      .getByRole("textbox", { name: "Amount for part 1" })
+      .inputValue(),
+    "-175.00",
+  );
+  assert.equal(
+    await chexyDrawer
+      .getByRole("textbox", { name: "Amount for part 2" })
+      .inputValue(),
+    "-3.06",
+  );
+  if (output) {
+    await mkdir(output, { recursive: true });
+    await chexyDrawer.screenshot({
+      path: join(output, "chexy-split-sidebar.png"),
+    });
+    await chexyDrawer
+      .getByRole("button", { name: "Show category for part 1 options" })
+      .click();
+    await chexyDrawer.getByRole("listbox").waitFor();
+    await page.screenshot({ path: join(output, "chexy-category-open.png") });
+    await page.keyboard.press("Escape");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await chexyDrawer.getByText(/Parts match the total/).scrollIntoViewIfNeeded();
+  const drawerGeometry = await chexyDrawer
+    .locator("#transactionDetail")
+    .evaluate((body) => {
+      const save = document.getElementById("saveTransaction");
+      const bounds = save?.getBoundingClientRect();
+      return {
+        width: body.clientWidth,
+        requiredWidth: body.scrollWidth,
+        saveVisible:
+          !!bounds &&
+          bounds.top >= 0 &&
+          bounds.bottom <= innerHeight &&
+          !!save?.checkVisibility(),
+      };
+    });
+  assert.ok(drawerGeometry.requiredWidth - drawerGeometry.width <= 1);
+  assert.equal(drawerGeometry.saveVisible, true);
+  if (output)
+    await page.screenshot({ path: join(output, "chexy-split-mobile.png") });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await chexyDrawer
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  await chexyDrawer.waitFor({ state: "hidden" });
+  const savedChexy = await fetch(main, "GET", `/api/transactions/${chexy.id}`);
+  assert.deepEqual(
+    savedChexy.transaction.splits.map(({ amount, category }) => [
+      amount,
+      category,
+    ]),
+    [
+      [-175, "Parking & Tolls"],
+      [-3.06, "Financial Fees"],
+    ],
+  );
+  assert.equal(savedChexy.transaction.amount, -178.06);
+  await fetch(main, "DELETE", `/api/transactions/${chexy.id}`);
   const body = {
     filename: "synthetic-cafe.csv",
     format: "bank",
@@ -173,7 +284,10 @@ try {
   });
   await draft.waitFor();
   await draft.press("Enter");
-  await page.locator("#transactionImportReview").waitFor();
+  await page
+    .locator("#importCleanupGuide")
+    .getByRole("heading", { name: "Resolve duplicates" })
+    .waitFor();
   await page
     .getByRole("button", { name: "Continue to editing", exact: true })
     .click();
@@ -241,7 +355,7 @@ try {
     },
   );
   assert.equal(matchStage.rows[0].existingReviewRequired, true);
-  await page.goto("/import");
+  await navigate("/import");
   await page.getByText("Upload history", { exact: true }).first().click();
   await page
     .getByRole("button", { name: "Review synthetic-match.csv", exact: true })
@@ -266,7 +380,7 @@ try {
   assert.deepEqual(matched.stage.rows[0].matchedExistingIds, [
     posted.transactions[0].id,
   ]);
-  await page.goto("/transactions/rules");
+  await navigate("/transactions/rules");
   await page.getByRole("button", { name: "Create rule", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "New rule" });
   await editor
@@ -300,6 +414,25 @@ try {
   );
   assert.equal(updated.transaction.category, "Coffee Shops");
   assert.equal(updated.transaction.amount, -19.44);
+  await navigate("/transactions");
+  const inline = page.locator(".pulse-transaction-cell-editor");
+  for (const [field, option] of [
+    ["merchant", "Demo Café"],
+    ["category", "Coffee Shops"],
+    ["account", "Juniper Chequing"],
+  ]) {
+    await page
+      .getByRole("button", { name: `Edit ${field} for Demo Café`, exact: true })
+      .click();
+    await inline
+      .getByRole("button", { name: `Show ${field} options`, exact: true })
+      .click();
+    await page.getByRole("option", { name: option }).first().waitFor();
+    if (output)
+      await page.screenshot({ path: join(output, `ledger-${field}-open.png`) });
+    await page.keyboard.press("Escape");
+    await inline.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
   const transactionId = updated.transaction.id;
   const transactionURL = `/api/transactions/${transactionId}`;
   const foreignScope = `?scopeOwner=${encodeURIComponent(fixture.morgan)}`;
@@ -361,7 +494,7 @@ try {
   );
   await fetch(main, "DELETE", `/api/transactions/${split.id}`);
 
-  await page.goto("/transactions");
+  await navigate("/transactions");
   const ledgerSummary = page.locator("#transactionStats");
   await ledgerSummary
     .getByText("Matching transactions", { exact: true })
@@ -453,6 +586,15 @@ try {
   await page.locator("#transactionDialog[open]").waitFor();
   const drawer = page.locator("#transactionDialog");
   await drawer.getByLabel("Transaction date", { exact: true }).waitFor();
+  await drawer
+    .getByRole("button", { name: "Show category options", exact: true })
+    .click();
+  await drawer
+    .getByRole("option", { name: "Coffee Shops", exact: true })
+    .waitFor();
+  if (output)
+    await page.screenshot({ path: join(output, "drawer-category-open.png") });
+  await page.keyboard.press("Escape");
   if (output) {
     await drawer.screenshot({ path: join(output, "transaction-editor.png") });
     await drawer
@@ -468,6 +610,12 @@ try {
   await drawer
     .getByLabel("Notes", { exact: true })
     .fill("Verified synthetic drawer edit.");
+  page.once("dialog", (message) => message.dismiss());
+  await drawer.getByRole("button", { name: "Close transaction" }).click();
+  assert.equal(
+    await drawer.getByLabel("Notes", { exact: true }).inputValue(),
+    "Verified synthetic drawer edit.",
+  );
   await drawer.getByRole("button", { name: "Save changes" }).click();
   await drawer.waitFor({ state: "hidden" });
   const savedDrawer = (await fetch(main, "GET", transactionURL)).transaction;
@@ -535,11 +683,27 @@ try {
   assert.equal(following.stage.rows[0].matchedRules.length, 1);
 
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto("/dashboard");
-  await page
+  await navigate("/dashboard");
+  const expenseAction = page
     .locator("#dashboardHeaderActions")
-    .getByRole("button", { name: "Log an expense", exact: true })
-    .click();
+    .getByRole("button", { name: "Log an expense", exact: true });
+  try {
+    await expenseAction.click();
+  } catch (error) {
+    if (output)
+      await page.screenshot({ path: join(output, "expense-action-error.png") });
+    console.log(
+      "Expense navigation failed",
+      await page.locator("#dashboardHeaderActions").evaluate((host) => ({
+        view: document.body.dataset.activeView,
+        display: getComputedStyle(host).display,
+        inert: host.inert,
+        actions: host.querySelectorAll("button").length,
+      })),
+      errors,
+    );
+    throw error;
+  }
   const expense = page.locator(".expense-capture-dialog[open]");
   await expense.getByLabel("What was it for?").fill("Synthetic capture kiosk");
   await expense.getByLabel("Amount (CAD)").fill("19.04");
@@ -556,7 +720,7 @@ try {
   );
   assert.equal(capture.total, 1);
 
-  await page.goto("/import");
+  await navigate("/import");
   await page.locator("#uploadPerson").selectOption(fixture.avery);
   await page.getByLabel("Choose an import file").setInputFiles({
     name: "synthetic-browser-upload.csv",
@@ -565,6 +729,23 @@ try {
       `Date,Merchant,Amount,Account,Category\n${today},Synthetic UI merchant,-41.27,Juniper Chequing,Coffee Shops`,
     ),
   });
+  await page.route(
+    "**/api/import-inspect?*",
+    async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Synthetic file inspection failure" }),
+      });
+    },
+    { times: 1 },
+  );
+  await page.locator("#unifiedUploadPreview").click();
+  await page.getByText(/Choose Continue to retry/).waitFor();
+  if (output)
+    await page.screenshot({
+      path: join(output, "upload-inspection-retry.png"),
+    });
   await page.locator("#unifiedUploadPreview").click();
   await page.getByText("Check the details below.", { exact: true }).waitFor();
   if (output)
@@ -610,23 +791,66 @@ try {
   await stagedTable
     .getByText("Synthetic UI merchant reviewed", { exact: true })
     .waitFor();
+  await stagedTable
+    .getByRole("button", { name: "Edit category", exact: true })
+    .press("Enter");
   await page
-    .getByRole("button", { name: "Continue without AI", exact: true })
+    .getByRole("button", { name: "Show edit category options", exact: true })
     .click();
+  const parkingCategory = page.getByRole("option", {
+    name: "Parking & Tolls",
+    exact: true,
+  });
+  await parkingCategory.waitFor();
+  if (output)
+    await page.screenshot({ path: join(output, "import-category-open.png") });
+  await parkingCategory.click();
+  await stagedTable.getByRole("button", { name: "Save", exact: true }).click();
+  await stagedTable.getByText("Parking & Tolls", { exact: true }).waitFor();
+  assert.equal(
+    (await fetch(main, "GET", "/api/transactions?q=Synthetic%20UI%20merchant"))
+      .total,
+    0,
+  );
   await page
     .getByRole("button", { name: "Review import", exact: true })
     .click();
+  await page.route(
+    "**/api/transaction-imports/*/commit",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { error: "Synthetic submit failure. Try again." },
+      }),
+    { times: 1 },
+  );
+  await page
+    .getByRole("button", { name: "Submit import", exact: true })
+    .click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Synthetic submit failure" })
+    .waitFor();
+  assert.equal(
+    (await fetch(main, "GET", "/api/transactions?q=Synthetic%20UI%20merchant"))
+      .total,
+    0,
+  );
+  if (output)
+    await page.screenshot({ path: join(output, "upload-submit-retry.png") });
   await page
     .getByRole("button", { name: "Submit import", exact: true })
     .click();
   await page.locator("#importSavedNotice").waitFor();
   if (output)
     await page.screenshot({ path: join(output, "upload-commit.png") });
-  assert.equal(
-    (await fetch(main, "GET", "/api/transactions?q=Synthetic%20UI%20merchant"))
-      .total,
-    1,
+  const submitted = await fetch(
+    main,
+    "GET",
+    "/api/transactions?q=Synthetic%20UI%20merchant",
   );
+  assert.equal(submitted.total, 1);
+  assert.equal(submitted.transactions[0].category, "Parking & Tolls");
 
   const { stage: cleanup } = await fetch(
     main,
@@ -655,7 +879,7 @@ try {
     }),
   });
   assert.equal(response.count, 1);
-  await page.goto("/import");
+  await navigate("/import");
   await page.getByText("Upload history", { exact: true }).first().click();
   await page
     .getByRole("button", { name: "Review synthetic-cleanup.csv", exact: true })
@@ -681,6 +905,42 @@ try {
     (await fetch(main, "GET", "/api/transactions?q=Synthetic%20Label")).total,
     0,
   );
+  await navigate(`/transactions/${transactionId}`);
+  await page.getByRole("button", { name: "Add receipt or file" }).click();
+  const receiptBytes = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l48AAAAASUVORK5CYII=",
+    "base64",
+  );
+  await page.getByLabel("Choose an import file").setInputFiles({
+    name: "synthetic-receipt.png",
+    mimeType: "image/png",
+    buffer: receiptBytes,
+  });
+  await page.locator("#unifiedUploadPreview").click();
+  await page.getByText("Check the details below.", { exact: true }).waitFor();
+  await page.locator("#unifiedUploadPreview").click();
+  const attach = page.getByRole("button", {
+    name: "Attach to this transaction",
+  });
+  await attach.waitFor();
+  if (output)
+    await page.screenshot({ path: join(output, "receipt-review.png") });
+  await attach.click();
+  await page.getByText(/Document attached/).waitFor();
+  const { attachments } = await fetch(
+    main,
+    "GET",
+    `${transactionURL}/attachments`,
+  );
+  assert.equal(attachments.length, 1);
+  const receipt = await main.request.get(
+    `/api/attachments/${attachments[0].id}`,
+  );
+  assert.deepEqual(await receipt.body(), receiptBytes);
+  assert.equal(
+    (await fetch(main, "GET", transactionURL)).transaction.amount,
+    -19.44,
+  );
   assert.deepEqual(errors, []);
   if (measurements.length) {
     await writeFile(
@@ -688,11 +948,11 @@ try {
       JSON.stringify(measurements, null, 2),
     );
     console.log(
-      `Verified ${measurements.length} two-theme ledger and import review states for the ${stress ? "stress" : "everyday"} fixture.`,
+      `Verified ${measurements.length} two-theme ledger and import review states for the ${stress ? "stress" : "everyday"} fixture in ${engine}.`,
     );
   }
   console.log(
-    "Verified CSV file selection through commit, manual expense capture, local cleanup review without ledger mutation, duplicates, rule creation and application, scoped writes, rejected edits, split integrity, and ledger and Upload History keyboard, geometry and Axe checks.",
+    "Verified direct Chexy split, open ledger and drawer selectors, drawer cancel and save, receipt attachment, upload inspection retry and CSV commit, staged category and merchant editing, manual expense capture, local cleanup, duplicates, rules, scoped writes, and ledger and Upload History keyboard, geometry and Axe checks.",
   );
 } finally {
   await browser?.close();

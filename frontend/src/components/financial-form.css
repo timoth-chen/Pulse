@@ -157,7 +157,7 @@
   inline-size: max-content;
   min-inline-size: min(var(--anchor-width), var(--available-width));
   max-inline-size: min(25rem, var(--available-width));
-  max-block-size: var(--available-height);
+  max-block-size: min(24rem, var(--available-height));
   overflow: auto;
 }
 .pulse-select-item {

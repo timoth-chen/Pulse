@@ -257,7 +257,7 @@ header,#transactionListControls {--control-height:38px}
 .split-part [data-part-search] {margin:0 0 8px}
 #inlineSplitPanel:not(.hidden)+#saveTransaction {margin-top:20px;width:100%}
 @media(max-width:700px){.transaction-cell{gap:8px}.transaction-cell>.cell-detail-arrow{margin-left:8px;flex-basis:28px;width:28px;min-width:28px}.split-remainder{flex-wrap:wrap}}
-#editTxCategory[size]:not([size="1"]),.split-part select[size]:not([size="1"]) {height:auto;min-height:80px;max-height:220px;padding:8px}
+.split-part select[size]:not([size="1"]) {height:auto;min-height:80px;max-height:220px;padding:8px}
 .drawer-category-picker {width:100%;min-width:0;margin:0 0 12px}
 .drawer-category-picker>summary {list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface-elevated);font-size:14px;font-weight:400;cursor:pointer}
 .drawer-category-picker>summary::-webkit-details-marker {display:none}
@@ -376,8 +376,7 @@ body>header .page-heading.hidden+.workspace-tabs {margin-left:0}
  #transactionListControls .list-controls-actions {grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
  #transactionListControls .list-controls-actions>#showReviewTransactions,
  #transactionListControls .list-controls-actions>#showUncategorizedTransactions {grid-column:span 3}
- #transactionListControls .list-controls-actions>#toggleMultipleTransactions,
- #transactionListControls .list-controls-actions>#txSort,
+  #transactionListControls .list-controls-actions>#txSort,
  #transactionListControls .list-controls-actions>#transactionColumns {grid-column:span 2}
  #transactionListControls .list-controls-actions>button,
  #transactionListControls .list-controls-actions #txSort,
@@ -721,8 +720,8 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;padding:10px 0 0;
 }
 #transactionListWorkspace #transactionStats>div{
- min-width:0;padding:10px 12px;border:1px solid var(--border);
- border-radius:8px;background:var(--surface-muted);
+ min-width:0;padding:4px 0;
+ border:0;background:transparent;
 }
 #transactionListWorkspace #transactionStats dd{margin:0;font-size:clamp(14px,1.2vw,18px);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:400px){
@@ -1389,8 +1388,8 @@ button{transition-duration:var(--motion-feedback)}
 #dashboardReportingAction {
  display: none;
 }
-.signed-in:has(#view-dashboard:not(.hidden)) #dashboardHeaderActions:not(:empty),
-.signed-in:has(#view-dashboard:not(.hidden)) #dashboardReportingAction:not(:empty),
+.signed-in[data-active-view="dashboard"] #dashboardHeaderActions,
+.signed-in[data-active-view="dashboard"] #dashboardReportingAction,
 .pulse-dashboard-direct-actions {
  display: flex;
  align-items: center;
@@ -1433,7 +1432,7 @@ button{transition-duration:var(--motion-feedback)}
  #dashboardHeaderActions .pulse-dashboard-expense span {
   display: none;
  }
- .signed-in:has(#view-dashboard:not(.hidden)) #dashboardReportingAction {
+ .signed-in[data-active-view="dashboard"] #dashboardReportingAction {
   justify-content: space-between;
  }
 }
@@ -1609,4 +1608,35 @@ fieldset.theme-switch{min-inline-size:0}
   border: 0;
   margin-inline: 0;
   padding-inline: 0;
+}
+
+dialog.transaction-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.transaction-drawer #transactionDetail {
+  min-block-size: 0;
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-gutter: stable;
+}
+.transaction-save-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-block: 0.5rem 0;
+  background: var(--surface-elevated);
+}
+
+
+#transactionFilterTools {
+  flex: 1 1 22rem;
+}
+#transactionFilterTools .search-field {
+  flex: 1 1 11rem;
+  min-width: min(100%, 11rem);
+}
+@media (hover: hover) {
+  .transaction-table .cell-detail-arrow { opacity: 0; }
+  .transaction-table :is(tr:hover, tr:focus-within) .cell-detail-arrow { opacity: 1; }
 }

@@ -1,9 +1,10 @@
 // Keep the tools visible while the ledger scrolls; all controls retain their IDs/listeners.
-const transactionHeaderTools=document.createElement('div');transactionHeaderTools.id='transactionHeaderTools';transactionHeaderTools.className='transaction-header-tools hidden';const ownerSwitcher=$('ownerSwitcher');ownerSwitcher.before(transactionHeaderTools);const searchField=$('searchBox').closest('.search-field');const transactionDateHost=document.createElement('span');
+const transactionHeaderTools=document.createElement('div');transactionHeaderTools.id='transactionFilterTools';transactionHeaderTools.className='pulse-dashboard-ui tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 hidden';const ownerSwitcher=$('ownerSwitcher');const searchField=$('searchBox').closest('.search-field');const transactionDateHost=document.createElement('span');
 transactionDateHost.className='pulse-dashboard-ui';
 const transactionFacetsHost=document.createElement('span');
 transactionFacetsHost.className='pulse-dashboard-ui';
 transactionHeaderTools.append(searchField,transactionDateHost,transactionFacetsHost);
+$('savedTxView').closest('.simple-toolbar').prepend(transactionHeaderTools);
 let transactionDates,transactionFacets;
 async function renderTransactionDateFilter(active){
  if(!active){transactionDates?.clear();transactionFacets?.clear();return;}

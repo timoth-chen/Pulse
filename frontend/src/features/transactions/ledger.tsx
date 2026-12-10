@@ -1,14 +1,23 @@
-import { ChevronRight, Flag, NotebookText, Tags } from "lucide-react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  ArrowUpRight,
+  Flag,
+  NotebookText,
+  PanelRightOpen,
+  Tags,
+} from "lucide-react";
 import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
+import { type EditContext, InlineEditor } from "./inline-editor";
 
 export { mountTransactionBulk } from "./bulk-actions";
 export { mountTransactionDates } from "./date-filter";
 export { mountTransactionEditor } from "./editor-fields";
 export { mountTransactionFacets } from "./facet-filter";
+export { mountSplitEditor } from "./split-editor";
 
 type Split = { category: string; person?: string; amount: number };
 type Category = { name: string; icon?: string; hue?: number; color?: string };
@@ -27,6 +36,8 @@ type Transaction = {
   hidden?: boolean;
   flagged: boolean;
   scopePartial?: boolean;
+  locked?: boolean;
+  person?: string;
   splits?: Split[];
   annotations: { note: string; truncated: boolean; tags: string[] };
 };
@@ -72,7 +83,7 @@ function Entity({
       data-entity-id={id}
       aria-label={label}
     >
-      <ChevronRight size={16} aria-hidden />
+      <ArrowUpRight size={14} aria-hidden />
     </button>
   );
 }
@@ -80,23 +91,35 @@ function Entity({
 function Categories({
   row,
   catalog,
+  edits,
 }: {
   row: Transaction;
   catalog: Map<string, Category>;
+  edits: EditContext;
 }) {
   if (!row.splits?.length) {
     const category = row.category || "Uncategorized";
     return (
       <div className="transaction-cell">
-        <button
-          type="button"
-          className="inline-cell-button"
-          data-inline-field="category"
-          data-inline-id={row.id}
-          title="Edit subcategory"
-        >
+        {row.locked || row.scopePartial ? (
           <CategoryBadge name={category} catalog={catalog} />
-        </button>
+        ) : (
+          <InlineEditor
+            id={row.id}
+            field="category"
+            value={category}
+            context={edits}
+            trigger={
+              <button
+                type="button"
+                className="inline-cell-button"
+                aria-label={`Edit category for ${row.name}`}
+              >
+                <CategoryBadge name={category} catalog={catalog} />
+              </button>
+            }
+          />
+        )}
         <Entity kind="category" name={category} label="Subcategory details" />
       </div>
     );
@@ -171,6 +194,7 @@ type LedgerProps = {
   onReview: (id: string, flagged: boolean) => Promise<void>;
   onSelection: (ids: string[]) => void;
   selectionEvents: EventTarget;
+  edits: EditContext;
 };
 
 function Ledger({
@@ -183,6 +207,7 @@ function Ledger({
   onReview,
   onSelection,
   selectionEvents,
+  edits,
 }: LedgerProps) {
   const [selection, setSelection] = useState(selected);
   const [reviewing, setReviewing] = useState<string[]>([]);
@@ -324,45 +349,58 @@ function Ledger({
                   </td>
                   <td className="tx-merchant">
                     <div className="transaction-cell">
-                      <button
-                        type="button"
-                        data-inline-field="displayName"
-                        data-inline-id={row.id}
-                        title="Edit display name"
-                      >
-                        <span className="company-avatar" aria-hidden>
-                          {row.merchantBrand && (
-                            <img
-                              src={`/assets/merchants/${row.merchantBrand}.svg`}
-                              alt=""
-                              loading="lazy"
-                              onError={(event) => {
-                                event.currentTarget.hidden = true;
-                                event.currentTarget.nextElementSibling?.removeAttribute(
-                                  "hidden",
-                                );
-                              }}
-                            />
-                          )}
-                          <span hidden={!!row.merchantBrand}>
-                            {row.name.charAt(0).toUpperCase()}
-                          </span>
-                        </span>
-                        <span>
-                          {row.name}
-                          {row.pending && (
-                            <span className="pending-label">Pending</span>
-                          )}
-                          {row.hidden && (
-                            <span className="pending-label">Excluded</span>
-                          )}
-                          {!groupDates && (
-                            <small className="transaction-row-date">
-                              {dateText(row.date)}
-                            </small>
-                          )}
-                        </span>
-                      </button>
+                      {row.scopePartial ? (
+                        <span>{row.name}</span>
+                      ) : (
+                        <InlineEditor
+                          id={row.id}
+                          value={row.name}
+                          field="displayName"
+                          context={edits}
+                          trigger={
+                            <button
+                              type="button"
+                              data-inline-field="displayName"
+                              aria-label={`Edit merchant for ${row.name}`}
+                            >
+                              <span className="company-avatar" aria-hidden>
+                                {row.merchantBrand && (
+                                  <img
+                                    src={`/assets/merchants/${row.merchantBrand}.svg`}
+                                    alt=""
+                                    loading="lazy"
+                                    onError={(event) => {
+                                      event.currentTarget.hidden = true;
+                                      event.currentTarget.nextElementSibling?.removeAttribute(
+                                        "hidden",
+                                      );
+                                    }}
+                                  />
+                                )}
+                                <span hidden={!!row.merchantBrand}>
+                                  {row.name.charAt(0).toUpperCase()}
+                                </span>
+                              </span>
+                              <span>
+                                {row.name}
+                                {row.pending && (
+                                  <span className="pending-label">Pending</span>
+                                )}
+                                {row.hidden && (
+                                  <span className="pending-label">
+                                    Excluded
+                                  </span>
+                                )}
+                                {!groupDates && (
+                                  <small className="transaction-row-date">
+                                    {dateText(row.date)}
+                                  </small>
+                                )}
+                              </span>
+                            </button>
+                          }
+                        />
+                      )}
                       <Annotations row={row} kind="Tags" />
                       <Entity
                         kind="merchant"
@@ -372,11 +410,29 @@ function Ledger({
                     </div>
                   </td>
                   <td className="tx-category">
-                    <Categories row={row} catalog={catalog} />
+                    <Categories row={row} catalog={catalog} edits={edits} />
                   </td>
                   <td className="tx-account">
                     <div className="transaction-cell">
-                      <span>{row.accountLabel}</span>
+                      {row.locked || row.scopePartial || row.splits?.length ? (
+                        <span>{row.accountLabel}</span>
+                      ) : (
+                        <InlineEditor
+                          id={row.id}
+                          field="account"
+                          value={row.account}
+                          context={edits}
+                          trigger={
+                            <button
+                              className="inline-cell-button"
+                              type="button"
+                              aria-label={`Edit account for ${row.name}`}
+                            >
+                              {row.accountLabel}
+                            </button>
+                          }
+                        />
+                      )}
                       <Entity
                         kind="account"
                         id={row.accountId}
@@ -386,37 +442,51 @@ function Ledger({
                     </div>
                   </td>
                   <td className="tx-owner">
-                    <button
-                      type="button"
-                      className="inline-cell-button"
-                      data-inline-field="person"
-                      data-inline-id={row.id}
-                      title="Edit owner"
-                      aria-label={`Edit owner: ${row.owner}`}
-                    >
-                      <span
-                        className="transaction-owner"
-                        title={row.owner}
-                        aria-hidden
-                      >
-                        {row.owner.includes(",")
-                          ? "♧"
-                          : row.owner.charAt(0).toUpperCase()}
-                      </span>
-                    </button>
+                    {row.locked || row.scopePartial || row.splits?.length ? (
+                      <span title={row.owner}>{row.owner}</span>
+                    ) : (
+                      <InlineEditor
+                        id={row.id}
+                        field="person"
+                        value={row.person ?? ""}
+                        context={edits}
+                        trigger={
+                          <button
+                            type="button"
+                            className="inline-cell-button"
+                            aria-label={`Edit owner for ${row.name}`}
+                            title={row.owner}
+                          >
+                            <span className="transaction-owner" aria-hidden>
+                              {row.owner.charAt(0).toUpperCase()}
+                            </span>
+                          </button>
+                        }
+                      />
+                    )}
                   </td>
                   <td className="tx-money">
                     <span className="transaction-amount-content">
                       <Annotations row={row} kind="Note" />
-                      <button
-                        type="button"
-                        className="inline-cell-button"
-                        data-inline-field="amount"
-                        data-inline-id={row.id}
-                        title="Edit amount"
-                      >
-                        {signedMoney(row.amount)}
-                      </button>
+                      {row.locked || row.scopePartial || row.splits?.length ? (
+                        <span>{signedMoney(row.amount)}</span>
+                      ) : (
+                        <InlineEditor
+                          id={row.id}
+                          field="amount"
+                          value={row.amount.toFixed(2)}
+                          context={edits}
+                          trigger={
+                            <button
+                              type="button"
+                              className="inline-cell-button"
+                              aria-label={`Edit amount for ${row.name}`}
+                            >
+                              {signedMoney(row.amount)}
+                            </button>
+                          }
+                        />
+                      )}
                     </span>
                   </td>
                   <td className="tx-open">
@@ -426,7 +496,7 @@ function Ledger({
                       aria-label={`Open ${row.name}`}
                       onClick={() => onOpen(row.id)}
                     >
-                      <ChevronRight size={16} aria-hidden />
+                      <PanelRightOpen size={16} aria-hidden />
                     </button>
                   </td>
                 </tr>
@@ -443,16 +513,21 @@ export function mountTransactionLedger(element: HTMLElement) {
   const root = createRoot(element);
   let snapshot = 0;
   const selectionEvents = new EventTarget();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 60_000 } },
+  });
   return {
     render(props: Omit<LedgerProps, "selectionEvents">) {
-      // Inline editors continue to own cell DOM until their migration.
+      // A fresh server snapshot clears stale edits and resets loaded-row selection.
       flushSync(() =>
         root.render(
-          <Ledger
-            key={++snapshot}
-            {...props}
-            selectionEvents={selectionEvents}
-          />,
+          <QueryClientProvider client={queryClient}>
+            <Ledger
+              key={++snapshot}
+              {...props}
+              selectionEvents={selectionEvents}
+            />
+          </QueryClientProvider>,
         ),
       );
     },
