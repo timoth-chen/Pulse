@@ -10,6 +10,7 @@ function loadTransactionLedger(){
 }
 function clearTransactionWorkspace(){
  ++transactionRequest;
+ if(typeof closeExistingRulePreview==='function')closeExistingRulePreview();
  if(typeof transactionDates!=='undefined'){transactionDates?.clear();transactionFacets?.clear();}
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('transactionAnnotationTooltip')?.remove();

@@ -400,13 +400,24 @@ try {
     .last()
     .fill("Coffee Shops");
   await editor.getByRole("button", { name: "Save rule", exact: true }).click();
+  const rulePreview = page.getByRole("dialog", {
+    name: "Rule saved",
+    exact: true,
+  });
+  await rulePreview
+    .getByText("1 existing transaction would change.", { exact: true })
+    .waitFor();
+  if (output)
+    await rulePreview.screenshot({
+      path: join(output, "rule-existing-preview.png"),
+    });
   await page
     .getByRole("button", {
-      name: "Apply to 1 existing transactions",
+      name: "Apply to 1 existing transaction",
       exact: true,
     })
     .click();
-  await page.getByText("1 transactions updated.", { exact: true }).waitFor();
+  await page.getByText("1 transaction updated.", { exact: true }).waitFor();
   const updated = await fetch(
     main,
     "GET",
@@ -774,6 +785,9 @@ try {
       .locator(".pulse-import-inline")
       .screenshot({ path: join(output, "import-date-editor.png") });
   await stagedDate.press("Escape");
+  await page.waitForFunction(() =>
+    document.activeElement?.matches('[data-edit-field="date"]'),
+  );
   await stagedTable
     .getByRole("button", { name: "Edit merchant name", exact: true })
     .press("Enter");

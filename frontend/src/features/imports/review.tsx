@@ -11,6 +11,7 @@ import { fieldLabels, type ImportField, InlineEditor } from "./inline-editor";
 export { mountDuplicateReview } from "./duplicate-review";
 export { mountImportMapping } from "./mapping";
 export { mountImportProgress } from "./progress";
+export { block, cleanupProgress, counts } from "./stage-flow.mjs";
 export { mountCleanupGuide, mountImportSubmit } from "./workflow";
 
 type Row = {
@@ -68,15 +69,13 @@ function Preview({
   const table = useRef<HTMLTableElement>(null);
 
   function cancel() {
-    setActive(null);
-    if (active)
-      requestAnimationFrame(() => {
-        table.current
-          ?.querySelector<HTMLButtonElement>(
-            `[data-edit-row="${CSS.escape(active.row)}"][data-edit-field="${active.field}"]`,
-          )
-          ?.focus();
-      });
+    if (!active) return;
+    flushSync(() => setActive(null));
+    table.current
+      ?.querySelector<HTMLButtonElement>(
+        `[data-edit-row="${CSS.escape(active.row)}"][data-edit-field="${active.field}"]`,
+      )
+      ?.focus({ preventScroll: true });
   }
 
   function fieldCell(row: Row, field: ImportField) {

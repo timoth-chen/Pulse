@@ -1,8 +1,11 @@
 $('uploadReceiptContext').after($('uploadCsvOptions'));
 let uploadWizardStep=1,uploadAccountTarget='',uploadWizardBusy=false,uploadDraftValid=false,uploadCleanupMethod='',uploadRenderedDraft='';
-let importReviewLoading,renderImportProgress,renderImportCleanup,renderImportSubmit;
+let importReviewLoading,importStageFlow,renderImportProgress,renderImportCleanup,renderImportSubmit;
 function loadImportWorkspace(){
- return importReviewLoading||=import('/dashboard-assets/import-review.js').catch(error=>{importReviewLoading=null;throw error;});
+ return importReviewLoading||=import('/dashboard-assets/import-review.js').then(module=>{
+  importStageFlow=module;
+  return module;
+ }).catch(error=>{importReviewLoading=null;throw error;});
 }
 function validateUploadAccount(names){if(!uploadAccountTarget)return;const normalize=s=>String(s||'').trim().toLowerCase(),other=[...new Set(names.filter(Boolean))].filter(n=>normalize(n)!==normalize(uploadAccountTarget));if(other.length)throw Error('This file contains other accounts ('+other.slice(0,3).join(', ')+'). Use main Imports for a multi-account file. No financial records were saved.');}
 function renderUploadWizard(){
@@ -123,7 +126,22 @@ renderUploadWizard();
 function resetMainImportWizard(){uploadAccountTarget='';uploadWizardStep=1;uploadDraftValid=false;$('unifiedUploadFile').value='';$('bankImportAccount').value='';$('uploadCenterMessage').textContent='';renderUploadWizard();}
 for(const id of ['bankImportAccount','bankImportOwner','bankDateFormat','bankAmountSign','bankHasHeader']){const el=$(id),previous=el.onchange;el.onchange=event=>{if(previous)previous(event);if(uploadWizardStep>=3){uploadDraftValid=false;uploadWizardStep=2;$('uploadCenterMessage').textContent='Import details changed. Prepare a new review before saving.';renderUploadWizard();}};}
 
-function navigateImportStage(step){const transaction=['transactions','screenshot'].includes($('uploadKind').value);if(step>=3&&!uploadDraftValid)return;if(transaction&&step>=5){const progress=PulseImportFlow.cleanupProgress(activeImport);if(uploadCleanupMethod&&uploadCleanupMethod!=='none'&&(progress.current||progress.remaining)){ $('uploadCenterMessage').textContent='Finish the current batch and remaining rows, or choose Skip remaining AI review.';document.querySelector('.cleanup-overview')?.scrollIntoView({block:'center',behavior:'smooth'});return;}}if(transaction&&step>=4){const reason=PulseImportFlow.block(activeImport,step,{matchesDirty:!!document.querySelector('.provider-match-review[data-dirty=true]'),editOpen:!!document.querySelector('.pulse-import-inline')});if(reason){$('uploadCenterMessage').textContent=reason;return;}}uploadWizardStep=step;$('uploadCenterMessage').textContent='';renderUploadWizard();$('uploadSteps').scrollIntoView({block:'start',behavior:'smooth'});}
+function navigateImportStage(step){
+ if(uploadWizardBusy||step>=3&&!uploadDraftValid)return;
+ const transaction=['transactions','screenshot'].includes($('uploadKind').value);
+ if(transaction&&step>=4){
+  const reason=importStageFlow.block(activeImport,step,{
+   matchesDirty:!!document.querySelector('.provider-match-review[data-dirty=true]'),
+   editOpen:!!document.querySelector('.pulse-import-inline'),
+   cleanupMethod:uploadCleanupMethod,
+  });
+  if(reason){$('uploadCenterMessage').textContent=reason;return;}
+ }
+ uploadWizardStep=step;
+ $('uploadCenterMessage').textContent='';
+ renderUploadWizard();
+ $('uploadSteps').scrollIntoView({block:'start',behavior:'smooth'});
+}
 function renderCleanupStage(){
  const stage=activeImport,guide=$('importCleanupGuide');
  const inReview=['transactions','screenshot'].includes($('uploadKind').value)&&stage?.status==='staged'&&uploadWizardStep>=3;
@@ -134,8 +152,8 @@ function renderCleanupStage(){
  const {rows}=stage,scope=ownerScopeVersion,profile=signedInUser?.id;
  const current=()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&stage.id===activeImport?.id&&uploadWizardStep===4;
  renderImportCleanup?.({
-  draftId:stage.id,step:uploadWizardStep,counts:PulseImportFlow.counts(stage),
-  progress:PulseImportFlow.cleanupProgress(stage),method:uploadCleanupMethod,
+  draftId:stage.id,step:uploadWizardStep,counts:importStageFlow.counts(stage),
+  progress:importStageFlow.cleanupProgress(stage),method:uploadCleanupMethod,
   investment:stage.providerKind==='investment',
   choose(method){
    if(!current())return;
@@ -182,9 +200,9 @@ function syncImportFooter(){
  const final=transaction&&uploadWizardStep===5&&stage?.status==='staged';
  $('importSubmitAction').hidden=!final;
  renderImportSubmit?.(final?{
-  draftId:stage.id,disabled:uploadWizardBusy||!!PulseImportFlow.block(stage,5),
+  draftId:stage.id,disabled:uploadWizardBusy||!!importStageFlow.block(stage,5,{cleanupMethod:uploadCleanupMethod}),
   async submit(){
-   if(uploadWizardBusy||stage.id!==activeImport?.id||scope!==ownerScopeVersion||profile!==signedInUser?.id||PulseImportFlow.block(activeImport,5))throw Error('The review changed. Reopen the draft to continue.');
+   if(uploadWizardBusy||stage.id!==activeImport?.id||scope!==ownerScopeVersion||profile!==signedInUser?.id||importStageFlow.block(activeImport,5,{cleanupMethod:uploadCleanupMethod}))throw Error('The review changed. Reopen the draft to continue.');
    const current=()=>stage.id===activeImport?.id&&scope===ownerScopeVersion&&profile===signedInUser?.id;
    uploadWizardBusy=true;
    renderUploadWizard();

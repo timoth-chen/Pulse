@@ -2,8 +2,8 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
+import type { CleanupChoice } from "./stage-flow.mjs";
 
-type CleanupChoice = "" | "none" | "api" | "chat";
 type CleanupActions = {
   draftId: string;
   step: number;

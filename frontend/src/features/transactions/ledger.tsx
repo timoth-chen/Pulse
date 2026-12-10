@@ -17,6 +17,7 @@ export { mountTransactionBulk } from "./bulk-actions";
 export { mountTransactionDates } from "./date-filter";
 export { mountTransactionEditor } from "./editor-fields";
 export { mountTransactionFacets } from "./facet-filter";
+export { openRulePreview } from "./rule-preview";
 export { mountSplitEditor } from "./split-editor";
 
 type Split = { category: string; person?: string; amount: number };

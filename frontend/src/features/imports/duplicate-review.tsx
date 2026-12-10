@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import { dateText, money } from "../dashboard/reporting/format";
+import { matchRows } from "./stage-flow.mjs";
 
 type Transaction = {
   displayName?: string;
@@ -26,6 +27,7 @@ export type ExistingRow = {
   id: string;
   transaction: Transaction;
   original: Transaction;
+  existingReviewRequired: boolean;
   existingDecision?: "match" | "new" | "skip";
   existingCandidates: Candidate[];
   matchedExistingIds?: string[];
@@ -163,15 +165,8 @@ function ExistingMatches({
   const [bulk, setBulk] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  const unresolved = existing.filter(
-    ({ existingDecision }) => !existingDecision,
-  );
-  const visible = all
-    ? [
-        ...unresolved,
-        ...existing.filter(({ existingDecision }) => !!existingDecision),
-      ]
-    : unresolved;
+  const unresolved = matchRows({ rows: existing });
+  const visible = all ? matchRows({ rows: existing }, "all") : unresolved;
   const changes = existing.filter(
     (row) => chosen[row.id] && chosen[row.id] !== selected(row),
   );

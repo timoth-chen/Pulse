@@ -33,6 +33,35 @@ function openTransactionRuleDialog(rule={},amountChanged=false){
  api('/api/transaction-options').then(d=>{if(!dialog.isConnected)return;for(const [id,values] of [['ruleOwnerChoices',d.owners],['ruleAccountChoices',d.accounts],['ruleGoalChoices',d.goals]])body.querySelector('#'+id).innerHTML=(values||[]).map(v=>`<option value="${esc(typeof v==='string'?v:v.id)}">${esc(v.name||'')}</option>`).join('');}).catch(()=>{});
  form.onsubmit=async event=>{event.preventDefault();const submit=body.querySelector('[type=submit]');try{const data=payload();submit.disabled=true;const result=await(rule.id?put('/api/transaction-rules/'+rule.id,data):post('/api/transaction-rules',data));dialog.close();if(transactionToolTab==='rules')await loadRules();await showRuleExistingPreview(result.rule.id,true);}catch(error){submit.disabled=false;body.querySelector('[role=status]').textContent=error.message;}};
 }
+let rulePreviewClose,rulePreviewRevision=0;
+function closeExistingRulePreview(){
+ ++rulePreviewRevision;
+ rulePreviewClose?.();
+ rulePreviewClose=null;
+}
 async function showRuleExistingPreview(ruleId,saved=false){
- const dialog=ruleDialogShell(saved?'Rule saved · Apply to existing transactions?':'Preview existing transactions'),body=dialog.querySelector('.rule-dialog-body');body.textContent='Finding matching transactions…';try{const result=await post(`/api/transaction-rules/${ruleId}/preview?scopeOwner=${encodeURIComponent(selectedOwner)}`);if(!dialog.isConnected)return;body.innerHTML=`<p>${result.total?`${result.total} existing transactions would change in this owner view.`:'No existing transactions need this update.'} ${saved?'This rule is saved for future imports.':''}</p><div class="rule-preview-list">${result.rows.slice(0,50).map(row=>`<article><strong>${esc(row.merchant)} · ${esc(row.date)}</strong>${Object.keys(row.after).map(key=>`<p>${esc({merchant:'Display name',person:'Owner',category:'Subcategory'}[key]||key)}: ${esc(typeof row.before[key]==='object'?JSON.stringify(row.before[key]):row.before[key]??'—')} → <strong>${esc(typeof row.after[key]==='object'?JSON.stringify(row.after[key]):row.after[key]??'—')}</strong></p>`).join('')}</article>`).join('')}</div>${result.total?`<p class="muted">Shows up to 50 examples. Applying updates the ${result.rows.length} previewed records${result.total>result.rows.length?' (preview limit: 2,000; run again for remaining matches)':''}. Split purchases and linked money movements are skipped.</p>`:''}<p role="status"></p><footer><button data-dismiss>${saved&&result.total?'Future imports only':'Done'}</button>${result.rows.length?`<button class="primary" data-apply>Apply to ${result.rows.length} existing transactions</button>`:''}</footer>`;body.querySelector('[data-dismiss]').onclick=()=>dialog.close();const apply=body.querySelector('[data-apply]');if(apply)apply.onclick=async()=>{apply.disabled=true;try{const response=await post(`/api/transaction-rules/${ruleId}/apply?scopeOwner=${encodeURIComponent(selectedOwner)}`,{ids:result.rows.map(row=>row.id)});body.innerHTML=`<p>${response.updated} transactions updated.</p><footer><button class="primary" data-done>Done</button></footer>`;body.querySelector('[data-done]').onclick=()=>dialog.close();await loadTransactions();loadDashboard();}catch(error){apply.disabled=false;body.querySelector('[role=status]').textContent=error.message;}};}catch(error){body.textContent=error.message;}
+ closeExistingRulePreview();
+ const revision=rulePreviewRevision,version=ownerScopeVersion,profile=signedInUser?.id,scope=selectedOwner;
+ const current=()=>revision===rulePreviewRevision&&version===ownerScopeVersion&&profile===signedInUser?.id;
+ const path='/api/transaction-rules/'+encodeURIComponent(ruleId);
+ const query='?scopeOwner='+encodeURIComponent(scope);
+ try{
+  const {openRulePreview}=await loadTransactionLedger();
+  if(!current())return;
+  rulePreviewClose=openRulePreview({
+   saved,queryKey:['transaction-rule-preview',profile||'',scope,ruleId],
+   preview:()=>post(path+'/preview'+query),
+   async apply(ids){
+    if(!current())throw Error('The owner view changed. Preview the rule again.');
+    const {updated}=await post(path+'/apply'+query,{ids});
+    if(current()){
+     await loadTransactions();
+     loadDashboard();
+    }
+    return updated;
+   }
+  });
+ }catch(error){
+  if(current())$('transactionMsg').textContent=error.message;
+ }
 }
