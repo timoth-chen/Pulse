@@ -42,6 +42,7 @@ try {
         name: "Demo Owner",
         preferences: { defaultView: "everyone" },
       },
+      { id: "demo-sender", name: "Demo Sender" },
     ],
     accounts: [account],
     fundsSetups: [setup],
@@ -230,8 +231,55 @@ try {
       JSON.stringify([...assets].sort(), null, 2),
     );
   }
+  await send("DELETE", "/api/transactions/credit");
+  const due = new Date(`${today}T12:00:00Z`);
+  due.setUTCMonth(due.getUTCMonth() + 1, 8);
+  const nextDueDate = due.toISOString().slice(0, 10);
+  const { item: bill } = await send("POST", "/api/bills", {
+    name: "Synthetic shared rent",
+    person: "Demo Owner",
+    amount: 175,
+    category: "Rent",
+    frequency: "monthly",
+    kind: "fixed",
+    nextDueDate,
+    budgetShares: { "Demo Owner": 50, "Demo Sender": 50 },
+  });
+  const { transaction: advance } = await send("POST", "/api/transactions", {
+    date: today,
+    person: "Demo Owner",
+    account: account.name,
+    merchant: "Synthetic e-transfer",
+    category: "Rent",
+    amount: 87.5,
+  });
+  await send("POST", "/api/budget-workspace/repayment", {
+    transactionId: advance.id,
+    billId: bill.id,
+    person: "Demo Sender",
+    month: nextDueDate.slice(0, 7),
+  });
+  await page.reload();
+  await budget.getByText(/in unapplied shared contributions/).waitFor();
+  assert.equal(await track.getAttribute("value"), "0");
+  assert.equal(
+    await budget.getByText("Net spending credit", { exact: true }).count(),
+    0,
+  );
+  const advanceReport = await send("GET", "/api/dashboard");
+  assert.equal(advanceReport.budgetSummary.fixed.actual, 0);
+  assert.equal(advanceReport.budgetSummary.fixed.remaining, 2736.83);
+  assert.equal(advanceReport.budgetSummary.unappliedContributions, 87.5);
+  assert.equal(
+    (await send("GET", `/api/transactions/${advance.id}`)).transaction.amount,
+    87.5,
+  );
+  if (output)
+    await budget.screenshot({
+      path: join(output, "budget-shared-advance.png"),
+    });
   console.log(
-    "Browser verified fixed spending credit and exact remaining allocation, plus positive default, exact, below and negative simulated cash-buffer states.",
+    "Browser verified Cash Outlook setup retry and older responses, positive, exact, below and negative cash-buffer states, fixed spending credit and a linked $87.50 advance with zero fixed spending and a visible progress track.",
   );
 } finally {
   await browser?.close();
