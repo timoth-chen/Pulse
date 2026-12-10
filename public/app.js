@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const localToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto"}).format(new Date());
-const money = n => new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(n)||0);
+const pulseCurrency = new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',signDisplay:'negative'});
+const money = n => pulseCurrency.format(Number(n)||0);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Chart palette: muted greys + one accent only. No rainbow, no bright colours.
    First (largest) slice gets the accent; the rest step down through greys. */
@@ -142,7 +143,7 @@ async function fillTxFilters(d){
   const current=$(id).value;const available=current&&!values.includes(current)?[current,...values]:values;$(id).innerHTML=`<option value="">${label}</option>`+available.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');$(id).value=current;
  }
 }
-async function loadTransactions(){transactionOffset=0;return loadTransactionWorkspace();}
+function loadTransactions(){return loadTransactionWorkspace();}
 
 ['searchBox'].forEach(i=>$(i).oninput=loadTransactions);
 ['fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount'].forEach(i=>$(i).onchange=loadTransactions);

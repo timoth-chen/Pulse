@@ -2,7 +2,7 @@
 
 const { existsSync } = require('node:fs');
 const compiledPage = require('node:path').join(__dirname, '../../../dist/modules/transactions/ledger-page.cjs');
-const { ledgerCsv, ledgerPage, orderLedger } = existsSync(compiledPage)
+const { ledgerCsv, ledgerPage, matchingLedgerRow, orderLedger } = existsSync(compiledPage)
   ? require(compiledPage)
   : require('./ledger-page.cts');
 
@@ -63,9 +63,7 @@ module.exports = (
         (req.query.includePending === 'true' || !t.pending) &&
         flowKind(t, db.categories) !== 'transfer',
     );
-    res.json({
-      ...ledgerPage(list, req.query),
-      summary: {
+    const summary = {
         ...require('./statistics').transactionStatistics(list, totals.spending),
         income: totals.income,
         spending: totals.spending,
@@ -90,7 +88,13 @@ module.exports = (
         lastDate: list.length
           ? list.reduce((d, t) => (t.date > d ? t.date : d), list[0].date)
           : '',
-      },
+    };
+    if (typeof req.query.matchingId === 'string' && req.query.matchingId) {
+      return res.json({ ...matchingLedgerRow(list, req.query.matchingId), summary });
+    }
+    res.json({
+      ...ledgerPage(list, req.query),
+      summary,
       tags: [
         ...new Set(
           view.transactions.flatMap((t) =>

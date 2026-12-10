@@ -1,22 +1,27 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
 } from "../../components/ui/category-select";
+import { ChoicePicker } from "../../components/ui/choice-picker";
+import { CurrencyInput } from "../../components/ui/currency-input";
 import { FinancialDate } from "../../components/ui/financial-date";
+import { FieldSelect, type SelectOption } from "../../components/ui/select";
 
 type EditorRecord = {
   date: string;
+  amount: number;
+  bankAmount?: number;
+  account?: string;
   category: string;
   person?: string;
   notes?: string;
   tags?: string;
   mcc?: string;
   goalId?: string;
-  reviewed?: boolean;
-  reviewAssignee?: string;
   splits?: { category: string }[];
 };
 type EditorProps = {
@@ -26,6 +31,8 @@ type EditorProps = {
   owners: { value: string; label: string }[];
   categories: FinancialCategory[];
   splitRemoved?: boolean;
+  accounts?: SelectOption[];
+  goals?: SelectOption[];
   markChanged: () => void;
 };
 
@@ -36,13 +43,53 @@ function EditorFields({
   owners,
   categories,
   splitRemoved,
+  accounts,
+  goals,
   markChanged,
 }: EditorProps) {
   const [date, setDate] = useState(transaction.date);
   const [category, setCategory] = useState(transaction.category);
+  const [account, setAccount] = useState(transaction.account || "");
+  const [owner, setOwner] = useState(transaction.person || "");
+  const [goal, setGoal] = useState(transaction.goalId || "");
+  const [amount, setAmount] = useState(
+    (transaction.bankAmount ?? transaction.amount).toFixed(2),
+  );
+  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const findPortal = useCallback((form: HTMLFormElement | null) => {
+    setPortal(form?.closest('[role="dialog"]') ?? null);
+  }, []);
+  const ownerOptions = [
+    { value: "", label: "Use account owner" },
+    ...owners.map(({ value, label }) => ({
+      value: value === "__joint__" ? "Household / Joint" : value,
+      label,
+    })),
+  ];
+  const goalOptions = [{ value: "", label: "No goal" }, ...(goals ?? [])];
+  if (goal && !goalOptions.some((item) => item.value === goal))
+    goalOptions.push({ value: goal, label: "Linked goal" });
   const split = !!transaction.splits?.length && !splitRemoved;
   return (
-    <form id="transactionEditForm">
+    <form
+      ref={findPortal}
+      id="transactionEditForm"
+      className="tw:grid tw:gap-3"
+    >
+      <label htmlFor="editTxAmount">
+        Amount
+        <CurrencyInput
+          id="editTxAmount"
+          value={amount}
+          signed
+          disabled={locked}
+          onChange={(next) => {
+            if (next.replaceAll(",", "") !== amount.replaceAll(",", ""))
+              markChanged();
+            setAmount(next);
+          }}
+        />
+      </label>
       <FinancialDate
         label="Transaction date"
         value={date}
@@ -80,36 +127,54 @@ function EditorFields({
           disabled={locked}
         />
       )}
-      <label className="mcc-field">
-        MCC{" "}
-        <input
-          id="editTxMcc"
-          inputMode="numeric"
-          pattern="[0-9]{4}"
-          maxLength={4}
-          defaultValue={transaction.mcc}
-          placeholder="Optional code"
-          disabled={partial}
-        />
-      </label>
-      <label>
-        Owner
-        <select
-          id="editTxPerson"
-          disabled={locked || split}
-          defaultValue={transaction.person || ""}
-        >
-          <option value="">Use account owner</option>
-          {owners.map(({ value, label }) => (
-            <option
-              key={value}
-              value={value === "__joint__" ? "Household / Joint" : value}
-            >
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
+        <div>
+          <span id="transactionAccountLabel" className="tw:block tw:text-sm">
+            Account
+          </span>
+          <ChoicePicker
+            label="Accounts"
+            value={account}
+            choices={accounts ?? []}
+            loading={!accounts}
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                aria-labelledby="transactionAccountLabel"
+                disabled={locked || split}
+                className="tw:w-full tw:justify-start tw:truncate"
+              >
+                <span className="tw:truncate">
+                  {account || "Choose account"}
+                </span>
+              </Button>
+            }
+            choose={(next) => {
+              setAccount(next);
+              markChanged();
+            }}
+          />
+          <input id="editTxAccount" type="hidden" value={account} />
+        </div>
+        <div>
+          <span id="transactionOwnerLabel" className="tw:block tw:text-sm">
+            Owner
+          </span>
+          <FieldSelect
+            labelledBy="transactionOwnerLabel"
+            portal={portal}
+            disabled={locked || split}
+            value={owner}
+            options={ownerOptions}
+            onChange={(next) => {
+              setOwner(next);
+              markChanged();
+            }}
+          />
+          <input id="editTxPerson" type="hidden" value={owner} />
+        </div>
+      </div>
       <label>
         Notes
         <textarea
@@ -130,35 +195,44 @@ function EditorFields({
           />
         </label>
         <datalist id="transactionTagOptions" />
-        <label>
-          Goal
-          <select
-            id="editTxGoal"
-            disabled={partial}
-            defaultValue={transaction.goalId || ""}
-          >
-            <option value={transaction.goalId || ""}>
-              {transaction.goalId ? "Linked goal" : "No goal"}
-            </option>
-          </select>
-        </label>
-        <p className="chart-caption">Linking a goal does not move money.</p>
       </div>
-      <input
-        id="editTxReviewed"
-        type="checkbox"
-        className="sr-only"
-        defaultChecked={transaction.reviewed}
-      />
-      <select
-        id="editTxReviewer"
-        className="hidden"
-        defaultValue={transaction.reviewAssignee || ""}
-      >
-        <option value={transaction.reviewAssignee || ""}>
-          {transaction.reviewAssignee}
-        </option>
-      </select>
+      <details>
+        <summary className="tw:cursor-pointer tw:py-2 tw:text-sm">
+          More transaction information
+        </summary>
+        <div className="tw:grid tw:gap-3 tw:py-2">
+          <label>
+            Merchant category code (MCC)
+            <input
+              id="editTxMcc"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              defaultValue={transaction.mcc}
+              placeholder="Optional code"
+              disabled={partial}
+            />
+          </label>
+          <div>
+            <span id="transactionGoalLabel" className="tw:block tw:text-sm">
+              Goal
+            </span>
+            <FieldSelect
+              labelledBy="transactionGoalLabel"
+              portal={portal}
+              disabled={partial}
+              value={goal}
+              options={goalOptions}
+              onChange={(next) => {
+                setGoal(next);
+                markChanged();
+              }}
+            />
+            <input id="editTxGoal" type="hidden" value={goal} />
+            <p className="chart-caption">Linking a goal does not move money.</p>
+          </div>
+        </div>
+      </details>
       <p id="editTxMsg" role="status" />
     </form>
   );

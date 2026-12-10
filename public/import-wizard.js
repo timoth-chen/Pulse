@@ -80,6 +80,7 @@ $('uploadStepBack').onclick=()=>navigateImportStage(Math.max(1,uploadWizardStep-
 function clearImportReview(){
  importReviewView?.unmount();
  importReviewView=null;
+ if(typeof sourceReviewView!=='undefined'){sourceReviewView?.unmount();sourceReviewView=null;}
  unmountImportDuplicates?.();
  unmountImportDuplicates=null;
  activeImport=null;
@@ -172,11 +173,11 @@ function renderCleanupStage(){
    showImportRowUpdate(changed,decision==='accept'?`${result.count} suggestions accepted. Draft rows updated.`:`${result.count} suggestions rejected. Draft values kept.`);
   }
  });
- const details=[...extras.children].filter(e=>e.tagName==='DETAILS'),api=details.find(e=>e.querySelector('#runImportAi')),chat=details.find(e=>e.querySelector('[data-chat-copy]')),rules=details.find(e=>e.classList.contains('merchant-rules-review'));
+ const details=[...extras.children].filter(e=>e.tagName==='DETAILS'),chat=details.find(e=>e.querySelector('[data-chat-copy]')),rules=details.find(e=>e.classList.contains('merchant-rules-review'));
  const editing=uploadWizardStep===4;extras.classList.toggle('hidden',!editing);
- for(const d of details){const show=editing&&(d===api&&uploadCleanupMethod==='api'||d===chat&&uploadCleanupMethod==='chat'||d===rules&&rows.some(r=>r.proposals.some(p=>p.status==='accepted'&&p.changes.merchant)));d.classList.toggle('hidden',!show);if(d!==rules)d.open=!!show;}
+ for(const d of details){const show=editing&&(d===chat&&uploadCleanupMethod==='chat'||d===rules&&rows.some(r=>r.proposals.some(p=>p.status==='accepted'&&p.changes.merchant)));d.classList.toggle('hidden',!show);if(d!==rules)d.open=!!show;}
 
- if(api&&uploadCleanupMethod==='api'&&editing)api.querySelector('summary').textContent='Connected AI cleanup';
+ sourceReviewView?.render(editing&&uploadCleanupMethod==='api');
  $('importDuplicateReview')?.classList.toggle('hidden',uploadWizardStep!==3);
  const table=root.querySelector('.import-preview-scroll');if(table)table.classList.toggle('hidden',![4,5].includes(uploadWizardStep));
  $('pendingProposals')?.classList.toggle('hidden',!editing);

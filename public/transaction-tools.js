@@ -33,33 +33,11 @@ function showImportRowUpdate(ids,message){
  const feedback=$('importDraftFeedback')||$('stageMsg');
  if(feedback)feedback.textContent=message;
 }
-function renderImport(){importReviewView?.unmount();unmountImportDuplicates?.();unmountImportDuplicates=null;const s=activeImport,pending=s.rows.flatMap(r=>r.proposals.filter(p=>p.status==='pending').map(p=>({r,p})));$('transactionImportReview').innerHTML=`<h3>${esc(s.filename)} · ${s.status}</h3><p>${s.rows.filter(r=>r.isExistingUpdate&&r.update&&Object.keys(r.update.changes).length).length} existing updates · ${s.rows.filter(r=>r.isExistingUpdate&&r.update&&!Object.keys(r.update.changes).length).length} unchanged · ${s.rows.length} rows · ${s.rows.filter(r=>r.include&&!r.error).length} selected · ${s.rows.filter(r=>r.duplicate).length} duplicate rows · ${s.rows.filter(r=>r.error).length} invalid rows · ${s.rows.filter(r=>r.excluded).length} excluded rows</p>${s.status==='staged'?'':`<p>Saved ${s.result?.merchantRulesSaved||0} merchant rules · Matched ${s.result?.matchedExisting||0} saved transactions · Saved ${s.result?.investmentActivities||0} investment activities · Updated ${s.result?.updated||0} existing transactions · ${s.result?.unchanged||0} unchanged · Imported ${s.result?.imported||0} new transactions · ${s.result?.validated||0} captured expenses bank-confirmed.</p>`}<div id="importDuplicateReview"></div><div id="pendingProposals"></div><div id="importReviewPreview" class="import-preview-scroll pulse-dashboard-ui"></div>${s.rows.length>500?'<p>Preview shows the first 500 rows. Submission includes all selected valid rows.</p>':''}<p id="stageMsg" role="status"></p>`;
- const fields={mcc:'MCC (suggested, unverified)',merchant:'Merchant name',category:'Category',person:'Owner',tags:'Tags',notes:'Notes',splits:'Split',include:'Include'};
- const rows=s.rows.slice(0,500).map(r=>{
-  const t=r.transaction;
-  return {id:r.id,include:r.include,
-   locked:s.status!=='staged'||!!(r.error||r.duplicate||r.existingReviewRequired||r.captureReviewRequired&&r.captureDecision!=='separate'),
-   editable:r.duplicate||r.pulseBlocked||['match','skip'].includes(r.existingDecision)||r.captureDecision==='match'?[]:[
-    'merchant',
-    ...(!r.isExistingUpdate?['date']:[]),
-    ...(!t.splits?.length?['category']:[]),
-    ...(!r.isExistingUpdate&&!t.splits?.length&&!r.providerSource?.nonCash?['amount']:[])
-   ],
-   rawAmount:Number.isFinite(t.amount)?t.amount:null,
-   merchant:t.merchant,date:t.date,category:t.category,account:t.account,owner:t.person||'Owner not supplied',
-   original:r.original?.originalStatement||r.original?.merchant,
-   amount:r.providerSource?.nonCash?'Non-cash':Number.isFinite(t.amount)?money(t.amount):'Unreadable',
-   status:r.error|| (r.existingReviewRequired?(r.existingDecision?({match:'Keep saved transaction',new:'Add separate transaction',skip:'Leave out of import'})[r.existingDecision]:'Review existing match'):r.providerSource?.investment?'Investment activity · separate from spending':r.isExistingUpdate?(Object.keys(r.update?.changes||{}).length?'Existing transaction · review changes':'Existing transaction · unchanged'):r.excluded?'Excluded account':r.duplicate?'Duplicate':r.possibleMatches?.length?'Possible existing match · review':r.recognized?'Recognized history':r.matchedRules.length?'Rule applied':'Ready')
-  };
- });
- const changes=pending.map(({r,p})=>({
-  id:p.id,rowId:r.id,merchant:r.transaction.merchant,date:r.transaction.date,account:r.transaction.account,amount:r.transaction.amount,reason:p.reason,
-  changes:Object.entries(p.changes).map(([field,value])=>({field:fields[field]||field,
-   before:importChangeLabel((p.before||r.update?.before||r.transaction)[field]),after:importChangeLabel(value)})),
- }));
+function renderImport(){importReviewView?.unmount();unmountImportDuplicates?.();unmountImportDuplicates=null;const s=activeImport;$('transactionImportReview').innerHTML=`<h3>${esc(s.filename)} · ${s.status}</h3><p>${s.rows.filter(r=>r.isExistingUpdate&&r.update&&Object.keys(r.update.changes).length).length} existing updates · ${s.rows.filter(r=>r.isExistingUpdate&&r.update&&!Object.keys(r.update.changes).length).length} unchanged · ${s.rows.length} rows · ${s.rows.filter(r=>r.include&&!r.error).length} selected · ${s.rows.filter(r=>r.duplicate).length} duplicate rows · ${s.rows.filter(r=>r.error).length} invalid rows · ${s.rows.filter(r=>r.excluded).length} excluded rows</p>${s.status==='staged'?'':`<p>Saved ${s.result?.merchantRulesSaved||0} merchant rules · Matched ${s.result?.matchedExisting||0} saved transactions · Saved ${s.result?.investmentActivities||0} investment activities · Updated ${s.result?.updated||0} existing transactions · ${s.result?.unchanged||0} unchanged · Imported ${s.result?.imported||0} new transactions · ${s.result?.validated||0} captured expenses bank-confirmed.</p>`}<div id="importDuplicateReview"></div><div id="pendingProposals"></div><div id="importReviewPreview" class="import-preview-scroll pulse-dashboard-ui"></div><p id="stageMsg" role="status"></p>`;
+ const {count,readRows,changes}=importStageFlow.projectImportDraft(s);
  const viewport=$('importReviewPreview'),version=ownerScopeVersion,profile=signedInUser?.id;
- importReviewView=importReviewMount(viewport,$('pendingProposals'),rows,changes,{
-  categories:async()=>(await api('/api/transaction-options')).categories,
+ importReviewView=importReviewMount(viewport,$('pendingProposals'),{key:JSON.stringify([profile,version,s.id]),count,readRows},changes,{
+  choices:async()=>{const d=await api(uploadScopeUrl('/api/transaction-options'));return {categories:d.categories,merchants:d.merchants};},
   async update(rowId,patch){
    if(!viewport.isConnected||uploadWizardStep!==4||version!==ownerScopeVersion||signedInUser?.id!==profile)throw Error('The import view changed. Reopen the draft to continue.');
    const {scrollTop,scrollLeft}=viewport;

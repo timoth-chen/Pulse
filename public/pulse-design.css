@@ -1610,10 +1610,12 @@ fieldset.theme-switch{min-inline-size:0}
   padding-inline: 0;
 }
 
-dialog.transaction-drawer[open] {
+div.transaction-drawer[open] {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-block-size: 0;
+  flex: 1;
+  padding: 0;
 }
 .transaction-drawer #transactionDetail {
   min-block-size: 0;
@@ -1635,8 +1637,4 @@ dialog.transaction-drawer[open] {
 #transactionFilterTools .search-field {
   flex: 1 1 11rem;
   min-width: min(100%, 11rem);
-}
-@media (hover: hover) {
-  .transaction-table .cell-detail-arrow { opacity: 0; }
-  .transaction-table :is(tr:hover, tr:focus-within) .cell-detail-arrow { opacity: 1; }
 }

@@ -1,9 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
-import {
-  CategorySelect,
-  type FinancialCategory,
-} from "../../components/ui/category-select";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FinancialDate } from "../../components/ui/financial-date";
 
@@ -19,18 +15,15 @@ export type ImportField = keyof typeof fieldLabels;
 export function InlineEditor({
   field,
   initial,
-  categories,
   cancel,
   save,
 }: {
-  field: ImportField;
+  field: "date" | "amount";
   initial: string;
-  categories: () => Promise<FinancialCategory[]>;
   cancel: () => void;
   save: (value: string | number) => Promise<void>;
 }) {
   const [value, setValue] = useState(initial);
-  const [choices, setChoices] = useState<FinancialCategory[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -41,21 +34,6 @@ export function InlineEditor({
     input.current?.focus();
     if (field !== "date") input.current?.select();
   }, [field]);
-  useEffect(() => {
-    if (field !== "category") return;
-    let active = true;
-    void categories()
-      .then((items) => {
-        if (active) setChoices(items);
-      })
-      .catch(() => {
-        if (active)
-          setError("Categories could not load. Reopen this editor to retry.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [categories, field]);
 
   return (
     <form
@@ -102,7 +80,7 @@ export function InlineEditor({
           required
           disabled={saving}
         />
-      ) : field === "amount" ? (
+      ) : (
         <>
           <label className="tw:sr-only" htmlFor={id}>
             {label}
@@ -118,27 +96,6 @@ export function InlineEditor({
             describedBy={error ? `${id}-error` : undefined}
           />
         </>
-      ) : field === "category" ? (
-        <CategorySelect
-          label={label}
-          inputRef={input}
-          value={value}
-          onChange={setValue}
-          categories={choices}
-          disabled={saving}
-        />
-      ) : (
-        <input
-          ref={input}
-          className="pulse-field"
-          aria-label={label}
-          autoComplete="off"
-          value={value}
-          onChange={(event) => setValue(event.currentTarget.value)}
-          required
-          disabled={saving}
-          maxLength={4000}
-        />
       )}
       <div className="pulse-import-inline-actions">
         <Button type="submit" size="compact" disabled={saving}>

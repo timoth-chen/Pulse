@@ -1,10 +1,10 @@
 // Keep the tools visible while the ledger scrolls; all controls retain their IDs/listeners.
-const transactionHeaderTools=document.createElement('div');transactionHeaderTools.id='transactionFilterTools';transactionHeaderTools.className='pulse-dashboard-ui tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 hidden';const ownerSwitcher=$('ownerSwitcher');const searchField=$('searchBox').closest('.search-field');const transactionDateHost=document.createElement('span');
+const transactionHeaderTools=document.createElement('div');transactionHeaderTools.id='transactionFilterTools';transactionHeaderTools.className='pulse-dashboard-ui tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 hidden';const ownerSwitcher=$('ownerSwitcher');const searchField=$('searchBox').closest('.search-field');const transactionToolbar=searchField.closest('.simple-toolbar');const transactionDateHost=document.createElement('span');
 transactionDateHost.className='pulse-dashboard-ui';
 const transactionFacetsHost=document.createElement('span');
 transactionFacetsHost.className='pulse-dashboard-ui';
 transactionHeaderTools.append(searchField,transactionDateHost,transactionFacetsHost);
-$('savedTxView').closest('.simple-toolbar').prepend(transactionHeaderTools);
+transactionToolbar.prepend(transactionHeaderTools);
 let transactionDates,transactionFacets;
 async function renderTransactionDateFilter(active){
  if(!active){transactionDates?.clear();transactionFacets?.clear();return;}
@@ -41,13 +41,23 @@ async function renderTransactionDateFilter(active){
     $('txStatus').value=extra.status;
     loadTransactions();
    },
-   savedViews:()=>savedTransactionViews,
-   openSaved(id){$('savedTxView').value=id;$('savedTxView').dispatchEvent(new Event('change'));},
-   saveCurrent:()=>setTimeout(()=>$('saveTxView').click(),0)
+   saved:{
+    async list(){return (await api('/api/saved-views')).views;},
+    async save(name){
+     await post('/api/saved-views',{name,filters:Object.fromEntries(transactionFilterParams())});
+     return (await api('/api/saved-views')).views;
+    },
+    async remove(id){
+     await del('/api/saved-views/'+encodeURIComponent(id));
+     return (await api('/api/saved-views')).views;
+    },
+    apply:filters=>applySavedTransactionFilters(filters),
+   }
+
   });
   transactionFacets.render($('txFilterCount').textContent);
  }catch(error){$('transactionMsg').textContent=error.message;}
 }$('searchBox').placeholder='Search transactions';
-const ledgerCard=$('txTable').closest('.card'),summary=document.querySelector('.transaction-statistics');summary.classList.remove('card');ledgerCard.prepend(summary);$('savedTxView').classList.add('hidden');
+const ledgerCard=$('txTable').closest('.card'),summary=document.querySelector('.transaction-statistics');summary.classList.remove('card');ledgerCard.prepend(summary);
 function updateTransactionHeader(){const signed=document.body.classList.contains('signed-in'),active=signed&&!$('view-transactions').classList.contains('hidden');transactionHeaderTools.classList.toggle('hidden',!active);void renderTransactionDateFilter(active);}
 new MutationObserver(updateTransactionHeader).observe($('view-transactions'),{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe(document.body,{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe($('activeTxFilters'),{childList:true});updateTransactionHeader();

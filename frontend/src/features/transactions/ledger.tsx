@@ -1,27 +1,36 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  ArrowUpRight,
+  ArrowLeftRight,
+  Check,
   Flag,
   NotebookText,
   PanelRightOpen,
   Tags,
 } from "lucide-react";
-import { type CSSProperties, Fragment, useEffect, useState } from "react";
-import { flushSync } from "react-dom";
+import { Fragment, useEffect, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import {
+  CategoryLabel,
+  FinancialAvatar,
+} from "../../components/ui/financial-identity";
+import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { type EditContext, InlineEditor } from "./inline-editor";
 
 export { mountTransactionBulk } from "./bulk-actions";
 export { mountTransactionDates } from "./date-filter";
-export { mountTransactionEditor } from "./editor-fields";
 export { mountTransactionFacets } from "./facet-filter";
-export { openRulePreview } from "./rule-preview";
-export { mountSplitEditor } from "./split-editor";
+export { createLedgerWorkspace } from "./workspace";
+
+export const loadTransactionDetails = () => import("./detail-components");
+export const loadRuleEditor = () => import("./rule-editor");
+export const loadRulePreview = () => import("./rule-preview");
 
 type Split = { category: string; person?: string; amount: number };
-type Category = { name: string; icon?: string; hue?: number; color?: string };
+type Category = { name: string; group?: string; customIcon?: string };
 type Transaction = {
   id: string;
   date: string;
@@ -36,6 +45,7 @@ type Transaction = {
   pending?: boolean;
   hidden?: boolean;
   flagged: boolean;
+  transferLink?: { kind: string } | null;
   scopePartial?: boolean;
   locked?: boolean;
   person?: string;
@@ -43,49 +53,57 @@ type Transaction = {
   annotations: { note: string; truncated: boolean; tags: string[] };
 };
 
-function CategoryBadge({
-  name,
-  catalog,
-}: {
-  name: string;
-  catalog: Map<string, Category>;
-}) {
+function categoryLabel(name: string, catalog: Map<string, Category>) {
   const category = catalog.get(name);
-  const color = category?.color || "";
-  const style = {
-    "--category-hue": category?.hue ?? 210,
-    "--category-color": /^#[0-9a-f]{6}$/i.test(color) ? color : "#8fa0d2",
-  } as CSSProperties;
   return (
-    <span className="category-badge" style={style}>
-      <span aria-hidden>{category?.icon || "◈"}</span>
-      {name}
-    </span>
+    <CategoryLabel
+      name={name}
+      group={category?.group}
+      customIcon={category?.customIcon}
+    />
   );
 }
 
-function Entity({
-  kind,
+function MerchantCell({
+  row,
   name,
-  label,
-  id,
+  groupDates,
 }: {
-  kind: string;
+  row: Transaction;
   name: string;
-  label: string;
-  id?: string;
+  groupDates: boolean;
 }) {
   return (
-    <button
-      type="button"
-      className="cell-detail-arrow"
-      data-entity-kind={kind}
-      data-entity-name={name}
-      data-entity-id={id}
-      aria-label={label}
-    >
-      <ArrowUpRight size={14} aria-hidden />
-    </button>
+    <>
+      <FinancialAvatar
+        name={name}
+        image={
+          row.merchantBrand
+            ? `/assets/merchants/${row.merchantBrand}.svg`
+            : undefined
+        }
+      />
+      <span className="tw:min-w-0 tw:wrap-anywhere">
+        <span>{name}</span>
+        {(row.pending || row.hidden || row.transferLink) && (
+          <span className="tw:mt-0.5 tw:flex tw:flex-wrap tw:items-center tw:gap-1">
+            {row.pending && <Badge tone="neutral">Pending</Badge>}
+            {row.hidden && <Badge tone="neutral">Excluded</Badge>}
+            {row.transferLink && (
+              <span className="tw:inline-flex tw:items-center tw:gap-1 tw:text-xs tw:text-subtle">
+                <ArrowLeftRight size={13} aria-hidden />
+                {row.transferLink.kind === "card-payment"
+                  ? "Card payment"
+                  : "Linked transfer"}
+              </span>
+            )}
+          </span>
+        )}
+        {!groupDates && (
+          <small className="transaction-row-date">{dateText(row.date)}</small>
+        )}
+      </span>
+    </>
   );
 }
 
@@ -103,25 +121,27 @@ function Categories({
     return (
       <div className="transaction-cell">
         {row.locked || row.scopePartial ? (
-          <CategoryBadge name={category} catalog={catalog} />
+          categoryLabel(category, catalog)
         ) : (
           <InlineEditor
             id={row.id}
             field="category"
             value={category}
             context={edits}
-            trigger={
-              <button
+            trigger={(next, busy) => (
+              <Button
                 type="button"
-                className="inline-cell-button"
+                variant="ghost"
+                size="compact"
+                disabled={busy}
+                className="tw:px-1 tw:font-normal"
                 aria-label={`Edit category for ${row.name}`}
               >
-                <CategoryBadge name={category} catalog={catalog} />
-              </button>
-            }
+                {categoryLabel(next, catalog)}
+              </Button>
+            )}
           />
         )}
-        <Entity kind="category" name={category} label="Subcategory details" />
       </div>
     );
   }
@@ -134,7 +154,7 @@ function Categories({
         // biome-ignore lint/suspicious/noArrayIndexKey: Allocations have no identifiers and the ledger snapshot is replaced after edits.
         <li className="transaction-split-part" key={index}>
           <span className="split-category-label">
-            <CategoryBadge name={part.category} catalog={catalog} />
+            {categoryLabel(part.category, catalog)}
             {multipleOwners && <small>{part.person || row.owner}</small>}
           </span>
           <span
@@ -142,11 +162,6 @@ function Categories({
           >
             {signedMoney(part.amount)}
           </span>
-          <Entity
-            kind="category"
-            name={part.category}
-            label={`${part.category} details`}
-          />
         </li>
       ))}
     </ul>
@@ -195,8 +210,27 @@ type LedgerProps = {
   onReview: (id: string, flagged: boolean) => Promise<void>;
   onSelection: (ids: string[]) => void;
   selectionEvents: EventTarget;
+  columnsHost: HTMLElement;
   edits: EditContext;
 };
+
+const ledgerColumns = {
+  category: "Category",
+  account: "Account",
+  owner: "Owner",
+} as const;
+type LedgerColumn = keyof typeof ledgerColumns;
+const columnKeys = Object.keys(ledgerColumns) as LedgerColumn[];
+
+function readHiddenColumns() {
+  try {
+    return columnKeys.filter(
+      (key) => localStorage.getItem(`pulse-ledger-column-${key}`) === "false",
+    );
+  } catch {
+    return [];
+  }
+}
 
 function Ledger({
   rows,
@@ -208,9 +242,12 @@ function Ledger({
   onReview,
   onSelection,
   selectionEvents,
+  columnsHost,
   edits,
 }: LedgerProps) {
   const [selection, setSelection] = useState(selected);
+  const [hiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
+  useEffect(() => setSelection(selected), [selected]);
   const [reviewing, setReviewing] = useState<string[]>([]);
   const [reviewError, setReviewError] = useState("");
   const select = (ids: string[]) => {
@@ -249,6 +286,44 @@ function Ledger({
       );
   return (
     <>
+      {createPortal(
+        <Menu.Root>
+          <Menu.Trigger render={<Button variant="outline" />}>
+            Columns
+          </Menu.Trigger>
+          <MenuPopup>
+            {columnKeys.map((key) => (
+              <Menu.CheckboxItem
+                className={menuItemClass}
+                key={key}
+                checked={!hiddenColumns.includes(key)}
+                closeOnClick={false}
+                onCheckedChange={(shown) => {
+                  setHiddenColumns((hidden) =>
+                    shown
+                      ? hidden.filter((column) => column !== key)
+                      : [...hidden, key],
+                  );
+                  try {
+                    localStorage.setItem(
+                      `pulse-ledger-column-${key}`,
+                      String(shown),
+                    );
+                  } catch {
+                    // Storage may be disabled. The current view still applies the setting.
+                  }
+                }}
+              >
+                <Menu.CheckboxItemIndicator>
+                  <Check aria-hidden />
+                </Menu.CheckboxItemIndicator>
+                {ledgerColumns[key]}
+              </Menu.CheckboxItem>
+            ))}
+          </MenuPopup>
+        </Menu.Root>,
+        columnsHost,
+      )}
       {reviewError && <p role="alert">{reviewError}</p>}
       <table className="transaction-table" aria-label="Transactions">
         <thead>
@@ -271,9 +346,11 @@ function Ledger({
             </th>
             <th scope="col" className="tx-review-heading" aria-label="Review" />
             <th scope="col">Transaction</th>
-            <th scope="col">Category</th>
-            <th scope="col">Account</th>
-            <th scope="col">Owner</th>
+            {columnKeys.map((key) => (
+              <th scope="col" key={key} hidden={hiddenColumns.includes(key)}>
+                {ledgerColumns[key]}
+              </th>
+            ))}
             <th scope="col" className="tx-money-heading">
               Amount
             </th>
@@ -289,7 +366,7 @@ function Ledger({
               <Fragment key={row.id}>
                 {groupDates && rows[index - 1]?.date !== row.date && (
                   <tr className="transaction-day">
-                    <th colSpan={8}>
+                    <th colSpan={8 - hiddenColumns.length}>
                       {dateText(row.date)}
                       <span className="day-total">
                         {money((dailyTotals.get(row.date) ?? 0) / 100)}
@@ -351,69 +428,50 @@ function Ledger({
                   <td className="tx-merchant">
                     <div className="transaction-cell">
                       {row.scopePartial ? (
-                        <span>{row.name}</span>
+                        <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
+                          <MerchantCell
+                            row={row}
+                            name={row.name}
+                            groupDates={groupDates}
+                          />
+                        </span>
                       ) : (
                         <InlineEditor
                           id={row.id}
                           value={row.name}
                           field="displayName"
                           context={edits}
-                          trigger={
-                            <button
+                          trigger={(name, busy) => (
+                            <Button
                               type="button"
-                              data-inline-field="displayName"
+                              variant="ghost"
+                              size="compact"
+                              disabled={busy}
+                              className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
                               aria-label={`Edit merchant for ${row.name}`}
                             >
-                              <span className="company-avatar" aria-hidden>
-                                {row.merchantBrand && (
-                                  <img
-                                    src={`/assets/merchants/${row.merchantBrand}.svg`}
-                                    alt=""
-                                    loading="lazy"
-                                    onError={(event) => {
-                                      event.currentTarget.hidden = true;
-                                      event.currentTarget.nextElementSibling?.removeAttribute(
-                                        "hidden",
-                                      );
-                                    }}
-                                  />
-                                )}
-                                <span hidden={!!row.merchantBrand}>
-                                  {row.name.charAt(0).toUpperCase()}
-                                </span>
-                              </span>
-                              <span>
-                                {row.name}
-                                {row.pending && (
-                                  <span className="pending-label">Pending</span>
-                                )}
-                                {row.hidden && (
-                                  <span className="pending-label">
-                                    Excluded
-                                  </span>
-                                )}
-                                {!groupDates && (
-                                  <small className="transaction-row-date">
-                                    {dateText(row.date)}
-                                  </small>
-                                )}
-                              </span>
-                            </button>
-                          }
+                              <MerchantCell
+                                row={row}
+                                name={name}
+                                groupDates={groupDates}
+                              />
+                            </Button>
+                          )}
                         />
                       )}
                       <Annotations row={row} kind="Tags" />
-                      <Entity
-                        kind="merchant"
-                        name={row.name}
-                        label="Merchant details"
-                      />
                     </div>
                   </td>
-                  <td className="tx-category">
+                  <td
+                    className="tx-category"
+                    hidden={hiddenColumns.includes("category")}
+                  >
                     <Categories row={row} catalog={catalog} edits={edits} />
                   </td>
-                  <td className="tx-account">
+                  <td
+                    className="tx-account"
+                    hidden={hiddenColumns.includes("account")}
+                  >
                     <div className="transaction-cell">
                       {row.locked || row.scopePartial || row.splits?.length ? (
                         <span>{row.accountLabel}</span>
@@ -423,46 +481,46 @@ function Ledger({
                           field="account"
                           value={row.account}
                           context={edits}
-                          trigger={
-                            <button
-                              className="inline-cell-button"
+                          trigger={(_next, busy) => (
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="compact"
+                              disabled={busy}
+                              className="tw:h-auto tw:min-h-8 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
                               aria-label={`Edit account for ${row.name}`}
                             >
                               {row.accountLabel}
-                            </button>
-                          }
+                            </Button>
+                          )}
                         />
                       )}
-                      <Entity
-                        kind="account"
-                        id={row.accountId}
-                        name={row.account}
-                        label="Account details"
-                      />
                     </div>
                   </td>
-                  <td className="tx-owner">
+                  <td
+                    className="tx-owner"
+                    hidden={hiddenColumns.includes("owner")}
+                  >
                     {row.locked || row.scopePartial || row.splits?.length ? (
-                      <span title={row.owner}>{row.owner}</span>
+                      <FinancialAvatar owner name={row.owner} />
                     ) : (
                       <InlineEditor
                         id={row.id}
                         field="person"
                         value={row.person ?? ""}
                         context={edits}
-                        trigger={
-                          <button
+                        trigger={(_next, busy) => (
+                          <Button
                             type="button"
-                            className="inline-cell-button"
+                            variant="ghost"
+                            size="compact"
+                            disabled={busy}
+                            className="tw:px-1"
                             aria-label={`Edit owner for ${row.name}`}
-                            title={row.owner}
                           >
-                            <span className="transaction-owner" aria-hidden>
-                              {row.owner.charAt(0).toUpperCase()}
-                            </span>
-                          </button>
-                        }
+                            <FinancialAvatar owner name={row.owner} />
+                          </Button>
+                        )}
                       />
                     )}
                   </td>
@@ -477,15 +535,17 @@ function Ledger({
                           field="amount"
                           value={row.amount.toFixed(2)}
                           context={edits}
-                          trigger={
-                            <button
+                          trigger={() => (
+                            <Button
                               type="button"
-                              className="inline-cell-button"
+                              variant="ghost"
+                              size="compact"
+                              className="tw:px-1 tw:tabular-nums"
                               aria-label={`Edit amount for ${row.name}`}
                             >
                               {signedMoney(row.amount)}
-                            </button>
-                          }
+                            </Button>
+                          )}
                         />
                       )}
                     </span>
@@ -510,22 +570,24 @@ function Ledger({
   );
 }
 
-export function mountTransactionLedger(element: HTMLElement) {
+export function mountTransactionLedger(
+  element: HTMLElement,
+  columnsHost: HTMLElement,
+) {
   const root = createRoot(element);
-  let snapshot = 0;
+
   const selectionEvents = new EventTarget();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 60_000 } },
   });
   return {
-    render(props: Omit<LedgerProps, "selectionEvents">) {
-      // A fresh server snapshot clears stale edits and resets loaded-row selection.
+    render(props: Omit<LedgerProps, "selectionEvents" | "columnsHost">) {
       flushSync(() =>
         root.render(
           <QueryClientProvider client={queryClient}>
             <Ledger
-              key={++snapshot}
               {...props}
+              columnsHost={columnsHost}
               selectionEvents={selectionEvents}
             />
           </QueryClientProvider>,

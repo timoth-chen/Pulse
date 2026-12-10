@@ -140,8 +140,23 @@ try {
   });
   const page = await main.newPage();
   page.setDefaultTimeout(12_000);
+  const inFlight = new Set();
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/"))
+      inFlight.add(request);
+  });
+  for (const event of ["requestfinished", "requestfailed"])
+    page.on(event, (request) => inFlight.delete(request));
+
   async function navigate(path) {
-    await page.waitForLoadState("networkidle");
+    const deadline = performance.now() + 5000;
+    while (inFlight.size && performance.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(
+      inFlight.size,
+      0,
+      "Wait for refreshes before replacing the document",
+    );
     await page.goto(path, { waitUntil: "networkidle" });
   }
 
@@ -213,7 +228,10 @@ try {
     await chexyDrawer
       .getByRole("button", { name: "Show category for part 1 options" })
       .click();
-    await chexyDrawer.getByRole("listbox").waitFor();
+    await page
+      .getByRole("dialog", { name: "Transaction details" })
+      .getByRole("listbox")
+      .waitFor();
     await page.screenshot({ path: join(output, "chexy-category-open.png") });
     await page.keyboard.press("Escape");
   }
@@ -293,7 +311,7 @@ try {
     .click();
   const importPreview = page.getByRole("table", { name: "Import preview" });
   await importPreview
-    .getByRole("button", { name: "Edit merchant name" })
+    .getByRole("combobox", { name: "Edit merchant name" })
     .waitFor();
   assert.equal(
     await importPreview
@@ -396,9 +414,17 @@ try {
     .getByRole("switch", { name: "Update category", exact: true })
     .check();
   await editor
-    .getByLabel("Update category", { exact: true })
-    .last()
+    .getByRole("combobox", { name: "Update category", exact: true })
     .fill("Coffee Shops");
+  await editor
+    .getByRole("option", { name: "Coffee Shops", exact: true })
+    .click();
+  await editor.getByRole("tab", { name: "Preview changes" }).click();
+  await editor
+    .getByText("1 existing transaction would change", { exact: true })
+    .waitFor();
+  if (output)
+    await editor.screenshot({ path: join(output, "rule-draft-preview.png") });
   await editor.getByRole("button", { name: "Save rule", exact: true }).click();
   const rulePreview = page.getByRole("dialog", {
     name: "Rule saved",
@@ -426,26 +452,138 @@ try {
   assert.equal(updated.transaction.category, "Coffee Shops");
   assert.equal(updated.transaction.amount, -19.44);
   await navigate("/transactions");
-  const inline = page.locator(".pulse-transaction-cell-editor");
   for (const [field, option] of [
     ["merchant", "Demo Café"],
     ["category", "Coffee Shops"],
     ["account", "Juniper Chequing"],
   ]) {
     await page
-      .getByRole("button", { name: `Edit ${field} for Demo Café`, exact: true })
-      .click();
-    await inline
-      .getByRole("button", { name: `Show ${field} options`, exact: true })
+      .getByRole("combobox", {
+        name: `Edit ${field} for Demo Café`,
+        exact: true,
+      })
       .click();
     await page.getByRole("option", { name: option }).first().waitFor();
     if (output)
       await page.screenshot({ path: join(output, `ledger-${field}-open.png`) });
     await page.keyboard.press("Escape");
-    await inline.getByRole("button", { name: "Cancel", exact: true }).click();
   }
+  const demoRow = page.locator(
+    `[data-transaction-row="${updated.transaction.id}"]`,
+  );
+  const categoryCell = demoRow.getByRole("combobox", {
+    name: "Edit category for Demo Café",
+  });
+  const selectionBox = demoRow.getByRole("checkbox", {
+    name: "Select Demo Café",
+  });
+  await selectionBox.check();
+  const startEdit = performance.now();
+  await categoryCell.click();
+  const parkingChoice = page.getByRole("option", {
+    name: "Parking & Tolls",
+    exact: true,
+  });
+  await parkingChoice.waitFor();
+  const opened = performance.now();
+  await parkingChoice.click();
+  await categoryCell.getByText("Parking & Tolls", { exact: true }).waitFor();
+  const visible = performance.now();
+  await page.getByText("Transaction updated.", { exact: true }).waitFor();
+  assert.equal(await selectionBox.isChecked(), true);
+  const selectedOption = await fetch(
+    main,
+    "GET",
+    `/api/transactions/${updated.transaction.id}`,
+  );
+  assert.equal(selectedOption.transaction.category, "Parking & Tolls");
+  assert.equal(
+    selectedOption.transaction.originalStatement,
+    updated.transaction.originalStatement,
+  );
+  if (output)
+    await writeFile(
+      join(output, "inline-timings.json"),
+      JSON.stringify(
+        {
+          openMilliseconds: Math.round(opened - startEdit),
+          visibleMilliseconds: Math.round(visible - opened),
+          confirmedMilliseconds: Math.round(performance.now() - opened),
+        },
+        null,
+        2,
+      ),
+    );
+  await categoryCell.click();
+  await page.getByRole("option", { name: "Coffee Shops", exact: true }).click();
+  await categoryCell.getByText("Coffee Shops", { exact: true }).waitFor();
+  await page.getByText("Transaction updated.", { exact: true }).waitFor();
   const transactionId = updated.transaction.id;
   const transactionURL = `/api/transactions/${transactionId}`;
+  await categoryCell.getByText("Coffee Shops", { exact: true }).waitFor();
+  await page.route(`**${transactionURL}*`, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    await route.fulfill({
+      status: 503,
+      json: { error: "Synthetic transaction update failed" },
+    });
+  });
+  const yBeforeFailure = await page.evaluate(() => scrollY);
+  await categoryCell.click();
+  await page.getByRole("option", { name: "Groceries", exact: true }).click();
+  const failure = demoRow.getByRole("alert");
+  await failure
+    .filter({ hasText: "Synthetic transaction update failed" })
+    .waitFor();
+  await categoryCell.getByText("Coffee Shops", { exact: true }).waitFor();
+  assert.equal(await selectionBox.isChecked(), true);
+  assert.ok(
+    Math.abs((await page.evaluate(() => scrollY)) - yBeforeFailure) < 10,
+  );
+  if (output)
+    await page.screenshot({ path: join(output, "ledger-inline-rollback.png") });
+  await page.unroute(`**${transactionURL}*`);
+  const waitForReconciliation = () =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/transactions" &&
+        url.searchParams.get("matchingId") === transactionId &&
+        response.ok()
+      );
+    });
+  const retried = waitForReconciliation();
+  await failure.getByRole("button", { name: "Retry", exact: true }).click();
+  await retried;
+  await categoryCell.getByText("Groceries", { exact: true }).waitFor();
+  const restoreCategory = waitForReconciliation();
+  await categoryCell.click();
+  await page.getByRole("option", { name: "Coffee Shops", exact: true }).click();
+  await restoreCategory;
+  const selectedCard = (await fetch(main, "GET", "/api/accounts")).items.find(
+    ({ id }) => id === "visa",
+  ).name;
+  for (const [field, name, expected] of [
+    ["account", selectedCard, selectedCard],
+    ["account", "Juniper Chequing", "Juniper Chequing"],
+    ["owner", fixture.morgan, fixture.morgan],
+    ["owner", fixture.avery, fixture.avery],
+  ]) {
+    const confirmed = waitForReconciliation();
+    await demoRow
+      .getByRole("combobox", { name: `Edit ${field} for Demo Café` })
+      .click();
+    await page
+      .getByRole("option", { name: new RegExp(`^${name}(?:$| )`) })
+      .click();
+    await confirmed;
+    const { transaction } = await fetch(main, "GET", transactionURL);
+    assert.equal(
+      transaction[field === "owner" ? "person" : "account"],
+      expected,
+    );
+    assert.equal(transaction.amount, -19.44);
+  }
   const foreignScope = `?scopeOwner=${encodeURIComponent(fixture.morgan)}`;
   const bulkDenied = await main.request.post(
     `/api/transactions/bulk-edit${foreignScope}`,
@@ -547,6 +685,48 @@ try {
     .locator("#activeTxFilters")
     .getByRole("button", { name: /Minimum:/ })
     .waitFor();
+  const savedViews = page.getByRole("dialog", {
+    name: "Saved transaction views",
+  });
+  const showSavedViews = async () => {
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    await facets.getByRole("button", { name: "Other", exact: true }).click();
+    await facets
+      .getByRole("button", { name: "Saved views", exact: true })
+      .click();
+    await savedViews.waitFor();
+  };
+  await showSavedViews();
+  await savedViews.getByLabel("View name").fill("Synthetic minimum");
+  await savedViews
+    .getByRole("button", { name: "Save current view", exact: true })
+    .click();
+  await savedViews
+    .getByRole("button", { name: "Synthetic minimum", exact: true })
+    .waitFor();
+  if (output)
+    await savedViews.screenshot({
+      path: join(output, "ledger-saved-views.png"),
+    });
+  await savedViews.getByRole("button", { name: "Close", exact: true }).click();
+  await page.locator("#clearAllTxFilters").click();
+  await showSavedViews();
+  await savedViews
+    .getByRole("button", { name: "Synthetic minimum", exact: true })
+    .click();
+  await page
+    .locator("#activeTxFilters")
+    .getByRole("button", { name: /Minimum:/ })
+    .waitFor();
+  await showSavedViews();
+  await savedViews
+    .getByRole("button", {
+      name: "Delete saved view Synthetic minimum",
+      exact: true,
+    })
+    .click();
+  await savedViews.getByText("You have no saved views.").waitFor();
+  await savedViews.getByRole("button", { name: "Close", exact: true }).click();
   await page.locator("#clearAllTxFilters").click();
   const selectScope = (name) =>
     page.getByRole("button", { name: `View ${name}`, exact: true });
@@ -600,7 +780,7 @@ try {
   await drawer
     .getByRole("button", { name: "Show category options", exact: true })
     .click();
-  await drawer
+  await page
     .getByRole("option", { name: "Coffee Shops", exact: true })
     .waitFor();
   if (output)
@@ -608,6 +788,14 @@ try {
   await page.keyboard.press("Escape");
   if (output) {
     await drawer.screenshot({ path: join(output, "transaction-editor.png") });
+    await page.screenshot({
+      path: join(output, "transaction-sheet-desktop.png"),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({
+      path: join(output, "transaction-sheet-mobile.png"),
+    });
+    await page.setViewportSize({ width: 1440, height: 960 });
     await drawer
       .getByRole("button", { name: "Transaction date calendar" })
       .click();
@@ -789,14 +977,18 @@ try {
     document.activeElement?.matches('[data-edit-field="date"]'),
   );
   await stagedTable
-    .getByRole("button", { name: "Edit merchant name", exact: true })
+    .getByRole("combobox", { name: "Edit merchant name", exact: true })
     .press("Enter");
-  const stagedMerchant = stagedTable.getByRole("textbox", {
-    name: "Edit merchant name",
+  const stagedMerchant = page.getByRole("combobox", {
+    name: "Search merchants",
     exact: true,
   });
   await stagedMerchant.fill("Synthetic UI merchant reviewed");
-  await stagedMerchant.press("Enter");
+  await page
+    .getByRole("option", {
+      name: /Create merchant.*Synthetic UI merchant reviewed/,
+    })
+    .click();
   await page
     .getByText("Draft row updated. Nothing has been submitted.", {
       exact: true,
@@ -806,11 +998,8 @@ try {
     .getByText("Synthetic UI merchant reviewed", { exact: true })
     .waitFor();
   await stagedTable
-    .getByRole("button", { name: "Edit category", exact: true })
+    .getByRole("combobox", { name: "Edit category", exact: true })
     .press("Enter");
-  await page
-    .getByRole("button", { name: "Show edit category options", exact: true })
-    .click();
   const parkingCategory = page.getByRole("option", {
     name: "Parking & Tolls",
     exact: true,
@@ -819,7 +1008,6 @@ try {
   if (output)
     await page.screenshot({ path: join(output, "import-category-open.png") });
   await parkingCategory.click();
-  await stagedTable.getByRole("button", { name: "Save", exact: true }).click();
   await stagedTable.getByText("Parking & Tolls", { exact: true }).waitFor();
   assert.equal(
     (await fetch(main, "GET", "/api/transactions?q=Synthetic%20UI%20merchant"))
@@ -920,22 +1108,16 @@ try {
     0,
   );
   await navigate(`/transactions/${transactionId}`);
-  await page.getByRole("button", { name: "Add receipt or file" }).click();
   const receiptBytes = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l48AAAAASUVORK5CYII=",
     "base64",
   );
-  await page.getByLabel("Choose an import file").setInputFiles({
+  await page.getByLabel("Choose receipt file").setInputFiles({
     name: "synthetic-receipt.png",
     mimeType: "image/png",
     buffer: receiptBytes,
   });
-  await page.locator("#unifiedUploadPreview").click();
-  await page.getByText("Check the details below.", { exact: true }).waitFor();
-  await page.locator("#unifiedUploadPreview").click();
-  const attach = page.getByRole("button", {
-    name: "Attach to this transaction",
-  });
+  const attach = page.getByRole("button", { name: "Attach file", exact: true });
   await attach.waitFor();
   if (output)
     await page.screenshot({ path: join(output, "receipt-review.png") });
@@ -1015,6 +1197,184 @@ try {
   }
   if (output)
     await page.screenshot({ path: join(output, "manual-transfer.png") });
+  const { transaction: outgoing } = await fetch(
+    main,
+    "POST",
+    "/api/transactions",
+    {
+      date: today,
+      merchant: "Synthetic linked card debit",
+      account: "Juniper Chequing",
+      category: "Uncategorized",
+      person: fixture.avery,
+      amount: -63.41,
+    },
+  );
+  const { transaction: incoming } = await fetch(
+    main,
+    "POST",
+    "/api/transactions",
+    {
+      date: today,
+      merchant: "Synthetic linked card credit",
+      account: selectedCard,
+      category: "Uncategorized",
+      person: fixture.avery,
+      amount: 63.41,
+    },
+  );
+  await navigate(`/transactions/${outgoing.id}`);
+  const transactionSheet = page.getByRole("dialog", {
+    name: "Transaction details",
+  });
+  await transactionSheet
+    .getByRole("button", { name: "More transaction actions", exact: true })
+    .click();
+  await transactionSheet
+    .getByRole("menuitem", {
+      name: "Transfer between my accounts",
+      exact: true,
+    })
+    .click();
+  await transactionSheet
+    .getByRole("combobox", { name: "Other account entry", exact: true })
+    .click();
+  await transactionSheet
+    .getByRole("option", { name: /Synthetic linked card credit/ })
+    .click();
+  if (output)
+    await transactionSheet.screenshot({
+      path: join(output, "transaction-link-confirmation.png"),
+    });
+  const linkResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/transfer-links" &&
+      response.request().method() === "POST",
+  );
+  await transactionSheet
+    .getByRole("button", { name: "Confirm transfer", exact: true })
+    .click();
+  assert.ok((await linkResponse).ok());
+  await transactionSheet
+    .getByRole("button", { name: "Close transaction", exact: true })
+    .click();
+  for (const [transaction, account] of [
+    [outgoing, "Juniper Chequing"],
+    [incoming, selectedCard],
+  ]) {
+    const linked = page.locator(`[data-transaction-row="${transaction.id}"]`);
+    await linked.getByText("Card payment", { exact: true }).waitFor();
+    assert.equal(await linked.locator(".tx-account").textContent(), account);
+    assert.equal(
+      await linked.getByRole("combobox", { name: /^Edit account/ }).count(),
+      0,
+    );
+  }
+  if (output)
+    await page.screenshot({ path: join(output, "ledger-linked-accounts.png") });
+  const largeCount = 611;
+  const largeRows = Array.from(
+    { length: largeCount },
+    (_, index) =>
+      `${today},Synthetic volume row ${index + 1},-${index + 301}.42,Juniper Chequing,Coffee Shops`,
+  );
+  const { stage: large } = await fetch(
+    main,
+    "POST",
+    "/api/transaction-imports",
+    {
+      ...body,
+      filename: "synthetic-volume.csv",
+      csvText: ["Date,Merchant,Amount,Account,Category", ...largeRows].join(
+        "\n",
+      ),
+    },
+  );
+  assert.equal(large.rows.length, largeCount);
+  await navigate("/import");
+  await page.getByText("Upload history", { exact: true }).first().click();
+  await page
+    .getByRole("button", { name: "Review synthetic-volume.csv", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Continue to editing", exact: true })
+    .click();
+  const connectedPath = `**/api/transaction-imports/${large.id}/ai-cleanup`;
+  await page.route("**/api/import-ai/status", (route) =>
+    route.fulfill({ json: { configured: true, model: "synthetic" } }),
+  );
+  await page.route(connectedPath, (route) => {
+    assert.deepEqual(route.request().postDataJSON(), {
+      consent: true,
+      webLookup: false,
+    });
+    return route.fulfill({
+      status: 503,
+      json: { error: "Synthetic connected cleanup interruption" },
+    });
+  });
+  await page
+    .getByRole("button", { name: "Use connected AI", exact: true })
+    .click();
+  const connected = page.getByRole("region", {
+    name: "Connected AI cleanup",
+    exact: true,
+  });
+  const reviewNames = connected.getByRole("button", {
+    name: "Review unrecognized rows",
+    exact: true,
+  });
+  assert.equal(await reviewNames.isDisabled(), true);
+  await connected.getByLabel(/Send eligible names/).check();
+  await connected
+    .getByLabel("Look up unfamiliar merchant names online")
+    .uncheck();
+  await reviewNames.click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Synthetic connected cleanup interruption" })
+    .waitFor();
+  if (output)
+    await connected.screenshot({
+      path: join(output, "import-connected-ai-consent.png"),
+    });
+  await page.unroute(connectedPath);
+  await page.unroute("**/api/import-ai/status");
+  await page
+    .getByRole("button", {
+      name: /Continue without AI|Skip remaining AI review/,
+    })
+    .click();
+  const previewPage = page.getByLabel("Import review page", { exact: true });
+  await previewPage.selectOption("6");
+  const largeTable = page.getByRole("table", { name: "Import preview" });
+  const beyondLimit = largeTable
+    .getByRole("row")
+    .filter({ hasText: "Synthetic volume row 501" });
+  await beyondLimit
+    .getByRole("combobox", { name: "Edit category", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Parking & Tolls", exact: true })
+    .click();
+  await beyondLimit.getByText("Parking & Tolls", { exact: true }).waitFor();
+  const { stage: savedLarge } = await fetch(
+    main,
+    "GET",
+    `/api/transaction-imports/${large.id}`,
+  );
+  assert.equal(savedLarge.rows[500].transaction.category, "Parking & Tolls");
+  await previewPage.selectOption("7");
+  await largeTable
+    .getByText("Synthetic volume row 611", { exact: true })
+    .waitFor();
+  assert.equal(
+    (await fetch(main, "GET", "/api/transactions?q=Synthetic%20volume%20row"))
+      .total,
+    0,
+  );
+  if (output)
+    await page.screenshot({ path: join(output, "staged-import-row-611.png") });
   assert.deepEqual(errors, []);
   if (measurements.length) {
     await writeFile(
@@ -1026,7 +1386,7 @@ try {
     );
   }
   console.log(
-    "Verified direct Chexy split, open ledger and drawer selectors, drawer cancel and save, receipt attachment, upload inspection retry and CSV commit, staged category and merchant editing, manual expense capture, local cleanup, duplicates, rules, scoped writes, an account transfer with unchanged balance snapshots, and ledger and Upload History keyboard, geometry and Axe checks.",
+    "Verified direct Chexy split, ledger mutation rollback and retry, account and owner changes, drawer cancel and save, receipt attachment, upload inspection retry and CSV commit, staged category and merchant editing with 611 rows, manual expense capture, local cleanup, duplicates, rules, scoped writes, an account transfer with unchanged balance snapshots, and ledger and Upload History keyboard, geometry and Axe checks.",
   );
 } finally {
   await browser?.close();

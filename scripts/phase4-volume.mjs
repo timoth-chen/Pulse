@@ -158,6 +158,110 @@ try {
     .locator("[data-matching-transactions]")
     .getByText("780", { exact: true })
     .waitFor();
+  await page.getByRole("searchbox", { name: "Search transactions" }).fill("");
+  await page
+    .locator("[data-matching-transactions]")
+    .getByText("3,900", { exact: true })
+    .waitFor();
+  const row = table.locator('[data-transaction-row="volume-1"]');
+  const category = row.getByRole("combobox", { name: /^Edit category/ });
+  const categoryOpen = performance.now();
+  await category.press("Enter");
+  const search = page.getByRole("combobox", { name: "Search categories" });
+  await search.waitFor();
+  const openMilliseconds = Math.round(performance.now() - categoryOpen);
+  const searchStart = performance.now();
+  await search.fill("groceries");
+  const choice = page.getByRole("option", { name: "Groceries", exact: true });
+  await choice.waitFor();
+  const searchMilliseconds = Math.round(performance.now() - searchStart);
+  const match = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.searchParams.get("matchingId") === "volume-1" && response.ok();
+  });
+  const persisted = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/transactions/volume-1" &&
+      response.request().method() === "PUT" &&
+      response.ok(),
+  );
+  const picked = performance.now();
+  const persistedMilliseconds = persisted.then(() =>
+    Math.round(performance.now() - picked),
+  );
+  const refreshMilliseconds = match.then(() =>
+    Math.round(performance.now() - picked),
+  );
+  await search.press("ArrowDown");
+  await search.press("Enter");
+  await category.getByText("Groceries", { exact: true }).waitFor();
+  const visibleMilliseconds = Math.round(performance.now() - picked);
+  const inline = {
+    openMilliseconds,
+    searchMilliseconds,
+    visibleMilliseconds,
+    persistedMilliseconds: await persistedMilliseconds,
+    refreshMilliseconds: await refreshMilliseconds,
+  };
+  const waiting = table
+    .locator('[data-transaction-row="volume-2"]')
+    .getByRole("combobox", { name: /^Edit category/ });
+  const concurrent = table
+    .locator('[data-transaction-row="volume-3"]')
+    .getByRole("combobox", { name: /^Edit category/ });
+  let release;
+  const delay = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/transactions/volume-2", async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    await delay;
+    await route.fulfill({
+      status: 503,
+      json: { error: "Synthetic delayed failure" },
+    });
+  });
+  await waiting.click();
+  const failureStarted = performance.now();
+  await page.getByRole("option", { name: "Groceries", exact: true }).click();
+  await waiting.getByText("Groceries", { exact: true }).waitFor();
+  await concurrent.click();
+  await page.getByRole("option", { name: "Groceries", exact: true }).click();
+  await page.getByText("Transaction updated.", { exact: true }).waitFor();
+  release();
+  const failedRow = table.locator('[data-transaction-row="volume-2"]');
+  await failedRow
+    .getByRole("alert")
+    .filter({ hasText: "Synthetic delayed failure" })
+    .waitFor();
+  await waiting.getByText("Parking & Tolls", { exact: true }).waitFor();
+  inline.delayedFailureAndRollbackMilliseconds = Math.round(
+    performance.now() - failureStarted,
+  );
+  await page.unroute("**/api/transactions/volume-2");
+  await failedRow.getByRole("button", { name: "Retry", exact: true }).click();
+  await waiting.getByText("Groceries", { exact: true }).waitFor();
+  await page.locator("#transactionScrollSentinel").scrollIntoViewIfNeeded();
+  await table.locator('[data-transaction-row="volume-210"]').waitFor();
+  await page.waitForFunction(() => {
+    const top = document.querySelector("header").getBoundingClientRect().bottom;
+    const tools = document
+      .querySelector("#transactionListControls")
+      .getBoundingClientRect().top;
+    const summary = document
+      .querySelector(".transaction-statistics")
+      .getBoundingClientRect().bottom;
+    return tools >= top - 1 && summary <= tools + 1;
+  });
+  await table
+    .locator('[data-transaction-row="volume-210"]')
+    .getByRole("combobox", { name: /^Edit category/ })
+    .click();
+  await page.getByRole("option", { name: "Medical", exact: true }).click();
+  await table
+    .locator('[data-transaction-row="volume-210"]')
+    .getByText("Medical", { exact: true })
+    .waitFor();
   if (output) {
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, "ledger-volume.png") });
@@ -169,9 +273,10 @@ try {
           chrome: browser.version(),
           renderMilliseconds,
           loadedSelectionMilliseconds,
+          inline,
           measures,
           method:
-            "Local loopback. Three HTTP/JSON measurements for each server query. Browser measured navigation to first visible table and selection of all loaded rows.",
+            "Local loopback. Server read timings use three HTTP/JSON samples. Playwright timings include local driver, keyboard, DOM, render and response overhead. The induced failure waits for a separate row edit before rolling back.",
         },
         null,
         2,
@@ -183,6 +288,7 @@ try {
       count,
       renderMilliseconds,
       loadedSelectionMilliseconds,
+      inline,
       measures,
     }),
   );

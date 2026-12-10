@@ -4,13 +4,20 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
+import { ChoicePicker } from "../../components/ui/choice-picker";
 import { parseFinancialDate } from "../../components/ui/financial-date";
+import {
+  CategoryLabel,
+  FinancialAvatar,
+} from "../../components/ui/financial-identity";
 import { dateText, money } from "../dashboard/reporting/format";
 import { fieldLabels, type ImportField, InlineEditor } from "./inline-editor";
 
+export { projectImportDraft } from "./draft-projection";
 export { mountDuplicateReview } from "./duplicate-review";
 export { mountImportMapping } from "./mapping";
 export { mountImportProgress } from "./progress";
+export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
 export { mountCleanupGuide, mountImportSubmit } from "./workflow";
 
@@ -41,7 +48,10 @@ type Proposal = {
 };
 
 type ReviewActions = {
-  categories: () => Promise<FinancialCategory[]>;
+  choices: () => Promise<{
+    categories: FinancialCategory[];
+    merchants: string[];
+  }>;
   update: (
     rowId: string,
     patch:
@@ -51,12 +61,19 @@ type ReviewActions = {
   ) => Promise<void>;
 };
 
+const pageSize = 100;
+let previousPage = { key: "", number: 1 };
+
 function Preview({
-  rows,
+  readRows,
+  count,
+  draftKey,
   editing,
   actions,
 }: {
-  rows: Row[];
+  readRows: (start: number, count: number) => Row[];
+  count: number;
+  draftKey: string;
   editing: boolean;
   actions: ReviewActions;
 }) {
@@ -66,7 +83,46 @@ function Preview({
   } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
+  const [choices, setChoices] =
+    useState<Awaited<ReturnType<ReviewActions["choices"]>>>();
+  const [choiceError, setChoiceError] = useState("");
+  const [loadingChoices, setLoadingChoices] = useState(false);
+  const [page, setPage] = useState(
+    previousPage.key === draftKey ? previousPage.number : 1,
+  );
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const offset = (currentPage - 1) * pageSize;
+  const rows = readRows(offset, pageSize);
   const table = useRef<HTMLTableElement>(null);
+
+  async function loadChoices() {
+    if (choices || loadingChoices) return;
+    setChoiceError("");
+    setLoadingChoices(true);
+    try {
+      setChoices(await actions.choices());
+    } catch (cause) {
+      setChoiceError(
+        cause instanceof Error ? cause.message : "Could not load options",
+      );
+    } finally {
+      setLoadingChoices(false);
+    }
+  }
+
+  function goToPage(next: number) {
+    if (
+      pending ||
+      active ||
+      !Number.isInteger(next) ||
+      next < 1 ||
+      next > pageCount
+    )
+      return;
+    previousPage = { key: draftKey, number: next };
+    setPage(next);
+  }
 
   function cancel() {
     if (!active) return;
@@ -84,13 +140,83 @@ function Preview({
       field === "date" && parseFinancialDate(row.date)
         ? dateText(row.date)
         : row[field] || "—";
-    if (!editing || !row.editable.includes(field)) return value;
+    const shown =
+      field === "category" ? (
+        <CategoryLabel
+          name={value}
+          group={choices?.categories.find(({ name }) => name === value)?.group}
+        />
+      ) : (
+        value
+      );
+    if (!editing || !row.editable.includes(field)) return shown;
+    if (field === "merchant" || field === "category") {
+      const options =
+        field === "merchant"
+          ? [...new Set([row.merchant, ...(choices?.merchants ?? [])])]
+              .filter(Boolean)
+              .map((label) => ({ label, value: label }))
+          : (choices?.categories ?? []).map(({ name, group, customIcon }) => ({
+              label: name,
+              value: name,
+              group,
+              content: (
+                <CategoryLabel
+                  name={name}
+                  group={group}
+                  customIcon={customIcon}
+                />
+              ),
+            }));
+      const label = `Edit ${fieldLabels[field]}`;
+      return (
+        <ChoicePicker
+          label={field === "merchant" ? "Merchants" : "Categories"}
+          value={String(raw || "")}
+          choices={options}
+          loading={loadingChoices}
+          error={choiceError}
+          retry={() => void loadChoices()}
+          onOpen={() => void loadChoices()}
+          newNameLimit={field === "merchant" ? 200 : undefined}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="compact"
+              className="import-cell-button"
+              aria-label={label}
+              data-edit-row={row.id}
+              data-edit-field={field}
+              disabled={!!active || !!pending}
+            >
+              {shown}
+            </Button>
+          }
+          choose={async (next) => {
+            if (pending || next === raw) return;
+            setPending(row.id);
+            setError("");
+            try {
+              await actions.update(row.id, { fields: { [field]: next } });
+            } catch (cause) {
+              setError(
+                cause instanceof Error
+                  ? cause.message
+                  : "Could not save the draft edit",
+              );
+            } finally {
+              setPending("");
+            }
+          }}
+        />
+      );
+    }
     if (active?.row === row.id && active.field === field) {
       return (
         <InlineEditor
           field={field}
           initial={String(raw ?? "")}
-          categories={actions.categories}
           cancel={cancel}
           save={(next) => actions.update(row.id, { fields: { [field]: next } })}
         />
@@ -118,6 +244,49 @@ function Preview({
   return (
     <>
       {error && <p role="alert">{error}</p>}
+      {pageCount > 1 && (
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:px-2 tw:py-2">
+          <p role="status">
+            Rows {offset + 1}–{Math.min(offset + pageSize, count)} of{" "}
+            {count.toLocaleString()}
+          </p>
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              disabled={currentPage === 1 || !!pending || !!active}
+              onClick={() => goToPage(currentPage - 1)}
+            >
+              Previous
+            </Button>
+            <select
+              className="pulse-field"
+              aria-label="Import review page"
+              value={currentPage}
+              disabled={!!pending || !!active}
+              onChange={(event) => goToPage(Number(event.currentTarget.value))}
+            >
+              {Array.from({ length: pageCount }, (_, index) => index + 1).map(
+                (number) => (
+                  <option key={number} value={number}>
+                    {number} of {pageCount}
+                  </option>
+                ),
+              )}
+            </select>
+            <Button
+              type="button"
+              variant="outline"
+              size="compact"
+              disabled={currentPage === pageCount || !!pending || !!active}
+              onClick={() => goToPage(currentPage + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
       <table ref={table} aria-label="Import preview">
         <thead>
           <tr>
@@ -164,7 +333,10 @@ function Preview({
               </td>
               <td>{fieldCell(row, "date")}</td>
               <td>
-                {fieldCell(row, "merchant")}
+                <span className="tw:flex tw:items-center tw:gap-2">
+                  <FinancialAvatar name={row.merchant} />
+                  {fieldCell(row, "merchant")}
+                </span>
                 {row.original && row.original !== row.merchant && (
                   <small className="import-source-description">
                     Original: {row.original}
@@ -174,7 +346,10 @@ function Preview({
               <td className="pulse-money">{fieldCell(row, "amount")}</td>
               <td>{fieldCell(row, "category")}</td>
               <td>
-                {row.account} / {row.owner}
+                <span className="tw:flex tw:items-center tw:gap-2">
+                  <FinancialAvatar owner name={row.owner} />
+                  {row.account}
+                </span>
               </td>
               <td>{row.status}</td>
             </tr>
@@ -268,7 +443,11 @@ function Proposals({
 export function mountImportReview(
   preview: HTMLElement,
   proposals: HTMLElement,
-  rows: Row[],
+  draft: {
+    key: string;
+    count: number;
+    readRows: (start: number, count: number) => Row[];
+  },
   changes: Proposal[],
   actions: ReviewActions,
 ) {
@@ -277,7 +456,12 @@ export function mountImportReview(
   const render = (editing: boolean) => {
     flushSync(() => {
       previewRoot.render(
-        <Preview rows={rows} editing={editing} actions={actions} />,
+        <Preview
+          {...draft}
+          draftKey={draft.key}
+          editing={editing}
+          actions={actions}
+        />,
       );
       proposalsRoot.render(<Proposals rows={changes} actions={actions} />);
     });

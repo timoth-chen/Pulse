@@ -47,9 +47,9 @@ $('backToAccounts').onclick=()=>goView('accounts');
 window.addEventListener('resize',()=>{if(activeAccountKey&&accountDetailData&&accountDetailData.record.type!=='investment'&&!$('view-account-detail').classList.contains('hidden')&&!$('detailOverviewPanel').classList.contains('hidden')&&!$('detailBalanceChart').dataset.investmentEnhanced)renderNetWorthChart(accountDetailData.history,'detailBalanceChart');});
 
 function accountTransactionVisible(){return !!activeAccountKey&&!$('view-account-detail').classList.contains('hidden');}
-function editableTransactionById(id){return accountTransactionVisible()?accountDetailData?.transactions.find(t=>t.id===id):transactionRows.find(t=>t.id===id);}
+function editableTransactionById(id){return accountTransactionVisible()?accountDetailData?.transactions.find(t=>t.id===id):ledgerRows().find(t=>t.id===id);}
 async function refreshTransactionAfterEdit(){
- const fields=['searchBox','fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus','savedTxView'];
+ const fields=['searchBox','fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'];
  const snapshot=Object.fromEntries(fields.map(id=>[id,$(id).value]));
  const facets=typeof txFacets==='undefined'?null:structuredClone(txFacets),merchant=transactionMerchantFilter;
  const accountKey=accountTransactionVisible()?activeAccountKey:null;

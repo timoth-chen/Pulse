@@ -38,6 +38,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  const version=++ownerScopeVersion,previous=activeOwnerName();
  const label=scopeOwners.find(item=>item.value===owner)?.label||'Everyone';
  showScopeFeedback(`Loading ${label}…`);
+ closeTransactionDetail();
  document.querySelectorAll('dialog[open]').forEach(dialog=>{if(dialog.open)dialog.close();});
 
  selectedOwner=owner;

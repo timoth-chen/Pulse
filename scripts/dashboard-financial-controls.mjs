@@ -253,13 +253,33 @@ try {
     category: "Rent",
     amount: 87.5,
   });
-  await send("POST", "/api/budget-workspace/repayment", {
-    transactionId: advance.id,
-    billId: bill.id,
-    person: "Demo Sender",
-    month: nextDueDate.slice(0, 7),
-  });
-  await page.reload();
+  await page.goto(`/transactions/${advance.id}`);
+  const sheet = page.getByRole("dialog", { name: "Transaction details" });
+  await sheet.getByRole("button", { name: "Link shared contribution" }).click();
+  await sheet.getByLabel("Shared bill").selectOption(bill.id);
+  await sheet.getByLabel("Sent by").selectOption("Demo Sender");
+  await sheet
+    .getByLabel("Bill month", { exact: true })
+    .fill(nextDueDate.slice(0, 7));
+  if (output)
+    await sheet.screenshot({
+      path: join(output, "shared-contribution-confirmation.png"),
+    });
+  await sheet.getByRole("button", { name: "Confirm contribution" }).click();
+  await sheet.getByText(/\$87.50 linked to Synthetic shared rent/).waitFor();
+  const linked = await send(
+    "GET",
+    `/api/budget-workspace/shared-bills/${bill.id}`,
+  );
+  assert.ok(
+    linked.bill.budgetRepayments.some(
+      (row) =>
+        row.transactionId === advance.id &&
+        row.person === "Demo Sender" &&
+        row.month === nextDueDate.slice(0, 7),
+    ),
+  );
+  await page.goto("/");
   await budget.getByText(/in unapplied shared contributions/).waitFor();
   assert.equal(await track.getAttribute("value"), "0");
   assert.equal(

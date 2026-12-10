@@ -129,4 +129,12 @@ function ledgerPage<Row>(list: readonly Row[], query: PaginationQuery) {
   };
 }
 
-module.exports = { ledgerCsv, ledgerPage, orderLedger };
+function matchingLedgerRow<Row extends { id: string }>(
+  list: readonly Row[],
+  id: string,
+) {
+  const position = list.findIndex((row) => row.id === id);
+  return { transaction: list[position] ?? null, position, total: list.length };
+}
+
+module.exports = { ledgerCsv, ledgerPage, matchingLedgerRow, orderLedger };

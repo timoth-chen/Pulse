@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 
+import { type SavedViewActions, SavedViews } from "./saved-views";
+
 const groups = [
   ["categories", "Categories"],
   ["merchants", "Merchants"],
@@ -30,14 +32,11 @@ type Options = {
   goals: { name: string; id: string }[];
   owners: string[];
 };
-type View = { id: string; name: string };
 type Actions = {
   current: () => FilterValues;
   options: () => Promise<Options>;
   apply: (values: FilterValues) => void;
-  savedViews: () => View[];
-  openSaved: (id: string) => void;
-  saveCurrent: () => void;
+  saved: SavedViewActions;
 };
 
 const sections = [...groups, ["amount", "Amount"], ["other", "Other"]] as const;
@@ -49,6 +48,7 @@ const empty: FilterValues = {
 
 function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
   const [open, setOpen] = useState(false);
+  const [showSaved, setShowSaved] = useState(false);
   const [values, setValues] = useState<FilterValues>(empty);
   const [options, setOptions] = useState<Options | null>(null);
   const [section, setSection] = useState<Section>("categories");
@@ -121,267 +121,255 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
   }
 
   return (
-    <DialogPrimitive.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setValues(actions.current());
-          setOptions(null);
-          setSection("categories");
-          setSearch("");
-          setFeedback("");
-        }
-        setOpen(next);
-      }}
-    >
-      <DialogPrimitive.Trigger
-        render={
-          <Button type="button" variant="outline" id="openTransactionFilters" />
-        }
+    <>
+      <DialogPrimitive.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (next) {
+            setValues(actions.current());
+            setOptions(null);
+            setSection("categories");
+            setSearch("");
+            setFeedback("");
+          }
+          setOpen(next);
+        }}
       >
-        Filters{count && ` · ${count}`}
-      </DialogPrimitive.Trigger>
-      <DialogContent>
-        <div className="pulse-facets-heading">
-          <DialogTitle>Transaction filters</DialogTitle>
-          <p role="status">{selectedCount} selected</p>
-        </div>
-        <form
-          className="pulse-financial-form pulse-facets-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (
-              extra.min &&
-              extra.max &&
-              Number(extra.min) > Number(extra.max)
-            ) {
-              setFeedback(
-                "Minimum amount must be less than or equal to maximum amount.",
-              );
-              return;
-            }
-            actions.apply(values);
-            setOpen(false);
-          }}
-        >
-          <nav className="pulse-facet-sections" aria-label="Filter sections">
-            {sections.map(([key, label]) => (
-              <Button
-                key={key}
-                type="button"
-                size="compact"
-                variant={section === key ? "outline" : "ghost"}
-                aria-pressed={section === key}
-                onClick={() => {
-                  setSection(key);
-                  setSearch("");
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </nav>
-          {section !== "amount" && section !== "other" && (
-            <input
-              type="search"
-              aria-label="Search filter options"
-              placeholder="Search options"
-              value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
-            />
-          )}
-          <div className="pulse-facet-options">
-            {!options && !feedback && (
-              <p role="status">Loading filter options…</p>
-            )}
-            {section === "categories" &&
-              categoryGroups.map((group) => {
-                const categories = matchingCategories.filter(
-                  (category) => category.group === group,
-                );
-                if (!categories.length) return null;
-                const names = categories.map(({ name }) => name);
-                const enabled = names.every((name) =>
-                  chosen("categories").includes(name),
-                );
-                return (
-                  <div key={group} className="facet-category-family">
-                    <label className="facet-option">
-                      <input
-                        type="checkbox"
-                        checked={enabled}
-                        ref={(input) => {
-                          if (input)
-                            input.indeterminate =
-                              !enabled &&
-                              names.some((name) =>
-                                chosen("categories").includes(name),
-                              );
-                        }}
-                        onChange={(event) =>
-                          select(
-                            "categories",
-                            names,
-                            event.currentTarget.checked,
-                          )
-                        }
-                      />
-                      <strong>{group}</strong>
-                    </label>
-                    {categories.map(({ name, icon }) =>
-                      option(
-                        "categories",
-                        name,
-                        `${icon || ""} ${name}`.trim(),
-                      ),
-                    )}
-                  </div>
-                );
-              })}
-            {section !== "categories" &&
-              section !== "amount" &&
-              section !== "other" &&
-              list
-                .filter(({ label }) => label.toLowerCase().includes(query))
-                .map(({ label, value }) => option(section, value, label))}
-            {section === "amount" && (
-              <div className="pulse-financial-fields">
-                <label>
-                  Minimum amount
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={extra.min}
-                    placeholder="Any"
-                    onChange={(event) =>
-                      update("min", event.currentTarget.value)
-                    }
-                  />
-                </label>
-                <label>
-                  Maximum amount
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={extra.max}
-                    placeholder="Any"
-                    onChange={(event) =>
-                      update("max", event.currentTarget.value)
-                    }
-                  />
-                </label>
-              </div>
-            )}
-            {section === "other" && (
-              <>
-                <label>
-                  Review
-                  <select
-                    value={extra.review}
-                    onChange={(event) =>
-                      update("review", event.currentTarget.value)
-                    }
-                  >
-                    <option value="">Any review state</option>
-                    <option value="needs-review">Flagged for review</option>
-                    <option value="reviewed">Reviewed</option>
-                  </select>
-                </label>
-                <label>
-                  Status
-                  <select
-                    value={extra.status}
-                    onChange={(event) =>
-                      update("status", event.currentTarget.value)
-                    }
-                  >
-                    <option value="">All statuses</option>
-                    <option value="posted">Posted</option>
-                    <option value="pending">Pending</option>
-                    <option value="hidden">Excluded from totals</option>
-                  </select>
-                </label>
-                {!!actions.savedViews().length && (
-                  <label>
-                    Saved filters
-                    <select
-                      defaultValue=""
-                      onChange={(event) => {
-                        if (event.currentTarget.value) {
-                          actions.openSaved(event.currentTarget.value);
-                          setOpen(false);
-                        }
-                      }}
-                    >
-                      <option value="">Choose saved filters</option>
-                      {actions.savedViews().map(({ id, name }) => (
-                        <option value={id} key={id}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setOpen(false);
-                    actions.saveCurrent();
-                  }}
-                >
-                  Save current applied view
-                </Button>
-              </>
-            )}
-          </div>
-          {selectedCount > 0 && (
-            <section
-              className="pulse-facet-chips"
-              aria-label="Selected filters"
-            >
-              {groups.flatMap(([group]) =>
-                chosen(group).map((value) => (
-                  <Button
-                    type="button"
-                    key={`${group}/${value}`}
-                    variant="ghost"
-                    size="compact"
-                    onClick={() => select(group, [value], false)}
-                  >
-                    {labels[group]} ·{" "}
-                    {group === "goals"
-                      ? options?.goals.find(({ id }) => id === value)?.name ||
-                        value
-                      : value}{" "}
-                    ×
-                  </Button>
-                )),
-              )}
-            </section>
-          )}
-          {feedback && <p role="alert">{feedback}</p>}
-          <div className="pulse-transaction-date-actions">
+        <DialogPrimitive.Trigger
+          render={
             <Button
               type="button"
-              variant="ghost"
-              onClick={() => {
-                setFeedback("");
-                setValues(empty);
-              }}
-            >
-              Clear all
-            </Button>
-            <DialogClose render={<Button type="button" variant="ghost" />}>
-              Cancel
-            </DialogClose>
-            <Button type="submit">Apply filters</Button>
+              variant="outline"
+              id="openTransactionFilters"
+            />
+          }
+        >
+          Filters{count && ` · ${count}`}
+        </DialogPrimitive.Trigger>
+        <DialogContent>
+          <div className="pulse-facets-heading">
+            <DialogTitle>Transaction filters</DialogTitle>
+            <p role="status">{selectedCount} selected</p>
           </div>
-        </form>
-      </DialogContent>
-    </DialogPrimitive.Root>
+          <form
+            className="pulse-financial-form pulse-facets-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (
+                extra.min &&
+                extra.max &&
+                Number(extra.min) > Number(extra.max)
+              ) {
+                setFeedback(
+                  "Minimum amount must be less than or equal to maximum amount.",
+                );
+                return;
+              }
+              actions.apply(values);
+              setOpen(false);
+            }}
+          >
+            <nav className="pulse-facet-sections" aria-label="Filter sections">
+              {sections.map(([key, label]) => (
+                <Button
+                  key={key}
+                  type="button"
+                  size="compact"
+                  variant={section === key ? "outline" : "ghost"}
+                  aria-pressed={section === key}
+                  onClick={() => {
+                    setSection(key);
+                    setSearch("");
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </nav>
+            {section !== "amount" && section !== "other" && (
+              <input
+                type="search"
+                aria-label="Search filter options"
+                placeholder="Search options"
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+              />
+            )}
+            <div className="pulse-facet-options">
+              {!options && !feedback && (
+                <p role="status">Loading filter options…</p>
+              )}
+              {section === "categories" &&
+                categoryGroups.map((group) => {
+                  const categories = matchingCategories.filter(
+                    (category) => category.group === group,
+                  );
+                  if (!categories.length) return null;
+                  const names = categories.map(({ name }) => name);
+                  const enabled = names.every((name) =>
+                    chosen("categories").includes(name),
+                  );
+                  return (
+                    <div key={group} className="facet-category-family">
+                      <label className="facet-option">
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          ref={(input) => {
+                            if (input)
+                              input.indeterminate =
+                                !enabled &&
+                                names.some((name) =>
+                                  chosen("categories").includes(name),
+                                );
+                          }}
+                          onChange={(event) =>
+                            select(
+                              "categories",
+                              names,
+                              event.currentTarget.checked,
+                            )
+                          }
+                        />
+                        <strong>{group}</strong>
+                      </label>
+                      {categories.map(({ name, icon }) =>
+                        option(
+                          "categories",
+                          name,
+                          `${icon || ""} ${name}`.trim(),
+                        ),
+                      )}
+                    </div>
+                  );
+                })}
+              {section !== "categories" &&
+                section !== "amount" &&
+                section !== "other" &&
+                list
+                  .filter(({ label }) => label.toLowerCase().includes(query))
+                  .map(({ label, value }) => option(section, value, label))}
+              {section === "amount" && (
+                <div className="pulse-financial-fields">
+                  <label>
+                    Minimum amount
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={extra.min}
+                      placeholder="Any"
+                      onChange={(event) =>
+                        update("min", event.currentTarget.value)
+                      }
+                    />
+                  </label>
+                  <label>
+                    Maximum amount
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={extra.max}
+                      placeholder="Any"
+                      onChange={(event) =>
+                        update("max", event.currentTarget.value)
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+              {section === "other" && (
+                <>
+                  <label>
+                    Review
+                    <select
+                      value={extra.review}
+                      onChange={(event) =>
+                        update("review", event.currentTarget.value)
+                      }
+                    >
+                      <option value="">Any review state</option>
+                      <option value="needs-review">Flagged for review</option>
+                      <option value="reviewed">Reviewed</option>
+                    </select>
+                  </label>
+                  <label>
+                    Status
+                    <select
+                      value={extra.status}
+                      onChange={(event) =>
+                        update("status", event.currentTarget.value)
+                      }
+                    >
+                      <option value="">All statuses</option>
+                      <option value="posted">Posted</option>
+                      <option value="pending">Pending</option>
+                      <option value="hidden">Excluded from totals</option>
+                    </select>
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setOpen(false);
+                      setShowSaved(true);
+                    }}
+                  >
+                    Saved views
+                  </Button>
+                </>
+              )}
+            </div>
+            {selectedCount > 0 && (
+              <section
+                className="pulse-facet-chips"
+                aria-label="Selected filters"
+              >
+                {groups.flatMap(([group]) =>
+                  chosen(group).map((value) => (
+                    <Button
+                      type="button"
+                      key={`${group}/${value}`}
+                      variant="ghost"
+                      size="compact"
+                      onClick={() => select(group, [value], false)}
+                    >
+                      {labels[group]} ·{" "}
+                      {group === "goals"
+                        ? options?.goals.find(({ id }) => id === value)?.name ||
+                          value
+                        : value}{" "}
+                      ×
+                    </Button>
+                  )),
+                )}
+              </section>
+            )}
+            {feedback && <p role="alert">{feedback}</p>}
+            <div className="pulse-transaction-date-actions">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setFeedback("");
+                  setValues(empty);
+                }}
+              >
+                Clear all
+              </Button>
+              <DialogClose render={<Button type="button" variant="ghost" />}>
+                Cancel
+              </DialogClose>
+              <Button type="submit">Apply filters</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </DialogPrimitive.Root>
+      {showSaved && (
+        <SavedViews actions={actions.saved} close={() => setShowSaved(false)} />
+      )}
+    </>
   );
 }
 

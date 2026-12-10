@@ -2,6 +2,7 @@ import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { FieldSelect } from "../../components/ui/select";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 import type { Forecast, PayrollOccurrence } from "./types";
@@ -90,19 +91,18 @@ export function DailyBalances({
     current;
   return (
     <div className="tw:max-w-2xl">
-      <label>
-        Forecast date
-        <select
+      <div className="pulse-financial-field tw:max-w-64">
+        <span className="tw:text-sm tw:text-subtle">Forecast date</span>
+        <FieldSelect
+          label="Forecast date"
           value={current.date}
-          onChange={(event) => setDate(event.target.value)}
-        >
-          {result.timeline.map((row) => (
-            <option value={row.date} key={row.date}>
-              {dateText(row.date)}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setDate}
+          options={result.timeline.map((row) => ({
+            value: row.date,
+            label: dateText(row.date),
+          }))}
+        />
+      </div>
       <dl className="forecast-breakdown">
         <div>
           <dt>{compare ? "Baseline opening balance" : "Opening balance"}</dt>
