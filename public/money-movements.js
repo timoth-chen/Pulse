@@ -1,4 +1,47 @@
-// Money movements are explicit links; imported balance snapshots stay authoritative.
-function movementMessage(target,error){target.textContent=error.message;}
-async function loadSharedSpending(){const target=$('transactionTools');try{const {claims}=await api('/api/reimbursements');target.innerHTML=`<h3>Shared spending</h3><p class="muted">Track the part you paid for someone else. Link their incoming e-transfer here: repayment is a transfer, not income. Open a purchase’s ⋯ menu to start.</p>${claims.map(c=>`<section class="shared-claim"><div class="movement-heading"><div><strong>${esc(c.merchant)}</strong><p>${esc(c.debtor)} owes ${esc(c.creditor)}</p></div><strong>${money(c.outstanding)} remaining</strong></div><p>${money(c.amount)} shared · ${money(c.amount-c.outstanding)} repaid</p><progress max="${c.amount}" value="${c.amount-c.outstanding}" aria-label="Repaid portion"></progress><div class="toolbar-actions">${c.outstanding>0?`<button data-settle-claim="${c.id}">Link repayment</button>`:''}${!c.allocations.length?`<button data-cancel-claim="${c.id}" class="ghost">Stop tracking</button>`:''}</div>${c.allocations.map(a=>`<div class="repayment-row"><span>${money(a.amount)} repaid</span><button class="text-action" data-unsettle="${a.id}" data-claim="${c.id}">Unlink</button></div>`).join('')}<div id="settle-${c.id}"></div></section>`).join('')||'<p>No shared purchases yet.</p>'}<p id="sharedMsg" role="status"></p>`;target.querySelectorAll('[data-cancel-claim]').forEach(b=>b.onclick=async()=>{try{await del('/api/reimbursements/'+b.dataset.cancelClaim);loadSharedSpending();}catch(e){movementMessage($('sharedMsg'),e);}});target.querySelectorAll('[data-unsettle]').forEach(b=>b.onclick=async()=>{try{await del(`/api/reimbursements/${b.dataset.claim}/settlements/${b.dataset.unsettle}`);loadSharedSpending();}catch(e){movementMessage($('sharedMsg'),e);}});target.querySelectorAll('[data-settle-claim]').forEach(b=>b.onclick=async()=>{try{const claim=claims.find(c=>c.id===b.dataset.settleClaim),d=await api('/api/transactions?limit=2000&sort=date-desc'),incoming=d.transactions.filter(t=>t.amount>0&&!t.pending&&!t.scopePartial&&(!t.accountOwners.length||t.accountOwners.includes(claim.creditor)));const formTarget=$('settle-'+claim.id);formTarget.innerHTML=`<form class="settlement-form"><label>Incoming payment<select name="payment" required><option value="">Choose a payment</option>${incoming.map(t=>`<option value="${esc(t.id)}">${esc(t.displayName||t.merchant)} · ${esc(t.date)} · ${money(t.amount)} · ${esc(t.account)}</option>`).join('')}</select></label><label>Apply to this purchase<input name="amount" type="number" min=".01" max="${claim.outstanding}" step=".01" value="${claim.outstanding}" required/></label><button class="primary">Link repayment</button></form><p class="muted">Choose Everyone if the incoming account is outside your current owner view. Only the allocated portion is excluded from income.</p>`;formTarget.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await post(`/api/reimbursements/${claim.id}/settle`,{transactionId:e.target.elements.payment.value,amount:Number(e.target.elements.amount.value)});loadSharedSpending();}catch(error){movementMessage($('sharedMsg'),error);}};}catch(e){movementMessage($('sharedMsg'),e);}});}catch(e){target.textContent=e.message;}}
-async function loadMovementTransfers(){const target=$('transactionTools');try{const [a,d]=await Promise.all([api('/api/accounts'),api('/api/transfers')]);const accounts=a.items||a.accounts||[],options=accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');target.innerHTML=`<h3>Account transfers</h3><p class="muted">For imported payments, open either transaction and choose ⋯ → Link account transfer. Both entries stay visible without counting as income or spending. A card payment reduces cash and debt equally.</p><details><summary>Record a new transfer</summary><form id="movementTransferForm"><label>From account<select name="from" required>${options}</select></label><label>To account<select name="to" required>${options}</select></label><label>Amount<input name="amount" type="number" min=".01" step=".01" required/></label><label>Date<input name="date" type="date" value="${localToday()}" required/></label><label class="import-check"><input name="apply" type="checkbox"/>Apply this new movement to current balances once</label><p class="muted">Leave off when your uploaded balances already include the payment.</p><button class="primary">Record transfer</button></form></details>${d.items.filter(t=>t.kind==='account').map(t=>`<div class="repayment-row"><span>${esc(t.fromAccountName)} → ${esc(t.toAccountName)} · ${money(t.amount)}</span><button data-remove-movement="${t.id}" class="text-action">Remove manual transfer</button></div>`).join('')}<p id="movementTransferMsg" role="status"></p>`;$('movementTransferForm').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;try{await post('/api/transfers',{kind:'account',fromAccountId:f.from.value,toAccountId:f.to.value,amount:Number(f.amount.value),date:f.date.value,updateBalances:f.apply.checked});loadMovementTransfers();refreshAccounts();loadDashboard();}catch(error){movementMessage($('movementTransferMsg'),error);}};target.querySelectorAll('[data-remove-movement]').forEach(b=>b.onclick=async()=>{try{await del('/api/transfers/'+b.dataset.removeMovement);loadMovementTransfers();refreshAccounts();loadDashboard();}catch(error){movementMessage($('movementTransferMsg'),error);}});}catch(e){target.textContent=e.message;}}
+function loadSharedSpending(){
+ const read=()=>api('/api/reimbursements');
+ return withTransactionTool('shared',()=>Promise.all([read(),api('/api/categories')]),(module,target,[{claims},{categories}],current)=>{
+  const route=id=>'/api/reimbursements/'+encodeURIComponent(id);
+  const safe=async action=>{
+   if(!current())throw Error('The owner view changed. Open Money owed again.');
+   return action();
+  };
+  return module.mountMoneyOwed(target,{
+   claims,user:signedInUser?.name||'',people:scopeOwners.filter(({value})=>value&&!value.startsWith('__')),
+   categories:categories.filter(item=>item.type==='expense'),
+   actions:{
+    refresh:async()=>(await read()).claims,
+    record:expense=>safe(()=>post('/api/reimbursements/outside-expense',expense)),
+    adjust:(id,adjustment)=>safe(()=>post(route(id)+'/adjustments',adjustment)),
+    incoming:async creditor=>{
+     const {transactions}=await api('/api/transactions?limit=2000&sort=date-desc');
+     return transactions.filter(row=>row.amount>0&&!row.pending&&!row.scopePartial&&(!row.splits?.length||row.repaymentOriginal)&&
+      (!row.accountOwners?.length||row.accountOwners.includes(creditor)))
+      .map(row=>({value:row.id,label:[row.displayName||row.merchant,row.date,money(row.amount),row.account].join(' · ')}));
+    },
+    settle:(id,payment)=>safe(()=>post(route(id)+'/settle',payment)),
+    unlink:(id,allocation)=>safe(()=>del(route(id)+'/settlements/'+encodeURIComponent(allocation))),
+    remove:id=>safe(()=>del(route(id))),
+   }
+  });
+ });
+}
+function loadMovementTransfers(){
+ const transfers=async()=>(await api('/api/transfers')).items.filter(item=>item.kind==='account');
+ return withTransactionTool('transfers',()=>Promise.all([api('/api/accounts'),transfers()]),(module,target,[{items:accounts},items],current)=>{
+  const change=async request=>{
+   if(!current())throw Error('The owner view changed. Open Account transfers again.');
+   await request();
+   if(!current())return [];
+   await refreshAccounts();
+   void loadDashboard();
+   return transfers();
+  };
+  const scope='?scopeOwner='+encodeURIComponent(selectedOwner);
+  return module.mountTransfers(target,{
+   accounts:accounts.filter(account=>!account.archived).map(account=>({value:account.id,label:account.name})),items,
+   save:draft=>change(()=>post('/api/transfers'+scope,{kind:'account',...draft})),
+   remove:id=>change(()=>del('/api/transfers/'+encodeURIComponent(id)+scope)),
+  });
+ });
+}

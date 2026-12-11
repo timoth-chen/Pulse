@@ -40,23 +40,23 @@ For each approved migration, start from the [feature and domain boundaries](ARCH
 | Category | Weight |
 | --- | ---: |
 | Visual design and polish | 15% |
-| UI component and library compliance | 15% |
-| Code architecture and organization | 15% |
+| Usability and workflow efficiency | 20% |
+| Perceived responsiveness | 10% |
+| Library and component consistency | 10% |
+| Engineering architecture | 15% |
 | Information hierarchy | 10% |
-| Usability and interactions | 15% |
-| Responsive design | 10% |
-| Chart and financial presentation | 10% |
+| Responsive design | 5% |
+| Financial presentation | 10% |
 | Accessibility | 5% |
-| Brand consistency | 5% |
 
-The minimum independent score is 95/100 per workspace. Score Dashboard, Cash Forecast, Bills, Transactions and Imports separately. Verify mandatory pass/fail gates separately. Review financial correctness, data integrity, owner isolation, import reconciliation, protected provenance, split arithmetic, availability of Cash Outlook, household contribution treatment, critical workflows, meaningful loading and error states, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI and CSS exceptions, and canonical repository architecture. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
+The minimum independent score is 95/100 per workspace. Score Dashboard and settings, Cash Outlook, Bills, Transactions, Money owed, Net Worth and Imports separately. Verify mandatory pass/fail gates separately. Review financial correctness, data integrity, owner isolation, import reconciliation, protected provenance, split arithmetic, availability of Cash Outlook, household contribution treatment, critical workflows, meaningful loading and error states, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI and CSS exceptions, and canonical repository architecture. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
 
 ## Phase 4 inventory and unresolved decisions
 
 | Existing workflow | Current boundary and migration obligation |
 | --- | --- |
 | Ledger, filters, search and entity drill-down | The React table, summary and inline editors share owner-scoped data. The typed workspace owns query requests and page reconciliation. The classic bridge still reads global filter inputs and handles scroll and drill-down. Preserve URLs, search syntax and exports while that controller moves. |
-| Transaction detail and manual capture | React renders editor fields, split drafts and manual expense capture. The Sheet, scoped receipt picker, contextual transfer and contribution linking and rule editor are typed. Existing adapters still submit the detail draft and coordinate the separate Transfers and Shared spending workspaces. Preserve one recorded ledger and invalidate dependent views after writes. |
+| Transaction detail and manual capture | React renders editor fields, split drafts and manual expense capture. The Sheet, scoped receipt picker, contextual transfer and contribution linking and rule editor are typed. Typed components submit the detail draft and present Account transfers and Money owed. Existing adapters dispatch scoped requests and route between the workspaces. Preserve one recorded ledger and invalidate dependent views after writes. |
 | Review, bulk actions and rules | Keep review assignment, exclusion, source-specific cleanup, selective bulk changes and rule preview/apply. Define the optional outlier filter before adding it. |
 | CSV and JSON | Keep header mapping, account and owner validation, investment routing, export identity, review drafts, corrected rows and imported source provenance. JSON app exports and AI cleanup response JSON have different permissions and data handling. |
 | Deduplication and source reconciliation | Test one-to-one source matching, within-window pending transitions, manual capture reconciliation, gross and split fee pairs and retries. Preserve already cleaned fields and attachment identity. |

@@ -45,6 +45,12 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
    if(amount)unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?amount:-amount});
   }
  }
+ for(const bill of db.bills){
+  if(bill.payFromAccountId!==account.id||bill.nextDueDate||bill.frequency!=='one-time'||
+     !require('../bills/schedule').active(bill,date)||db.billPayments.some(row=>row.billId===bill.id))continue;
+  const amount=require('../bills/cost')(bill)*settlements.direction(bill);
+  if(amount)unscheduled.push({id:'undated-bill:'+bill.id,label:bill.name,amount});
+ }
  const splitSettlements=settlements.splitPayments(db,date);
  for(const item of splitSettlements){
   const bill=db.bills.find(b=>b.id===item.billId);
@@ -62,8 +68,8 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   const funding=fundingId===account.id?account:dueCards.find(row=>row.id===fundingId);
   const coveredThrough=funding?.transactionBalanceAnchor?.asOf||funding?.balanceAsOf;
   if(!funding)continue;
-  if(bill.direction==='incoming'){
-   if(bill.amount>0)unscheduled.push({id:bill.billId+':'+expectedDate,label:bill.name,amount:bill.amount,dueDate:expectedDate});
+  if(bill.settlementCounterparty||bill.direction==='incoming'){
+   if(bill.amount>0)unscheduled.push({id:bill.billId+':'+expectedDate,label:bill.name,amount:bill.direction==='incoming'?bill.amount:-bill.amount,dueDate:expectedDate});
    continue;
   }
   if(!coveredThrough||expectedDate<=coveredThrough)continue;
@@ -131,7 +137,7 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   const key='bill:'+b.id+':'+b.nextDueDate;
   if(!require('../bills/schedule').active(b,b.nextDueDate)||known.has(key)||input.plannedCharges.some(row=>row.id===key))continue;
   const remaining=settlements.remainingScheduled(db,b,b.nextDueDate,splitSettlements);
-  if(remaining&&splitSettlements.some(row=>row.billId===b.id&&row.dueDate===b.nextDueDate))
+  if(remaining&&!b.settlementCounterparty&&splitSettlements.some(row=>row.billId===b.id&&row.dueDate===b.nextDueDate))
    unscheduled.push({id:key,label:b.name,amount:-remaining,dueDate:b.nextDueDate});
  }
  input.unscheduledObligations=unscheduled;

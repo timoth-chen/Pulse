@@ -23,6 +23,29 @@ import {
   Wallet,
 } from "lucide-react";
 
+export const categoryIconOptions = {
+  Groceries: ShoppingBasket,
+  Dining: Utensils,
+  Coffee,
+  Fuel,
+  Health: HeartPulse,
+  Fitness: Dumbbell,
+  Car,
+  Bus,
+  Bike,
+  Bank: Landmark,
+  Card: CreditCard,
+  Home: House,
+  Travel: Plane,
+  Pets: PawPrint,
+  Gift,
+  Study: BookOpen,
+  Shop: ShoppingBag,
+  Transfer: ArrowLeftRight,
+  Wallet,
+  Tag,
+};
+
 const categoryIcons = {
   Groceries: ShoppingBasket,
   "Restaurants & Eating out": Utensils,
@@ -73,7 +96,11 @@ export function CategoryLabel({
   customIcon?: string;
   color?: string;
 }) {
+  const chosen = customIcon?.startsWith("lucide:") ? customIcon.slice(7) : "";
   const Icon =
+    (Object.hasOwn(categoryIconOptions, chosen)
+      ? categoryIconOptions[chosen as keyof typeof categoryIconOptions]
+      : undefined) ??
     (Object.hasOwn(categoryIcons, name)
       ? categoryIcons[name as keyof typeof categoryIcons]
       : undefined) ??
@@ -94,7 +121,11 @@ export function CategoryLabel({
             : undefined
         }
       >
-        {customIcon ? customIcon : <Icon size={15} strokeWidth={1.75} />}
+        {customIcon && !chosen ? (
+          customIcon
+        ) : (
+          <Icon size={15} strokeWidth={1.75} />
+        )}
       </span>
       <span className="tw:wrap-anywhere">{name}</span>
     </span>

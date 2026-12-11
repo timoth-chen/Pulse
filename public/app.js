@@ -13,7 +13,7 @@ async function api(url, opts={}) {
   const original=url,version=ownerScopeVersion;
   const scoped=url.startsWith('/api/')&&!/^\/api\/(me|owners|profiles|preferences)(?:[/?]|$)/.test(url)&&((!opts.method||opts.method==='GET')||(url.startsWith('/api/funds-check')||/^\/api\/loans\/[^/]+\/preview$/.test(url)));
   if(scoped){const parsed=new URL(url,location.origin);if(parsed.searchParams.has('importOwner'))parsed.searchParams.set('scopeOwner',parsed.searchParams.get('importOwner')==='__everyone__'?'':parsed.searchParams.get('importOwner'));else if(selectedOwner)parsed.searchParams.set('scopeOwner',selectedOwner);url=parsed.pathname+parsed.search;}
-  if(selectedOwner&&((opts.method==='PUT'||opts.method==='DELETE')&&/^\/api\/transactions\/[^/?]+(?:\/splits)?(?:\?|$)/.test(url)||opts.method==='POST'&&/^\/api\/transactions\/review(?:\?|$)/.test(url))){
+  if(selectedOwner&&((opts.method==='PUT'||opts.method==='DELETE')&&/^\/api\/transactions\/[^/?]+(?:\/splits)?(?:\?|$)/.test(url)||opts.method==='POST'&&/^\/api\/transactions\/review(?:\?|$)/.test(url)||opts.method&&opts.method!=='GET'&&/^\/api\/(?:reimbursements|transfer-links)(?:[/?]|$)/.test(url))){
     const parsed=new URL(url,location.origin);
     if(!parsed.searchParams.has('scopeOwner'))parsed.searchParams.set('scopeOwner',selectedOwner);
     url=parsed.pathname+parsed.search;
@@ -22,7 +22,7 @@ async function api(url, opts={}) {
   const d=await r.json().catch(()=>({}));
   if(scoped&&version!==ownerScopeVersion)return api(original,opts);
   if(!r.ok)throw new Error(d.error||(r.status===404&&!r.headers.get('content-type')?.includes('application/json')?'This feature needs the updated Pulse server. Restart Pulse and reload.':'Request failed ('+r.status+').'));
-  if(opts.method&&opts.method!=='GET'&&/^(?:\/api\/(?:transactions(?:[/?]|$)|expenses(?:[/?]|$)|budget-workspace\/repayment(?:[/?]|$)|transfers(?:[/?]|$)|accounts(?:[/?]|$))|\/api\/(?:transaction-imports|balance-imports)\/[^/?]+\/commit(?:\?|$))/.test(original)){
+  if(opts.method&&opts.method!=='GET'&&/^(?:\/api\/(?:transactions(?:[/?]|$)|expenses(?:[/?]|$)|budget-workspace\/repayment(?:[/?]|$)|bills(?:[/?]|$)|reimbursements(?:[/?]|$)|transfer-links(?:[/?]|$)|transfers(?:[/?]|$)|accounts(?:[/?]|$))|\/api\/(?:transaction-imports|balance-imports)\/[^/?]+\/commit(?:\?|$))/.test(original)){
    document.dispatchEvent(new Event('pulse:financial-records-changed'));
   }
   return d;

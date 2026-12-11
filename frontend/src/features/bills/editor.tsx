@@ -257,6 +257,23 @@ export function BillEditor({
                 />
               </label>
               <label>
+                Household settlement with
+                <select
+                  value={draft.settlementCounterparty || ""}
+                  onChange={(event) =>
+                    change("settlementCounterparty", event.currentTarget.value)
+                  }
+                  disabled={chexy}
+                >
+                  <option value="">No household settlement</option>
+                  {people
+                    .filter((name) => name !== draft.person)
+                    .map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                </select>
+              </label>
+              <label>
                 Group
                 <select
                   value={draft.billGroup}

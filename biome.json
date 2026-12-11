@@ -10,6 +10,7 @@
       "scripts/dashboard*.mjs",
       "scripts/phase23-acceptance.mjs",
       "scripts/phase4-browser.mjs",
+      "scripts/phase4-reconciliation.mjs",
       "scripts/phase4-volume.mjs",
       "scripts/verify-backup-restore.js",
       "public/dashboard-shell.js"

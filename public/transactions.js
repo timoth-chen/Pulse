@@ -103,6 +103,7 @@ async function saveInlineTransaction(scope,id,field,value){
    transactionSummaryView?.render({...d.summary,total:d.total});
    $('transactionMsg').textContent=d.transaction?'Transaction updated.':'Transaction updated and removed from this view.';
    updateTransactionScroll();
+   if(field==='category'||field==='displayName')void suggestTransactionRule(before,{[field]:value});
   }
  }catch{
   if(current())$('transactionMsg').textContent='Transaction saved. Refresh the results to verify this view.';
@@ -141,9 +142,6 @@ function renderTransactionLedger(scope){
     if(scope===ownerScopeVersion)await refreshTransactionAfterEdit();
    },
   });
-  if(ledgerRows().length){
-   document.querySelectorAll('[data-transaction-row]').forEach(row=>row.onclick=e=>{if(!e.target.closest('button,input,select'))openTransactionDetail(ledgerRows().find(t=>t.id===row.dataset.transactionRow));});
-  }
 
  if(typeof bindTransactionEntities==='function')bindTransactionEntities();
 }
@@ -210,6 +208,19 @@ async function openTransactionDetail(t){
  let editorProps={
   transaction:t,partial,locked,owners:scopeOwners,categories:transactionCategories,
   markChanged,
+  readMerchant:()=>$('editTxMerchant').value.trim(),
+  commitTags:()=>$('editTxTags').tagPicker?.commitDraft(),
+  readSplit:()=>transactionSplitDraft&&{splits:transactionSplitDraft.read(),splitRevision:transactionSplitDraft.revision()},
+  setSaving:saving=>{const button=$('saveTransaction');if(button)button.disabled=partial||saving;},
+  async save(values){
+   if(!detailCurrent())throw Error('Open the transaction again before saving.');
+   await put('/api/transactions/'+encodeURIComponent(t.id),values);
+   if(!detailCurrent())return;
+   dirty=false;
+   closeTransactionDetail();
+   await refreshTransactionAfterEdit();
+   void suggestTransactionRule(t,values);
+  },
  };
  const editor=mountTransactionEditor($('transactionEditorFields'),editorProps);
  unmountTransactionEditor=editor.unmount;
@@ -301,7 +312,6 @@ async function openTransactionDetail(t){
   onClose:leave(()=>{}),
   onReview:()=>{if(confirmDiscard())reloadDetail(()=>put('/api/transactions/'+t.id,{reviewRequired:!flagged,reviewed:flagged}));},
  });
- $('transactionEditForm').onsubmit=async e=>{e.preventDefault();if(partial)return;const button=$('saveTransaction');button.disabled=true;try{$('editTxTags').tagPicker?.commitDraft();const values={displayName:$('editTxMerchant').value.trim(),tags:$('editTxTags').value,notes:$('editTxNotes').value,mcc:$('editTxMcc').value,goalId:$('editTxGoal').value};if(!locked){values.amount=parseTransactionAmount($('editTxAmount').value);values.date=$('editTxDate').value;if(!split||transactionSplitDraft?.removed){values.category=$('editTxCategory').value;values.person=$('editTxPerson').value;const account=$('editTxAccount').value;if(account&&account!==t.account)values.account=account;}}if(transactionSplitDraft){values.splits=transactionSplitDraft.read();values.splitRevision=transactionSplitDraft.revision();}await put('/api/transactions/'+t.id,values);dirty=false;closeTransactionDetail();await refreshTransactionAfterEdit();suggestTransactionRule(t,values);}catch(e){showMsg(e.message);}finally{button.disabled=false;}};
 
  $('createTransactionRule').onclick=leave(()=>editRule({name,match:t.alreadySeparated?{merchantName:t.merchant}:{merchant:t.originalStatement||t.merchant},set:{category:t.category}}));
  $('keepTransaction').onclick=()=>$('txDeleteConfirm').classList.add('hidden');
@@ -374,7 +384,7 @@ function openTransactionSplit({t,mountSplitEditor,feePreset,detailRevision,markC
  const amount=() => parseTransactionAmount($('editTxAmount').value);
  const editor=mountSplitEditor(host,{
   original:t.splits||[],initial,category:$('editTxCategory').value||t.category,person:t.person||'',
-  categories:transactionCategories,owners:scopeOwners,feePreset,date:t.date,
+  categories:transactionCategories,owners:scopeOwners,feePreset,date:t.date,revision:t.splitRevision,
   loadSettlements:()=>api('/api/transactions/'+encodeURIComponent(t.id)+'/settlement-options'),
   markChanged,
   suggestedRate:t.chexyFeePercent??(feePreset?1.75:undefined),

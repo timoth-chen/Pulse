@@ -7,6 +7,7 @@ const { providerDate } = require('./charge-dates');
 const cost = require('./cost');
 const { sync } = require('./matching');
 const { active, agenda, dates } = require('./schedule');
+const { isOccurrence } = require('./settlements');
 const { candidates } = require('./candidates');
 
 const fields = [
@@ -16,7 +17,7 @@ const fields = [
   'matchMerchant', 'providerDueDate', 'paymentMethod',
   'providerScheduleAnchorDate', 'chargeLeadBusinessDays', 'providerEndOfMonth',
   'providerDueDayRule', 'linkedLoanId', 'statementDate',
-  'amountReviewedStatementDate', 'budgetShares', 'budgetFeePerson', 'direction',
+  'amountReviewedStatementDate', 'budgetShares', 'budgetFeePerson', 'direction', 'settlementCounterparty',
 ];
 
 module.exports = (app, {
@@ -66,7 +67,7 @@ module.exports = (app, {
     const undated = bill.frequency === 'one-time' && !bill.nextDueDate && bill.paymentMethod !== 'chexy';
     const dueDate = undated ? paidDate : req.body.dueDate || bill.nextDueDate;
     if (!validDate(dueDate) || !active(bill, dueDate) ||
-        (!undated && !dates({ ...bill, nextDueDate: dueDate }, dueDate, dueDate).includes(dueDate)))
+        (!undated && !isOccurrence(bill, dueDate)))
       return res.status(400).json({ error: 'Choose an active scheduled bill occurrence.' });
     const splitPayments = require('./settlements').splitPayments(db, paidDate);
     if (splitPayments.some(payment => payment.billId === bill.id && payment.dueDate === dueDate))

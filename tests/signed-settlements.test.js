@@ -91,3 +91,67 @@ test('partial amounts reconcile independently and reject duplicate, cross-scope 
   assert.deepEqual(splitPayments(db).map(row => row.timing), ['early', 'late']);
   assert.equal(occurrence(rent, '2026-12-15', splitPayments(db)).settled, 1000);
 });
+
+test('outgoing mirrored allocation, advance payments and later bill edits respect dated expected amounts', () => {
+  const { db, tx } = fixture();
+  tx.amount = -700;
+  const January = '2027-01-15';
+  db.bills = [{ ...rent, direction: 'outgoing' }];
+  db.reimbursements = [{ ...travel, creditor: 'Avery', debtor: 'Morgan' }];
+  apply(db, tx, [
+    { amount: -1000, category: 'Rent', settlement: { type: 'bill', billId: 'rent', dueDate: January } },
+    { amount: 300, category: 'Travel & Vacation', settlement: { type: 'claim', claimId: 'travel' } },
+  ]);
+  assert.equal(claimRemaining(db, db.reimbursements[0]), 0);
+  const recorded = splitPayments(db);
+  assert.equal(occurrence(db.bills[0], rent.nextDueDate, recorded).remaining, 1000);
+  assert.equal(occurrence(db.bills[0], January, recorded).remaining, 0);
+  db.bills[0].amount = 1100;
+  assert.equal(occurrence(db.bills[0], January, recorded).expected, 1000);
+  assert.equal(occurrence(db.bills[0], '2027-02-15', recorded).expected, 1100);
+});
+
+test('verified opposite bank records preserve cash and do not create a second settlement', () => {
+  const { transferCandidates, linkTransfer } = require('../lib/money-movements');
+  const { db, tx } = fixture();
+  apply(db, tx, parts);
+  db.accounts.push({ id: 'sender', name: 'Sender chequing', person: 'Morgan' });
+  const counterpart = { id: 'counterpart', accountId: 'sender', account: 'Sender chequing', person: 'Morgan', date: tx.date, amount: -700, category: 'Other Income' };
+  db.transactions.push(counterpart);
+  assert.deepEqual(transferCandidates(db, tx).map(row => row.id), ['counterpart']);
+  assert.equal(linkTransfer(db, counterpart.id, tx.id, 'Avery').kind, 'household-settlement');
+  assert.equal(db.transactions[0].amount, 700);
+  assert.equal(counterpart.amount, -700);
+  assert.equal(counterpart.category, 'Transfer');
+  assert.equal(splitPayments(db).length, 2);
+  assert.equal(claimRemaining(db, travel), 0);
+  assert.equal(financialSummary(db.transactions).income, 0);
+  assert.equal(financialSummary(db.transactions).spending, 0);
+  assert.throws(() => linkTransfer(db, counterpart.id, tx.id, 'Morgan'), /posted rows/);
+});
+
+test('outside expenses and audited waivers change the obligation without creating bank activity', () => {
+  const { recordOutsideExpense, adjustClaim } = require('../lib/money-movements');
+  const { db } = fixture();
+  const claim = recordOutsideExpense(db, { creditor: 'Avery', debtor: 'Morgan', date: '2026-01-01', merchant: 'Synthetic outside groceries', category: 'Groceries', originalAmount: 200, amount: 100, tags: ['Trip'] }, 'Avery');
+  assert.throws(() => adjustClaim(db, claim, { kind: 'waiver', amount: 12, reason: 'Synthetic reason' }, 'Morgan'), /creditor/);
+  assert.throws(() => adjustClaim(db, claim, { kind: 'waiver', amount: 101, reason: 'Synthetic reason' }, 'Avery'), /outstanding amount/);
+  assert.equal(adjustClaim(db, claim, { kind: 'waiver', amount: 10.01, reason: 'Synthetic reason' }, 'Avery').actor, 'Avery');
+  assert.equal(claimRemaining(db, claim), 89.99);
+  assert.equal(db.transactions.length, 1);
+});
+
+test('shared recurring amounts are derived from Bills in both participant views without exposing a hidden transaction', () => {
+  const { sharedOccurrences } = require('../backend/src/modules/bills/settlements');
+  const { db, tx } = fixture();
+  tx.amount = 400;
+  db.bills = [{ ...rent, settlementCounterparty: 'Morgan' }];
+  apply(db, tx, [{ ...parts[0], amount: 400 }]);
+  const [receiver] = sharedOccurrences(db, '2026-12-11', 'Avery', new Set([tx.id]));
+  const [sender] = sharedOccurrences(db, '2026-12-11', 'Morgan', new Set());
+  assert.deepEqual([receiver.creditor, receiver.debtor, receiver.outstanding], ['Avery', 'Morgan', 600]);
+  assert.equal(receiver.allocations[0].transactionId, tx.id);
+  assert.equal(sender.allocations[0].transactionId, undefined);
+  assert.equal(sender.outstanding, 600);
+  assert.equal(sharedOccurrences(db, '2026-12-11', 'Outside household', new Set()).length, 0);
+});

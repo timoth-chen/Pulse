@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
+import { Checkbox } from "../../components/ui/checkbox";
 import { ChoicePicker } from "../../components/ui/choice-picker";
 import { parseFinancialDate } from "../../components/ui/financial-date";
 import {
@@ -309,13 +310,11 @@ function Preview({
           {rows.map((row) => (
             <tr key={row.id} data-import-line={row.id}>
               <td>
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label={`Include ${row.merchant}, ${parseFinancialDate(row.date) ? dateText(row.date) : row.date}`}
                   checked={row.include}
                   disabled={!editing || row.locked || !!active || !!pending}
-                  onChange={async (event) => {
-                    const include = event.currentTarget.checked;
+                  onCheckedChange={async (include) => {
                     setPending(row.id);
                     setError("");
                     try {

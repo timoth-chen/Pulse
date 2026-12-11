@@ -1,5 +1,6 @@
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
+import { useCallback, useState } from "react";
 
 export type SelectOption = { value: string; label: string };
 
@@ -26,6 +27,12 @@ export function FieldSelect({
   compact?: boolean;
   portal?: HTMLElement | null;
 }) {
+  const [dialog, setDialog] = useState<HTMLElement | null>(null);
+  const attach = useCallback((element: HTMLElement | null) => {
+    setDialog(
+      element?.closest<HTMLElement>('[role="dialog"], dialog[open]') ?? null,
+    );
+  }, []);
   return (
     <Select.Root
       items={options}
@@ -37,6 +44,7 @@ export function FieldSelect({
       }}
     >
       <Select.Trigger
+        ref={attach}
         id={id}
         aria-label={label}
         aria-labelledby={labelledBy}
@@ -52,7 +60,7 @@ export function FieldSelect({
           <ChevronDown aria-hidden size={16} />
         </Select.Icon>
       </Select.Trigger>
-      <Select.Portal container={portal ?? undefined}>
+      <Select.Portal container={portal ?? dialog ?? undefined}>
         <Select.Positioner
           align="end"
           alignItemWithTrigger={false}

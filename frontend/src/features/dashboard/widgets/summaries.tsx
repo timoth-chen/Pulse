@@ -27,7 +27,7 @@ export function Overview({ report }: { report: DashboardReport }) {
       <dl className="pulse-summary">
         <Metric label="Income">{money(report.income)}</Metric>
         <Metric label="Spending">{money(report.spending)}</Metric>
-        <Metric label="Net cash flow" tone={report.net}>
+        <Metric label="Net savings" tone={report.net}>
           {signedMoney(report.net)}
         </Metric>
         <Metric label="Savings rate" tone={report.net}>

@@ -162,11 +162,15 @@ function validPlanning(key,b,res){
  if(key==='bills'&&['statementDate','amountReviewedStatementDate'].some(k=>b[k]&&!date(b[k])))error='Choose a valid statement date.';
  if(key==='bills'&&(b.providerDueDate&&!date(b.providerDueDate)||b.matchMerchant!==undefined&&(typeof b.matchMerchant!=='string'||b.matchMerchant.length>200)))error='Check the merchant match and provider payment date.';
  if(key==='bills'&&(b.paymentMethod&&!['direct','chexy'].includes(b.paymentMethod)||b.paymentMethod==='chexy'&&(!date(b.providerDueDate)||b.chargeLeadBusinessDays!==undefined&&(!Number.isInteger(Number(b.chargeLeadBusinessDays))||Number(b.chargeLeadBusinessDays)<1||Number(b.chargeLeadBusinessDays)>15))||b.providerScheduleAnchorDate&&!date(b.providerScheduleAnchorDate)||b.providerDueDayRule&&!['calendar','next-business-day'].includes(b.providerDueDayRule)))error='Check the payment method, provider date and business-day lead time.';
+ if(key==='bills'&&b.settlementCounterparty&&(!b.nextDueDate||b.paymentMethod==='chexy'||!b.payFromAccountId||!b.category||b.person===b.settlementCounterparty||![b.person,b.settlementCounterparty].every(name=>db.users.some(user=>user.name===name))))error='Choose two household people, a category, due date and funding account for a shared settlement.';
  if(key==='bills'&&b.processingFeePercent!==undefined&&(!Number.isFinite(Number(b.processingFeePercent))||Number(b.processingFeePercent)<0||Number(b.processingFeePercent)>100))error='Enter a processing fee from 0 to 100%.';
  if(key==='bills'&&(!String(b.name||'').trim()||!positive(b.amount)||!['weekly','biweekly','monthly','quarterly','semiannual','yearly','one-time'].includes(b.frequency||'monthly')||(!date(b.nextDueDate)&&!(b.frequency==='one-time'&&b.paymentMethod!=='chexy'&&!b.nextDueDate))))error='Enter a bill name, nonnegative amount, frequency and valid due date.';
  if(key==='holdings'&&(!String(b.name||'').trim()||!positive(b.currentValue)||!positive(b.costBasis??0)))error='Enter a holding name and nonnegative value and cost.';
  if(key==='scenarios'&&(!String(b.name||'').trim()||!positive(b.start)||!positive(b.monthly)||!positive(b.rate)||Number(b.rate)>50||![1,5,10,20,30].includes(Number(b.years))))error='Enter a name, nonnegative assumptions, growth up to 50% and a supported duration.';
  if(error){res.status(400).json({error});return false;}return true;
+}
+function hasBillAllocations(billId) {
+  return db.transactions.some(transaction=>transaction.splits?.some(part=>part.settlement?.type==='bill'&&part.settlement.billId===billId));
 }
 // ---------- generic CRUD helper ----------
 function crud(app, route, key, fields) {
@@ -202,6 +206,7 @@ function crud(app, route, key, fields) {
       return res.status(400).json({error:'Enter the observed balance and a date no later than today.'});
     if(key==='loans'&&!validLoan({...item,...req.body},res))return;
     if(!validPlanning(key,{...item,...req.body},res))return;
+    if(key==='bills'&&['direction','person','category','payFromAccountId','settlementCounterparty'].some(field=>req.body[field]!==undefined&&(req.body[field]||(field==='direction'?'outgoing':''))!==(item[field]||(field==='direction'?'outgoing':'')))&&hasBillAllocations(item.id))return res.status(409).json({error:'Remove the linked allocations before changing the direction, owner, category, counterparty or funding account.'});
     if(key==='accounts'&&req.body.owners!==undefined)req.body.person=req.body.owners.length>1?'Household / Joint':req.body.owners[0]||'';
     if(key==='bills'&&req.body.providerDueDate&&req.body.providerDueDate!==item.providerDueDate)req.body.providerScheduleAnchorDate=req.body.providerDueDate;
     if(key==='bills'&&req.body.nextDueDate!==undefined&&req.body.nextDueDate!==item.nextDueDate)item.scheduleAnchorDate=req.body.nextDueDate;
@@ -218,6 +223,7 @@ function crud(app, route, key, fields) {
   app.delete(route + '/:id', requireAuth, (req, res) => {
     const item = db[key].find(x => x.id === req.params.id);
     if (!item || !available(item, String(req.query.scopeOwner || ''))) return res.status(404).json({ error: 'Not found' });
+    if(key==='bills'&&hasBillAllocations(item.id))return res.status(409).json({error:'Pause this bill to retain its linked payment history.'});
     const before = db[key].length;
     db[key] = db[key].filter(x => x.id !== req.params.id);
     if (db[key].length === before) return res.status(404).json({ error: 'Not found' });
@@ -485,7 +491,24 @@ function configuredChexyRate(t) {
     Number(b.processingFeePercent)>0&&Math.abs(Math.round(require('./backend/src/modules/bills/cost')(b)*100)-Math.round(Math.abs(t.amount)*100))<=1);
   return candidates.length===1?candidates[0].processingFeePercent:undefined;
 }
-function decorateTransaction(t){const link=db.transferLinks.find(l=>l.id===t.transferLinkId);const account=db.accounts.find(a=>a.name===t.account);return {...t,chexyFeePercent:configuredChexyRate(t),sharedClaimId:db.reimbursements.find(c=>c.transactionId===t.id)?.id||'',accountId:account?.id||'',accountOwners:account?.owners?.length?account.owners:account?.person?[account.person]:[],displayName:t.displayName||t.merchant||t.originalStatement||'Unknown',bankStatus:t.bankStatus||'',originalName:t.originalName||t.originalStatement||t.merchant,reviewRequired:!t.reviewed&&!!(t.reviewRequired||t.reviewAssignee),relatedAccounts:link?[link.fromAccountId,link.toAccountId].map(id=>db.accounts.find(a=>a.id===id)).filter(Boolean).map(a=>({id:a.id,name:a.name,type:a.type})):[],transferLink:link?{id:link.id,kind:link.kind,fromAccountId:link.fromAccountId,toAccountId:link.toAccountId}:null};}
+function decorateTransaction(t, visibleAccounts) {
+ const link=db.transferLinks.find(row=>row.id===t.transferLinkId);
+ const source=db.accounts.find(row=>require('./lib/account-ledger').belongsToAccount(t,row));
+ const account=source && (!visibleAccounts || visibleAccounts.has(source.id)) ? source : null;
+ const relatedAccounts=link?[link.fromAccountId,link.toAccountId].flatMap(id=>{
+  if(visibleAccounts && !visibleAccounts.has(id))return [];
+  const record=db.accounts.find(row=>row.id===id);
+  return record?[{id,name:record.name,type:record.type}]:[];
+ }):[];
+ return {...t,chexyFeePercent:configuredChexyRate(t),sharedClaimId:db.reimbursements.find(c=>c.transactionId===t.id)?.id||'',
+  accountId:account?.id||'',accountOwners:account?.owners?.length?account.owners:account?.person?[account.person]:[],
+  displayName:t.displayName||t.merchant||t.originalStatement||'Unknown',bankStatus:t.bankStatus||'',
+  originalName:t.originalName||t.originalStatement||t.merchant,reviewRequired:!t.reviewed&&!!(t.reviewRequired||t.reviewAssignee),
+  relatedAccounts,transferLink:link?{id:link.id,kind:link.kind,
+   ...(relatedAccounts.some(row=>row.id===link.fromAccountId)&&{fromAccountId:link.fromAccountId}),
+   ...(relatedAccounts.some(row=>row.id===link.toAccountId)&&{toAccountId:link.toAccountId})}:null};
+}
+
 require('./backend/src/modules/transactions/read-routes')(app,{
   requireAuth,getDb:()=>db,readDb:readFinancialDb,decorateTransaction,resolvedPerson,isTransferTx,alreadySeparated,categoryCatalog,summarise,flowKind,round,
 });
@@ -500,7 +523,7 @@ app.get('/api/summary-reconciliation',requireAuth,(req,res)=>{
 });
 app.get('/api/transaction-options',requireAuth,(req,res)=>{const view=readDb(req);res.json({categories:categoryCatalog(db),merchants:[...new Set(view.transactions.map(t=>t.displayName||t.merchant).filter(Boolean))].sort(),accounts:view.accounts.map(a=>({id:a.id,name:a.name})),owners:[...new Set(view.transactions.flatMap(t=>[resolvedPerson(t),...(t.splits||[]).map(s=>s.person)]).filter(Boolean))].sort(),tags:[...new Set(view.transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean)))].sort(),goals:view.buckets.map(g=>({id:g.id,name:g.name}))});});
 app.get('/api/transaction-insight',requireAuth,(req,res)=>{try{const view=readDb(req),rows=require('./backend/src/modules/transactions/query').filterTransactions(view.transactions.map(t=>({...t,personResolved:resolvedPerson(t)})),req.query,categoryCatalog(db)),period=req.query.period||'monthly';res.json({period,timeline:require('./backend/src/modules/transactions/insight').transactionTimeline(rows,period,db.categories,req.query.includePending==='true'),summary:summarise(rows,{includePending:req.query.includePending==='true'})});}catch(e){res.status(400).json({error:e.message});}});
-app.get('/api/transactions/:id',requireAuth,(req,res)=>{const t=readFinancialDb(req).transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
+app.get('/api/transactions/:id',requireAuth,(req,res)=>{const view=readFinancialDb(req);const t=view.transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t,new Set(view.accounts.map(account=>account.id))),splitRevision:require('./backend/src/modules/transactions/split-validation').revision(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
 require('./backend/src/modules/transactions/write-routes')(app,{
   requireAuth,getDb:()=>db,readDb,saveDb,id,nowIso,resolvedPerson,isTransferTx,round,
 });
@@ -705,8 +728,17 @@ function partnerBalances(transfers=db.transfers) {
   }
   return out;
 }
-app.get('/api/transfers', requireAuth, (req, res) => { const view=readDb(req);
-  res.json({items:[...view.transfers].sort((a,b)=>b.date.localeCompare(a.date)),partnerBalances:partnerBalances(view.transfers)}); });
+app.get('/api/transfers', requireAuth, (req, res) => {
+  const view=readDb(req), visible=new Set(view.accounts.map(account=>account.id));
+  const items=view.transfers.map(transfer=>{
+    if(transfer.kind!=='account')return transfer;
+    const from=visible.has(transfer.fromAccountId),to=visible.has(transfer.toAccountId);
+    if(from&&to)return transfer;
+    return {id:transfer.id,kind:transfer.kind,date:transfer.date,amount:transfer.amount,scopePartial:true,
+      ...(from&&{fromAccountName:transfer.fromAccountName}),...(to&&{toAccountName:transfer.toAccountName})};
+  });
+  res.json({items:items.sort((a,b)=>b.date.localeCompare(a.date)),partnerBalances:partnerBalances(view.transfers)});
+});
 app.post('/api/transfers', requireAuth, (req, res) => {
   const { date, amount, fromAccountId, toAccountId, fromPerson, toPerson, kind, note, updateBalances } = req.body || {};
   const amt = Number(amount);
@@ -716,8 +748,9 @@ app.post('/api/transfers', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'An account transfer needs two different accounts.' });
   if (kind !== 'account' && (!fromPerson || !toPerson || fromPerson === toPerson))
     return res.status(400).json({ error: 'A transfer between people needs two different people.' });
-  const fromAcc = db.accounts.find(a => a.id === fromAccountId), toAcc = db.accounts.find(a => a.id === toAccountId);
-  if(kind==='account'&&(!fromAcc||!toAcc))return res.status(400).json({error:'Choose two existing accounts.'});
+  const accounts=kind==='account'?readDb(req).accounts:db.accounts;
+  const fromAcc=accounts.find(a=>a.id===fromAccountId),toAcc=accounts.find(a=>a.id===toAccountId);
+  if(kind==='account'&&(!fromAcc||!toAcc||fromAcc.archived||toAcc.archived))return res.status(400).json({error:'Choose two active accounts in this owner view.'});
   if(kind==='account'&&updateBalances===true){const dates=[fromAcc,toAcc].map(a=>a.balanceAsOf||db.balanceHistory.filter(h=>h.key==='account:'+a.id).at(-1)?.at.slice(0,10)||'');if(dates.some(d=>d>date))return res.status(400).json({error:'Newer balance snapshots already exist. Record this transfer without applying it to balances.'});}
   const t = { id: id(), date, amount: round(amt), kind,
     fromAccountId: fromAccountId || '', toAccountId: toAccountId || '',
@@ -725,13 +758,14 @@ app.post('/api/transfers', requireAuth, (req, res) => {
     fromPerson: fromPerson || '', toPerson: toPerson || '', note: note || '',
     updateBalances: kind === 'account' ? updateBalances === true : false,
     source: 'manual', addedBy: req.user.name, createdAt: nowIso() };
-  if(kind==='account'){const before={from:Number(fromAcc.balance)||0,to:Number(toAcc.balance)||0},category=toAcc.type==='credit'?'Credit Card Payment':'Transfer';const make=(a,amount)=>({id:id(),date,merchant:toAcc.type==='credit'?'Card payment':'Account transfer',displayName:toAcc.type==='credit'?'Card payment':'Account transfer',originalName:'Manual account transfer',originalStatement:'Manual account transfer',account:a.name,person:a.person||'',amount,category,source:'manual-transfer',manualTransferId:t.id,dedupeKey:id(),createdAt:nowIso()});const outgoing=make(fromAcc,-round(amt)),incoming=make(toAcc,round(amt));db.transactions.push(outgoing,incoming);const link=linkTransfer(db,outgoing.id,incoming.id,req.user.name);t.transactionIds=[outgoing.id,incoming.id];t.transferLinkId=link.id;applyTransferToBalances(t,+1);t.balanceBefore=before;t.balanceAfter={from:fromAcc.balance,to:toAcc.balance};}
+  if(kind==='account'){const before={from:Number(fromAcc.balance)||0,to:Number(toAcc.balance)||0},category=toAcc.type==='credit'?'Credit Card Payment':'Transfer';const make=(a,amount)=>({id:id(),date,merchant:toAcc.type==='credit'?'Card payment':'Account transfer',displayName:toAcc.type==='credit'?'Card payment':'Account transfer',originalName:'Manual account transfer',originalStatement:'Manual account transfer',account:a.name,accountId:a.id,person:a.person||'',amount,category,source:'manual-transfer',manualTransferId:t.id,dedupeKey:id(),createdAt:nowIso()});const outgoing=make(fromAcc,-round(amt)),incoming=make(toAcc,round(amt));db.transactions.push(outgoing,incoming);const link=linkTransfer(db,outgoing.id,incoming.id,req.user.name);t.transactionIds=[outgoing.id,incoming.id];t.transferLinkId=link.id;applyTransferToBalances(t,+1);t.balanceBefore=before;t.balanceAfter={from:fromAcc.balance,to:toAcc.balance};}
   db.transfers.push(t); saveDb();
   res.json({ item: t, partnerBalances: partnerBalances() });
 });
 app.delete('/api/transfers/:id', requireAuth, (req, res) => {
   const t = db.transfers.find(x => x.id === req.params.id);
   if (!t) return res.status(404).json({ error: 'Not found' });
+  if(t.kind==='account'&&req.query.scopeOwner){const visible=new Set(readDb(req).accounts.map(account=>account.id));if(!visible.has(t.fromAccountId)||!visible.has(t.toAccountId))return res.status(404).json({error:'Choose Everyone to manage both accounts.'});}
   if(t.updateBalances&&t.balanceAfter){const from=db.accounts.find(a=>a.id===t.fromAccountId),to=db.accounts.find(a=>a.id===t.toAccountId);if(from?.balance!==t.balanceAfter.from||to?.balance!==t.balanceAfter.to)return res.status(400).json({error:'Account balances changed after this transfer. Correct current balances rather than undoing an older snapshot.'});}
   if(t.transactionIds?.some(id=>db.transactions.find(tx=>tx.id===id)?.repaymentOriginal))return res.status(400).json({error:'Unlink repayments before deleting this transfer.'});
   if(t.transactionIds){db.transactions=db.transactions.filter(tx=>!t.transactionIds.includes(tx.id));db.transferLinks=db.transferLinks.filter(l=>l.id!==t.transferLinkId);}

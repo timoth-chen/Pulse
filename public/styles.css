@@ -631,7 +631,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,text
 .tx-merchant small { display:block; color:var(--text-3); font-size:11px; margin-top:2px; }
 .tx-money { text-align:right; white-space:nowrap; font-weight:600; }
 .tx-category,.tx-account { font-size:13px; }
-.tx-check input,#selectAllTransactions { width:16px; height:16px; margin:0; }
 .tx-open>button { width:30px; border:0; padding:0; background:transparent; font-size:20px; color:var(--text-3); }
 .review-state { display:inline-flex; align-items:center; gap:6px; font-size:11px; white-space:nowrap; }
 .review-state::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--text-3); }

@@ -1,0 +1,491 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "playwright";
+import dates from "../backend/src/modules/forecast/dates.js";
+import storage from "../lib/storage.js";
+import { chooseSelect } from "./dashboard-acceptance-fixtures.mjs";
+
+const output = process.env.PULSE_PHASE4_OUTPUT;
+const directory = await mkdtemp(join(tmpdir(), "pulse-signed-acceptance-"));
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+}).format(new Date());
+const dueDate = dates.addDays(today, 4);
+const openingDate = dates.addDays(today, -1);
+const db = storage.emptyDb();
+db.users = [
+  {
+    id: "review-a",
+    name: "Avery Synthetic",
+    preferences: { defaultView: "everyone" },
+  },
+  {
+    id: "review-b",
+    name: "Rebekah Synthetic",
+    preferences: { defaultView: "me" },
+  },
+];
+const [avery, rebekah] = db.users.map(({ name }) => name);
+db.accounts = [
+  {
+    id: "synthetic-a",
+    type: "checking",
+    name: "Avery Cash Test",
+    person: avery,
+    balance: 500,
+    balanceAsOf: openingDate,
+  },
+  {
+    id: "synthetic-b",
+    type: "checking",
+    name: "Rebekah Cash Test",
+    person: rebekah,
+    balance: 1000,
+    balanceAsOf: openingDate,
+  },
+];
+db.transactions = [
+  {
+    id: "net-receipt",
+    date: today,
+    amount: 700,
+    merchant: "Synthetic mixed settlement",
+    category: "Transfer",
+    accountId: "synthetic-a",
+    account: "Avery Cash Test",
+    person: avery,
+  },
+  {
+    id: "net-sender",
+    date: today,
+    amount: -700,
+    merchant: "Synthetic counterpart",
+    category: "Transfer",
+    accountId: "synthetic-b",
+    account: "Rebekah Cash Test",
+    person: rebekah,
+  },
+];
+db.bills = [
+  {
+    id: "rent",
+    name: "Synthetic rent",
+    category: "Rent",
+    amount: 1000,
+    person: avery,
+    direction: "incoming",
+    frequency: "one-time",
+    nextDueDate: dueDate,
+    payFromAccountId: "synthetic-a",
+  },
+  {
+    id: "internet",
+    name: "Synthetic internet",
+    category: "Internet & Streaming",
+    amount: 50,
+    person: avery,
+    direction: "incoming",
+    frequency: "one-time",
+    nextDueDate: dueDate,
+    payFromAccountId: "synthetic-a",
+  },
+];
+db.reimbursements = [
+  {
+    id: "travel",
+    merchant: "Synthetic travel",
+    category: "Travel & Vacation",
+    amount: 300,
+    date: openingDate,
+    creditor: rebekah,
+    debtor: avery,
+    tags: "Synthetic trip",
+    source: "outside-account",
+    originalAmount: 600,
+  },
+  {
+    id: "dining",
+    merchant: "Synthetic dining",
+    category: "Restaurants & Eating out",
+    amount: 50,
+    date: openingDate,
+    creditor: rebekah,
+    debtor: avery,
+    source: "outside-account",
+    originalAmount: 100,
+  },
+];
+db.fundsSetups = [
+  {
+    id: "future",
+    userId: "review-a",
+    scope: "",
+    accountId: "synthetic-a",
+    days: 60,
+    buffer: 100,
+    dailySpend: 0,
+    incomeSource: "none",
+    payWith: "checking",
+    extra: [],
+    charges: [],
+  },
+];
+const store = new storage.Store(directory);
+store.save(db);
+store.close();
+const server = spawn(process.execPath, ["server.js"], {
+  env: {
+    PATH: process.env.PATH,
+    HF_DATA_DIR: directory,
+    HOST: "127.0.0.1",
+    PORT: "0",
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+let browser;
+const checks = [];
+async function screenshot(page, name) {
+  if (output)
+    await page.screenshot({
+      path: join(output, `${name}.png`),
+      animations: "disabled",
+    });
+}
+try {
+  const [ready] = await once(server.stdout, "data");
+  const baseURL = String(ready).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  assert.ok(baseURL);
+  browser = await chromium.launch({ channel: "chrome" });
+  if (output) await mkdir(output, { recursive: true });
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 960 },
+    serviceWorkers: "block",
+  });
+  const other = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 850 },
+    serviceWorkers: "block",
+  });
+  async function request(method, url, data, client = context) {
+    const response = await client.request.fetch(url, { method, data });
+    assert.ok(
+      response.ok(),
+      `${method} ${url} ${response.status()} ${await response.text()}`,
+    );
+    return response.json();
+  }
+  await request("POST", "/api/profiles/select", { userId: "review-a" });
+  await request("POST", "/api/profiles/select", { userId: "review-b" }, other);
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  const browserErrors = [];
+  page.on("pageerror", (error) => browserErrors.push(error.message));
+  const before = await request("POST", "/api/funds-setup/check", {
+    date: today,
+  });
+  assert.equal(before.recordedCash, 1200);
+  assert.equal(before.endBalance, 2250);
+  assert.equal(before.unscheduledObligations.length, 2);
+  await page.goto("/funds-check");
+  await page
+    .getByRole("heading", { name: /Cash Outlook|Cash Forecast/ })
+    .first()
+    .waitFor();
+  await page.locator(".cash-outlook-chart:visible svg").first().waitFor();
+  await screenshot(page, "cash-outlook-before");
+  await page.goto("/transactions");
+  await page
+    .getByRole("button", {
+      name: "Open Synthetic mixed settlement",
+      exact: true,
+    })
+    .click();
+  const sheet = page.locator("#transactionDialog");
+  await sheet.getByRole("button", { name: "Split", exact: true }).click();
+  const parts = [
+    ["1000.00", "Synthetic rent"],
+    ["50.00", "Synthetic internet"],
+    ["-300.00", "Synthetic travel"],
+    ["-50.00", "Synthetic dining"],
+  ];
+  for (const [index, [amount, label]] of parts.entries()) {
+    await sheet.getByRole("button", { name: "Add part", exact: true }).click();
+    const part = sheet.getByRole("region", {
+      name: `Split part ${index + 1}`,
+      exact: true,
+    });
+    await part
+      .getByRole("textbox", { name: `Amount for part ${index + 1}` })
+      .fill(amount);
+    await part
+      .getByRole("button", { name: "Details and settlement", exact: true })
+      .click();
+    const select = part.getByLabel("Settle against");
+    const option = select.getByRole("option").filter({ hasText: label });
+    const value = await option.getAttribute("value");
+    assert.ok(value);
+    await select.selectOption(value);
+    await part
+      .getByRole("textbox", { name: "Description", exact: true })
+      .fill(label);
+    await part
+      .getByRole("button", { name: "Settlement details", exact: true })
+      .click();
+  }
+  await sheet.getByText("Parts match the total.").waitFor();
+  await screenshot(page, "signed-split-desktop");
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await screenshot(page, "signed-split-mobile-dark");
+  const save = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/transactions/net-receipt") &&
+      response.request().method() === "PUT",
+  );
+  await sheet
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  const saved = await save;
+  assert.ok(saved.ok(), await saved.text());
+  await sheet.waitFor({ state: "hidden" });
+  const { transaction } = await request("GET", "/api/transactions/net-receipt");
+  assert.equal(transaction.amount, 700);
+  assert.deepEqual(
+    transaction.splits.map(({ amount }) => amount),
+    [1000, 50, -300, -50],
+  );
+  const after = await request("POST", "/api/funds-setup/check", {
+    date: today,
+  });
+  assert.equal(after.recordedCash, 1200);
+  assert.equal(after.endBalance, 1200);
+  assert.equal(after.unscheduledObligations.length, 0);
+  const { paid } = await request(
+    "GET",
+    `/api/bills-agenda?date=${today}&days=60`,
+  );
+  assert.deepEqual(
+    paid
+      .filter(({ billId }) => ["rent", "internet"].includes(billId))
+      .map(({ timing, settlementStatus }) => [timing, settlementStatus]),
+    [
+      ["early", "paid"],
+      ["early", "paid"],
+    ],
+  );
+  assert.equal(
+    (
+      await context.request.put("/api/transactions/net-receipt/splits", {
+        data: { splits: [], splitRevision: "stale" },
+      })
+    ).status(),
+    409,
+  );
+  const link = await request("POST", "/api/transfer-links", {
+    fromTransactionId: "net-sender",
+    toTransactionId: "net-receipt",
+  });
+  assert.equal(link.link.kind, "household-settlement");
+  const scoped = await request(
+    "GET",
+    `/api/transactions/net-sender?scopeOwner=${encodeURIComponent(rebekah)}`,
+    undefined,
+    other,
+  );
+  assert.deepEqual(
+    scoped.transaction.relatedAccounts.map(({ id }) => id),
+    ["synthetic-b"],
+  );
+  assert.equal(
+    (
+      await other.request.get(
+        `/api/transactions/net-receipt?scopeOwner=${encodeURIComponent(rebekah)}`,
+      )
+    ).status(),
+    404,
+  );
+  await request("DELETE", `/api/transfer-links/${link.link.id}`);
+  const claims = await request("GET", "/api/reimbursements");
+  assert.ok(claims.claims.every(({ outstanding }) => outstanding === 0));
+  assert.equal(
+    claims.claims.find(({ id }) => id === "travel").allocations[0]
+      .transactionId,
+    "net-receipt",
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/recurring");
+  await page.getByRole("button", { name: "Bill filters", exact: true }).click();
+  await page.locator("#billsView").selectOption("paid");
+  await page
+    .getByRole("heading", { name: "Recorded payments", exact: true })
+    .waitFor();
+  await page
+    .getByText("Synthetic rent", { exact: true })
+    .filter({ visible: true })
+    .first()
+    .waitFor();
+  await screenshot(page, "bills-after");
+  await page.goto("/funds-check");
+  await page
+    .getByRole("heading", { name: /Cash Outlook|Cash Forecast/ })
+    .first()
+    .waitFor();
+  await page.locator(".cash-outlook-chart:visible svg").first().waitFor();
+  await screenshot(page, "cash-outlook-after");
+  await page.goto("/transactions");
+  await page
+    .getByRole("button", { name: "Manage transactions" })
+    .press("Enter");
+  await page
+    .getByRole("menuitem", { name: "Money owed", exact: true })
+    .waitFor();
+  await screenshot(page, "manage-menu");
+  await page.getByRole("menuitem", { name: "Money owed", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "Money owed", exact: true })
+    .waitFor();
+  const travelDetails = page.locator("#transactionTools details").filter({
+    has: page.getByText("Details for Synthetic travel", { exact: true }),
+  });
+  await travelDetails.locator("summary").press("Enter");
+  await screenshot(page, "money-owed-linked-allocations");
+  assert.equal(await travelDetails.getAttribute("open"), "");
+  await travelDetails
+    .getByRole("link", { name: "Open linked split" })
+    .waitFor();
+  await screenshot(page, "money-owed-linked-allocations");
+  await page
+    .getByRole("button", { name: "Record outside expense", exact: true })
+    .click();
+  let dialog = page.getByRole("dialog", { name: "Record outside expense" });
+  await dialog.getByLabel("Description").fill("Synthetic shared coffee");
+  await dialog.getByRole("combobox", { name: "Category", exact: true }).click();
+  await page.getByRole("option", { name: "Coffee Shops", exact: true }).click();
+  await chooseSelect(
+    page,
+    dialog.getByRole("combobox", { name: "Person who owes you" }),
+    rebekah,
+  );
+  await dialog
+    .getByRole("textbox", { name: "Original expense amount" })
+    .fill("20.00");
+  await dialog.getByRole("textbox", { name: "Amount owed" }).fill("10.00");
+  await dialog
+    .getByRole("button", { name: "Record outside expense", exact: true })
+    .click();
+  await dialog.waitFor({ state: "hidden" });
+  await page
+    .getByText("Details for Synthetic shared coffee", { exact: true })
+    .click();
+  await page.getByRole("button", { name: "Credit or waiver" }).click();
+  dialog = page.getByRole("dialog", { name: "Record credit or waiver" });
+  await dialog
+    .getByRole("textbox", { name: "Reason" })
+    .fill("Synthetic review waiver");
+  await dialog.getByRole("textbox", { name: "Amount to apply" }).fill("4.00");
+  await dialog
+    .getByRole("button", { name: "Record credit or waiver", exact: true })
+    .click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByText("$6.00 remaining", { exact: true }).waitFor();
+  for (const [path, heading] of [
+    ["/transactions/categories", "Categories"],
+    ["/transactions/rules", "Transaction rules"],
+    ["/transactions/shared", "Money owed"],
+  ]) {
+    await page.goto(path);
+    await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+    const width = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    );
+    assert.ok(width);
+    await screenshot(page, heading.toLowerCase().replaceAll(" ", "-"));
+    const axe = await new AxeBuilder({ page })
+      .include("#transactionTools")
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    assert.deepEqual(
+      axe.violations.map(({ id, nodes }) => ({ id, count: nodes.length })),
+      [],
+    );
+    checks.push({ workspace: heading, accessibilityViolations: 0 });
+  }
+  const personal = await other.newPage();
+  await personal.goto("/dashboard");
+  await personal.locator('[data-widget="networth"]').waitFor();
+  assert.deepEqual(
+    await personal
+      .locator("[data-widget]:visible")
+      .evaluateAll((cards) => cards.map((card) => card.dataset.widget)),
+    ["networth", "overview"],
+  );
+  await screenshot(personal, "rebekah-default-dashboard");
+  await personal
+    .getByRole("button", { name: "Customize dashboard", exact: true })
+    .click();
+  const editor = personal.getByRole("dialog", { name: "Customize dashboard" });
+  await chooseSelect(
+    personal,
+    editor.getByRole("combobox", { name: "Default net worth account" }),
+    "account:synthetic-b",
+  );
+  await editor
+    .getByRole("button", { name: "Save layout", exact: true })
+    .click();
+  await editor.waitFor({ state: "hidden" });
+  const preferences = await request(
+    "GET",
+    "/api/preferences",
+    undefined,
+    other,
+  );
+  assert.equal(
+    preferences.dashboardScopes[rebekah].worthAccount,
+    "account:synthetic-b",
+  );
+  assert.equal(preferences.dashboardScopes[avery], undefined);
+  assert.deepEqual(browserErrors, []);
+  if (output)
+    await writeFile(
+      join(output, "results.json"),
+      JSON.stringify(
+        {
+          checks,
+          before: {
+            actualCash: before.recordedCash,
+            closing: before.endBalance,
+          },
+          after: { actualCash: after.recordedCash, closing: after.endBalance },
+          paid,
+          signedParts: parts,
+          twoSidedLink: link.link.kind,
+          personalDashboard: {
+            cards: ["networth", "overview"],
+            savedDailyAccount: "account:synthetic-b",
+          },
+        },
+        null,
+        2,
+      ),
+    );
+  console.log(
+    "Verified signed split UI, early paid bills, Cash Outlook before and after, explicit two-bank link, scoped source access, audited waiver and independently saved personal dashboard.",
+  );
+} finally {
+  await browser?.close();
+  if (server.exitCode === null) {
+    server.kill();
+    await once(server, "exit");
+  }
+  await rm(directory, { recursive: true, force: true });
+}

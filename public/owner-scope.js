@@ -36,6 +36,7 @@ function showScopeFeedback(message, {error=false}={}){
 async function setOwnerScope(owner,{retry=false}={}){
  if(owner===selectedOwner&&!retry)return;
  const version=++ownerScopeVersion,previous=activeOwnerName();
+ if(typeof closeTransactionRuleNotice==='function')closeTransactionRuleNotice();
  const label=scopeOwners.find(item=>item.value===owner)?.label||'Everyone';
  showScopeFeedback(`Loading ${label}…`);
  closeTransactionDetail();

@@ -25,10 +25,11 @@ module.exports = (
   app.get('/api/transactions', requireAuth, (req, res) => {
     const db = getDb(),
       view = readDb(req);
+    const accountIds = new Set(view.accounts.map(account => account.id));
     let list = [...view.transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((t) => ({
-        ...decorateTransaction(t),
+        ...decorateTransaction(t, accountIds),
         personResolved: resolvedPerson(t),
         isTransfer: isTransferTx(t),
         alreadySeparated: alreadySeparated(t, db.transactions),

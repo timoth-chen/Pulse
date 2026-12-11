@@ -64,3 +64,30 @@ test('verified internal transfers are neutral and become boundary movements in a
   assert.deepEqual(totals(filtered), { boundary: 40 });
   assert.equal(filtered.unexplained, 0);
 });
+
+test('a realized loss and its unrealized reversal reconcile independently', () => {
+  const db = fixture();
+  db.investmentActivities[1].netCashAmount = 80;
+  db.accounts[0].balance = 87;
+  db.balanceHistory[1].balanceCents = 8700;
+  db.investmentHistoryRuns = [build(db, 'portfolio', { end: '2026-12-11', mappings: [{ symbol: 'SYN', providerSymbol: 'SYN', currency: 'CAD' }] }, { today: '2026-12-11' })];
+  const result = report(db);
+  assert.deepEqual(totals(result), { realized: -20, unrealized: -50, dividends: 7 });
+  assert.equal(result.change, -63);
+  assert.equal(result.unexplained, 0);
+});
+
+test('cash currency translation is separate from a verified external contribution', () => {
+  const db = fixture();
+  const activity = (id, date, amount, currency) => ({ id, accountId: 'portfolio', date, activityType: 'Deposit', currency, netCashAmount: amount });
+  db.accounts[0].investmentActivityBaseline.openingCash = 0;
+  db.accounts[0].balance = 150;
+  db.investmentActivities = [activity('opening-usd', '2026-11-10', 100, 'USD'), activity('extra-cad', '2026-12-05', 10, 'CAD')];
+  storeSeries(db, { providerSymbol: 'FXUSDCAD', kind: 'fx', currency: 'CAD', points: [{ date: '2026-11-10', close: 1.3 }, { date: '2026-12-11', close: 1.4 }] });
+  db.investmentHistoryRuns = [];
+  db.balanceHistory[0].balanceCents = 13000;
+  db.balanceHistory[1].balanceCents = 15000;
+  const result = report(db);
+  assert.deepEqual(totals(result), { unrealized: 0, fx: 10, boundary: 10 });
+  assert.equal(result.unexplained, 0);
+});

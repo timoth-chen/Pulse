@@ -15,6 +15,7 @@ import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import {
   CategoryLabel,
   FinancialAvatar,
@@ -29,6 +30,8 @@ export { mountTransactionFacets } from "./facet-filter";
 export { createLedgerWorkspace } from "./workspace";
 
 export const loadTransactionDetails = () => import("./detail-components");
+export const loadTransactionTools = () => import("./tools");
+export const loadRuleNotice = () => import("./rule-notice");
 export const loadRuleEditor = () => import("./rule-editor");
 export const loadRulePreview = () => import("./rule-preview");
 
@@ -385,19 +388,12 @@ function Ledger({
         <thead>
           <tr>
             <th scope="col">
-              <input
-                id="selectAllTransactions"
-                type="checkbox"
+              <Checkbox
                 aria-label="Select all loaded editable transactions"
                 checked={allSelected}
+                indeterminate={selectedCount > 0 && !allSelected}
                 disabled={!eligible.length}
-                ref={(input) => {
-                  if (input)
-                    input.indeterminate = selectedCount > 0 && !allSelected;
-                }}
-                onChange={(event) =>
-                  select(event.currentTarget.checked ? eligible : [])
-                }
+                onCheckedChange={(checked) => select(checked ? eligible : [])}
               />
             </th>
             <th scope="col" className="tx-review-heading" aria-label="Review" />
@@ -430,17 +426,30 @@ function Ledger({
                     </th>
                   </tr>
                 )}
-                <tr className="transaction-row" data-transaction-row={row.id}>
+                <tr
+                  className="transaction-row"
+                  data-transaction-row={row.id}
+                  onPointerUp={(event) => {
+                    if (
+                      event.button === 0 &&
+                      event.target instanceof Element &&
+                      event.currentTarget.contains(event.target) &&
+                      !event.target.closest(
+                        "button,input,select,a,[role=checkbox],[data-inline-field]",
+                      )
+                    )
+                      onOpen(row.id);
+                  }}
+                >
                   <td className="tx-check">
-                    <input
+                    <Checkbox
                       data-select-transaction={row.id}
-                      type="checkbox"
                       aria-label={`Select ${row.name}`}
                       disabled={row.scopePartial}
                       checked={checked.has(row.id)}
-                      onChange={(event) =>
+                      onCheckedChange={(selected) =>
                         select(
-                          event.currentTarget.checked
+                          selected
                             ? [...selection, row.id]
                             : selection.filter((id) => id !== row.id),
                         )

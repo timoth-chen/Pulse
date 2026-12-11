@@ -132,3 +132,16 @@ Retain the semantic table and consume 200 rows per server response. The typed wo
 | [Base UI Tabs](https://base-ui.com/react/components/tabs) | `features/transactions/rule-editor.tsx` uses Tabs for settings and an existing-transaction preview, followed by an explicit Save and a separate historical application confirmation. |
 
 The staged import page still receives the server draft snapshot. Its typed projection materializes 100 visible rows per page. Use provider/source mapping to change account assignment before staging. Existing-transaction IDs, provider mappings, source-derived account identity, and reconciliation candidates remain protected by their current server contracts.
+
+## Phase 4 transaction and reconciliation components
+
+| Surface | Approved implementation |
+| --- | --- |
+| Ledger and import rows | Semantic HTML table, shared Base UI Checkbox, `FinancialAvatar`, `CategoryLabel`, shared anchored editors |
+| Categories and Rules | Base UI Menu, Collapsible, Dialog and shared financial fields. A labelled native colour input commits parent colour. A finite registry of Lucide icons keeps the client bundle bounded. |
+| Money owed and account transfers | Shared Dialog, Select, CurrencyInput, FinancialDate and Disclosure |
+| Transaction split | Signed CurrencyInput, CategorySelect and Base UI Collapsible. The labelled grouped occurrence selector retains the visible due date and outstanding amount. |
+| Rule suggestion | Base UI Toast with one replaceable notice, action and dismiss controls |
+| Net Worth | Shared report-card metrics, ECharts, and one attribution disclosure for personal dashboards and Accounts |
+
+The native table remains the production choice. The isolated TanStack prototype uses the same JSX renderer and server pagination. Compare the synthetic measurements and emitted JavaScript in the Phase 4 review. Add a table dependency when a measured workflow needs capabilities that the present accessible renderer cannot provide efficiently.

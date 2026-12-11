@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
@@ -7,9 +7,10 @@ import {
   type FinancialCategory,
 } from "../../components/ui/category-select";
 import { ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput } from "../../components/ui/currency-input";
+import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FinancialDate } from "../../components/ui/financial-date";
 import { FieldSelect, type SelectOption } from "../../components/ui/select";
+import type { SplitPart } from "./split-editor";
 
 type EditorRecord = {
   date: string;
@@ -24,6 +25,20 @@ type EditorRecord = {
   goalId?: string;
   splits?: { category: string }[];
 };
+type TransactionEdit = {
+  displayName: string;
+  notes: string;
+  tags: string;
+  mcc: string;
+  goalId: string;
+  amount?: number;
+  date?: string;
+  category?: string;
+  person?: string;
+  account?: string;
+  splits?: SplitPart[];
+  splitRevision?: string;
+};
 type EditorProps = {
   transaction: EditorRecord;
   partial: boolean;
@@ -34,6 +49,11 @@ type EditorProps = {
   accounts?: SelectOption[];
   goals?: SelectOption[];
   markChanged: () => void;
+  readMerchant: () => string;
+  commitTags: () => void;
+  readSplit: () => null | { splits: SplitPart[]; splitRevision?: string };
+  setSaving: (saving: boolean) => void;
+  save: (values: TransactionEdit) => Promise<void>;
 };
 
 function EditorFields({
@@ -46,7 +66,14 @@ function EditorFields({
   accounts,
   goals,
   markChanged,
+  readMerchant,
+  commitTags,
+  readSplit,
+  setSaving,
+  save,
 }: EditorProps) {
+  const [saving, busy] = useState(false);
+  const [error, setError] = useState("");
   const [date, setDate] = useState(transaction.date);
   const [category, setCategory] = useState(transaction.category);
   const [account, setAccount] = useState(transaction.account || "");
@@ -70,10 +97,46 @@ function EditorFields({
   if (goal && !goalOptions.some((item) => item.value === goal))
     goalOptions.push({ value: goal, label: "Linked goal" });
   const split = !!transaction.splits?.length && !splitRemoved;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving || partial) return;
+    const form = event.currentTarget;
+    busy(true);
+    setSaving(true);
+    setError("");
+    try {
+      commitTags();
+      const fields = new FormData(form);
+      const payload: TransactionEdit = {
+        displayName: readMerchant(),
+        notes: String(fields.get("notes") || ""),
+        tags: String(fields.get("tags") || ""),
+        mcc: String(fields.get("mcc") || ""),
+        goalId: goal,
+      };
+      if (!locked) {
+        payload.amount = cadAmount(amount);
+        payload.date = date;
+        if (!split) {
+          payload.category = category;
+          payload.person = owner;
+          if (account && account !== transaction.account)
+            payload.account = account;
+        }
+      }
+      await save({ ...payload, ...readSplit() });
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      busy(false);
+      if (form.isConnected) setSaving(false);
+    }
+  }
   return (
     <form
       ref={findPortal}
       id="transactionEditForm"
+      onSubmit={submit}
       className="tw:grid tw:gap-3"
     >
       <label htmlFor="editTxAmount">
@@ -179,6 +242,7 @@ function EditorFields({
         Notes
         <textarea
           id="editTxNotes"
+          name="notes"
           placeholder="Add a note…"
           defaultValue={transaction.notes}
           disabled={partial}
@@ -189,6 +253,7 @@ function EditorFields({
           Tags
           <input
             id="editTxTags"
+            name="tags"
             list="transactionTagOptions"
             defaultValue={transaction.tags}
             disabled={partial}
@@ -205,6 +270,7 @@ function EditorFields({
             Merchant category code (MCC)
             <input
               id="editTxMcc"
+              name="mcc"
               inputMode="numeric"
               pattern="[0-9]{4}"
               maxLength={4}
@@ -234,6 +300,7 @@ function EditorFields({
         </div>
       </details>
       <p id="editTxMsg" role="status" />
+      {error && <p role="alert">{error}</p>}
     </form>
   );
 }

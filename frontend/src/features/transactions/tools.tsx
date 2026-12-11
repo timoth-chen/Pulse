@@ -1,0 +1,666 @@
+import { Collapsible } from "@base-ui/react/collapsible";
+import { ChevronDown, Ellipsis, Plus } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Button } from "../../components/ui/button";
+import {
+  CategorySelect,
+  type FinancialCategory,
+} from "../../components/ui/category-select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import {
+  CategoryLabel,
+  categoryIconOptions,
+} from "../../components/ui/financial-identity";
+import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
+import { FieldSelect } from "../../components/ui/select";
+
+export { mountMoneyOwed } from "./money-owed";
+export { mountTransfers } from "./transfers";
+
+type Category = FinancialCategory & {
+  type: string;
+  lucideIcon?: string;
+  icon?: string;
+};
+type CategoryDraft = {
+  name: string;
+  group: string;
+  type: string;
+  icon?: string;
+  lucideIcon?: string;
+  originalName?: string;
+  create?: boolean;
+};
+type CategoryActions = {
+  save: (draft: CategoryDraft) => Promise<Category[]>;
+  color: (group: string, color: string) => Promise<Category[]>;
+  usage: (name: string) => Promise<Record<string, number>>;
+  remove: (name: string, replacement: string) => Promise<Category[]>;
+};
+
+function Actions({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        render={<Button variant="ghost" size="icon" aria-label={label} />}
+      >
+        <Ellipsis aria-hidden />
+      </Menu.Trigger>
+      <MenuPopup>{children}</MenuPopup>
+    </Menu.Root>
+  );
+}
+
+export function mountManage(element: HTMLElement) {
+  const root = createRoot(element);
+  return (active: string, select: (tab: string) => void) =>
+    root.render(
+      <Menu.Root>
+        <Menu.Trigger
+          render={
+            <Button
+              variant="ghost"
+              aria-label="Manage transactions"
+              className="tw:h-full tw:rounded-none tw:p-0 tw:text-sm tw:font-semibold"
+            />
+          }
+        >
+          {active === "shared"
+            ? "Money owed"
+            : active === "transfers"
+              ? "Transfers"
+              : "Manage"}
+        </Menu.Trigger>
+        <MenuPopup>
+          <Menu.Item
+            className={menuItemClass}
+            onClick={() => select("transfers")}
+          >
+            Account transfers
+          </Menu.Item>
+          <Menu.Item className={menuItemClass} onClick={() => select("shared")}>
+            Money owed
+          </Menu.Item>
+        </MenuPopup>
+      </Menu.Root>,
+    );
+}
+
+function Categories({
+  initial,
+  actions,
+}: {
+  initial: Category[];
+  actions: CategoryActions;
+}) {
+  const [categories, setCategories] = useState(initial);
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState<CategoryDraft>();
+  const [deletion, setDeletion] = useState<{
+    category: Category;
+    usage: Record<string, number>;
+  }>();
+  const [replacement, setReplacement] = useState("");
+  const [iconSearch, setIconSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const groups = [...new Set(categories.map((category) => category.group))];
+  const normalized = search.trim().toLowerCase();
+  const groupId = useId();
+  const eligible = groups
+    .map((group) => ({
+      group,
+      items: categories.filter(
+        (category) =>
+          category.group === group &&
+          `${category.name} ${group}`.toLowerCase().includes(normalized),
+      ),
+    }))
+    .filter(({ items }) => items.length);
+  async function mutate(change: () => Promise<Category[]>) {
+    setBusy(true);
+    setError("");
+    try {
+      setCategories(await change());
+      setDraft(undefined);
+      setDeletion(undefined);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function edit(category?: Category, group?: string) {
+    setError("");
+    setIconSearch("");
+    setDraft(
+      category
+        ? {
+            name: category.name,
+            group: category.group,
+            type: category.type,
+            originalName: category.name,
+            lucideIcon: category.lucideIcon,
+          }
+        : { name: "", group: group || "", type: "expense", create: true },
+    );
+  }
+  async function remove(category: Category) {
+    try {
+      setError("");
+      setReplacement("");
+      setDeletion({ category, usage: await actions.usage(category.name) });
+    } catch (error) {
+      setError((error as Error).message);
+    }
+  }
+  const usageTotal = deletion && Object.values(deletion.usage).some(Boolean);
+  return (
+    <section
+      className="pulse-dashboard-ui tw:grid tw:gap-3"
+      aria-labelledby="categories-heading"
+    >
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+        <h2 className="pulse-heading" id="categories-heading">
+          Categories
+        </h2>
+        <Button variant="outline" onClick={() => edit()}>
+          <Plus aria-hidden /> Add category
+        </Button>
+      </div>
+      <label className="tw:max-w-sm">
+        Search categories
+        <input
+          className="pulse-field"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+        />
+      </label>
+      <div className="tw:grid tw:gap-2 tw:lg:grid-cols-2 tw:items-start">
+        {eligible.map(({ group, items }) => (
+          <Collapsible.Root
+            key={group}
+            defaultOpen
+            className="tw:rounded-md tw:border tw:border-line tw:p-2"
+          >
+            <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-1">
+              <Collapsible.Trigger
+                render={
+                  <Button
+                    variant="ghost"
+                    className="tw:min-w-0 tw:flex-1 tw:justify-start"
+                  />
+                }
+              >
+                <ChevronDown size={16} aria-hidden />
+                <span className="tw:wrap-anywhere">{group}</span>
+              </Collapsible.Trigger>
+              <input
+                type="color"
+                aria-label={`${group} colour`}
+                className="tw:h-7 tw:w-8 tw:rounded-md tw:cursor-pointer"
+                value={items[0].color}
+                disabled={busy}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  void mutate(() => actions.color(group, value));
+                }}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Add subcategory to ${group}`}
+                onClick={() => edit(undefined, group)}
+              >
+                <Plus aria-hidden />
+              </Button>
+            </div>
+            <Collapsible.Panel>
+              <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:px-2">
+                {items.map((category) => (
+                  <li
+                    key={category.name}
+                    className="tw:flex tw:items-center tw:justify-between tw:gap-2"
+                  >
+                    <CategoryLabel {...category} />
+                    <Actions label={`Actions for ${category.name}`}>
+                      <Menu.Item
+                        className={menuItemClass}
+                        onClick={() => edit(category)}
+                      >
+                        Edit category
+                      </Menu.Item>
+                      <Menu.Item
+                        className={menuItemClass}
+                        onClick={() => void remove(category)}
+                      >
+                        Delete category
+                      </Menu.Item>
+                    </Actions>
+                  </li>
+                ))}
+              </ul>
+            </Collapsible.Panel>
+          </Collapsible.Root>
+        ))}
+      </div>
+      {!eligible.length && <p>No matching categories.</p>}
+      {error && !draft && !deletion && <p role="alert">{error}</p>}
+      {!!draft && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setDraft(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogTitle className="pulse-heading">
+              {draft.create ? "Add category" : "Edit category"}
+            </DialogTitle>
+            <form
+              className="pulse-financial-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void mutate(() => actions.save(draft));
+              }}
+            >
+              <div className="pulse-financial-fields">
+                <label>
+                  Name
+                  <input
+                    required
+                    maxLength={100}
+                    value={draft.name}
+                    onChange={(event) =>
+                      setDraft({ ...draft, name: event.currentTarget.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Parent category
+                  <input
+                    list={groupId}
+                    required
+                    maxLength={100}
+                    value={draft.group}
+                    onChange={(event) =>
+                      setDraft({ ...draft, group: event.currentTarget.value })
+                    }
+                  />
+                </label>
+                <datalist id={groupId}>
+                  {groups.map((group) => (
+                    <option key={group} value={group} />
+                  ))}
+                </datalist>
+                <FieldSelect
+                  label="Financial type"
+                  value={draft.type}
+                  options={["expense", "income", "transfer"].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                  onChange={(type) => setDraft({ ...draft, type })}
+                />
+              </div>
+              <label>
+                Search icons
+                <input
+                  type="search"
+                  value={iconSearch}
+                  onChange={(event) => setIconSearch(event.currentTarget.value)}
+                />
+              </label>
+              <fieldset
+                className="tw:flex tw:flex-wrap tw:gap-2"
+                aria-label="Category icons"
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-pressed={draft.lucideIcon === ""}
+                  onClick={() => setDraft({ ...draft, lucideIcon: "" })}
+                >
+                  Default
+                </Button>
+                {Object.entries(categoryIconOptions)
+                  .filter(([name]) =>
+                    name.toLowerCase().includes(iconSearch.toLowerCase()),
+                  )
+                  .map(([name, Icon]) => (
+                    <Button
+                      type="button"
+                      key={name}
+                      variant="outline"
+                      size="icon"
+                      title={name}
+                      aria-label={name}
+                      aria-pressed={draft.lucideIcon === name}
+                      onClick={() => setDraft({ ...draft, lucideIcon: name })}
+                    >
+                      <Icon aria-hidden />
+                    </Button>
+                  ))}
+              </fieldset>
+              {error && <p role="alert">{error}</p>}
+              <div className="tw:flex tw:gap-2">
+                <Button type="submit" disabled={busy}>
+                  Save category
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setDraft(undefined)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+      {!!deletion && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setDeletion(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogTitle>Delete {deletion.category.name}?</DialogTitle>
+            <DialogDescription>
+              {usageTotal
+                ? "Choose a replacement for linked records before deleting this category."
+                : "You can choose a category for future imports with this name."}
+            </DialogDescription>
+            <p>
+              {Object.entries(deletion.usage)
+                .filter(([, count]) => count)
+                .map(
+                  ([type, count]) =>
+                    `${count} ${type === "linkedHistory" ? "linked history records" : type}`,
+                )
+                .join(" · ")}
+            </p>
+            <CategorySelect
+              label="Move records to"
+              value={replacement}
+              onChange={setReplacement}
+              categories={categories.filter(
+                (category) =>
+                  category.name !== deletion.category.name &&
+                  category.type === deletion.category.type,
+              )}
+            />
+            {error && <p role="alert">{error}</p>}
+            <div className="tw:flex tw:gap-2">
+              <Button
+                variant="outline"
+                className="tw:text-negative"
+                disabled={busy || (!!usageTotal && !replacement)}
+                onClick={() =>
+                  void mutate(() =>
+                    actions.remove(deletion.category.name, replacement),
+                  )
+                }
+              >
+                Delete category
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setDeletion(undefined)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+export function mountCategories(
+  element: HTMLElement,
+  categories: Category[],
+  actions: CategoryActions,
+) {
+  const root = createRoot(element);
+  root.render(<Categories initial={categories} actions={actions} />);
+  return () => root.unmount();
+}
+
+type RuleValue =
+  | string
+  | number
+  | boolean
+  | {
+      operator: string;
+      value: string | number;
+      upper?: number;
+      direction?: string;
+    };
+type Rule = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  match: Record<string, RuleValue>;
+  set: Record<string, RuleValue>;
+  split?: { multiplier: number; baseCategory: string; feeCategory: string };
+};
+const fieldLabels: Record<string, string> = {
+  merchant: "Original statement",
+  merchantName: "Merchant",
+  person: "Owner",
+  amount: "Amount",
+  hidden: "Hidden",
+  reviewed: "Reviewed",
+  goalId: "Savings goal",
+};
+function describe(fields: Record<string, RuleValue>) {
+  return Object.entries(fields)
+    .map(([key, value]) => {
+      const name =
+        fieldLabels[key] || key.charAt(0).toUpperCase() + key.slice(1);
+      if (typeof value !== "object")
+        return `${name} ${value === true ? "yes" : value === false ? "no" : value}`;
+      const operator = value.operator
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .toLowerCase();
+      return `${name} ${value.direction && value.direction !== "any" ? `${value.direction} ` : ""}${operator} ${value.value}${value.upper === undefined ? "" : `–${value.upper}`}`;
+    })
+    .join(" · ");
+}
+
+type RuleActions = {
+  edit: (rule?: Rule) => void;
+  preview: (id: string) => void;
+  toggle: (rule: Rule) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+};
+function Rules({
+  initial,
+  actions,
+}: {
+  initial: Rule[];
+  actions: RuleActions;
+}) {
+  const [rules, setRules] = useState(initial);
+  const [deletion, setDeletion] = useState<Rule>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function change(
+    action: () => Promise<void>,
+    update: (rows: Rule[]) => Rule[],
+  ) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      setRules(update);
+      setDeletion(undefined);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section
+      className="pulse-dashboard-ui tw:grid tw:gap-3"
+      aria-labelledby="rules-heading"
+    >
+      <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
+        <h2 className="pulse-heading" id="rules-heading">
+          Transaction rules
+        </h2>
+        <Button variant="outline" onClick={() => actions.edit()}>
+          <Plus aria-hidden /> Create rule
+        </Button>
+      </div>
+      <p className="tw:m-0 tw:text-sm tw:text-subtle">
+        Active rules run in order on future imports. Preview separately to apply
+        a rule to saved transactions.
+      </p>
+      <ol
+        className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0"
+        aria-label="Rules in priority order"
+      >
+        {rules.map((rule, index) => (
+          <li
+            key={rule.id}
+            className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-2 tw:py-2"
+          >
+            <div className="tw:min-w-0">
+              <p className="tw:m-0 tw:wrap-anywhere">
+                <strong>{rule.name}</strong>{" "}
+                <span className="tw:text-xs tw:text-subtle">
+                  · Priority {index + 1} · {rule.enabled ? "Active" : "Paused"}
+                </span>
+              </p>
+              <p className="tw:m-0 tw:wrap-anywhere tw:text-sm">
+                {describe(rule.match)}
+              </p>
+              <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:text-subtle">
+                {[
+                  describe(rule.set),
+                  rule.split &&
+                    `${rule.split.baseCategory} and ${rule.split.feeCategory} split`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <div className="tw:flex tw:items-center">
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => actions.preview(rule.id)}
+              >
+                Preview
+                <span className="tw:sr-only">
+                  {" "}
+                  {rule.name} on saved transactions
+                </span>
+              </Button>
+              <Actions label={`Actions for ${rule.name}`}>
+                <Menu.Item
+                  className={menuItemClass}
+                  onClick={() => actions.edit(rule)}
+                >
+                  Edit rule
+                </Menu.Item>
+                <Menu.Item
+                  className={menuItemClass}
+                  disabled={busy}
+                  onClick={() =>
+                    void change(
+                      () => actions.toggle(rule),
+                      (rows) =>
+                        rows.map((row) =>
+                          row.id === rule.id
+                            ? { ...row, enabled: !row.enabled }
+                            : row,
+                        ),
+                    )
+                  }
+                >
+                  {rule.enabled ? "Pause" : "Enable"}
+                </Menu.Item>
+                <Menu.Item
+                  className={menuItemClass}
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    setDeletion(rule);
+                  }}
+                >
+                  Delete rule
+                </Menu.Item>
+              </Actions>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {!rules.length && <p>No rules yet.</p>}
+      {error && !deletion && <p role="alert">{error}</p>}
+      {deletion && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setDeletion(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogTitle>Delete {deletion.name}?</DialogTitle>
+            <DialogDescription>
+              This rule will stop running on future imports. Saved transactions
+              retain their current values.
+            </DialogDescription>
+            {error && <p role="alert">{error}</p>}
+            <div className="tw:flex tw:gap-2">
+              <Button
+                variant="outline"
+                className="tw:text-negative"
+                disabled={busy}
+                onClick={() =>
+                  void change(
+                    () => actions.remove(deletion.id),
+                    (rows) => rows.filter((row) => row.id !== deletion.id),
+                  )
+                }
+              >
+                Delete rule
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setDeletion(undefined)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+export function mountRules(
+  element: HTMLElement,
+  rules: Rule[],
+  actions: RuleActions,
+) {
+  const root = createRoot(element);
+  root.render(<Rules initial={rules} actions={actions} />);
+  return () => root.unmount();
+}

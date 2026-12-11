@@ -22,10 +22,16 @@ export type ChartOptions = EChartsCoreOption & {
 export type ChartProps = {
   title: string;
   options: (colors: ChartPalette) => ChartOptions;
+  compact?: boolean;
   onSelect?: (name: string) => void;
 };
 
-export default function Chart({ title, options, onSelect }: ChartProps) {
+export default function Chart({
+  title,
+  options,
+  onSelect,
+  compact,
+}: ChartProps) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -89,6 +95,11 @@ export default function Chart({ title, options, onSelect }: ChartProps) {
   }, [options, onSelect]);
 
   return (
-    <div ref={host} aria-label={title} role="img" className="pulse-chart" />
+    <div
+      ref={host}
+      aria-label={title}
+      role="img"
+      className={compact ? "pulse-chart tw:h-36!" : "pulse-chart"}
+    />
   );
 }

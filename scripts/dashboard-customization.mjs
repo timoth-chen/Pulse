@@ -161,7 +161,17 @@ export async function customizeFixture({
   purchaseDay,
 }) {
   const request = page.request;
-  const preferences = () => send(request, "GET", "/api/preferences");
+  const preferences = async () => {
+    const saved = await send(request, "GET", "/api/preferences");
+    const owner = await page.evaluate(() => selectedOwner);
+    return {
+      ...saved,
+      layout: {
+        ...saved.layout,
+        dashboard: saved.dashboardScopes?.[owner] ?? saved.layout.dashboard,
+      },
+    };
+  };
   const readRecords = () =>
     Promise.all([
       send(request, "GET", "/api/accounts"),
@@ -350,7 +360,12 @@ export async function customizeFixture({
   await open();
   await button("Reset defaults").click();
   await save();
-  assert.deepEqual(await preferences(), start);
+  const reset = await preferences();
+  assert.deepEqual(reset.layout, start.layout);
+  assert.deepEqual(
+    reset.dashboardScopes?.[await page.evaluate(() => selectedOwner)],
+    start.layout.dashboard,
+  );
   assert.deepEqual(await readRecords(), baseline);
   assert.equal(await widget("funds").locator(".cash-purchase-item").count(), 3);
   return {

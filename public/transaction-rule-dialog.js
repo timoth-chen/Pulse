@@ -1,13 +1,27 @@
 // Row changes are saved first. Rules and changes to other rows require separate choices.
-function suggestTransactionRule(before,changes){
- const changed=Object.fromEntries(Object.entries(changes).filter(([k,v])=>['displayName','merchant','category','person','tags','notes'].includes(k)&&v!==(k==='displayName'?before.displayName||before.merchant:before[k])));
+let transactionRuleNotice, transactionNoticeRevision=0;
+function closeTransactionRuleNotice(){transactionNoticeRevision++;transactionRuleNotice?.close();}
+async function suggestTransactionRule(before,changes){
+ const changed=Object.fromEntries(Object.entries(changes).filter(([key,value])=>['displayName','merchant','category','person','tags','notes'].includes(key)&&value!==(key==='displayName'?before.displayName||before.merchant:before[key])));
  if(!Object.keys(changed).length)return;
- document.querySelector('.transaction-rule-toast')?.remove();
- const toast=document.createElement('aside');toast.className='transaction-rule-toast';toast.setAttribute('aria-label','Transaction saved');
- toast.innerHTML='<div role="status" aria-live="polite"><strong>Transaction saved</strong><p>Use this change on future imports?</p></div><button type="button" data-create>Create rule</button><button type="button" class="icon-button" data-dismiss aria-label="Dismiss rule suggestion">×</button>';
- document.body.append(toast);
- toast.querySelector('[data-dismiss]').onclick=()=>toast.remove();
- toast.querySelector('[data-create]').onclick=()=>{toast.remove();const set={};for(const [key,value]of Object.entries(changed))set[key==='displayName'?'merchant':key]=value;const match=before.originalStatement?{merchant:before.originalStatement}:{merchantName:before.merchant};openTransactionRuleDialog({name:'Update '+(before.displayName||before.merchant),match,set});};
+ const revision=++transactionNoticeRevision,scope=ownerScopeVersion;
+ const current=()=>revision===transactionNoticeRevision&&scope===ownerScopeVersion&&!$('view-transactions').classList.contains('hidden');
+ try{
+  const {mountRuleNotice}=await (await loadTransactionLedger()).loadRuleNotice();
+  if(!current())return;
+  if(!transactionRuleNotice){const host=document.createElement('div');document.body.append(host);transactionRuleNotice=mountRuleNotice(host);}
+  const name=before.displayName||before.merchant;
+  const title=changed.category?'Category updated':'Transaction updated';
+  const description=changed.category?name+' → '+changed.category:name;
+  transactionRuleNotice.show(title,description,()=>{
+   if(!current())return;
+   const set=Object.fromEntries(Object.entries(changed).map(([key,value])=>[key==='displayName'?'merchant':key,value]));
+   const match=before.originalStatement?{merchant:before.originalStatement}:{merchantName:before.merchant};
+   if(before.account)match.account=before.account;
+   if(before.person)match.person=before.person;
+   openTransactionRuleDialog({name:'Update '+name,match,set});
+  });
+ }catch(error){if(current())$('transactionMsg').textContent=error.message;}
 }
 let ruleEditorClose,ruleEditorRevision=0;
 async function openTransactionRuleDialog(rule={}){

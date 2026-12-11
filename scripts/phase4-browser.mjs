@@ -6,7 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
-import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  chooseSelect,
+  seedAcceptance,
+} from "./dashboard-acceptance-fixtures.mjs";
 
 const output = process.env.PULSE_PHASE4_OUTPUT;
 const stress = process.env.PULSE_PHASE4_STRESS === "1";
@@ -83,10 +86,12 @@ async function checkTableWidths(page, name, selector) {
         measurement.clientWidth,
         `${name} page overflow at ${width}px ${theme}`,
       );
-      assert.equal(
-        measurement.scrollEnd,
-        measurement.tableScrollWidth - measurement.tableWidth,
-        `${name} can reach its last column`,
+      assert.ok(
+        Math.abs(
+          measurement.scrollEnd -
+            (measurement.tableScrollWidth - measurement.tableWidth),
+        ) < 1,
+        `${name} can reach its last column within CSS pixel rounding`,
       );
       if (name === "ledger" && width <= 430) {
         const exportButton = page.getByRole("button", {
@@ -1158,20 +1163,27 @@ try {
     -19.44,
   );
   await navigate("/transactions/transfers");
-  await page.getByText("Record a new transfer", { exact: true }).click();
-  const transfer = page.locator("#movementTransferForm");
-  await transfer
-    .getByLabel("From account")
-    .selectOption({ label: "Juniper Chequing" });
-  await transfer
-    .getByLabel("To account")
-    .selectOption({ label: "Harbour Chequing" });
-  await transfer.getByLabel("Amount", { exact: true }).fill("25.00");
-  assert.equal(
-    await transfer.locator('input[name="date"]').inputValue(),
-    today,
-  );
+  await page
+    .getByRole("button", { name: "Record transfer", exact: true })
+    .click();
+  const transfer = page.getByRole("dialog", {
+    name: "Record transfer",
+    exact: true,
+  });
   const openingBalances = await fetch(main, "GET", "/api/accounts");
+  for (const [label, account] of [
+    ["From account", "Juniper Chequing"],
+    ["To account", "Harbour Chequing"],
+  ]) {
+    const record = openingBalances.items.find(({ name }) => name === account);
+    assert.ok(record);
+    await chooseSelect(
+      page,
+      transfer.getByRole("combobox", { name: label, exact: true }),
+      record.id,
+    );
+  }
+  await transfer.getByLabel("Amount", { exact: true }).fill("25.00");
   const pendingTransfer = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/transfers" &&
@@ -1185,9 +1197,10 @@ try {
   assert.ok(transferResult.ok(), JSON.stringify(recordedTransfer));
   assert.equal(recordedTransfer.item.amount, 25);
   assert.equal(recordedTransfer.item.updateBalances, false);
-  const transferRow = page.locator(".repayment-row").filter({
-    has: page.locator(`[data-remove-movement="${recordedTransfer.item.id}"]`),
-  });
+  assert.equal(recordedTransfer.item.date, today);
+  const transferRow = page
+    .locator("#transactionTools li")
+    .filter({ hasText: "Juniper Chequing → Harbour Chequing" });
   await transferRow.waitFor();
   assert.match(
     (await transferRow.textContent()) ?? "",
@@ -1283,7 +1296,9 @@ try {
     [incoming, selectedCard],
   ]) {
     const linked = page.locator(`[data-transaction-row="${transaction.id}"]`);
-    await linked.getByRole("img", { name: "Verified linked payment", exact: true }).waitFor();
+    await linked
+      .getByRole("img", { name: "Verified linked payment", exact: true })
+      .waitFor();
     assert.equal(await linked.locator(".tx-account").textContent(), account);
     assert.equal(
       await linked.getByRole("combobox", { name: /^Edit account/ }).count(),

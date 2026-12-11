@@ -16,14 +16,14 @@ $('fileInput').onchange=async event=>{
 async function previewCsv(){if(!csvImportFile){$('importMsg').textContent='Choose a CSV first.';return;}try{$('importMsg').textContent='Preparing preview…';const header=csvImportText.split(/\r?\n/)[0].toLowerCase(),format=$('importFormat').value==='auto'?(header.includes('original statement')||header.includes('merchant')&&header.includes('category')?'monarch':'bank'):$('importFormat').value;const {columns={},accountMap={},rememberFormat=false}=importMappingView?.read()||{};const d=await post(uploadScopeUrl('/api/transaction-imports'),{csvText:csvImportText,filename:csvImportFile.name,format,bankOptions:{rememberFormat,accountMap,columns,hasHeader:$('bankHasHeader').checked,dateFormat:$('bankDateFormat').value,amountSign:$('bankAmountSign').value,account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue())}});if(typeof validateUploadAccount==='function')validateUploadAccount(d.stage.rows.map(r=>r.transaction.account));activeImport=d.stage;renderImport();$('importMsg').textContent='Preview ready. Rules/history handled recognized rows. Nothing added to transactions.';loadTransactionImports();return d;}catch(e){$('importMsg').textContent=e.message;throw e;}}
 $('previewCsvImport').onclick=()=>previewCsv().catch(()=>{});
 $('extractScreenshot').onclick=async()=>{try{if(!$('screenshotConsent').checked)throw Error('Confirm sending this image to OpenAI.');const file=$('screenshotImportFile').files[0];if(!file)throw Error('Choose a screenshot first.');if(file.size>5*1024*1024)throw Error('Choose an image up to 5 MB.');const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});$('extractScreenshot').disabled=true;$('screenshotImportMsg').textContent='Extracting visible rows…';const d=await post(uploadScopeUrl('/api/screenshot-imports'),{filename:file.name,image,account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue()),consent:true});activeImport=d.stage;renderImport();$('transactionImportReview').scrollIntoView({block:'start'});$('screenshotImportMsg').textContent='Draft ready. Check the source image before importing.';loadTransactionImports();}catch(e){$('screenshotImportMsg').textContent=e.message;}finally{$('extractScreenshot').disabled=false;}};
-const baseRenderTransactionImport=renderImport;
 let sourceReviewView;
-renderImport=function(){
+function clearImportReviewFeatures(){
  sourceReviewView?.unmount();
  sourceReviewView=null;
- baseRenderTransactionImport();
- const s=activeImport;
- if(s.status!=='staged')return;
+ unmountImportDuplicates?.();
+ unmountImportDuplicates=null;
+}
+function renderImportSourceReview(s){
  const scope=ownerScopeVersion,profile=signedInUser?.id;
  const root=$('transactionImportReview'),extras=document.createElement('section'),source=document.createElement('div');
  const current=()=>extras.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&activeImport?.id===s.id;
@@ -56,8 +56,7 @@ renderImport=function(){
    }
   }:undefined
  });
-};
-
+}
 
 async function inspectProviderCsv(){
  const revision=++inspectionRevision,scope=ownerScopeVersion,owner=uploadPersonValue(),file=csvImportFile;
@@ -87,11 +86,7 @@ async function inspectProviderCsv(){
  $('bankAmountSign').value=info.preset?.amountSign||'signed';
  syncImportDestination();
 }
-const renderBeforeDuplicateReview=renderImport;
-renderImport=function(){
- renderBeforeDuplicateReview();
- const stage=activeImport;
- if(stage?.status!=='staged')return;
+function renderImportDuplicateReview(stage){
  const existing=stage.rows.filter(row=>row.existingReviewRequired);
  const captures=stage.rows.filter(row=>row.captureReviewRequired);
  if(!existing.length&&!captures.length)return;
@@ -121,7 +116,7 @@ renderImport=function(){
    renderImport();
   }
  });
-};
+}
 function syncImportDestination(){const info=inspectedBankFile,select=$('bankImportAccount');if(!info||$('uploadKind').value!=='transactions')return;const required=['credit','chequing'].includes(info.kind),types=info.kind==='credit'?['credit']:['checking','savings','cash'];if(required){const previous=select.value,eligible=info.accounts.filter(a=>types.includes(a.type));select.innerHTML='<option value="">Choose '+(info.kind==='credit'?'a credit card':'a cash account')+'</option>'+eligible.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');if(eligible.some(a=>a.name===previous))select.value=previous;else{const bound=eligible.filter(a=>info.sources?.some(source=>(a.sourceIdentifiers||[]).some(s=>s.provider==='wealthsimple'&&s.kind===info.kind&&s.source===source.source)));if(bound.length===1)select.value=bound[0].name;else{const suggestion=eligible.find(a=>a.id===info.suggestedAccountId);if(suggestion)select.value=suggestion.name;}}}else if(select.dataset.providerRestricted==='true'){const previous=select.value;select.innerHTML='<option value="">Use accounts in file</option>'+info.accounts.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');select.value=previous;}select.dataset.providerRestricted=String(required);select.required=required;select.setAttribute('aria-required',String(required));$('uploadAccountLabel').firstChild.textContent=required?(info.kind==='credit'?'Credit card to import into':'Cash account to import into'):'Account for rows without an account';let hint=$('importDestinationHint');if(!hint){hint=document.createElement('small');hint.id='importDestinationHint';hint.setAttribute('role','status');$('uploadAccountLabel').append(hint);}hint.textContent=required&&!select.value?'This file does not identify its Pulse account. Choose the account it belongs to.':'';hint.hidden=!hint.textContent;select.setAttribute('aria-describedby','importDestinationHint');const account=info.accounts.find(a=>a.name===select.value),owners=account?.owners?.length?account.owners:account?.person?[account.person]:[];if($('bankImportOwner').options[0])$('bankImportOwner').options[0].textContent=owners.length?owners.join(' & ')+' · account owner'+(owners.length>1?'s':''):'Use source / account owner';}
 
 const importOwnerChanged=$('bankImportOwner').onchange;$('bankImportOwner').onchange=e=>{if(e.isTrusted)$('bankImportOwner').dataset.explicitOverride=$('bankImportOwner').value?'true':'';if(importOwnerChanged)importOwnerChanged(e);};

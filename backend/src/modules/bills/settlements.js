@@ -31,6 +31,7 @@ function splitPayments(db, asOf, omitId) {
         dueDate: link.dueDate,
         date,
         amount: Math.abs(part.amount),
+        expected: link.expected,
         transactionId: transaction.id,
         name: part.merchant || part.category,
         person: part.person || transaction.person,
@@ -49,7 +50,8 @@ function occurrence(bill, dueDate, explicit, payments = []) {
     !links.some(link => link.transactionId === p.transactionId));
   const actual = [...links, ...inherited.filter(p => p.source === 'transaction-match')];
   const asserted = inherited.some(p => p.source !== 'transaction-match');
-  const expectedCents = cents(cost(bill));
+  const documented = links.find(payment => Number.isFinite(payment.expected));
+  const expectedCents = cents(documented?.expected ?? cost(bill));
   const recordedCents = actual.reduce((total, p) => total + cents(p.amount), 0);
   const remainingCents = Math.max(0, expectedCents - recordedCents);
   const legacyMatch = actual.some(p => p.source === 'transaction-match');
@@ -81,11 +83,15 @@ function validateBillAllocation(db, visible, transaction, part, allocated, expli
     throw Error('Choose an occurrence with the same account, owner, category and direction.');
   }
   const key = JSON.stringify([billId, dueDate]);
-  const existing = occurrence(bill, dueDate, explicit, (db.billPayments || []).filter(p => p.transactionId !== transaction.id));
+  const prior = (transaction.splits || []).find(({ settlement }) => settlement?.type === 'bill' &&
+    settlement.billId === billId && settlement.dueDate === dueDate && Number.isFinite(settlement.expected));
+  const documented = prior ? [...explicit, { billId, dueDate, amount: 0, expected: prior.settlement.expected }] : explicit;
+  const existing = occurrence(bill, dueDate, documented, (db.billPayments || []).filter(p => p.transactionId !== transaction.id));
   const total = (allocated.get(key) || 0) + Math.abs(cents(part.amount));
   if (total > cents(existing.remaining)) throw Error('This allocation exceeds the outstanding bill amount. Leave the excess unallocated.');
   allocated.set(key, total);
-  if (direction(bill) < 0 && !bill.settlementOnly) part.settlement.recognizeExpense = true;
+  part.settlement.expected = existing.expected;
+  if (direction(bill) < 0 && !bill.settlementCounterparty) part.settlement.recognizeExpense = true;
 }
 
 function options(db, view, transaction, today) {
@@ -107,4 +113,33 @@ function options(db, view, transaction, today) {
   }).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
 }
 
-module.exports = { cents, direction, isOccurrence, settlementDate, splitPayments, occurrence, remainingScheduled, validateBillAllocation, options };
+function sharedOccurrences(db, today, owner, visibleTransactions) {
+  const { active, dates } = require('./schedule');
+  const { addDays } = require('../forecast/dates');
+  const explicit = splitPayments(db, today);
+  const end = addDays(today, 60);
+  const result = [];
+  for (const bill of db.bills) {
+    if (!bill.settlementCounterparty || !ownerMatches([bill.person, bill.settlementCounterparty], owner)) continue;
+    const from = bill.scheduleAnchorDate || bill.startDate || bill.nextDueDate;
+    const incoming = direction(bill) > 0;
+    const creditor = incoming ? bill.person : bill.settlementCounterparty;
+    const debtor = incoming ? bill.settlementCounterparty : bill.person;
+    if (!from) continue;
+    for (const date of dates({ ...bill, nextDueDate: from }, from, end)) {
+      if (!active(bill, date)) continue;
+      const state = occurrence(bill, date, explicit, db.billPayments);
+      if (state.status === 'paid' && date < addDays(today, -60)) continue;
+      result.push({ id: bill.id + ':' + date, billId: bill.id, date, creditor, debtor,
+        merchant: bill.name, category: bill.category, amount: state.expected, outstanding: state.remaining,
+        source: 'bill-occurrence', asserted: state.status === 'asserted',
+        allocations: state.payments.map(({ id, date, amount, transactionId, timing }) => ({
+          id, date, amount, timing, source: 'split-settlement', ...(visibleTransactions.has(transactionId) && { transactionId }),
+        })),
+      });
+    }
+  }
+  return result;
+}
+
+module.exports = { cents, direction, isOccurrence, settlementDate, splitPayments, occurrence, remainingScheduled, validateBillAllocation, options, sharedOccurrences };

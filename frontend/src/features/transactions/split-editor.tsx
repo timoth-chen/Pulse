@@ -14,7 +14,7 @@ type Settlement =
   | { type: "bill"; billId: string; dueDate: string }
   | { type: "claim"; claimId: string }
   | { type: "unallocated" };
-type Part = {
+export type SplitPart = {
   allocationId?: string;
   category: string;
   person: string;
@@ -40,19 +40,24 @@ type SettlementOptions = {
     debtor: string;
   })[];
 };
-type DraftPart = Omit<Part, "amount"> & { key: string; amount: string };
+type DraftPart = Omit<SplitPart, "amount"> & { key: string; amount: string };
 type EditorOptions = {
-  original: Part[];
-  initial?: Part[];
+  original: SplitPart[];
+  initial?: SplitPart[];
   category: string;
   person: string;
   categories: FinancialCategory[];
   owners: { value: string; label: string }[];
   feePreset: boolean;
   date: string;
+  revision?: string;
   loadSettlements?: () => Promise<SettlementOptions>;
   suggestedRate?: number;
-  preview: (amount: number, rate: number, category: string) => Promise<Part[]>;
+  preview: (
+    amount: number,
+    rate: number,
+    category: string,
+  ) => Promise<SplitPart[]>;
   markChanged: () => void;
   discard: () => void;
   remove: () => void;
@@ -72,7 +77,7 @@ function settlementKey(settlement?: Settlement) {
   return settlement?.type ?? "";
 }
 
-function draftPart(part: Part): DraftPart {
+function draftPart(part: SplitPart): DraftPart {
   return { ...part, key: crypto.randomUUID(), amount: part.amount.toFixed(2) };
 }
 
@@ -186,11 +191,11 @@ function SplitEditor(props: EditorProps) {
       </h3>
       <div
         role="status"
-        className="tw:rounded-md tw:border tw:border-border tw:p-3 tw:tabular-nums"
+        className="tw:rounded-md tw:border tw:border-line tw:p-3 tw:tabular-nums"
       >
         <dl className="tw:m-0 tw:grid tw:grid-cols-3 tw:gap-2">
           <div>
-            <dt>Transaction total</dt>
+            <dt>Total</dt>
             <dd className="tw:m-0 tw:font-semibold">
               {Number.isFinite(total) ? money(total / 100) : "Invalid"}
             </dd>
@@ -304,7 +309,7 @@ function SplitEditor(props: EditorProps) {
           <section
             aria-label={`Split part ${index + 1}`}
             key={part.key}
-            className="tw:grid tw:gap-2 tw:border-t tw:border-border tw:pt-3"
+            className="tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-3"
           >
             <div className="pulse-financial-fields">
               <CategorySelect
@@ -566,7 +571,7 @@ export function mountSplitEditor(
   const initialDraft = (options.initial ?? options.original).map(draftPart);
   let categories = options.categories;
   let draft = initialDraft;
-  let revision: string | undefined;
+  let revision = options.revision;
   const setRevision = (next: string) => {
     revision = next;
   };
@@ -595,7 +600,7 @@ export function mountSplitEditor(
       categories = next;
       render(amount);
     },
-    read(amount: number): Part[] {
+    read(amount: number): SplitPart[] {
       const parts = draft.map(({ key: _key, amount, tags, ...part }) => ({
         ...part,
         amount: cadAmount(amount),

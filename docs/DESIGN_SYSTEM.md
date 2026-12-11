@@ -70,3 +70,9 @@ Place compact independent selectors in a widget or chart header. Use a visible d
 Use semantic progress tokens for income (green), overall allocation (indigo), fixed expenses (blue), flexible expenses (amber), non-monthly expenses (teal), and overspending (red). Keep exact amounts and explicit progress labels in both themes. Clamp the painted fill to its range and use summary text to communicate overage or net credits. Use the same roles and tokens when migrating Budget Workspace.
 
 A status badge communicates one short condition. Use semantic success, warning and danger tones with text. Put supporting numbers in a nearby disclosure when readers already have the key amounts in the surrounding view.
+
+## Financial table geometry and split hierarchy
+
+Use a stable column model for shared ledger and import tables. Left-align text, right-align amounts, apply tabular numerals and give repeated selection and status controls fixed widths. Wrap meaningful merchant and account names within their columns. On narrow viewports confine horizontal scrolling to the table and keep the page edge clear. Display a separate relationship icon only for verified links and give it an accessible name. Use a subtle parent-colour surface with a readable Lucide category icon. Keep owner and merchant avatars visually distinct through verified images, initials and shared ownership symbols.
+
+Place signed allocation totals before editing fields. Use the shared spacing, borders and control tokens for split parts. Keep compact attribution figures visible with details and source history in a disclosure. Indicate incomplete coverage in the attribution context.

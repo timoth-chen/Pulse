@@ -26,6 +26,7 @@ export type Bill = {
   amount: number;
   kind?: string;
   direction?: "incoming" | "outgoing";
+  settlementCounterparty?: string;
   category?: string;
   frequency?: string;
   nextDueDate?: string;
