@@ -1283,7 +1283,7 @@ try {
     [incoming, selectedCard],
   ]) {
     const linked = page.locator(`[data-transaction-row="${transaction.id}"]`);
-    await linked.getByText("Card payment", { exact: true }).waitFor();
+    await linked.getByRole("img", { name: "Verified linked payment", exact: true }).waitFor();
     assert.equal(await linked.locator(".tx-account").textContent(), account);
     assert.equal(
       await linked.getByRole("combobox", { name: /^Edit account/ }).count(),

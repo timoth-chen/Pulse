@@ -88,6 +88,12 @@ export type Forecast = Projection & {
   complete: boolean;
   unassignedBills: number;
   unscheduledCards: { name: string; reason: string }[];
+  unscheduledObligations?: {
+    id: string;
+    label: string;
+    amount: number;
+    dueDate?: string;
+  }[];
   dataWarnings?: string[];
   confirmedForecasts?: {
     id: string;

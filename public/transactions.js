@@ -288,7 +288,7 @@ async function openTransactionDetail(t){
   t.accountId&&{label:'Account details',run:leave(()=>openTransactionEntity('account',t.account,t.accountId))},
   !split&&t.category&&{label:'Category details',run:leave(()=>openTransactionEntity('category',t.category))},
   !partial&&{label:'Create recurring payment',run:leave(()=>{goView('bills');editBill({name,category:t.category,amount:Math.abs(t.amount),frequency:'monthly',person:t.person,nextDueDate:'',payFromAccountId:t.accountId||''});})},
-  !locked&&!split&&{label:'Transfer between my accounts',run:transfer},
+  !locked&&(!split||t.splits?.some(part=>part.settlement&&part.settlement.type!=='unallocated'))&&{label:split?'Verify other household transfer record':'Transfer between my accounts',run:transfer},
   t.transferLinkId&&{label:'Remove transfer link',run:()=>reloadDetail(()=>del('/api/transfer-links/'+t.transferLinkId))},
   !locked&&t.amount<0&&!t.isTransfer&&{label:'Track a shared purchase',run:share},
   (t.amount>0||t.sharedClaimId||t.repaymentOriginal)&&{label:'Manage repayments',run:leave(()=>{transactionToolTab='shared';renderToolTabs();})},
@@ -301,7 +301,7 @@ async function openTransactionDetail(t){
   onClose:leave(()=>{}),
   onReview:()=>{if(confirmDiscard())reloadDetail(()=>put('/api/transactions/'+t.id,{reviewRequired:!flagged,reviewed:flagged}));},
  });
- $('transactionEditForm').onsubmit=async e=>{e.preventDefault();if(partial)return;const button=$('saveTransaction');button.disabled=true;try{$('editTxTags').tagPicker?.commitDraft();const values={displayName:$('editTxMerchant').value.trim(),tags:$('editTxTags').value,notes:$('editTxNotes').value,mcc:$('editTxMcc').value,goalId:$('editTxGoal').value};if(!locked){values.amount=parseTransactionAmount($('editTxAmount').value);values.date=$('editTxDate').value;if(!split||transactionSplitDraft?.removed){values.category=$('editTxCategory').value;values.person=$('editTxPerson').value;const account=$('editTxAccount').value;if(account&&account!==t.account)values.account=account;}}if(transactionSplitDraft){values.splits=transactionSplitDraft.read();}await put('/api/transactions/'+t.id,values);dirty=false;closeTransactionDetail();await refreshTransactionAfterEdit();suggestTransactionRule(t,values);}catch(e){showMsg(e.message);}finally{button.disabled=false;}};
+ $('transactionEditForm').onsubmit=async e=>{e.preventDefault();if(partial)return;const button=$('saveTransaction');button.disabled=true;try{$('editTxTags').tagPicker?.commitDraft();const values={displayName:$('editTxMerchant').value.trim(),tags:$('editTxTags').value,notes:$('editTxNotes').value,mcc:$('editTxMcc').value,goalId:$('editTxGoal').value};if(!locked){values.amount=parseTransactionAmount($('editTxAmount').value);values.date=$('editTxDate').value;if(!split||transactionSplitDraft?.removed){values.category=$('editTxCategory').value;values.person=$('editTxPerson').value;const account=$('editTxAccount').value;if(account&&account!==t.account)values.account=account;}}if(transactionSplitDraft){values.splits=transactionSplitDraft.read();values.splitRevision=transactionSplitDraft.revision();}await put('/api/transactions/'+t.id,values);dirty=false;closeTransactionDetail();await refreshTransactionAfterEdit();suggestTransactionRule(t,values);}catch(e){showMsg(e.message);}finally{button.disabled=false;}};
 
  $('createTransactionRule').onclick=leave(()=>editRule({name,match:t.alreadySeparated?{merchantName:t.merchant}:{merchant:t.originalStatement||t.merchant},set:{category:t.category}}));
  $('keepTransaction').onclick=()=>$('txDeleteConfirm').classList.add('hidden');
@@ -374,7 +374,8 @@ function openTransactionSplit({t,mountSplitEditor,feePreset,detailRevision,markC
  const amount=() => parseTransactionAmount($('editTxAmount').value);
  const editor=mountSplitEditor(host,{
   original:t.splits||[],initial,category:$('editTxCategory').value||t.category,person:t.person||'',
-  categories:transactionCategories,owners:scopeOwners,feePreset,
+  categories:transactionCategories,owners:scopeOwners,feePreset,date:t.date,
+  loadSettlements:()=>api('/api/transactions/'+encodeURIComponent(t.id)+'/settlement-options'),
   markChanged,
   suggestedRate:t.chexyFeePercent??(feePreset?1.75:undefined),
   preview:(total,rate,category)=>previewTransactionChexy(t,detailRevision,total,rate,category),
@@ -387,7 +388,7 @@ function openTransactionSplit({t,mountSplitEditor,feePreset,detailRevision,markC
   },
   remove:()=>{
    state.unmount();
-   transactionSplitDraft={removed:true,read:()=>[]};
+   transactionSplitDraft={removed:true,read:()=>[],revision:editor.revision};
    onRemove();
    host.textContent='Split will be removed when you save.';
   }
@@ -396,7 +397,7 @@ function openTransactionSplit({t,mountSplitEditor,feePreset,detailRevision,markC
  const recalculate=()=>editor.render(amount());
  input.addEventListener('input',recalculate);
  const state={
-  removed:false,read:()=>editor.read(amount()),
+  removed:false,read:()=>editor.read(amount()),revision:editor.revision,
   updateCategories:next=>editor.updateCategories(next,amount()),
   unmount:()=>{input.removeEventListener('input',recalculate);editor.unmount();}
  };

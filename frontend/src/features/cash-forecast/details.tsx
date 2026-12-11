@@ -211,6 +211,25 @@ export function Assumptions({ result }: { result: Forecast }) {
           </div>
         )}
       </dl>
+      {!!result.unscheduledObligations?.length && (
+        <section aria-label="Amounts without a projected cash date">
+          <h3>Unscheduled obligations</h3>
+          <p>
+            Incoming amounts are excluded from affordability. Outstanding
+            outgoing amounts are reserved.
+          </p>
+          <ul>
+            {result.unscheduledObligations.map(
+              ({ id, label, amount, dueDate }) => (
+                <li key={id}>
+                  {label} · {money(amount)}
+                  {dueDate && ` · Due ${dateText(dueDate)}`}
+                </li>
+              ),
+            )}
+          </ul>
+        </section>
+      )}
       {result.payrollPrediction?.amount && (
         <p>
           Expected pay · {money(result.payrollPrediction.amount)} ·{" "}

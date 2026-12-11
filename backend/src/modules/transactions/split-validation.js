@@ -3,6 +3,14 @@
 const { createHash } = require('node:crypto');
 const validDate = value => require('../../../../lib/payroll').validDate(value);
 
+function decimalCents(value) {
+  const amount = Number(value);
+  const minor = Math.round(amount * 100);
+  if (typeof value === 'boolean' || !Number.isSafeInteger(minor) || Math.abs(amount * 100 - minor) > .000001)
+    throw Error('Enter an amount with at most two decimals.');
+  return BigInt(minor);
+}
+
 function revision(transaction) {
   return createHash('sha256').update(JSON.stringify(transaction.splits || [])).digest('hex');
 }
@@ -34,10 +42,8 @@ function validate(transaction, parts, canonical = value => value, { id, owners }
     if (!part || typeof part !== 'object') throw Error('Enter each split part.');
     const category = text(canonical(text(part.category || transaction.category, 1000)), 1000);
     const person = text(part.person ?? '', 200);
-    const amount = Number(part.amount);
-    const minor = Math.round(amount * 100);
-    if (!category || typeof part.amount === 'boolean' || !Number.isSafeInteger(minor) || !minor ||
-        Math.abs(amount * 100 - minor) > .000001)
+    const minor = decimalCents(part.amount);
+    if (!category || !minor)
       throw Error('Each part needs a category and a nonzero amount with at most two decimals.');
     if (person && owners && !owners.has(person)) throw Error('Choose a recognized owner for each allocation.');
     const allocationId = part.allocationId || id?.();
@@ -47,7 +53,7 @@ function validate(transaction, parts, canonical = value => value, { id, owners }
     const merchant = text(part.merchant ?? '', 200);
     const tags = text(part.tags ?? '', 1000);
     const settlement = target(part.settlement);
-    return { category, person, amount: minor / 100, note: text(part.note ?? '', 3000),
+    return { category, person, amount: Number(minor) / 100, note: text(part.note ?? '', 3000),
       ...(allocationId ? { allocationId } : {}), ...(merchant ? { merchant } : {}),
       ...(tags ? { tags } : {}), ...(settlement ? { settlement } : {}) };
   });
@@ -58,4 +64,4 @@ function validate(transaction, parts, canonical = value => value, { id, owners }
   return cleaned;
 }
 
-module.exports = { validate, revision };
+module.exports = { validate, revision, decimalCents };

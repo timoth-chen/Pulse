@@ -9,6 +9,7 @@ export type FinancialCategory = {
   name: string;
   group: string;
   customIcon?: string;
+  color?: string;
 };
 
 export function CategorySelect({
@@ -111,6 +112,7 @@ export function CategorySelect({
                           name={item.name}
                           group={item.group}
                           customIcon={item.customIcon}
+                          color={item.color}
                         />
                       </Combobox.Item>
                     )}

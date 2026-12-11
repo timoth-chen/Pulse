@@ -25,6 +25,7 @@ export type Bill = {
   name: string;
   amount: number;
   kind?: string;
+  direction?: "incoming" | "outgoing";
   category?: string;
   frequency?: string;
   nextDueDate?: string;
@@ -69,6 +70,10 @@ export type AgendaRow = {
   providerDueDate?: string;
   statementCloseDate?: string;
   transactionId?: string;
+  direction?: "incoming" | "outgoing";
+  settlementStatus?: "paid" | "partial" | "unpaid" | "asserted";
+  settled?: number;
+  timing?: "early" | "on-time" | "late";
   manualConfirmation?: unknown;
   statement?: {
     date: string;

@@ -66,10 +66,12 @@ export function CategoryLabel({
   name,
   group,
   customIcon,
+  color,
 }: {
   name: string;
   group?: string;
   customIcon?: string;
+  color?: string;
 }) {
   const Icon =
     (Object.hasOwn(categoryIcons, name)
@@ -81,21 +83,19 @@ export function CategoryLabel({
     Tag;
   return (
     <span className="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-sm tw:font-normal">
-      {customIcon ? (
-        <span
-          aria-hidden
-          className="tw:grid tw:size-4 tw:shrink-0 tw:place-items-center"
-        >
-          {customIcon}
-        </span>
-      ) : (
-        <Icon
-          size={16}
-          strokeWidth={1.75}
-          aria-hidden
-          className="tw:shrink-0 tw:text-subtle"
-        />
-      )}
+      <span
+        aria-hidden
+        className="tw:grid tw:size-6 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-quiet tw:text-ink"
+        style={
+          color && /^#[0-9a-f]{6}$/i.test(color)
+            ? {
+                backgroundColor: `color-mix(in srgb, ${color} 23%, var(--surface-elevated))`,
+              }
+            : undefined
+        }
+      >
+        {customIcon ? customIcon : <Icon size={15} strokeWidth={1.75} />}
+      </span>
       <span className="tw:wrap-anywhere">{name}</span>
     </span>
   );
@@ -112,12 +112,29 @@ export function FinancialAvatar({
 }) {
   const multiple =
     owner && (/joint|household/i.test(name) || /\s&\s|,/.test(name));
+  const accents = ["#639ad2", "#bd7bbc", "#6bad96", "#c88e49"];
+  const tone =
+    accents[
+      ([...name.toLowerCase()].reduce(
+        (hash, letter) => hash * 31 + letter.charCodeAt(0),
+        0,
+      ) >>>
+        0) &
+        3
+    ];
   return (
     <Avatar.Root
       role={owner ? "img" : undefined}
       aria-label={owner ? name : undefined}
       aria-hidden={owner ? undefined : true}
       title={owner ? name : undefined}
+      style={
+        owner && !multiple
+          ? {
+              backgroundColor: `color-mix(in srgb, ${tone} 25%, var(--surface-elevated))`,
+            }
+          : undefined
+      }
       className="tw:inline-grid tw:size-7 tw:shrink-0 tw:place-items-center tw:overflow-hidden tw:rounded-full tw:bg-quiet tw:text-xs tw:font-medium tw:text-ink"
     >
       {image && (

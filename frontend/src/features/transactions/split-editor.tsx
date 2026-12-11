@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
@@ -9,7 +10,36 @@ import {
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { money } from "../dashboard/reporting/format";
 
-type Part = { category: string; person: string; amount: number; note?: string };
+type Settlement =
+  | { type: "bill"; billId: string; dueDate: string }
+  | { type: "claim"; claimId: string }
+  | { type: "unallocated" };
+type Part = {
+  allocationId?: string;
+  category: string;
+  person: string;
+  amount: number;
+  note?: string;
+  merchant?: string;
+  tags?: string;
+  settlement?: Settlement;
+};
+type SettlementOption = {
+  name: string;
+  dueDate: string;
+  direction: number;
+  remaining: number;
+  category: string;
+};
+type SettlementOptions = {
+  revision: string;
+  occurrences: (SettlementOption & { billId: string })[];
+  claims: (SettlementOption & {
+    claimId: string;
+    creditor: string;
+    debtor: string;
+  })[];
+};
 type DraftPart = Omit<Part, "amount"> & { key: string; amount: string };
 type EditorOptions = {
   original: Part[];
@@ -19,6 +49,8 @@ type EditorOptions = {
   categories: FinancialCategory[];
   owners: { value: string; label: string }[];
   feePreset: boolean;
+  date: string;
+  loadSettlements?: () => Promise<SettlementOptions>;
   suggestedRate?: number;
   preview: (amount: number, rate: number, category: string) => Promise<Part[]>;
   markChanged: () => void;
@@ -29,7 +61,16 @@ type EditorProps = EditorOptions & {
   amount: number;
   initialDraft: DraftPart[];
   changed: (parts: DraftPart[]) => void;
+  setRevision: (revision: string) => void;
 };
+
+function settlementKey(settlement?: Settlement) {
+  if (settlement?.type === "bill")
+    return JSON.stringify(["bill", settlement.billId, settlement.dueDate]);
+  if (settlement?.type === "claim")
+    return JSON.stringify(["claim", settlement.claimId]);
+  return settlement?.type ?? "";
+}
 
 function draftPart(part: Part): DraftPart {
   return { ...part, key: crypto.randomUUID(), amount: part.amount.toFixed(2) };
@@ -75,6 +116,25 @@ function SplitEditor(props: EditorProps) {
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState<"replace" | "remove" | null>(null);
   const [undo, setUndo] = useState<{ index: number; part: DraftPart }>();
+  const [links, setLinks] = useState<SettlementOptions>();
+  const [linkError, setLinkError] = useState("");
+  useEffect(() => {
+    let active = true;
+    props
+      .loadSettlements?.()
+      .then((options) => {
+        if (active) {
+          setLinks(options);
+          props.setRevision(options.revision);
+        }
+      })
+      .catch((error: Error) => {
+        if (active) setLinkError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [props.loadSettlements, props.setRevision]);
   const total = Math.round(props.amount * 100);
   const allocated = parts.reduce(
     (sum, part) => sum + (partValue(part.amount) ?? 0),
@@ -82,7 +142,7 @@ function SplitEditor(props: EditorProps) {
   );
   const remainder = total - allocated;
   const valid =
-    parts.length >= 2 &&
+    (parts.length >= 2 || !!parts[0]?.settlement) &&
     parts.every((part) => partValue(part.amount)) &&
     Number.isFinite(total) &&
     !remainder;
@@ -124,6 +184,38 @@ function SplitEditor(props: EditorProps) {
       <h3 className="tw:m-0 tw:text-base tw:font-semibold">
         Split transaction
       </h3>
+      <div
+        role="status"
+        className="tw:rounded-md tw:border tw:border-border tw:p-3 tw:tabular-nums"
+      >
+        <dl className="tw:m-0 tw:grid tw:grid-cols-3 tw:gap-2">
+          <div>
+            <dt>Transaction total</dt>
+            <dd className="tw:m-0 tw:font-semibold">
+              {Number.isFinite(total) ? money(total / 100) : "Invalid"}
+            </dd>
+          </div>
+          <div>
+            <dt>Allocated</dt>
+            <dd className="tw:m-0 tw:font-semibold">
+              {money(allocated / 100)}
+            </dd>
+          </div>
+          <div>
+            <dt>Remaining</dt>
+            <dd className="tw:m-0 tw:font-semibold">
+              {Number.isFinite(remainder) ? money(remainder / 100) : "—"}
+            </dd>
+          </div>
+        </dl>
+        <p className="tw:mb-0 tw:mt-2">
+          {valid
+            ? "Parts match the total."
+            : remainder
+              ? `${money(remainder / 100)} remaining.`
+              : "Enter two nonzero parts or one linked settlement."}
+        </p>
+      </div>
       {props.feePreset && (
         <div className="tw:grid tw:gap-2">
           <div className="pulse-financial-fields">
@@ -179,80 +271,220 @@ function SplitEditor(props: EditorProps) {
           </div>
         </div>
       )}
-      {parts.map((part, index) => (
-        <section
-          aria-label={`Split part ${index + 1}`}
-          key={part.key}
-          className="tw:grid tw:gap-2"
-        >
-          <div className="pulse-financial-fields">
-            <CategorySelect
-              label={`Category for part ${index + 1}`}
-              value={part.category}
-              onChange={(category) => update(part.key, { category })}
-              categories={props.categories}
-            />
-            <label>
-              Owner
-              <select
-                className="pulse-field"
-                value={part.person}
-                onChange={(event) =>
-                  update(part.key, { person: event.currentTarget.value })
+      {parts.map((part, index) => {
+        const current = settlementKey(part.settlement);
+        const sign = Math.sign(partValue(part.amount) ?? 0);
+        const bills = (links?.occurrences ?? []).map((item) => ({
+          ...item,
+          settlement: {
+            type: "bill",
+            billId: item.billId,
+            dueDate: item.dueDate,
+          } as const,
+        }));
+        const claims = (links?.claims ?? []).map((item) => ({
+          ...item,
+          settlement: { type: "claim", claimId: item.claimId } as const,
+        }));
+        const available = [...bills, ...claims].filter(
+          (item) =>
+            !sign ||
+            item.direction === sign ||
+            current === settlementKey(item.settlement),
+        );
+        const suggested = bills.filter(
+          (bill) =>
+            bill.direction === sign &&
+            bill.category === part.category &&
+            bill.dueDate.slice(0, 7) === props.date.slice(0, 7) &&
+            Math.round(bill.remaining * 100) ===
+              Math.abs(partValue(part.amount) ?? 0),
+        );
+        return (
+          <section
+            aria-label={`Split part ${index + 1}`}
+            key={part.key}
+            className="tw:grid tw:gap-2 tw:border-t tw:border-border tw:pt-3"
+          >
+            <div className="pulse-financial-fields">
+              <CategorySelect
+                label={`Category for part ${index + 1}`}
+                value={part.category}
+                onChange={(category) => update(part.key, { category })}
+                categories={props.categories}
+              />
+              <AmountField
+                amount={part.amount}
+                label={`Amount for part ${index + 1}`}
+                onChange={(amount) => update(part.key, { amount })}
+              />
+            </div>
+            {part.settlement && (
+              <p className="tw:m-0 tw:break-words tw:text-sm">
+                {part.settlement.type === "unallocated"
+                  ? "Unallocated settlement"
+                  : available.find(
+                      (item) => settlementKey(item.settlement) === current,
+                    )?.name || "Saved settlement"}
+                {part.settlement.type === "bill" &&
+                  ` · Due ${part.settlement.dueDate}`}
+              </p>
+            )}
+            <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
+              <Collapsible.Root className="tw:min-w-0 tw:flex-1">
+                <Collapsible.Trigger
+                  render={
+                    <Button type="button" variant="ghost" size="compact" />
+                  }
+                >
+                  {part.settlement
+                    ? "Settlement details"
+                    : "Details and settlement"}
+                </Collapsible.Trigger>
+                <Collapsible.Panel className="tw:grid tw:gap-2 tw:pt-2">
+                  <div className="pulse-financial-fields">
+                    <label>
+                      Description
+                      <input
+                        className="pulse-field"
+                        value={part.merchant ?? ""}
+                        maxLength={200}
+                        onChange={(event) =>
+                          update(part.key, {
+                            merchant: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Owner
+                      <select
+                        className="pulse-field"
+                        value={part.person}
+                        onChange={(event) =>
+                          update(part.key, {
+                            person: event.currentTarget.value,
+                          })
+                        }
+                      >
+                        <option value="">Use account owner</option>
+                        {props.owners.map(({ value, label }) => (
+                          <option
+                            key={value}
+                            value={
+                              value === "__joint__"
+                                ? "Household / Joint"
+                                : value
+                            }
+                          >
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label>
+                    Tags (comma separated)
+                    <input
+                      className="pulse-field"
+                      value={part.tags ?? ""}
+                      onChange={(event) =>
+                        update(part.key, {
+                          tags: event.currentTarget.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Note
+                    <textarea
+                      aria-label={`Note for part ${index + 1}`}
+                      className="pulse-field"
+                      value={part.note ?? ""}
+                      onChange={(event) =>
+                        update(part.key, { note: event.currentTarget.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Settle against
+                    <select
+                      className="pulse-field"
+                      value={current}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        const option = available.find(
+                          (item) => settlementKey(item.settlement) === value,
+                        );
+                        update(
+                          part.key,
+                          option
+                            ? {
+                                settlement: option.settlement,
+                                category: option.category || part.category,
+                              }
+                            : {
+                                settlement:
+                                  value === "unallocated"
+                                    ? { type: "unallocated" }
+                                    : undefined,
+                              },
+                        );
+                      }}
+                    >
+                      <option value="">Ordinary allocation</option>
+                      <option value="unallocated">
+                        Unallocated settlement
+                      </option>
+                      {current &&
+                        current !== "unallocated" &&
+                        !available.some(
+                          (item) => settlementKey(item.settlement) === current,
+                        ) && <option value={current}>Saved settlement</option>}
+                      {available.map((item) => (
+                        <option
+                          key={`${settlementKey(item.settlement)}:${item.direction}`}
+                          value={settlementKey(item.settlement)}
+                        >
+                          {item.settlement.type === "bill"
+                            ? "Bill"
+                            : "Money owed"}{" "}
+                          · {item.name} · {item.dueDate} ·{" "}
+                          {money(item.remaining)} outstanding
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {linkError && <p role="alert">{linkError}</p>}
+                </Collapsible.Panel>
+              </Collapsible.Root>
+              <Button
+                type="button"
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  setUndo({ index, part });
+                  change(parts.filter(({ key }) => key !== part.key));
+                }}
+              >
+                Remove part {index + 1}
+              </Button>
+            </div>
+            {!current && suggested.length === 1 && (
+              <Button
+                variant="outline"
+                type="button"
+                className="tw:justify-self-start"
+                onClick={() =>
+                  update(part.key, { settlement: suggested[0].settlement })
                 }
               >
-                <option value="">Use account owner</option>
-                {props.owners.map(({ value, label }) => (
-                  <option
-                    key={value}
-                    value={value === "__joint__" ? "Household / Joint" : value}
-                  >
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <AmountField
-              amount={part.amount}
-              label={`Amount for part ${index + 1}`}
-              onChange={(amount) => update(part.key, { amount })}
-            />
-          </div>
-          <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
-            <details>
-              <summary>{part.note ? "Part note" : "Add part note"}</summary>
-              <textarea
-                aria-label={`Note for part ${index + 1}`}
-                className="pulse-field"
-                value={part.note ?? ""}
-                onChange={(event) =>
-                  update(part.key, { note: event.currentTarget.value })
-                }
-              />
-            </details>
-            <Button
-              type="button"
-              variant="ghost"
-              size="compact"
-              onClick={() => {
-                setUndo({ index, part });
-                change(parts.filter(({ key }) => key !== part.key));
-              }}
-            >
-              Remove part {index + 1}
-            </Button>
-          </div>
-        </section>
-      ))}
-      <p role="status">
-        Allocated {money(allocated / 100)} of{" "}
-        {Number.isFinite(total) ? money(total / 100) : "an invalid amount"}.{" "}
-        {valid
-          ? "Parts match the total."
-          : Number.isFinite(remainder) && remainder
-            ? `${money(remainder / 100)} remaining.`
-            : "Enter at least two nonzero parts."}
-      </p>
+                Link {suggested[0].name} · {suggested[0].dueDate}
+              </Button>
+            )}
+          </section>
+        );
+      })}
       {error && <p role="alert">{error}</p>}
       <div className="tw:flex tw:flex-wrap tw:gap-2">
         <Button
@@ -334,6 +566,10 @@ export function mountSplitEditor(
   const initialDraft = (options.initial ?? options.original).map(draftPart);
   let categories = options.categories;
   let draft = initialDraft;
+  let revision: string | undefined;
+  const setRevision = (next: string) => {
+    revision = next;
+  };
   function changed(next: DraftPart[]) {
     draft = next;
     options.markChanged();
@@ -346,35 +582,40 @@ export function mountSplitEditor(
         initialDraft={initialDraft}
         amount={amount}
         changed={changed}
+        setRevision={setRevision}
       />,
     );
   }
   flushSync(() => render(amount));
   return {
     unmount: () => root.unmount(),
+    revision: () => revision,
     render,
     updateCategories(next: FinancialCategory[], amount: number) {
       categories = next;
       render(amount);
     },
     read(amount: number): Part[] {
-      const parts = draft.map(({ category, person, amount, note }) => ({
-        category,
-        person,
+      const parts = draft.map(({ key: _key, amount, tags, ...part }) => ({
+        ...part,
         amount: cadAmount(amount),
-        note,
+        tags: tags
+          ?.split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean)
+          .join(", "),
       }));
       const sum = parts.reduce(
         (cents, part) => cents + Math.round(part.amount * 100),
         0,
       );
       if (
-        parts.length < 2 ||
+        (parts.length < 2 && !parts[0]?.settlement) ||
         parts.some((part) => !part.amount) ||
         sum !== Math.round(amount * 100)
       )
         throw new Error(
-          "Enter at least two nonzero parts that match the transaction total.",
+          "Enter two nonzero parts or one linked settlement that matches the transaction total.",
         );
       return parts;
     },

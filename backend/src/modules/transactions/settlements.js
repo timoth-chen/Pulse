@@ -9,10 +9,10 @@ function claimPayments(db, claimId, omitId) {
   for (const transaction of db.transactions || []) {
     if (transaction.id === omitId || transaction.pending || transaction.hidden) continue;
     for (const part of transaction.splits || []) {
-      if (part.settlement?.type !== 'claim' || part.settlement.claimId !== claimId) continue;
+      if (part.settlement?.type !== 'claim' || (claimId && part.settlement.claimId !== claimId)) continue;
       result.push({
         id: part.allocationId,
-        claimId,
+        claimId: part.settlement.claimId,
         transactionId: transaction.id,
         amount: Math.abs(part.amount),
         date: bills.settlementDate(transaction),
@@ -24,8 +24,13 @@ function claimPayments(db, claimId, omitId) {
 }
 
 function claimRemaining(db, claim, omitId, asOf) {
-  const old = (db.repaymentAllocations || []).filter(row => row.claimId === claim.id && row.transactionId !== omitId && (!asOf || !row.at || row.at.slice(0, 10) <= asOf));
-  return Math.max(0, bills.cents(claim.amount) - [...old, ...claimPayments(db, claim.id, omitId).filter(row => !asOf || row.date <= asOf)]
+  const old = (db.repaymentAllocations || []).filter(row => row.claimId === claim.id && row.transactionId !== omitId).map(row => {
+    const transaction = db.transactions.find(item => item.id === row.transactionId);
+    return { ...row, date: transaction ? bills.settlementDate(transaction) : row.at?.slice(0, 10) };
+  });
+  if (asOf && claim.date > asOf) return 0;
+  return Math.max(0, bills.cents(claim.amount) - [...old, ...claimPayments(db, claim.id, omitId), ...(claim.adjustments || [])]
+    .filter(row => !asOf || row.date && row.date <= asOf)
     .reduce((total, row) => total + bills.cents(row.amount), 0)) / 100;
 }
 

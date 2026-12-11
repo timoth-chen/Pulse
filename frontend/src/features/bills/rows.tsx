@@ -135,19 +135,24 @@ export function BillList({
         );
         const status = row.manualConfirmation
           ? "Marked paid · Awaiting posted transaction"
-          : row.status === "unconfirmed"
-            ? "Awaiting confirmation"
-            : row.type === "paid"
-              ? "Recorded payment"
-              : row.estimate
-                ? "Estimated"
-                : row.status === "upcoming" || row.status === "active"
-                  ? ""
-                  : row.status;
+          : row.settlementStatus === "partial"
+            ? row.transactionId
+              ? "Part payment recorded"
+              : `${money(row.settled ?? 0)} settled · Partially paid`
+            : row.status === "unconfirmed"
+              ? "Awaiting confirmation"
+              : row.type === "paid"
+                ? "Recorded payment"
+                : row.estimate
+                  ? "Estimated"
+                  : row.status === "upcoming" || row.status === "active"
+                    ? ""
+                    : row.status;
         const date = row.date || row.dueDate || bill?.nextDueDate;
         const detail = [
           date && dateText(date),
           status,
+          row.timing,
           account?.name || bill?.lastChargeAccount,
         ]
           .filter(Boolean)
@@ -166,6 +171,7 @@ export function BillList({
           !card &&
           !loan &&
           row.type !== "paid" &&
+          row.settlementStatus !== "partial" &&
           bill.status !== "cancelled" &&
           bill.status !== "paused";
         return (
@@ -173,10 +179,13 @@ export function BillList({
             key={`${row.id}/${date}/${row.type}`}
             name={row.name}
             detail={detail || "No due date"}
-            value={money(row.amount)}
+            value={`${(row.direction || bill?.direction) === "incoming" ? "+" : ""}${money(row.amount)}`}
             action={
               <Disclosure label={`Details for ${row.name}`}>
                 <div className="pulse-bill-row-details">
+                  {row.transactionId && row.dueDate && (
+                    <p>Occurrence due {dateText(row.dueDate)}</p>
+                  )}
                   {row.providerDueDate && (
                     <p>Provider receives {dateText(row.providerDueDate)}</p>
                   )}

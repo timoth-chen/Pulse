@@ -207,6 +207,24 @@ export function BillEditor({
               </select>
             </label>
             <label>
+              Direction
+              <select
+                value={draft.direction || "outgoing"}
+                onChange={(event) =>
+                  change(
+                    "direction",
+                    event.currentTarget.value === "incoming"
+                      ? "incoming"
+                      : "outgoing",
+                  )
+                }
+                disabled={chexy}
+              >
+                <option value="outgoing">Outgoing payment</option>
+                <option value="incoming">Incoming payment</option>
+              </select>
+            </label>
+            <label>
               Amount type
               <select
                 value={draft.kind}

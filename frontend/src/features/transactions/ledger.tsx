@@ -3,9 +3,12 @@ import {
   ArrowLeftRight,
   Check,
   Flag,
+  HandCoins,
+  Link,
   NotebookText,
   PanelRightOpen,
   Tags,
+  UsersRound,
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -30,7 +33,12 @@ export const loadRuleEditor = () => import("./rule-editor");
 export const loadRulePreview = () => import("./rule-preview");
 
 type Split = { category: string; person?: string; amount: number };
-type Category = { name: string; group?: string; customIcon?: string };
+type Category = {
+  name: string;
+  group?: string;
+  customIcon?: string;
+  color?: string;
+};
 type Transaction = {
   id: string;
   date: string;
@@ -46,6 +54,7 @@ type Transaction = {
   hidden?: boolean;
   flagged: boolean;
   transferLink?: { kind: string } | null;
+  sharedContribution?: boolean;
   scopePartial?: boolean;
   locked?: boolean;
   person?: string;
@@ -60,6 +69,7 @@ function categoryLabel(name: string, catalog: Map<string, Category>) {
       name={name}
       group={category?.group}
       customIcon={category?.customIcon}
+      color={category?.color}
     />
   );
 }
@@ -85,19 +95,50 @@ function MerchantCell({
       />
       <span className="tw:min-w-0 tw:wrap-anywhere">
         <span>{name}</span>
-        {(row.pending || row.hidden || row.transferLink) && (
+        {(row.pending || row.hidden) && (
           <span className="tw:mt-0.5 tw:flex tw:flex-wrap tw:items-center tw:gap-1">
             {row.pending && <Badge tone="neutral">Pending</Badge>}
             {row.hidden && <Badge tone="neutral">Excluded</Badge>}
-            {row.transferLink && (
-              <span className="tw:inline-flex tw:items-center tw:gap-1 tw:text-xs tw:text-subtle">
-                <ArrowLeftRight size={13} aria-hidden />
-                {row.transferLink.kind === "card-payment"
-                  ? "Card payment"
-                  : "Linked transfer"}
-              </span>
-            )}
           </span>
+        )}
+        {row.transferLink?.kind === "card-payment" ? (
+          <span
+            role="img"
+            aria-label="Verified linked payment"
+            title="Verified linked payment"
+            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+          >
+            <Link aria-hidden size={14} />
+          </span>
+        ) : row.transferLink?.kind === "household-settlement" ? (
+          <span
+            role="img"
+            aria-label="Household settlement"
+            title="Household settlement"
+            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+          >
+            <UsersRound aria-hidden size={14} />
+          </span>
+        ) : row.transferLink ? (
+          <span
+            role="img"
+            aria-label="Linked transfer"
+            title="Linked transfer"
+            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+          >
+            <ArrowLeftRight aria-hidden size={14} />
+          </span>
+        ) : (
+          row.sharedContribution && (
+            <span
+              role="img"
+              aria-label="Shared contribution"
+              title="Shared contribution"
+              className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+            >
+              <HandCoins aria-hidden size={14} />
+            </span>
+          )
         )}
         {!groupDates && (
           <small className="transaction-row-date">{dateText(row.date)}</small>
@@ -325,7 +366,22 @@ function Ledger({
         columnsHost,
       )}
       {reviewError && <p role="alert">{reviewError}</p>}
-      <table className="transaction-table" aria-label="Transactions">
+      <table
+        className="transaction-table tw:w-full tw:table-fixed"
+        aria-label="Transactions"
+      >
+        <colgroup className="tw:max-[700px]:hidden">
+          <col className="tw:w-9" />
+          <col className="tw:w-10" />
+          <col />
+          {!hiddenColumns.includes("category") && (
+            <col className="tw:w-[20%]" />
+          )}
+          {!hiddenColumns.includes("account") && <col className="tw:w-[18%]" />}
+          {!hiddenColumns.includes("owner") && <col className="tw:w-17" />}
+          <col className="tw:w-29" />
+          <col className="tw:w-10" />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">
@@ -428,7 +484,7 @@ function Ledger({
                   <td className="tx-merchant">
                     <div className="transaction-cell">
                       {row.scopePartial ? (
-                        <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
+                        <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:px-1">
                           <MerchantCell
                             row={row}
                             name={row.name}
@@ -474,7 +530,9 @@ function Ledger({
                   >
                     <div className="transaction-cell">
                       {row.locked || row.scopePartial || row.splits?.length ? (
-                        <span>{row.accountLabel}</span>
+                        <span className="tw:min-w-0 tw:px-1 tw:text-sm tw:wrap-anywhere">
+                          {row.accountLabel}
+                        </span>
                       ) : (
                         <InlineEditor
                           id={row.id}
@@ -487,10 +545,12 @@ function Ledger({
                               variant="ghost"
                               size="compact"
                               disabled={busy}
-                              className="tw:h-auto tw:min-h-8 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
+                              className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
                               aria-label={`Edit account for ${row.name}`}
                             >
-                              {row.accountLabel}
+                              <span className="tw:min-w-0 tw:wrap-anywhere">
+                                {row.accountLabel}
+                              </span>
                             </Button>
                           )}
                         />
@@ -502,7 +562,9 @@ function Ledger({
                     hidden={hiddenColumns.includes("owner")}
                   >
                     {row.locked || row.scopePartial || row.splits?.length ? (
-                      <FinancialAvatar owner name={row.owner} />
+                      <span className="tw:inline-flex tw:px-1">
+                        <FinancialAvatar owner name={row.owner} />
+                      </span>
                     ) : (
                       <InlineEditor
                         id={row.id}
@@ -528,7 +590,9 @@ function Ledger({
                     <span className="transaction-amount-content">
                       <Annotations row={row} kind="Note" />
                       {row.locked || row.scopePartial || row.splits?.length ? (
-                        <span>{signedMoney(row.amount)}</span>
+                        <span className="tw:px-1 tw:text-sm tw:font-medium tw:tabular-nums">
+                          {signedMoney(row.amount)}
+                        </span>
                       ) : (
                         <InlineEditor
                           id={row.id}
@@ -540,7 +604,7 @@ function Ledger({
                               type="button"
                               variant="ghost"
                               size="compact"
-                              className="tw:px-1 tw:tabular-nums"
+                              className="tw:px-1 tw:font-medium tw:tabular-nums"
                               aria-label={`Edit amount for ${row.name}`}
                             >
                               {signedMoney(row.amount)}
