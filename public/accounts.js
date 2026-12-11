@@ -1,5 +1,6 @@
 /* Account workspace. Manual balances are recorded by the server, not inferred from expenses. */
 let accountsOverviewData, accountEditorId = null, summaryInPercent = false, accountRequest = 0;
+let accountsAttribution;
 const accountTypeNames = { checking:'Chequing', savings:'Savings', cash:'Cash', investment:'Investment', credit:'Credit card', other:'Other asset', loan:'Loan' };
 const accountGroupColors={cash:'#2eae82',investments:'#3e9df5',other:'#e2b15b',credit:'#f05b6c',loans:'#ce3d55'};
 const financialSeriesColor=(id,side)=>side==='liabilities'?(id==='loans'?'#ce3d55':'#f05b6c'):(id==='credit'||id==='loans'?'#2eae82':accountGroupColors[id]);
@@ -17,10 +18,23 @@ async function loadAccountsOverview() {
     $('accountsChange').textContent = data.change === null ? 'Your first balance snapshot. A clearer picture starts here.' : `${data.change>=0?'+':'−'}${money(Math.abs(data.change))}${data.changePercent!==null?` (${data.changePercent>0?'+':''}${data.changePercent}%)`:''} since ${shortAccountDate(data.history[0].date)}`;
     $('accountFilterCount').textContent=[params.get('account'),params.get('group'),params.get('minAmount'),params.get('maxAmount')].filter(Boolean).length||'';
     renderBalanceHistory(data.history,'accountsHistoryPanel');
+    if(data.attribution)void renderAccountsAttribution(data.attribution,request);
     renderAccountsChart();
     renderAccountGroups(); renderAccountsSummary();
     $('accountsMsg').textContent = '';
   } catch(e) { if(request === accountRequest) $('accountsMsg').textContent = e.message; }
+}
+async function renderAccountsAttribution(result,request) {
+  try {
+    if(!accountsAttribution){
+      const module=await import('/dashboard-assets/dashboard.js');
+      if(request!==accountRequest)return;
+      const host=document.createElement('div');
+      $('accountsHistoryPanel').after(host);
+      accountsAttribution=module.mountWorthAttribution(host);
+    }
+    if(request===accountRequest)accountsAttribution(result);
+  } catch(error) { if(request===accountRequest)$('accountsMsg').textContent=error.message; }
 }
 function shortAccountDate(date) { return new Date(date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}); }
 function renderNetWorthChart(points,hostId='accountsChart') {

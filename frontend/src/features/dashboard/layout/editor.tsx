@@ -14,11 +14,14 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../../components/ui/dialog";
+import { FieldSelect } from "../../../components/ui/select";
 import {
   SortableRow,
   useReorderSensors,
 } from "../../../components/ui/sortable-list";
+import { presets } from "../reporting/dates";
 import type { Layout, WidgetId, WidgetWidth, WidgetWidths } from "../types";
+import { historyPeriods } from "../widgets/summaries";
 import { variableDetail, widgets } from "./widgets";
 
 const widthLabels: Record<WidgetWidth, string> = {
@@ -32,12 +35,14 @@ export default function LayoutEditor({
   defaults,
   widths,
   save,
+  accountOptions,
   onClose,
 }: {
   layout: Layout;
   defaults: Layout;
   widths: WidgetWidths;
   save: (value: Layout) => Promise<void>;
+  accountOptions: { value: string; label: string }[];
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(layout);
@@ -91,6 +96,33 @@ export default function LayoutEditor({
             Use the arrow keys on a drag handle to reorder. Changes are saved to
             your profile.
           </DialogDescription>
+        </div>
+        <div className="pulse-financial-fields">
+          <FieldSelect
+            label="Default reporting period"
+            value={draft.defaultPeriod ?? "month"}
+            options={presets
+              .filter(([value]) => value !== "custom")
+              .map(([value, label]) => ({ value, label }))}
+            onChange={(value) =>
+              setDraft({
+                ...draft,
+                defaultPeriod: value as Layout["defaultPeriod"],
+              })
+            }
+          />
+          <FieldSelect
+            label="Default net worth period"
+            value={draft.worthPeriod ?? "1m"}
+            options={historyPeriods}
+            onChange={(value) => setDraft({ ...draft, worthPeriod: value })}
+          />
+          <FieldSelect
+            label="Default net worth account"
+            value={draft.worthAccount ?? ""}
+            options={[{ value: "", label: "All accounts" }, ...accountOptions]}
+            onChange={(value) => setDraft({ ...draft, worthAccount: value })}
+          />
         </div>
         <DndContext
           sensors={sensors}

@@ -34,13 +34,20 @@ export function useDashboardQueries(
   profile: string,
   owner: string,
   reporting: Reporting,
-  widgetPeriods: { grouping: string; budgetMonth: string; worthPeriod: string },
+  widgetPeriods: {
+    grouping: string;
+    budgetMonth: string;
+    worthPeriod: string;
+    worthAccount: string;
+  },
 ) {
   const params = { ...reportParams(reporting), ...widgetPeriods };
   const report = useQuery<DashboardReport>({
     queryKey: ["dashboard", profile, owner, "report", params],
     placeholderData: (previous, query) =>
-      query?.queryKey[1] === profile && query.queryKey[2] === owner
+      query?.queryKey[1] === profile &&
+      query.queryKey[2] === owner &&
+      previous?.netWorthSummary.account === widgetPeriods.worthAccount
         ? previous
         : undefined,
     queryFn: ({ signal }) =>

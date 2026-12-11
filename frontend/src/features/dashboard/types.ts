@@ -75,6 +75,9 @@ export type Layout = {
   sizes: Partial<Record<WidgetId, WidgetWidth>>;
   views: Partial<Record<WidgetId, "compact" | "detailed">>;
   v2Order?: boolean;
+  defaultPeriod?: Exclude<Preset, "custom">;
+  worthPeriod?: string;
+  worthAccount?: string;
 };
 export type Action =
   | {
@@ -172,6 +175,9 @@ export type DashboardReport = {
     unusual: (Transaction & { median: number; state?: AlertState })[];
   };
   netWorthSummary: {
+    account: string;
+    accountOptions: { value: string; label: string }[];
+    attribution: NetWorthAttribution;
     value: number;
     assets: number;
     liabilities: number;
@@ -182,6 +188,37 @@ export type DashboardReport = {
     change: number | null;
     accountCoverage: { added: number; removed: number };
     history: { date: string; value: number }[];
+  };
+};
+
+export type NetWorthAttribution = {
+  opening: number | null;
+  closing: number | null;
+  openingDate: string | null;
+  closingDate: string | null;
+  change: number | null;
+  changePercent: number | null;
+  unexplained: number | null;
+  warnings: string[];
+  rows: {
+    id: string;
+    kind: string;
+    label: string;
+    amount: number;
+    sourceCount: number;
+    sources: {
+      id: string;
+      date: string;
+      name: string;
+      transactionId?: string;
+      account?: string;
+      activityId?: string;
+    }[];
+  }[];
+  investmentCoverage?: {
+    accounts: number;
+    realized: number;
+    unrealized: number;
   };
 };
 

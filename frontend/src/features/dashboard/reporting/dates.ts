@@ -45,9 +45,11 @@ export function resetReporting(preset: Preset, anchor = today()): Reporting {
   return { preset, anchor, from, to };
 }
 
-export function initialReporting() {
+export function initialReporting(owner: string) {
   try {
-    const stored = localStorage.getItem("pulse-dashboard-period");
+    const stored =
+      localStorage.getItem(`pulse-dashboard-period:${owner}`) ??
+      localStorage.getItem("pulse-dashboard-period");
     const preset = presets.find(([key]) => key === stored)?.[0] ?? "month";
     return resetReporting(preset);
   } catch {

@@ -13,8 +13,12 @@ function renderModernDashboard({ immediate = false } = {}) {
     {
       owner: selectedOwner,
       profile: signedInUser.id,
-      layout: personalLayout.dashboard,
-      defaults: PulseLayout.defaults().dashboard,
+      layout: Object.hasOwn(dashboardScopes, selectedOwner)
+        ? dashboardScopes[selectedOwner]
+        : legacyDashboardConfigured
+          ? personalLayout.dashboard
+          : PulseLayout.dashboardDefaults(selectedOwner),
+      defaults: PulseLayout.dashboardDefaults(selectedOwner),
       widgetWidths: PulseLayout.widths,
       forecast: $("pulse-outlook"),
       layoutEditRequest: dashboardLayoutRequest,
@@ -57,12 +61,13 @@ window.openModernDashboardLayout = () => {
   else renderModernDashboard();
 };
 
-async function saveModernDashboardLayout(dashboard) {
+async function saveModernDashboardLayout(dashboard, owner) {
   const saved = await put("/api/preferences/layout", {
     section: "dashboard",
+    owner,
     layout: { dashboard },
   });
-  applyPersonalLayout(saved.layout);
+  applyPersonalLayout(saved.layout, saved);
 }
 
 async function changeDashboardSamples(action) {

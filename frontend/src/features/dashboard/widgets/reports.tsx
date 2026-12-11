@@ -16,6 +16,7 @@ export function ReportWidget({
   setGrouping,
   setBudgetMonth,
   setWorthPeriod,
+  setWorthAccount,
 }: {
   id: WidgetId;
   report: DashboardReport;
@@ -25,6 +26,7 @@ export function ReportWidget({
   setGrouping: (grouping: string) => void;
   setBudgetMonth: (month: string) => void;
   setWorthPeriod: (period: string) => void;
+  setWorthAccount: (account: string) => void;
 }) {
   switch (id) {
     case "overview":
@@ -36,6 +38,7 @@ export function ReportWidget({
           compact={compact}
           run={run}
           setPeriod={setWorthPeriod}
+          setAccount={setWorthAccount}
         />
       );
     case "outlook":

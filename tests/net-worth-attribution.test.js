@@ -1,0 +1,66 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { emptyDb } = require('../lib/storage');
+const { overview } = require('../lib/account-overview');
+const { build, storeSeries } = require('../lib/investment-history');
+
+const row = (id, date, shares, netCashAmount, extra = {}) => ({
+  id, accountId: 'portfolio', date, activityType: 'Trade', currency: 'CAD', netCashAmount,
+  raw: { symbol: 'SYN', quantity: shares }, ...extra,
+});
+function fixture() {
+  const db = emptyDb();
+  db.accounts = [{ id: 'portfolio', name: 'Synthetic brokerage', person: 'Avery', type: 'investment', balance: 167,
+    investmentActivityBaseline: { openingCash: 100 } }];
+  db.investmentActivities = [row('purchase', '2026-10-01', 1, -100), row('sale', '2026-11-19', -1, 160),
+    row('dividend', '2026-11-21', 0, 7, { activityType: 'Dividend' })];
+  storeSeries(db, { providerSymbol: 'SYN', currency: 'CAD', points: [{ date: '2026-10-01', close: 100 },
+    { date: '2026-11-10', close: 150 }, { date: '2026-11-11', close: 150 }, { date: '2026-11-18', close: 159 }] });
+  db.investmentHistoryRuns = [build(db, 'portfolio', { end: '2026-12-11', mappings: [{ symbol: 'SYN', providerSymbol: 'SYN', currency: 'CAD' }] }, { today: '2026-12-11' })];
+  db.balanceHistory = [{ key: 'account:portfolio', at: '2026-11-10T00:00:00Z', balanceCents: 15000, person: 'Avery', group: 'investments' },
+    { key: 'account:portfolio', at: '2026-12-11T00:00:00Z', balanceCents: 16700, person: 'Avery', group: 'investments' }];
+  return db;
+}
+const totals = result => Object.fromEntries(result.rows.map(row => [row.kind, row.amount]));
+const report = (db, extra = {}) => overview(db, { owner: 'Avery', today: '2026-12-11', period: '1m', includeAttribution: true, ...extra }).attribution;
+
+test('realized gain reverses opening unrealized appreciation and dividends stay separate', () => {
+  const result = report(fixture());
+  assert.deepEqual(totals(result), { realized: 60, unrealized: -50, dividends: 7 });
+  assert.equal(result.opening, 150);
+  assert.equal(result.closing, 167);
+  assert.equal(result.change, 17);
+  assert.equal(result.changePercent, 11.3);
+  assert.equal(result.unexplained, 0);
+  assert.equal(result.complete, true);
+  assert.equal(report(fixture(), { owner: 'Morgan' }).opening, null);
+});
+
+test('missing or changed pricing leaves the residual visible without making up gains', () => {
+  const db = fixture();
+  db.investmentHistoryRuns = [];
+  const result = report(db);
+  assert.deepEqual(totals(result), { realized: 60, dividends: 7 });
+  assert.equal(result.unexplained, -50);
+  assert.equal(result.complete, false);
+  assert.match(result.warnings.join(' '), /missing.*boundary valuations/);
+});
+
+test('verified internal transfers are neutral and become boundary movements in a filtered account', () => {
+  const db = emptyDb();
+  db.accounts = ['cash', 'savings'].map((id, index) => ({ id, name: id, type: 'savings', person: 'Avery', balance: index ? 40 : 60 }));
+  db.balanceHistory = db.accounts.flatMap((account) => [
+    { key: 'account:' + account.id, at: '2026-11-10T00:00:00Z', balanceCents: account.id === 'cash' ? 10000 : 0, person: 'Avery', group: 'cash' },
+    { key: 'account:' + account.id, at: '2026-12-11T00:00:00Z', balanceCents: account.balance * 100, person: 'Avery', group: 'cash' },
+  ]);
+  db.transactions = db.accounts.map((account) => ({ id: account.id, date: '2026-11-20', amount: account.id === 'cash' ? -40 : 40,
+    accountId: account.id, person: 'Avery', transferLinkId: 'link', category: 'Transfer' }));
+  db.transferLinks = [{ id: 'link', fromAccountId: 'cash', toAccountId: 'savings', kind: 'account-transfer' }];
+  assert.deepEqual(totals(report(db)), {});
+  assert.equal(report(db).unexplained, 0);
+  const filtered = report(db, { account: 'account:savings' });
+  assert.equal(filtered.changePercent, null);
+  assert.deepEqual(totals(filtered), { boundary: 40 });
+  assert.equal(filtered.unexplained, 0);
+});

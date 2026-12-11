@@ -3,6 +3,7 @@ import { valueHistoryChart } from "../charts/options";
 import { Plot, ValuesTable } from "../charts/presentation";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { DashboardReport } from "../types";
+import { WorthAttribution } from "./net-worth-attribution";
 import {
   ActionLink,
   Disclosure,
@@ -56,11 +57,13 @@ export function Worth({
   compact,
   run,
   setPeriod,
+  setAccount,
 }: {
   report: DashboardReport;
   compact: boolean;
   run: Run;
   setPeriod: (period: string) => void;
+  setAccount: (account: string) => void;
 }) {
   const {
     value,
@@ -73,6 +76,9 @@ export function Worth({
     change,
     history,
     accountCoverage,
+    attribution,
+    account,
+    accountOptions,
   } = report.netWorthSummary;
   const coverageChanged =
     accountCoverage.added > 0 || accountCoverage.removed > 0;
@@ -105,7 +111,15 @@ export function Worth({
         </p>
       )}
       <div className="pulse-widget-period">
-        <span aria-hidden>Recorded history</span>
+        <FieldSelect
+          label="Net worth account"
+          compact
+          value={
+            accountOptions.some(({ value }) => value === account) ? account : ""
+          }
+          options={[{ value: "", label: "All accounts" }, ...accountOptions]}
+          onChange={setAccount}
+        />
         <FieldSelect
           label="Net worth history"
           compact
@@ -116,7 +130,11 @@ export function Worth({
       </div>
       {change != null && (
         <div className="tw:mt-2 tw:text-sm">
-          <strong className="pulse-money">{signedMoney(change)}</strong>{" "}
+          <strong className="pulse-money">
+            {signedMoney(change)}
+            {attribution.changePercent !== null &&
+              ` (${attribution.changePercent > 0 ? "+" : ""}${attribution.changePercent}%)`}
+          </strong>{" "}
           <span className="tw:text-subtle">
             {coverageChanged
               ? "recorded change"
@@ -138,14 +156,14 @@ export function Worth({
       {history.length < 2 ? (
         <Empty>More balance observations are needed for a trend.</Empty>
       ) : (
-        !compact && (
-          <>
-            <Plot
-              title="Net worth for the selected history period"
-              options={(palette) =>
-                valueHistoryChart(history, "Net worth", palette)
-              }
-            />
+        <>
+          <Plot
+            title="Net worth for the selected history period"
+            options={(palette) =>
+              valueHistoryChart(history, "Net worth", palette)
+            }
+          />
+          {!compact && (
             <Disclosure label="Recorded net worth by date">
               <ValuesTable
                 columns={["Date", "Net worth"]}
@@ -155,9 +173,10 @@ export function Worth({
                 ])}
               />
             </Disclosure>
-          </>
-        )
+          )}
+        </>
       )}
+      <WorthAttribution result={attribution} />
     </Panel>
   );
 }

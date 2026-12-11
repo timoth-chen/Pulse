@@ -29,7 +29,7 @@ function renderApplicationShell() {
     navigate: goView,
     saveSidebar: async (sidebar) => {
       const saved = await put("/api/preferences/layout", { section: "sidebar", layout: { sidebar } });
-      applyPersonalLayout(saved.layout);
+      applyPersonalLayout(saved.layout, saved);
     },
   });
 }

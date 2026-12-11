@@ -303,13 +303,16 @@ app.get('/api/accounts-overview', requireAuth, (req, res) => {
   const days = [30,90,180,365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   const period=['1m','3m','6m','ytd','1y','all'].includes(req.query.period)?req.query.period:undefined;
   const frequency=['monthly','quarterly','yearly'].includes(req.query.frequency)?req.query.frequency:'monthly';
-  res.json(accountOverview(db, {days,period,frequency,owner:String(req.query.scopeOwner||req.query.owner||''),group:String(req.query.group||''),account:String(req.query.account||''),query:String(req.query.q||''),minAmount:req.query.minAmount,maxAmount:req.query.maxAmount}));
+  res.json(accountOverview(db, {days,period,frequency,includeAttribution:true,owner:String(req.query.scopeOwner||req.query.owner||''),group:String(req.query.group||''),account:String(req.query.account||''),query:String(req.query.q||''),minAmount:req.query.minAmount,maxAmount:req.query.maxAmount}));
 });
 
 app.get('/api/owners',requireAuth,(_req,res)=>res.json({items:ownerOptions(db)}));
 app.get('/api/preferences', requireAuth, (req, res) => {
  const { normalize } = require('./public/layout-model');
+ const dashboardScopes = req.user.preferences?.dashboardScopes || {};
  res.json({
+  dashboardScopes,
+  hasLegacyDashboard: !!req.user.preferences?.layout?.dashboard,
   defaultView: req.user.preferences?.defaultView === 'everyone' ? 'everyone' : 'me',
   layout: normalize(req.user.preferences?.layout),
  });
@@ -317,16 +320,28 @@ app.get('/api/preferences', requireAuth, (req, res) => {
 app.put('/api/preferences/layout', requireAuth, (req, res) => {
  const layouts = require('./public/layout-model');
  try {
-  const { section, layout: changes } = req.body;
+  const { section, layout: changes, owner } = req.body;
   if (section !== undefined && (!['dashboard', 'sidebar'].includes(section) || !changes?.[section])) {
    throw Error('Choose a layout section and supply its preferences.');
+  }
+  if (owner !== undefined) {
+   if (section !== 'dashboard' || typeof owner !== 'string' || (owner && !ownerOptions(db).some(item => item.value === owner)))
+    throw Error('Choose a valid dashboard owner view.');
+   const dashboard = layouts.normalize(changes, {strictWidths:true}).dashboard;
+   if (dashboard.worthAccount && !accountOverview(db,{owner}).accountOptions.some(item=>item.value===dashboard.worthAccount))
+    throw Error('Choose a net worth account in this owner view.');
+   const dashboardScopes = { ...req.user.preferences?.dashboardScopes, [owner]: dashboard };
+   req.user.preferences = { ...req.user.preferences, dashboardScopes };
+   saveDb();
+   return res.json({ layout: layouts.normalize(req.user.preferences.layout), dashboardScopes,
+    hasLegacyDashboard: !!req.user.preferences.layout?.dashboard });
   }
   const layout = section === undefined
    ? layouts.normalize(changes,{strictWidths:true})
    : layouts.mergeSection(req.user.preferences?.layout, changes, section);
   req.user.preferences = { ...req.user.preferences, layout };
   saveDb();
-  res.json({ layout });
+  res.json({ layout, dashboardScopes: req.user.preferences.dashboardScopes || {}, hasLegacyDashboard: !!req.user.preferences.layout?.dashboard });
  } catch (error) { res.status(400).json({ error: error.message }); }
 });
 app.put('/api/preferences',requireAuth,(req,res)=>{
@@ -514,6 +529,8 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const grouping=String(req.query.grouping||'auto');
   const budgetMonth=String(req.query.budgetMonth||today.slice(0,7));
   const worthPeriod=String(req.query.worthPeriod||'1m');
+  const worthAccount=String(req.query.worthAccount||'');
+  if(worthAccount.length>200)return res.status(400).json({error:'Choose a valid net worth account.'});
   if(!validMovementDate(budgetMonth+'-01')||budgetMonth>today.slice(0,7))
     return res.status(400).json({error:'Choose a budget month through the current month.'});
   if(!['1m','3m','6m','ytd','1y','all'].includes(worthPeriod))
@@ -522,7 +539,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
     return res.status(400).json({error:'Choose a reporting range of at most 120 years.'});
   return res.json(dashboardReport({
     db, view: readFinancialDb(req), owner: String(req.query.scopeOwner || ''), range, anchor, period, today,
-    viewer:req.user,grouping,budgetMonth,worthPeriod,
+    viewer:req.user,grouping,budgetMonth,worthPeriod,worthAccount,
     periodFor, shiftAnchor, summarise, round, addDays, addMonths, isTransferTx, partnerBalances,
     alertStates: store.dashboardAlertStates(req.user.id, dashboardAlertScope(req)),
   }));

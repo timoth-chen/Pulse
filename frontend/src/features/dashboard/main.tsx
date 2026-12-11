@@ -12,12 +12,13 @@ import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import { DashboardHeader } from "./header";
 import { widgetSections } from "./layout/widgets";
-import { initialReporting } from "./reporting/dates";
+import { initialReporting, resetReporting } from "./reporting/dates";
 import { today } from "./reporting/format";
 import { useDashboardQueries } from "./reporting/queries";
 import type {
   Action,
   Layout,
+  NetWorthAttribution,
   Reporting,
   WidgetId,
   WidgetWidths,
@@ -25,6 +26,7 @@ import type {
 import { Attention } from "./widgets/attention";
 import { ForecastSlot } from "./widgets/cash-outlook-slot";
 import { HomeWidget } from "./widgets/household";
+import { WorthAttribution } from "./widgets/net-worth-attribution";
 import { ReportWidget } from "./widgets/reports";
 import { Empty, Panel } from "./widgets/widget-ui";
 import "@fontsource-variable/inter/wght.css";
@@ -39,7 +41,7 @@ type DashboardProps = {
   forecast: HTMLElement;
   layoutEditRequest: number;
   act: (action: Action) => Promise<void>;
-  saveLayout: (value: Layout) => Promise<void>;
+  saveLayout: (value: Layout, scope: string) => Promise<void>;
   sample: (action: "add" | "remove") => Promise<void>;
 };
 
@@ -65,18 +67,24 @@ function Dashboard({
   saveLayout,
   sample,
 }: DashboardProps) {
-  const [reporting, setReporting] = useState(initialReporting);
+  const [reporting, setReporting] = useState(() =>
+    layout.defaultPeriod
+      ? resetReporting(layout.defaultPeriod)
+      : initialReporting(owner),
+  );
   const [dismissedLayoutRequest, setDismissedLayoutRequest] = useState(0);
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState("");
   const [sampleBusy, setSampleBusy] = useState(false);
   const [grouping, setGrouping] = useState("auto");
   const [budgetMonth, setBudgetMonth] = useState("");
-  const [worthPeriod, setWorthPeriod] = useState("1m");
+  const [worthPeriod, setWorthPeriod] = useState(layout.worthPeriod ?? "1m");
+  const [worthAccount, setWorthAccount] = useState(layout.worthAccount ?? "");
   const { report, home } = useDashboardQueries(profile, owner, reporting, {
     grouping,
     budgetMonth: budgetMonth || today().slice(0, 7),
     worthPeriod,
+    worthAccount,
   });
   const run = useCallback(
     (action: Action) => {
@@ -89,7 +97,7 @@ function Dashboard({
   function changeReporting(next: Reporting) {
     setReporting(next);
     try {
-      localStorage.setItem("pulse-dashboard-period", next.preset);
+      localStorage.setItem(`pulse-dashboard-period:${owner}`, next.preset);
     } catch {
       /* Storage may be unavailable in private browsing. */
     }
@@ -133,6 +141,7 @@ function Dashboard({
   const review = report.data?.attention.statementReviews ?? [];
   function renderWidget(id: WidgetId) {
     const hidden = layout.hidden.includes(id);
+    if (hidden && id !== "funds") return null;
     const compact = layout.views[id] === "compact";
     let widget: ReactNode;
     if (id === "funds") widget = <ForecastSlot surface={forecast} />;
@@ -177,6 +186,7 @@ function Dashboard({
           setGrouping={setGrouping}
           setBudgetMonth={setBudgetMonth}
           setWorthPeriod={setWorthPeriod}
+          setWorthAccount={setWorthAccount}
         />
       );
     return (
@@ -301,7 +311,16 @@ function Dashboard({
             layout={layout}
             defaults={defaults}
             widths={widgetWidths}
-            save={saveLayout}
+            accountOptions={report.data?.netWorthSummary.accountOptions ?? []}
+            save={async (value) => {
+              await saveLayout(value, owner);
+              if (value.defaultPeriod !== layout.defaultPeriod)
+                setReporting(resetReporting(value.defaultPeriod ?? "month"));
+              if (value.worthPeriod !== layout.worthPeriod)
+                setWorthPeriod(value.worthPeriod ?? "1m");
+              if (value.worthAccount !== layout.worthAccount)
+                setWorthAccount(value.worthAccount ?? "");
+            }}
             onClose={() => {
               setEditing(false);
               setDismissedLayoutRequest(layoutEditRequest);
@@ -325,7 +344,10 @@ export function mountDashboard(element: HTMLElement) {
       const render = () =>
         root.render(
           <QueryClientProvider client={queryClient}>
-            <Dashboard {...props} />
+            <Dashboard
+              key={JSON.stringify([props.profile, props.owner])}
+              {...props}
+            />
           </QueryClientProvider>,
         );
       if (immediate) flushSync(render);
@@ -338,4 +360,14 @@ export function mountDashboard(element: HTMLElement) {
     invalidateFinancialReports: (profile: string) =>
       queryClient.invalidateQueries({ queryKey: ["dashboard", profile] }),
   };
+}
+
+export function mountWorthAttribution(element: HTMLElement) {
+  const root = createRoot(element);
+  return (result: NetWorthAttribution) =>
+    root.render(
+      <div className="pulse-dashboard-ui">
+        <WorthAttribution result={result} />
+      </div>,
+    );
 }

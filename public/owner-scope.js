@@ -5,7 +5,7 @@ const ownerScopeLabel=()=>scopeOwners.find(o=>o.value===selectedOwner)?.label||'
 async function initOwnerScope(){
  const previous=activeOwnerName();++ownerScopeVersion;
  const [d,preferences]=await Promise.all([api('/api/owners'),api('/api/preferences')]);scopeOwners=d.items.filter(o=>o.value!=='__unassigned__');
- if(typeof applyPersonalLayout==='function')applyPersonalLayout(preferences.layout);
+ if(typeof applyPersonalLayout==='function')applyPersonalLayout(preferences.layout, preferences);
  defaultOwnerView=preferences.defaultView;selectedOwner=defaultOwnerView==='everyone'?'':signedInUser?.name||'';
  $('defaultEveryone').checked=defaultOwnerView==='everyone';
  if(selectedOwner&&!scopeOwners.some(o=>o.value===selectedOwner)){selectedOwner='';try{localStorage.removeItem('pulse-owner');}catch{}}

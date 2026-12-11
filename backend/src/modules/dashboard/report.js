@@ -33,6 +33,7 @@ function dashboardReport({
   grouping,
   budgetMonth,
   worthPeriod = "1m",
+  worthAccount = "",
 }) {
   const { categories } = db;
   const inPeriod = view.transactions.filter(
@@ -123,7 +124,13 @@ function dashboardReport({
   );
   const customDays =
     Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1;
-  const wealth = accountOverview(db, { owner, period: worthPeriod, today });
+  const wealth = accountOverview(db, {
+    owner,
+    period: worthPeriod,
+    account: worthAccount,
+    today,
+    includeAttribution: true,
+  });
   const balanceDates = wealth.groups
     .flatMap(({ items }) => items)
     .filter((item) => item.includeInOverview !== false)
@@ -136,6 +143,9 @@ function dashboardReport({
     assets: wealth.totalAssets,
     liabilities: wealth.totalLiabilities,
     period: worthPeriod,
+    account: worthAccount,
+    accountOptions: wealth.accountOptions,
+    attribution: wealth.attribution,
     latestValuation,
     staleCount: balanceDates.filter(
       (date) => date && date < addDays(today, -14),
