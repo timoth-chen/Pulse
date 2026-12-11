@@ -1,10 +1,61 @@
 'use strict';
-function validate(transaction,parts,canonical=x=>x){
- if(!Array.isArray(parts))throw Error('Splits must be a list.');if(!parts.length)return [];
- if(parts.length<2||parts.length>100)throw Error('Use between 2 and 100 split parts.');
- const cleaned=parts.map(s=>({category:canonical(s.category||transaction.category),person:s.person||'',amount:Number(s.amount),note:s.note||''}));
- if(cleaned.some(s=>!Number.isFinite(s.amount)||!s.amount||typeof s.category!=='string'||!s.category.trim()||typeof s.person!=='string'||typeof s.note!=='string'||Math.abs(s.amount*100-Math.round(s.amount*100))>.000001))throw Error('Each part needs a category and a nonzero amount with at most two decimals.');
- const cents=cleaned.reduce((n,s)=>n+Math.round(s.amount*100),0);
- if(cents!==Math.round(Number(transaction.amount)*100))throw Error('Split parts must equal the transaction total.');return cleaned;
+
+const { createHash } = require('node:crypto');
+const validDate = value => require('../../../../lib/payroll').validDate(value);
+
+function revision(transaction) {
+  return createHash('sha256').update(JSON.stringify(transaction.splits || [])).digest('hex');
 }
-module.exports={validate};
+
+function text(value, limit) {
+  if (typeof value !== 'string' || value.length > limit) throw Error('Check split descriptions, owners, tags and notes.');
+  return value.trim();
+}
+
+function target(value) {
+  if (value == null) return undefined;
+  if (value.type === 'bill' && typeof value.billId === 'string' && value.billId &&
+      value.billId.length <= 160 && validDate(value.dueDate))
+    return { type: 'bill', billId: value.billId, dueDate: value.dueDate };
+  if (value.type === 'unallocated') return { type: 'unallocated' };
+  if (value.type === 'claim' && typeof value.claimId === 'string' && value.claimId && value.claimId.length <= 160)
+    return { type: 'claim', claimId: value.claimId };
+  throw Error('Choose a valid bill occurrence or shared obligation.');
+}
+
+function validate(transaction, parts, canonical = value => value, { id, owners } = {}) {
+  if (!Array.isArray(parts)) throw Error('Splits must be a list.');
+  if (!parts.length) return [];
+  if (parts.length > 100 || parts.length === 1 && !parts[0]?.settlement)
+    throw Error('Use 2–100 split parts, or one linked allocation.');
+  const previous = new Set((transaction.splits || []).map(part => part.allocationId).filter(Boolean));
+  const seen = new Set();
+  const cleaned = parts.map(part => {
+    if (!part || typeof part !== 'object') throw Error('Enter each split part.');
+    const category = text(canonical(text(part.category || transaction.category, 1000)), 1000);
+    const person = text(part.person ?? '', 200);
+    const amount = Number(part.amount);
+    const minor = Math.round(amount * 100);
+    if (!category || typeof part.amount === 'boolean' || !Number.isSafeInteger(minor) || !minor ||
+        Math.abs(amount * 100 - minor) > .000001)
+      throw Error('Each part needs a category and a nonzero amount with at most two decimals.');
+    if (person && owners && !owners.has(person)) throw Error('Choose a recognized owner for each allocation.');
+    const allocationId = part.allocationId || id?.();
+    if (part.allocationId && (!previous.has(part.allocationId) || seen.has(part.allocationId)))
+      throw Error('A split allocation was duplicated or belongs to a different transaction.');
+    if (allocationId) seen.add(allocationId);
+    const merchant = text(part.merchant ?? '', 200);
+    const tags = text(part.tags ?? '', 1000);
+    const settlement = target(part.settlement);
+    return { category, person, amount: minor / 100, note: text(part.note ?? '', 3000),
+      ...(allocationId ? { allocationId } : {}), ...(merchant ? { merchant } : {}),
+      ...(tags ? { tags } : {}), ...(settlement ? { settlement } : {}) };
+  });
+  const total = cleaned.reduce((sum, part) => sum + BigInt(Math.round(part.amount * 100)), 0n);
+  const parent = Math.round(Number(transaction.amount) * 100);
+  if (!Number.isSafeInteger(parent) || total !== BigInt(parent))
+    throw Error('Split parts must equal the signed transaction total exactly.');
+  return cleaned;
+}
+
+module.exports = { validate, revision };

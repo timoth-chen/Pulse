@@ -6,7 +6,7 @@ const frequencies=['once','weekly','biweekly','monthly','quarterly','yearly'];
 const num=(v,label,max=1e9)=>{if(v===''||v===null||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>max)throw Error('Enter a valid '+label+'.');return Number(v);};
 function validate(input,db){const a=db.accounts.find(a=>a.id===input.accountId&&a.type==='checking');if(!a)throw Error('Select your chequing account.');const card=db.accounts.find(a=>a.id===input.cardId&&a.type==='credit'&&a.payFromAccountId===input.accountId);if(input.payWith==='credit'&&!card)throw Error('Select a card paid from this chequing account.');const out={accountId:a.id,cardId:input.cardId||'',payWith:input.payWith==='credit'?'credit':'checking',buffer:num(input.buffer??0,'cash buffer'),days:num(input.days??90,'forecast length',180),dailySpend:num(input.dailySpend??0,'daily spending'),dailyPayWith:input.dailyPayWith==='credit'?'credit':'checking',incomeSource:input.incomeSource==='payroll'?'payroll':input.incomeSource==='none'?'none':'manual',payrollOwner:input.payrollOwner||'',payrollEmployer:String(input.payrollEmployer||'').slice(0,160),incomeAmount:num(input.incomeAmount||0,'net pay'),incomeDate:input.incomeDate||'',incomeFrequency:input.incomeFrequency||'biweekly',extra:[],charges:[]};if(input.skippedOccurrences!==undefined){if(!Array.isArray(input.skippedOccurrences)||input.skippedOccurrences.length>120||input.skippedOccurrences.some(id=>typeof id!=='string'||!id||id.length>160))throw Error('Choose valid skipped forecast occurrences.');out.skippedOccurrences=[...new Set(input.skippedOccurrences)];}if(!Number.isInteger(out.days)||out.days<30)throw Error('Forecast must cover at least 30 days.');if(out.dailyPayWith==='credit'&&(out.payWith!=='credit'||!card))throw Error('Select your default credit card for everyday spending.');if(out.incomeSource==='payroll'&&!db.users.some(u=>u.name===out.payrollOwner))throw Error('Choose the profile for your payroll estimate.');if(out.incomeSource==='manual'&&out.incomeAmount&&(!validDate(out.incomeDate)||!frequencies.includes(out.incomeFrequency)))throw Error('Enter your payday and frequency.');for(const field of ['extra','charges']){if(!Array.isArray(input[field]||[])||(input[field]||[]).length>60)throw Error('Use at most 60 planned items.');out[field]=(input[field]||[]).map((r,i)=>{if(!validDate(r.date)||!frequencies.includes(r.frequency||'once')||!String(r.label||'').trim())throw Error('Give every planned item a name, date and frequency.');let amount=Number(r.amount);if(!Number.isFinite(amount)||Math.abs(amount)>1e9||!amount||r.kind==='incoming'&&amount<0||field==='charges'&&amount<0)throw Error('Enter a valid planned amount.');const row={id:String(r.id||field+':'+i),label:String(r.label).slice(0,120),date:r.date,frequency:r.frequency||'once',kind:r.kind==='incoming'?'incoming':'custom',amount};if(field==='charges'){if(!db.accounts.some(a=>a.id===r.cardId&&a.type==='credit'&&a.payFromAccountId===out.accountId))throw Error('Choose a card paid from this chequing account for each charge.');row.cardId=r.cardId;row.feePercent=num(r.feePercent||0,'processing fee',100);}return row;});}return out;}
 const iso=d=>d.toISOString().slice(0,10),norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const isInternalTransfer=transaction=>transaction.manualTransfer||transaction.isTransfer||transaction.transferLinkId||transaction.sharedContribution||transaction.splits?.some(part=>part.sharedContribution);
+const isInternalTransfer=transaction=>transaction.manualTransfer||transaction.isTransfer||transaction.transferLinkId||transaction.sharedContribution||transaction.splits?.some(part=>part.sharedContribution||part.settlement);
 const {belongsToAccount,postedDate}=require('../../../../lib/account-ledger');
 const {matchOccurrence,matches,consumeOccurrence}=require('./forecast-reconciliation');
 const {unmatchedCardPayments}=require('./card-payment-reconciliation');
@@ -34,7 +34,25 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   else input.extra.push({id,date,expectedDate,label,amount,awaitingImport:true,frequency:'once'});
  }
  const scheduled=require('../../../../lib/cash-calendar').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
- const confirmation=require('../bills/confirmation');
+ const confirmation=require('../bills/confirmation'),settlements=require('../bills/settlements');
+ const unscheduled=[];
+ const payer=require('../../../../lib/owner-scope').recordOwners(account,db);
+ if(payer.length===1&&payer[0]&&!['Joint','Household / Joint'].includes(payer[0])){
+  const owner=payer[0];
+  for(const claim of db.reimbursements||[]){
+   if(claim.billId||claim.creditor!==owner&&claim.debtor!==owner)continue;
+   const amount=require('../transactions/settlements').claimRemaining(db,claim,undefined,date);
+   if(amount)unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?amount:-amount});
+  }
+ }
+ const splitSettlements=settlements.splitPayments(db,date);
+ for(const item of splitSettlements){
+  const bill=db.bills.find(b=>b.id===item.billId);
+  if(bill?.payFromAccountId===account.id)confirmed.push({...item,id:'bill-allocation:'+item.id,label:bill.name,postedDate:item.date});
+  used.add(item.transactionId);
+ }
+ for(const transaction of db.transactions)if(transaction.splits?.some(part=>part.settlement))used.add(transaction.id);
+
  const reconciledBills=new Set((db.billPayments||[]).filter(row=>confirmation.transactionConfirmed(db,row,date))
   .map(row=>row.transactionId));
  for(const id of reconciledBills)used.add(id);
@@ -43,7 +61,12 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   const fundingId=bill.accountId||db.bills.find(row=>row.id===bill.billId)?.payFromAccountId;
   const funding=fundingId===account.id?account:dueCards.find(row=>row.id===fundingId);
   const coveredThrough=funding?.transactionBalanceAnchor?.asOf||funding?.balanceAsOf;
-  if(!funding||!coveredThrough||expectedDate<=coveredThrough)continue;
+  if(!funding)continue;
+  if(bill.direction==='incoming'){
+   if(bill.amount>0)unscheduled.push({id:bill.billId+':'+expectedDate,label:bill.name,amount:bill.amount,dueDate:expectedDate});
+   continue;
+  }
+  if(!coveredThrough||expectedDate<=coveredThrough)continue;
   const row={id:'bill:'+bill.billId+':'+expectedDate,label:bill.name,amount:-Math.abs(bill.amount)};
   const amount=reconcile(funding,expectedDate,row,{partial:true});
   if(!amount)continue;
@@ -103,5 +126,15 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
  }
  input.extra=input.extra.filter(row=>row.amount!==0);
  for(const row of setup.charges||[]){const card=db.accounts.find(a=>a.id===row.cardId);if(!card)continue;const amount=Math.round(row.amount*(1+row.feePercent/100)*100)/100;for(const on of recurring(row.date,row.frequency,date,end)){if(matches(db,card,on,-amount,row.label,date,false,used)){confirmed.push({label:row.label,date:on,amount:-amount});continue;}input.plannedCharges.push({...row,date:on,amount});}}
+ const known=new Set(input.extra.map(row=>row.id));
+ for(const b of db.bills.filter(bill=>bill.payFromAccountId===account.id&&bill.direction!=='incoming'&&bill.nextDueDate&&bill.nextDueDate<date)){
+  const key='bill:'+b.id+':'+b.nextDueDate;
+  if(!require('../bills/schedule').active(b,b.nextDueDate)||known.has(key)||input.plannedCharges.some(row=>row.id===key))continue;
+  const remaining=settlements.remainingScheduled(db,b,b.nextDueDate,splitSettlements);
+  if(remaining&&splitSettlements.some(row=>row.billId===b.id&&row.dueDate===b.nextDueDate))
+   unscheduled.push({id:key,label:b.name,amount:-remaining,dueDate:b.nextDueDate});
+ }
+ input.unscheduledObligations=unscheduled;
+ input.unscheduledReserve=unscheduled.reduce((total,entry)=>total+Math.max(0,-settlements.cents(entry.amount)),0)/100;
  return {account,input,confirmed,payrollPrediction,payrollOccurrences,warnings};}
 module.exports={validate,prepare,matches};

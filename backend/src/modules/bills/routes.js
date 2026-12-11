@@ -16,7 +16,7 @@ const fields = [
   'matchMerchant', 'providerDueDate', 'paymentMethod',
   'providerScheduleAnchorDate', 'chargeLeadBusinessDays', 'providerEndOfMonth',
   'providerDueDayRule', 'linkedLoanId', 'statementDate',
-  'amountReviewedStatementDate', 'budgetShares', 'budgetFeePerson',
+  'amountReviewedStatementDate', 'budgetShares', 'budgetFeePerson', 'direction',
 ];
 
 module.exports = (app, {
@@ -68,6 +68,9 @@ module.exports = (app, {
     if (!validDate(dueDate) || !active(bill, dueDate) ||
         (!undated && !dates({ ...bill, nextDueDate: dueDate }, dueDate, dueDate).includes(dueDate)))
       return res.status(400).json({ error: 'Choose an active scheduled bill occurrence.' });
+    const splitPayments = require('./settlements').splitPayments(db, paidDate);
+    if (splitPayments.some(payment => payment.billId === bill.id && payment.dueDate === dueDate))
+      return res.status(400).json({ error: 'This occurrence already has a recorded allocation. Link another payment to cover the balance.' });
     if (db.billPayments.some((payment) => payment.billId === bill.id && payment.dueDate === dueDate))
       return res.status(400).json({ error: 'This bill occurrence is already paid.' });
 

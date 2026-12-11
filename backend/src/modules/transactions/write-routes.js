@@ -2,7 +2,8 @@
 
 const { createHash } = require("node:crypto");
 const { canonicalCategory } = require("../../../../lib/category-settings");
-const { validate: validateSplits } = require("./split-validation");
+const { validate: validateSplits, revision: splitRevision } = require("./split-validation");
+const settlements = require("./settlements");
 
 function validTransaction(tx, res) {
   const date = tx.date;
@@ -196,7 +197,7 @@ module.exports = function registerTransactionWriteRoutes(
     saveDb();
     res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
   });
-  app.put("/api/transactions/:id", requireAuth, (req, res) => {
+  function updateTransaction(req, res) {
     const db = getDb();
     const tx = editableTransaction(req, res, db);
     if (!tx) return;
@@ -249,21 +250,32 @@ module.exports = function registerTransactionWriteRoutes(
     let savedSplits;
     if (req.body.splits !== undefined) {
       if (linked)
-        return res
-          .status(400)
-          .json({
-            error:
-              "Unlink the money movement/shared purchase before editing its split.",
-          });
+        return res.status(400).json({ error: "Unlink the existing money movement before editing its split." });
+      if (req.body.splitRevision !== undefined && req.body.splitRevision !== splitRevision(tx))
+        return res.status(409).json({ error: "These allocations changed. Reopen the transaction before saving." });
       try {
+        const owners = new Set([...db.users.map(user => user.name), "Joint", "Household / Joint",
+          ...(tx.splits || []).map(part => part.person)]);
         savedSplits = validateSplits(
           { ...tx, amount: req.body.amount ?? tx.amount },
           req.body.splits,
           (name) => canonicalCategory(db, name),
+          { id, owners },
         );
+        if (savedSplits.some(part => part.settlement) || tx.splits?.some(part => part.settlement)) {
+          if (["amount", "date", "account", "person", "hidden", "manualTransfer"].some(key =>
+            req.body[key] !== undefined && req.body[key] !== tx[key] &&
+            !(key === "amount" && Number(req.body.amount) === tx.amount)))
+            throw Error("Keep the original bank amount, date, account and owner when editing settlement allocations.");
+          settlements.validateLinks(db, readDb(req), tx, savedSplits);
+        }
       } catch (e) {
         return res.status(400).json({ error: e.message });
       }
+    } else if (tx.splits?.some(part => part.settlement) &&
+        ["amount", "date", "account", "person", "hidden", "manualTransfer"].some(key =>
+          req.body[key] !== undefined && req.body[key] !== tx[key])) {
+      return res.status(400).json({ error: "Remove the settlement allocations before changing the original bank entry." });
     }
     const destination =
       req.body.account !== undefined && req.body.account !== tx.account
@@ -345,6 +357,14 @@ module.exports = function registerTransactionWriteRoutes(
     });
     saveDb();
     res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
+  }
+  app.put("/api/transactions/:id", requireAuth, updateTransaction);
+  app.get("/api/transactions/:id/settlement-options", requireAuth, (req, res) => {
+    const db = getDb();
+    const transaction = editableTransaction(req, res, db);
+    if (!transaction) return;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+    res.json({ revision: splitRevision(transaction), ...settlements.options(db, readDb(req), transaction, today) });
   });
   app.get("/api/transactions/:id/chexy-split-preview", requireAuth, (req, res) => {
     const db = getDb();
@@ -370,81 +390,8 @@ module.exports = function registerTransactionWriteRoutes(
     }
   });
   app.put("/api/transactions/:id/splits", requireAuth, (req, res) => {
-    const db = getDb();
-    const tx = editableTransaction(req, res, db);
-    if (!tx) return;
-    if (linkedTransaction(db, tx))
-      return res
-        .status(400)
-        .json({
-          error:
-            "Unlink the money movement/shared purchase before editing its split.",
-        });
-    const splits = (req.body && req.body.splits) || [];
-    if (!Array.isArray(splits))
-      return res.status(400).json({ error: "splits must be a list." });
-    if (splits.length === 0) {
-      db.transactionEvents.push({
-        id: id(),
-        transactionId: tx.id,
-        at: nowIso(),
-        actor: req.user.name,
-        kind: "remove-split",
-        before: { splits: tx.splits || [] },
-        after: { splits: [] },
-      });
-      tx.splits = [];
-      saveDb();
-      return res.json({ transaction: tx });
-    }
-    if (splits.length < 2)
-      return res
-        .status(400)
-        .json({
-          error: "A split needs at least 2 parts — or clear the split instead.",
-        });
-    if (splits.some((s) => !s || typeof s !== "object"))
-      return res
-        .status(400)
-        .json({ error: "Every part needs a non-zero amount." });
-    const cleaned = splits.map((s) => ({
-      category: s.category || tx.category,
-      person: s.person || "",
-      amount: Number(s.amount),
-      note: s.note || "",
-    }));
-    if (
-      cleaned.some(
-        (s) =>
-          !Number.isFinite(s.amount) ||
-          s.amount === 0 ||
-          typeof s.category !== "string" ||
-          typeof s.person !== "string" ||
-          typeof s.note !== "string",
-      )
-    )
-      return res
-        .status(400)
-        .json({ error: "Every part needs a non-zero amount." });
-    const sum = round(cleaned.reduce((a, s) => a + s.amount, 0));
-    if (Math.round(sum * 100) !== Math.round(tx.amount * 100))
-      return res
-        .status(400)
-        .json({
-          error: `Parts add up to ${sum}, but the transaction is ${tx.amount}. They must match exactly so nothing is double-counted.`,
-        });
-    db.transactionEvents.push({
-      id: id(),
-      transactionId: tx.id,
-      at: nowIso(),
-      actor: req.user.name,
-      kind: "split",
-      before: { splits: tx.splits || [] },
-      after: { splits: cleaned },
-    });
-    tx.splits = cleaned;
-    saveDb();
-    res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
+    req.body = { splits: req.body?.splits ?? [], splitRevision: req.body?.splitRevision };
+    return updateTransaction(req, res);
   });
   app.delete("/api/transactions/:id", requireAuth, (req, res) => {
     const db = getDb();

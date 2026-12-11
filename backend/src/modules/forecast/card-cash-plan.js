@@ -39,7 +39,14 @@ function schedule(db,checking,input,start,end,purchase,purchases=[]){const daily
    if(tx.amount<0)assign([date,start,firstUnbilledDate].sort().at(-1),-cents(tx.amount),label+' (pending)');
   }else if(date>start)assign(date,-cents(tx.amount),label);
  }
- const {recurring}=require('./dates');for(const bill of (db.bills||[]).filter(b=>b.payFromAccountId===card.id))for(const date of require('../bills/schedule').dates(bill,start,end))if(require('../bills/schedule').active(bill,date)&&!(db.billPayments||[]).some(p=>p.billId===bill.id&&p.dueDate===date))assign(date,cents(require('../bills/cost')(bill)),bill.name);
+ const {recurring}=require('./dates'),settlements=require('../bills/settlements');
+ const explicit=settlements.splitPayments(db,input.estimateAsOf||start);
+ for(const bill of (db.bills||[]).filter(b=>b.payFromAccountId===card.id))for(const date of require('../bills/schedule').dates(bill,start,end)){
+  if(!require('../bills/schedule').active(bill,date))continue;
+  const amount=settlements.remainingScheduled(db,bill,date,explicit);
+  if(amount)assign(date,-settlements.direction(bill)*cents(amount),bill.name);
+ }
+
  for(const loan of (db.loans||[]).filter(l=>l.payFromAccountId===card.id&&Number(l.balance)>0))for(const date of recurring(loan.nextDueDate,'monthly',start,end))if(!require('../bills/schedule').loanIsScheduled(db,loan.id,date))assign(date,cents(loan.monthlyPayment||0),loan.name);
  if(input.dailyPayWith==='credit'&&dailyCardId===card.id&&Number(input.dailySpend)>0)for(let d=start;d<=end;){assign(d,cents(input.dailySpend),'Estimated everyday card spending');const date=new Date(d+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+1);d=date.toISOString().slice(0,10);}
  for(const charge of input.plannedCharges||[])if(charge.cardId===card.id)assign(charge.date,cents(charge.amount),charge.label);
