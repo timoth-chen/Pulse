@@ -54,7 +54,12 @@ export function FieldSelect({
       >
         <Select.Value
           className="pulse-field-select-value"
-          placeholder="Choose…"
+          placeholder={
+            value === ""
+              ? (options.find((option) => option.value === "")?.label ??
+                "Choose…")
+              : "Choose…"
+          }
         />
         <Select.Icon>
           <ChevronDown aria-hidden size={16} />

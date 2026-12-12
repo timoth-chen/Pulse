@@ -291,7 +291,7 @@ header,#transactionListControls {--control-height:38px}
   border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;
   color:var(--text-2);font-size:14px;font-weight:600;line-height:20px;box-shadow:none;
 }
-.workspace-tabs>button[aria-selected=true]:not(.profile):not(.account-open):not(.account-row):not(.allocation-row) {
+.workspace-tabs>button:is([aria-selected=true],[aria-current=page]):not(.profile):not(.account-open):not(.account-row):not(.allocation-row) {
   border-bottom-color:var(--accent);background:transparent;color:var(--text);border-radius:0;box-shadow:none;
 }
 .workspace-tabs>button:not(.profile):not(.account-open):not(.account-row):not(.allocation-row):hover {background:transparent;color:var(--text);box-shadow:none}
@@ -1420,6 +1420,9 @@ button{transition-duration:var(--motion-feedback)}
  }
  .signed-in:has(#view-dashboard:not(.hidden)) > header .topbar .page-heading {
   flex: 1 1 0;
+ }
+ .signed-in[data-active-view="dashboard"] > header .topbar > #ownerSwitcher {
+  max-width: 35%;
  }
 }
 

@@ -52,3 +52,7 @@ Return actionable errors, validate financial scope and protect existing records.
 Use the existing server-side financial aggregations for reporting and table summaries. Consider a presentation library when its primitives simplify interaction, keyboard behavior or maintenance. Record the implementation actually imported by source, retained alternatives and retirement conditions in the catalogue. Assess lazy-entry bytes and shared compressed assets after adding or retiring a feature. [Component catalogue](COMPONENT_CATALOG.md)
 
 Compile existing and new erasable backend TypeScript with `npm run build:backend`. Run strict frontend and backend checks with `npm run check:dashboard`. Verify the compiled CommonJS module from an isolated Express and SQLite runtime, including the production container. Keep source-only Node 24 entry points working where operational scripts invoke them directly. Verify private backup and restore before large imports, including source files and saved preferences.
+
+### Table dependency evaluation
+
+When evaluating a new table dependency, build a working isolated alternative. Keep the fixture, server pagination, renderer, editors, permissions and viewport equivalent. Report raw and gzip entry sizes and the deduplicated static module closure. Time page rendering, scope changes, loaded selection, open and persist, delayed errors and rollback. Keep the dependency out of the production lockfile while the evaluation is open. Attach enough source and run information for the reviewer to reproduce the comparison.

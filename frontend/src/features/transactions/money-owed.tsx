@@ -95,11 +95,19 @@ function MoneyOwed({
   categories,
   actions,
 }: Options) {
+  const filterStatusId = useId();
   const originalAmountId = useId();
   const amountId = useId();
   const [claims, setClaims] = useState(initial);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [filters, setFilters] = useState({
+    person: "",
+    category: "",
+    from: "",
+    to: "",
+    bills: false,
+  });
   const [operation, setOperation] = useState<Operation>();
   const [party, setParty] = useState("");
   const [date, setDate] = useState(today());
@@ -123,6 +131,13 @@ function MoneyOwed({
           .includes(search.trim().toLowerCase());
       return (
         matches &&
+        (!filters.person ||
+          claim.creditor === filters.person ||
+          claim.debtor === filters.person) &&
+        (!filters.category || claim.category === filters.category) &&
+        (!filters.from || claim.date >= filters.from) &&
+        (!filters.to || claim.date <= filters.to) &&
+        (!filters.bills || !!claim.billId) &&
         (status === "all" ||
           (status === "open" ? claim.outstanding > 0 : claim.outstanding === 0))
       );
@@ -229,17 +244,67 @@ function MoneyOwed({
             onChange={(event) => setSearch(event.currentTarget.value)}
           />
         </label>
-        <FieldSelect
-          label="Obligation status"
-          value={status}
-          options={[
-            { value: "all", label: "All statuses" },
-            { value: "open", label: "Outstanding" },
-            { value: "closed", label: "Closed" },
-          ]}
-          onChange={setStatus}
-        />
+        <div className="pulse-financial-field">
+          <label htmlFor={filterStatusId}>Obligation status</label>
+          <FieldSelect
+            id={filterStatusId}
+            value={status}
+            options={[
+              { value: "all", label: "All statuses" },
+              { value: "open", label: "Outstanding" },
+              { value: "closed", label: "Closed" },
+            ]}
+            onChange={setStatus}
+          />
+        </div>
       </div>
+      <Disclosure label="Filter obligations">
+        <div className="pulse-financial-fields">
+          <FieldSelect
+            label="Person"
+            value={filters.person}
+            options={[{ value: "", label: "All people" }, ...people]}
+            onChange={(person) => setFilters({ ...filters, person })}
+          />
+          <FieldSelect
+            label="Category"
+            value={filters.category}
+            options={[
+              { value: "", label: "All categories" },
+              ...[
+                ...new Set(
+                  claims.flatMap((claim) =>
+                    claim.category ? [claim.category] : [],
+                  ),
+                ),
+              ]
+                .sort()
+                .map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(category) => setFilters({ ...filters, category })}
+          />
+          <FinancialDate
+            label="From date"
+            value={filters.from}
+            onChange={(from) => setFilters({ ...filters, from })}
+          />
+          <FinancialDate
+            label="Through date"
+            value={filters.to}
+            onChange={(to) => setFilters({ ...filters, to })}
+          />
+          <label className="tw:flex tw:items-center tw:gap-2">
+            <input
+              type="checkbox"
+              checked={filters.bills}
+              onChange={(event) =>
+                setFilters({ ...filters, bills: event.currentTarget.checked })
+              }
+            />{" "}
+            Dated Bills only
+          </label>
+        </div>
+      </Disclosure>
       <ul
         className="tw:mx-0 tw:list-none tw:p-0"
         aria-label="Net balances for matching obligations"
@@ -268,7 +333,10 @@ function MoneyOwed({
               </strong>
             </div>
             <p className="tw:m-0 tw:text-sm tw:text-subtle">
-              {claim.debtor} owes {claim.creditor} · {dateText(claim.date)}
+              {claim.outstanding
+                ? `${claim.debtor} owes ${claim.creditor}`
+                : `${claim.debtor} to ${claim.creditor} · Closed`}{" "}
+              · {dateText(claim.date)}
               {claim.category && ` · ${claim.category}`}
             </p>
             <Disclosure label={`Details for ${claim.merchant}`}>

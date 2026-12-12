@@ -14,12 +14,14 @@ import {
 import { dateText, money } from "../dashboard/reporting/format";
 import { fieldLabels, type ImportField, InlineEditor } from "./inline-editor";
 
+export { mountChatgptReview } from "./chatgpt-review";
 export { projectImportDraft } from "./draft-projection";
 export { mountDuplicateReview } from "./duplicate-review";
 export { mountImportMapping } from "./mapping";
 export { mountImportProgress } from "./progress";
 export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
+export const loadUploadRouting = () => import("./upload-routing");
 export { mountCleanupGuide, mountImportSubmit } from "./workflow";
 
 type Row = {

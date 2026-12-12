@@ -502,6 +502,16 @@ try {
     `/api/transactions/${updated.transaction.id}`,
   );
   assert.equal(selectedOption.transaction.category, "Parking & Tolls");
+  const ruleNotice = page.getByRole("button", {
+    name: "Dismiss rule suggestion",
+    exact: true,
+  });
+  await ruleNotice.waitFor();
+  if (output)
+    await page.screenshot({
+      path: join(output, "transaction-rule-notice.png"),
+    });
+  await ruleNotice.click();
   assert.equal(
     selectedOption.transaction.originalStatement,
     updated.transaction.originalStatement,
@@ -1183,7 +1193,9 @@ try {
       record.id,
     );
   }
-  await transfer.getByLabel("Amount", { exact: true }).fill("25.00");
+  await transfer
+    .getByRole("textbox", { name: "Amount", exact: true })
+    .fill("25.00");
   const pendingTransfer = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/transfers" &&

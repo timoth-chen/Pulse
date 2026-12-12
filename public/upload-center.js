@@ -9,7 +9,61 @@ $('uploadKind').onchange=()=>{$('unifiedUploadFile').value='';$('screenshotImpor
 function uploadBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Could not read the selected file.'));reader.readAsDataURL(file);});}
 function setInternalFile(input,file){const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;}
 $('unifiedUploadFile').onchange=()=>{const file=$('unifiedUploadFile').files[0];if(!file)return;$('uploadCenterMessage').textContent=file.name+' · ready for review';if($('uploadKind').value==='screenshot')setInternalFile($('screenshotImportFile'),file);};
-$('unifiedUploadPreview').onclick=async()=>{const file=$('unifiedUploadFile').files[0],kind=$('uploadKind').value,button=$('unifiedUploadPreview');try{if(!file)throw Error('Choose a file first.');const max=['receipt','screenshot'].includes(kind)?5:8;if(file.size>max*1024*1024)throw Error('Choose a file up to '+max+' MB.');button.disabled=true;if(['transactions','balances'].includes(kind)&&!file.name.toLowerCase().endsWith('.csv')&&!/csv/.test(file.type))throw Error('This import type needs a CSV file.');if(kind==='transactions'){if(csvImportFile!==file)await $('fileInput').onchange({target:{files:[file]}});await previewCsv();$('uploadCenterMessage').textContent=$('importMsg').textContent;}else if(kind==='balances'){const d=await post(uploadScopeUrl('/api/balance-imports'),{csvText:await file.text(),filename:file.name,account:$('bankImportAccount').value,owner:$('bankImportOwner').value});if(typeof validateUploadAccount==='function')validateUploadAccount(d.item.mapping.map(m=>m.name));$('balanceImportMsg').textContent='Review the account mapping and confirm the currency below.';await loadBalanceImports();$('uploadCenterMessage').textContent=d.item.status==='imported'?'This balance file has already been imported.':`Upload received · ${d.item.mapping.length} accounts found. Review below to save them to Accounts.`;await loadUnifiedImportHistory();$('uploadBalancesPanel').scrollIntoView({block:'start',behavior:'smooth'});}else if(kind==='payroll'){const owner=$('bankImportOwner').value;if(!owner)throw Error('Choose the owner of this pay stub.');$('uploadCenterMessage').textContent='Reading on the host… first use on a Mac can take 1–2 minutes to prepare the local reader.';const d=await post('/api/payroll/imports',{name:file.name,data:await uploadBase64(file),owner});d.stage.draft.person=owner;openPayrollReview(d.stage);$('uploadCenterMessage').textContent=(d.stages?.length>1?d.stages.length+' separate pay statements found. Review each draft in upload history.':'Pay-stub draft ready. Check the figures against the original before saving.');await loadUnifiedImportHistory();}else if(kind==='investments'){const accounts=await api(uploadScopeUrl('/api/accounts')),a=accounts.items.find(a=>a.name===$('bankImportAccount').value&&a.type==='investment');if(!a)throw Error('Choose an investment account.');const d=await post(uploadScopeUrl('/api/investments/imports'),{accountId:a.id,owner:$('bankImportOwner').value,name:file.name,data:await uploadBase64(file)});openInvestmentImport(d.stage);await loadUnifiedImportHistory();}else if(kind==='receipt'){const id=$('receiptTransactionSelect').value;if(!id)throw Error('Choose the existing transaction for this receipt.');await reviewReceiptUpload(file,id);}}catch(error){$('uploadCenterMessage').textContent=error.message;}finally{button.disabled=false;}};
+$('unifiedUploadPreview').onclick=async()=>{
+ const input=$('unifiedUploadFile'),button=$('unifiedUploadPreview'),kind=$('uploadKind').value;
+ const file=input.files[0],account=$('bankImportAccount').value,owner=$('bankImportOwner').value;
+ const importOwner=uploadPersonValue(),scope=ownerScopeVersion,profile=signedInUser?.id,view=activePulseView;
+ const current=()=>input.files[0]===file&&$('uploadKind').value===kind&&uploadPersonValue()===importOwner&&
+  scope===ownerScopeVersion&&profile===signedInUser?.id&&view===activePulseView&&
+  (kind==='transactions'||$('bankImportAccount').value===account&&$('bankImportOwner').value===owner);
+ const checkCurrent=()=>{if(!current())throw Error('The upload changed. Select the file again.');};
+ const status=message=>{if(current())$('uploadCenterMessage').textContent=message;};
+ button.disabled=true;
+ try{
+  const module=await import('/dashboard-assets/import-review.js');
+  const {routeSelectedUpload}=await module.loadUploadRouting();
+  await routeSelectedUpload({file,kind,account,owner,receiptTransactionId:$('receiptTransactionSelect').value},{
+   checkCurrent,
+   async bank(file){
+    if(csvImportFile!==file)await $('fileInput').onchange({target:{files:[file]}});
+    checkCurrent();
+    await previewCsv();
+    status($('importMsg').textContent);
+   },
+   async balances(payload){
+    const d=await post(uploadScopeUrl('/api/balance-imports'),payload);
+    if(!current())return;
+    if(typeof validateUploadAccount==='function')validateUploadAccount(d.item.mapping.map(mapping=>mapping.name));
+    $('balanceImportMsg').textContent='Review the account mapping and confirm the currency below.';
+    await loadBalanceImports();
+    status(d.item.status==='imported'?'This balance file has already been imported.':`Upload received · ${d.item.mapping.length} accounts found. Review below to save them to Accounts.`);
+    await loadUnifiedImportHistory();
+    if(current())$('uploadBalancesPanel').scrollIntoView({block:'start',behavior:'smooth'});
+   },
+   async payroll(payload){
+    status('Reading on the host… first use on a Mac can take 1–2 minutes to prepare the local reader.');
+    const d=await post('/api/payroll/imports',payload);
+    if(!current())return;
+    d.stage.draft.person=payload.owner;
+    openPayrollReview(d.stage);
+    status(d.stages?.length>1?d.stages.length+' separate pay statements found. Review each draft in upload history.':'Pay-stub draft ready. Check the figures against the original before saving.');
+    await loadUnifiedImportHistory();
+   },
+   async accountId(name){
+    const {items}=await api(uploadScopeUrl('/api/accounts'));
+    return items.find(item=>item.name===name&&item.type==='investment')?.id;
+   },
+   async investments(payload){
+    const d=await post(uploadScopeUrl('/api/investments/imports'),payload);
+    if(!current())return;
+    openInvestmentImport(d.stage);
+    await loadUnifiedImportHistory();
+   },
+   attachment:reviewReceiptUpload,
+  });
+ }catch(error){status(error.message);}
+ finally{button.disabled=false;}
+};
 const baseExtractScreenshot=$('extractScreenshot').onclick;$('extractScreenshot').onclick=async()=>{if(!$('bankImportAccount').value){$('screenshotImportMsg').textContent='Choose the account these transaction rows belong to.';return;}if(!$('unifiedUploadFile').files[0]){$('screenshotImportMsg').textContent='Choose a screenshot in the upload area above.';return;}setInternalFile($('screenshotImportFile'),$('unifiedUploadFile').files[0]);await baseExtractScreenshot();loadUnifiedImportHistory();};
 function receiptOption(t){return `<option value="${esc(t.id)}">${esc(txDateLabel(t.date))} · ${esc(t.displayName||t.merchant)} · ${money(t.amount)} · ${esc(t.account||'No account')}</option>`;}
 async function loadReceiptTransactions(){const version=++receiptSearchVersion;if($('receiptTransactionSelect').dataset.preset){delete $('receiptTransactionSelect').dataset.preset;return;}try{const current=$('receiptTransactionSelect').value,q=new URLSearchParams({account:$('bankImportAccount').value,q:$('receiptTransactionSearch').value,limit:'80',sort:'date-desc'}),d=await api(uploadScopeUrl('/api/transactions?'+q));if(version!==receiptSearchVersion)return;const rows=d.transactions.filter(t=>!t.scopePartial);$('receiptTransactionSelect').innerHTML='<option value="">Choose a transaction</option>'+rows.map(receiptOption).join('');if(rows.some(t=>t.id===current))$('receiptTransactionSelect').value=current;}catch(error){$('uploadCenterMessage').textContent=error.message;}}

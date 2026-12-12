@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Signed reconciliation and Phase 4 release review · Dec 11, 2026
+
+The branch retains `5408954`, its subsequent checkpoints and the working Budget and Payroll changes present at the start. Signed allocation validation, Bill occurrence reconciliation, Money owed, Cash Outlook, targeted Net Worth attribution and independent dashboard preferences are implemented on the existing financial models. Categories, Rules, Manage, transfer and obligation forms, shared selection controls and transaction Sheet submission use the current component system. The review package includes the native and TanStack comparison, synthetic accounting examples, browser and performance evidence and outstanding gates. See the [current acceptance report](DASHBOARD_ACCEPTANCE.md#phase-4-signed-reconciliation-and-final-ui-review--dec-11-2026).
+
 ## Component system and Phase 4 workflow review · Dec 10, 2026
 
 The branch retains checkpoint `5408954` and the subsequent financial and regression changes. Approved shared controls now serve direct ledger and staged choices, transaction identity, the Transaction Sheet, Cash Outlook details, saved views, the rule editor and contextual relationships. The layered upload shell and selected transaction submission and routing adapters still have live consumers. See the [current acceptance entry](DASHBOARD_ACCEPTANCE.md#phase-4-component-and-workflow-review--dec-10-2026) and [retirement boundaries](ARCHITECTURE.md#transactions-and-imports-boundaries).

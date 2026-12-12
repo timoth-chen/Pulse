@@ -135,6 +135,15 @@ db.fundsSetups = [
     charges: [],
   },
 ];
+db.transactionRules = [
+  {
+    id: "review-coffee",
+    name: "Synthetic café category",
+    enabled: true,
+    match: { merchantName: "Synthetic café" },
+    set: { category: "Coffee Shops" },
+  },
+];
 const store = new storage.Store(directory);
 store.save(db);
 store.close();
@@ -155,6 +164,33 @@ async function screenshot(page, name) {
       path: join(output, `${name}.png`),
       animations: "disabled",
     });
+}
+async function captureSurface(page, name) {
+  if (!output) return;
+  const folder = join(output, "matrix", name);
+  await mkdir(folder, { recursive: true });
+  for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+        window.scrollTo(0, 0);
+      }, theme);
+      assert.ok(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+        `${name} ${width} ${theme}`,
+      );
+      await page.screenshot({
+        path: join(folder, `${width}-${theme}.png`),
+        animations: "disabled",
+      });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
 }
 try {
   const [ready] = await once(server.stdout, "data");
@@ -419,6 +455,7 @@ try {
       [],
     );
     checks.push({ workspace: heading, accessibilityViolations: 0 });
+    await captureSurface(page, heading.toLowerCase().replaceAll(" ", "-"));
   }
   const personal = await other.newPage();
   await personal.goto("/dashboard");
@@ -429,9 +466,13 @@ try {
       .evaluateAll((cards) => cards.map((card) => card.dataset.widget)),
     ["networth", "overview"],
   );
+  await personal.locator('[data-widget="networth"] .pulse-chart svg').waitFor();
   await screenshot(personal, "rebekah-default-dashboard");
   await personal
-    .getByRole("button", { name: "Customize dashboard", exact: true })
+    .getByRole("button", { name: "Dashboard actions", exact: true })
+    .press("Enter");
+  await personal
+    .getByRole("menuitem", { name: "Customize", exact: true })
     .click();
   const editor = personal.getByRole("dialog", { name: "Customize dashboard" });
   await chooseSelect(
@@ -454,6 +495,94 @@ try {
     "account:synthetic-b",
   );
   assert.equal(preferences.dashboardScopes[avery], undefined);
+  const { stage: cleanup } = await request("POST", "/api/transaction-imports", {
+    filename: "synthetic-exported-cleanup.csv",
+    format: "bank",
+    csvText: `Date,Merchant,Amount,Account,Owner\n${today},ZZZ SYNTH TEST,\x2d12.13,Avery Cash Test,${avery}`,
+    bankOptions: { account: "Avery Cash Test", owner: avery },
+  });
+  await page.goto("/import");
+  await page.getByText("Upload history", { exact: true }).first().click();
+  await page
+    .getByRole("button", {
+      name: "Review synthetic-exported-cleanup.csv",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Continue to editing", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Use my ChatGPT", exact: true })
+    .click();
+  const chat = page.locator(".chatgpt-import-review");
+  const promptDownload = page.waitForEvent("download");
+  await chat
+    .getByRole("button", { name: "Download prompt", exact: true })
+    .click();
+  assert.equal(
+    (await promptDownload).suggestedFilename(),
+    "pulse-chatgpt-cleanup.txt",
+  );
+  const invalid = {
+    importId: cleanup.id,
+    proposals: [{ rowId: cleanup.rows[0].id, changes: { amount: 99 } }],
+  };
+  await chat
+    .getByRole("textbox", { name: "Paste the complete CSV or JSON response" })
+    .fill(JSON.stringify(invalid));
+  await chat
+    .getByRole("status")
+    .filter({ hasText: /only merchant name, category, tags and optional MCC/i })
+    .waitFor();
+  assert.equal(
+    await chat.getByRole("button", { name: "Review suggestions" }).isEnabled(),
+    false,
+  );
+  await chat.getByLabel("Choose response file").setInputFiles({
+    name: "synthetic-reply.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        importId: cleanup.id,
+        proposals: [
+          {
+            rowId: cleanup.rows[0].id,
+            changes: {
+              merchant: "Synthetic cafés",
+              category: "Coffee Shops",
+            },
+            reason: "Browser fixture",
+          },
+        ],
+      }),
+    ),
+  });
+  await chat
+    .getByRole("button", { name: "View changes", exact: true })
+    .waitFor();
+  if (output)
+    await page.locator("#pendingProposals").screenshot({
+      path: join(output, "exported-cleanup-comparison.png"),
+      animations: "disabled",
+    });
+  await page
+    .locator("#pendingProposals")
+    .getByRole("button", { name: "Accept", exact: true })
+    .click();
+  await chat
+    .getByRole("button", { name: "Complete final batch", exact: true })
+    .click();
+  await chat
+    .getByText("Cleanup complete. Continue to Review.", { exact: true })
+    .waitFor();
+  const completed = (
+    await request("GET", `/api/transaction-imports/${cleanup.id}`)
+  ).stage;
+  assert.equal(completed.rows[0].transaction.amount, -12.13);
+  assert.equal(completed.rows[0].transaction.merchant, "Synthetic cafés");
+  assert.equal(completed.rows[0].cleanupReviewed, true);
+  assert.equal(completed.status, "staged");
   assert.deepEqual(browserErrors, []);
   if (output)
     await writeFile(
@@ -469,6 +598,11 @@ try {
           paid,
           signedParts: parts,
           twoSidedLink: link.link.kind,
+          exportedCleanup: {
+            promptDownloaded: true,
+            protectedAmount: -12.13,
+            stageStatus: completed.status,
+          },
           personalDashboard: {
             cards: ["networth", "overview"],
             savedDailyAccount: "account:synthetic-b",
@@ -479,7 +613,7 @@ try {
       ),
     );
   console.log(
-    "Verified signed split UI, early paid bills, Cash Outlook before and after, explicit two-bank link, scoped source access, audited waiver and independently saved personal dashboard.",
+    "Verified signed split UI, early paid bills, Cash Outlook before and after, explicit two-bank link, scoped source access, audited waiver, independently saved personal dashboard and exported cleanup review.",
   );
 } finally {
   await browser?.close();

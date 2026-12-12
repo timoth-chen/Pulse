@@ -16,10 +16,12 @@ $('fileInput').onchange=async event=>{
 async function previewCsv(){if(!csvImportFile){$('importMsg').textContent='Choose a CSV first.';return;}try{$('importMsg').textContent='Preparing preview…';const header=csvImportText.split(/\r?\n/)[0].toLowerCase(),format=$('importFormat').value==='auto'?(header.includes('original statement')||header.includes('merchant')&&header.includes('category')?'monarch':'bank'):$('importFormat').value;const {columns={},accountMap={},rememberFormat=false}=importMappingView?.read()||{};const d=await post(uploadScopeUrl('/api/transaction-imports'),{csvText:csvImportText,filename:csvImportFile.name,format,bankOptions:{rememberFormat,accountMap,columns,hasHeader:$('bankHasHeader').checked,dateFormat:$('bankDateFormat').value,amountSign:$('bankAmountSign').value,account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue())}});if(typeof validateUploadAccount==='function')validateUploadAccount(d.stage.rows.map(r=>r.transaction.account));activeImport=d.stage;renderImport();$('importMsg').textContent='Preview ready. Rules/history handled recognized rows. Nothing added to transactions.';loadTransactionImports();return d;}catch(e){$('importMsg').textContent=e.message;throw e;}}
 $('previewCsvImport').onclick=()=>previewCsv().catch(()=>{});
 $('extractScreenshot').onclick=async()=>{try{if(!$('screenshotConsent').checked)throw Error('Confirm sending this image to OpenAI.');const file=$('screenshotImportFile').files[0];if(!file)throw Error('Choose a screenshot first.');if(file.size>5*1024*1024)throw Error('Choose an image up to 5 MB.');const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});$('extractScreenshot').disabled=true;$('screenshotImportMsg').textContent='Extracting visible rows…';const d=await post(uploadScopeUrl('/api/screenshot-imports'),{filename:file.name,image,account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue()),consent:true});activeImport=d.stage;renderImport();$('transactionImportReview').scrollIntoView({block:'start'});$('screenshotImportMsg').textContent='Draft ready. Check the source image before importing.';loadTransactionImports();}catch(e){$('screenshotImportMsg').textContent=e.message;}finally{$('extractScreenshot').disabled=false;}};
-let sourceReviewView;
+let sourceReviewView,unmountChatgptReview;
 function clearImportReviewFeatures(){
  sourceReviewView?.unmount();
  sourceReviewView=null;
+ unmountChatgptReview?.();
+ unmountChatgptReview=null;
  unmountImportDuplicates?.();
  unmountImportDuplicates=null;
 }
@@ -32,7 +34,64 @@ function renderImportSourceReview(s){
  extras.innerHTML=`<details class="merchant-rules-review"><summary>Merchant rules</summary><p>Accepted merchant-name changes become merchant-only rules when you submit this import. The source statement stays intact.</p><div>${s.rows.filter(r=>r.proposals.some(p=>p.status==='accepted'&&p.changes.merchant)).map(r=>`<div class="merchant-rule-summary"><strong>${esc(r.transaction.merchant)}</strong><small>Rule ready for submission</small></div>`).join('')||'<p>No accepted merchant-name changes yet.</p>'}</div></details>`;
  root.prepend(extras);
  extras.prepend(source);
- extras.append(buildChatgptImportReview(s));
+ const chat=document.createElement('details');
+ chat.className='chatgpt-import-review';
+ extras.append(chat);
+ const batchIds=new Set(s.cleanupBatch?.rowIds||[]), batchRows=s.rows.filter(row=>batchIds.has(row.id));
+ const legacy=batchRows.flatMap(row=>row.proposals.filter(proposal=>proposal.source!=='merchant-normalization'));
+ const check=()=>{if(!current())throw Error('The import view changed. Reopen the draft to continue.');};
+ const endpoint='/api/transaction-imports/'+id;
+ const loaded=!!s.cleanupBatch?.responseLoaded||legacy.length>0;
+ unmountChatgptReview=importStageFlow.mountChatgptReview(chat,{
+  id:s.id,ready:!!s.cleanupBatch,loaded,batchSize:batchIds.size,
+  eligible:importStageFlow.counts(s).eligible,
+  remaining:s.rows.filter(row=>!batchIds.has(row.id)&&row.include&&!row.cleanupReviewed&&!row.error&&!row.duplicate&&!row.excluded&&!row.recognized&&!row.matchedRules?.length&&!row.proposals.some(proposal=>proposal.source!=='merchant-normalization'||proposal.status==='pending')).length,
+  count:s.cleanupBatch?.responseCount??legacy.length,
+  pending:batchRows.reduce((total,row)=>total+row.proposals.filter(proposal=>proposal.status==='pending').length,0),
+  previous:s.rows.some(row=>row.cleanupReviewed),
+  async prompt(format){
+   check();
+   const result=await api(endpoint+'/chatgpt-prompt?format='+format);
+   check();
+   activeImport.cleanupBatch=result.batch;
+   return result;
+  },
+  preview:text=>{check();return post(endpoint+'/cleanup-response/preview',{text});},
+  async destination(text){check();return (await post('/api/cleanup-response/destination',{text})).destination;},
+  async openDestination(destination,text){
+   check();
+   const {stage}=await api('/api/transaction-imports/'+encodeURIComponent(destination.id));
+   check();
+   activeImport=stage;
+   renderImport();
+   uploadCleanupMethod='chat';
+   navigateImportStage(4);
+   renderUploadWizard();
+   if(uploadWizardStep!==4){$('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';return;}
+   document.querySelector('.chatgpt-import-review [data-chat-response]')?.dispatchEvent(new CustomEvent('pulse-response-paste',{detail:{text}}));
+  },
+  async apply(text,replace){
+   check();
+   const {stage,count}=await post(endpoint+'/cleanup-response',{text,replace});
+   check();
+   activeImport=stage;
+   renderImport();
+   showImportRowUpdate([],count+' ChatGPT suggestion'+(count===1?'':'s')+' loaded. Review the before-and-after comparison.');
+   document.querySelector(count?'.existing-update-actions':'.chatgpt-import-review [data-chat-loaded-step]')?.scrollIntoView({block:'start',behavior:'smooth'});
+  },
+  async finish(){
+   check();
+   const {stage}=await post(endpoint+'/cleanup-batch/complete',{});
+   check();
+   activeImport=stage;
+   renderImport();
+   document.querySelector('.cleanup-progress')?.scrollIntoView({block:'center',behavior:'smooth'});
+   const remaining=importStageFlow.counts(stage).eligible;
+   const status=document.querySelector('.chatgpt-import-review [data-chat-status]');
+   if(status)status.textContent=remaining?`Batch complete. ${remaining} transactions remain.`:'Cleanup complete. Continue to Review.';
+  },
+  viewChanges:()=>$('pendingProposals')?.scrollIntoView({block:'start',behavior:'smooth'}),
+ });
  sourceReviewView=importStageFlow.mountSourceReview(source,{
   eligible:importStageFlow.counts(s).eligible,
   sources:s.aiReview?.sources||[],

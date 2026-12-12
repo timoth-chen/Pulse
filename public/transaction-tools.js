@@ -23,7 +23,7 @@ function renderToolTabs(){
  transactionToolRequest++;
  stopTransactionTool?.();stopTransactionTool=null;
  if(typeof recordTransactionTab==='function')recordTransactionTab(transactionToolTab);
- document.querySelectorAll('[data-tx-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.txTab===transactionToolTab)));
+ document.querySelectorAll('[data-tx-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.txTab===transactionToolTab?'page':'false'));
  $('transactionTools').classList.toggle('hidden',transactionToolTab==='all');$('transactionListWorkspace').classList.toggle('hidden',transactionToolTab!=='all');
  void loadTransactionLedger().then(module=>module.loadTransactionTools()).then(module=>{
   renderTransactionManage ||= module.mountManage($('transactionManage'));

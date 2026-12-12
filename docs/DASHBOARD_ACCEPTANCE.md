@@ -1,5 +1,34 @@
 # Dashboard acceptance review
 
+## Phase 4 signed reconciliation and final UI review · Dec 11, 2026
+
+The review uses isolated synthetic databases on temporary ports. The original branch checkpoint `5408954` is an ancestor of the current work. The active Budget and Payroll changes remained in the working tree. The review package is `outputs/Pulse-Phase-4-Final-Modernization-Review.zip`.
+
+### Verified results
+
+- All 466 Node regressions passed. The typed frontend and backend build, import tool checks, SQLite backup and restore and isolated Docker health check passed.
+- The main Transactions and Imports workflows passed on Chromium, Firefox and Playwright WebKit. Chromium ran everyday and stress fixtures. Each matrix covered 390, 430, 768, 1024, 1280, 1440 and 1920 px in light and dark mode. The Dashboard suite covered both fixtures, custom layouts, mutation refresh, Action Centre lifecycle and owner scope.
+- The signed browser fixture recorded one +$700 receipt with +$1,000 rent, +$50 internet, −$300 travel and −$50 dining. Cash Outlook showed $1,200 recorded cash before and after settlement. The closing forecast fell from $2,250 to $1,200 when the settled dated inflows were removed. Both bills were paid early. The stale split revision returned 409. The explicitly verified counterpart stayed in its own account and did not apply the claims a second time.
+- Money owed exposed the settlement source, preserved both obligations and recorded a $4 waiver against a $10 manually documented expense share. The scoped view withheld the other account’s identifier and name in its transfer details. The synthetic Rebekah dashboard showed two recommended cards and saved a separate default account filter. The same recorded account valuations feed both Net Worth surfaces.
+- Independent average-cost oracles reconcile appreciated and depreciated sales, a separate dividend, cash currency translation and an account-boundary transfer. Missing holding valuation evidence remains visible as an unexplained residual. The browser cleanup exchange rejected a protected amount edit, loaded a locally generated reply, applied the approved merchant and category and preserved the original amount and draft status.
+- The isolated TanStack comparison used 3,900 synthetic rows. The native table used 11,596 fewer gzipped bytes in the static ledger closure. Its first render and loaded selection were faster in the paired runs. TanStack showed the tested optimistic edit 28 ms sooner. Retained the native table and documented the measured tradeoffs.
+
+### Provisional workspace assessments
+
+Scores below are a self-assessment using the [revised weights](ROADMAP.md#independent-acceptance-framework). The Git branch and evidence remain pending independent approval. An unverified gate does not become a pass when a score is high enough.
+
+| Workspace | Score | Evidence and remaining gap |
+| --- | ---: | --- |
+| Dashboard and settings | 95 | Both fixture matrices, custom layouts and visible financial refresh pass. Native Safari and assistive technology still require direct verification. |
+| Cash Outlook | 95 | Reconciliation and full/compact forecast fixtures pass. Older manual and linked credits have limited combined-workflow evidence. |
+| Bills | 93 | Early, late, partial and advance amounts have independent examples. The new shared occurrence histories need deeper long-range and concurrency replay. |
+| Transactions | 93 | Ledger, Sheet, splits and staged activity pass cross-browser workflows. Remaining classic routing and external transfer identification narrow the acceptance evidence. |
+| Money owed | 90 | Outside expense, waiver, selected-scope source and paired settlement pass. Zero-cash reciprocal offsets and comprehensive linked credit history remain open. |
+| Net Worth | 91 | Independent expected gains, losses, missing valuations, cash FX and boundary transfers pass. Shared receivable/payable inclusion and unsupported investment cases remain incomplete. |
+| Imports | 91 | Staged edits, recovery, duplicates, 611 rows and the locally generated cleanup reply pass. Destination and commit coordination retain classic adapters, and a live connected cleanup request is unverified. |
+
+The report does not clear the Phase 4 gates for comprehensive security coverage, all accounting edge cases or remaining controller retirement. The tested financial, integrity and owner-scope cases passed. The connected account returned no Spaces or matching Fieldnotes/LLM Wiki Page. Canonical standards remain in the repository. No production restart, live import, household financial mutation, deployment, merge or Phase 5 migration accompanied this review.
+
 ## Phase 4 component and workflow review · Dec 10, 2026
 
 Synthetic evidence is packaged as `outputs/Pulse-Phase-4-Component-Overhaul-Review.zip`. The acceptance framework still applies separately to each workspace. The scores in earlier sections describe earlier checkpoints.

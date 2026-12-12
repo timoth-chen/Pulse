@@ -24,3 +24,7 @@
 Use one React shell for the whole application and share one forecast feature across Cash Outlook and Cash Forecast. Keep the router and auth bridges until unmigrated pages can use typed integration. Organize Forecast and Bills domain logic under their backend modules. Preserve their CommonJS consumers during relocation and introduce a strict backend runtime build in a separately verified increment.
 
 Generic expense outliers remain optional with persistent acknowledgment. Spending Pace shows observed spending pace and recorded income. A schedule-aware monthly income and expense view remains dependent on Budget Workspace migration.
+
+## Transactions table architecture · Dec 11, 2026
+
+Keep the shared semantic React table and its server-side query and pagination. The isolated TanStack Table 8.21.3 prototype rendered the same 3,900 synthetic rows through the same 200-row pages and inline controls. The prototype exercised selection, ordering, filtering, edits and rollback. In the paired runs the native table rendered in 578 ms and selected loaded rows in 263 ms. TanStack rendered in 643 ms and selected loaded rows in 342 ms. TanStack showed the tested inline update in 208 ms compared with 236 ms for the native table. The prototype added 11,596 gzipped bytes to the static ledger dependency closure and duplicated column and selection state adapters. Retain the native implementation. Reevaluate if a concrete workflow needs table features the existing renderer cannot supply efficiently.

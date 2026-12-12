@@ -5,7 +5,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -51,6 +51,7 @@ export default function LayoutEditor({
   const [announcement, setAnnouncement] = useState("");
 
   const sensors = useReorderSensors();
+  const id = useId();
 
   function move(id: WidgetId, next: number) {
     const index = draft.order.indexOf(id);
@@ -88,41 +89,59 @@ export default function LayoutEditor({
       }}
     >
       <DialogContent>
-        <div className="tw:pr-10">
-          <DialogTitle className="pulse-heading">
+        <div className="tw:grid tw:gap-2">
+          <DialogTitle className="pulse-heading tw:pr-10">
             Customize dashboard
           </DialogTitle>
           <DialogDescription className="tw:mt-1 tw:text-sm tw:text-subtle">
             Use the arrow keys on a drag handle to reorder. Changes are saved to
             your profile.
           </DialogDescription>
-        </div>
-        <div className="pulse-financial-fields">
-          <FieldSelect
-            label="Default reporting period"
-            value={draft.defaultPeriod ?? "month"}
-            options={presets
-              .filter(([value]) => value !== "custom")
-              .map(([value, label]) => ({ value, label }))}
-            onChange={(value) =>
-              setDraft({
-                ...draft,
-                defaultPeriod: value as Layout["defaultPeriod"],
-              })
-            }
-          />
-          <FieldSelect
-            label="Default net worth period"
-            value={draft.worthPeriod ?? "1m"}
-            options={historyPeriods}
-            onChange={(value) => setDraft({ ...draft, worthPeriod: value })}
-          />
-          <FieldSelect
-            label="Default net worth account"
-            value={draft.worthAccount ?? ""}
-            options={[{ value: "", label: "All accounts" }, ...accountOptions]}
-            onChange={(value) => setDraft({ ...draft, worthAccount: value })}
-          />
+          <div className="tw:grid tw:gap-2 tw:sm:grid-cols-3">
+            <div className="pulse-financial-field">
+              <label htmlFor={`${id}-report`}>Default reporting period</label>
+              <FieldSelect
+                id={`${id}-report`}
+                value={draft.defaultPeriod ?? "month"}
+                options={presets
+                  .filter(([value]) => value !== "custom")
+                  .map(([value, label]) => ({ value, label }))}
+                onChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    defaultPeriod: value as Layout["defaultPeriod"],
+                  })
+                }
+              />
+            </div>
+            <div className="pulse-financial-field">
+              <label htmlFor={`${id}-worth-period`}>
+                Default net worth period
+              </label>
+              <FieldSelect
+                id={`${id}-worth-period`}
+                value={draft.worthPeriod ?? "1m"}
+                options={historyPeriods}
+                onChange={(value) => setDraft({ ...draft, worthPeriod: value })}
+              />
+            </div>
+            <div className="pulse-financial-field">
+              <label htmlFor={`${id}-worth-account`}>
+                Default net worth account
+              </label>
+              <FieldSelect
+                id={`${id}-worth-account`}
+                value={draft.worthAccount ?? ""}
+                options={[
+                  { value: "", label: "All accounts" },
+                  ...accountOptions,
+                ]}
+                onChange={(value) =>
+                  setDraft({ ...draft, worthAccount: value })
+                }
+              />
+            </div>
+          </div>
         </div>
         <DndContext
           sensors={sensors}
