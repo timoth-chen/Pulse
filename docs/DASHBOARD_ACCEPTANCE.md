@@ -6,7 +6,7 @@ The review uses isolated synthetic databases on temporary ports. The original br
 
 ### Verified results
 
-- All 467 Node regressions passed. The typed frontend and backend build, import tool checks, SQLite backup and restore and isolated Docker health check passed.
+- All 468 Node regressions passed. The typed frontend and backend build, import tool checks, SQLite backup and restore and isolated Docker health check passed.
 - The main Transactions and Imports workflows passed on Chromium, Firefox and Playwright WebKit. Chromium ran everyday and stress fixtures. Each matrix covered 390, 430, 768, 1024, 1280, 1440 and 1920 px in light and dark mode. The Dashboard suite covered both fixtures, custom layouts, mutation refresh, Action Centre lifecycle and owner scope.
 - The signed browser fixture recorded one +$700 receipt with +$1,000 rent, +$50 internet, −$300 travel and −$50 dining. Cash Outlook showed $1,200 recorded cash before and after settlement. The closing forecast fell from $2,250 to $1,200 when the settled dated inflows were removed. Both bills were paid early. The stale split revision returned 409. The explicitly verified counterpart stayed in its own account and did not apply the claims a second time.
 - Money owed exposed the settlement source, preserved both obligations and recorded a $4 waiver against a $10 manually documented expense share. A reciprocal $6 offset required the second creditor to confirm and cleared both obligations with no cash movement. The scoped view withheld the other account’s identifier and name in its transfer details. The synthetic Rebekah dashboard showed two recommended cards and saved a separate default account filter. The same recorded account valuations feed both Net Worth surfaces.
