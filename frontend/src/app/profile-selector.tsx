@@ -15,7 +15,7 @@ function ScopeIcon({ scope }: { scope: Scope }) {
   return (
     <span
       aria-hidden
-      className="tw:grid tw:size-6 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-quiet tw:text-xs tw:font-semibold"
+      className="pulse-profile-icon tw:grid tw:size-6 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-quiet tw:text-xs tw:font-semibold"
     >
       {scope.value && scope.value !== "__joint__" ? (
         scope.label

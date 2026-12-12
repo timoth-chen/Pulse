@@ -432,6 +432,84 @@ try {
     .click();
   await dialog.waitFor({ state: "hidden" });
   await page.getByText("$6.00 remaining", { exact: true }).waitFor();
+  const { claim: reciprocal } = await request(
+    "POST",
+    "/api/reimbursements/outside-expense",
+    {
+      creditor: rebekah,
+      debtor: avery,
+      amount: 6,
+      originalAmount: 12,
+      date: today,
+      merchant: "Synthetic reciprocal lunch",
+      category: "Restaurants & Eating out",
+    },
+    other,
+  );
+  await page.goto("/transactions/shared");
+  await page
+    .getByText("Details for Synthetic shared coffee", { exact: true })
+    .click();
+  const cashBeforeOffset = await request("POST", "/api/funds-setup/check", {
+    date: today,
+  });
+  await page
+    .getByRole("button", { name: "Offset an obligation", exact: true })
+    .click();
+  dialog = page.getByRole("dialog", { name: "Propose an offset", exact: true });
+  await chooseSelect(
+    page,
+    dialog.getByRole("combobox", { name: "Reciprocal obligation" }),
+    reciprocal.id,
+  );
+  await dialog
+    .getByRole("textbox", { name: "Reason" })
+    .fill("Synthetic reciprocal expense review");
+  await dialog
+    .getByRole("button", { name: "Propose an offset", exact: true })
+    .click();
+  await dialog.waitFor({ state: "hidden" });
+  const pendingOffset = (
+    await request("GET", "/api/reimbursements")
+  ).claims.find(({ merchant }) => merchant === "Synthetic shared coffee");
+  assert.equal(pendingOffset.outstanding, 6);
+  assert.equal(pendingOffset.offsets[0].status, "pending");
+  const personal = await other.newPage();
+  await personal.goto("/transactions/shared");
+  await personal
+    .getByText("Details for Synthetic shared coffee", { exact: true })
+    .click();
+  await personal
+    .getByRole("button", { name: "Review offset", exact: true })
+    .click();
+  const offsetReview = personal.getByRole("dialog", {
+    name: "Review offset request",
+  });
+  await screenshot(personal, "confirm-reciprocal-offset");
+  await offsetReview
+    .getByRole("button", { name: "Confirm offset", exact: true })
+    .click();
+  await offsetReview.waitFor({ state: "hidden" });
+  const settledOffsets = (
+    await request("GET", "/api/reimbursements")
+  ).claims.filter(({ id }) => [reciprocal.id, pendingOffset.id].includes(id));
+  assert.deepEqual(
+    settledOffsets.map(({ outstanding }) => outstanding),
+    [0, 0],
+  );
+  assert.ok(
+    settledOffsets.every(({ adjustments }) =>
+      adjustments.some(({ kind }) => kind === "offset"),
+    ),
+  );
+  const cashAfterOffset = await request("POST", "/api/funds-setup/check", {
+    date: today,
+  });
+  assert.equal(cashAfterOffset.recordedCash, cashBeforeOffset.recordedCash);
+  assert.equal(
+    cashAfterOffset.reservedForLater,
+    cashBeforeOffset.reservedForLater - 6,
+  );
   for (const [path, heading] of [
     ["/transactions/categories", "Categories"],
     ["/transactions/rules", "Transaction rules"],
@@ -457,7 +535,6 @@ try {
     checks.push({ workspace: heading, accessibilityViolations: 0 });
     await captureSurface(page, heading.toLowerCase().replaceAll(" ", "-"));
   }
-  const personal = await other.newPage();
   await personal.goto("/dashboard");
   await personal.locator('[data-widget="networth"]').waitFor();
   assert.deepEqual(
@@ -598,6 +675,11 @@ try {
           paid,
           signedParts: parts,
           twoSidedLink: link.link.kind,
+          reciprocalOffset: {
+            amount: 6,
+            participantsConfirmed: true,
+            actualCash: cashAfterOffset.recordedCash,
+          },
           exportedCleanup: {
             promptDownloaded: true,
             protectedAmount: -12.13,
@@ -613,7 +695,7 @@ try {
       ),
     );
   console.log(
-    "Verified signed split UI, early paid bills, Cash Outlook before and after, explicit two-bank link, scoped source access, audited waiver, independently saved personal dashboard and exported cleanup review.",
+    "Verified signed split UI, early paid bills, Cash Outlook before and after, explicit two-bank link, scoped source access, audited waiver, mutually confirmed offset, independently saved personal dashboard and exported cleanup review.",
   );
 } finally {
   await browser?.close();

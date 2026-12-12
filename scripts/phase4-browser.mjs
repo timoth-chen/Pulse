@@ -506,6 +506,9 @@ try {
     name: "Dismiss rule suggestion",
     exact: true,
   });
+  const noticeTitle = page.getByText("Category updated", { exact: true });
+  await noticeTitle.waitFor();
+  await noticeTitle.hover();
   await ruleNotice.waitFor();
   if (output)
     await page.screenshot({

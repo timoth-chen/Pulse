@@ -81,6 +81,8 @@ A Bill occurrence is identified by the bill and its due date. Its actual payment
 
 Money owed derives the balance from the original amount, linked payments and explicit creditor adjustments. Record outside-account expenses as obligations with their own provenance. The cash engine continues to use bank records. Save credits and waivers with author, date and reason. A verified two-sided settlement preserves both bank records and specifies which record holds the authoritative obligation allocations. Keep account, owner and source drill-down scoped. A configured household counterparty on a bill establishes the parties for its dated obligations. Ordinary Budget contributions continue to use the existing contribution engine.
 
+For reciprocal one-time obligations, the first creditor proposes an offset with an amount and reason. The other creditor approves it explicitly. Pending requests leave both balances unchanged. Confirming validates both outstanding balances again and records two linked adjustments in one operation. Both obligations retain their original amount and audit history. No bank transaction is created.
+
 ## Net worth attribution
 
 Compare the opening and closing recorded balances for the selected date and account boundary. Classify period changes in mutually exclusive lines and show any residual as unexplained. Verified internal transfers and principal repayments are neutral inside the boundary. A verified movement with only one account inside the selection is a boundary transfer. Separate fees, dividends, interest, cashback and employment income from other activity. Retain the posted or valuation dates and source references. A nonpositive opening balance has no percentage change.

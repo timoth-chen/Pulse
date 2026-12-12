@@ -17,6 +17,16 @@ import { FieldSelect } from "../../components/ui/select";
 import { dateText, money, today } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
 
+type Offset = {
+  id: string;
+  otherClaimId: string;
+  amount: number;
+  reason: string;
+  status: "pending" | "confirmed" | "declined" | "withdrawn";
+  proposedBy: string;
+  decidedBy?: string;
+};
+type OffsetDecision = "confirm" | "decline" | "withdraw";
 type Claim = {
   id: string;
   transactionId?: string;
@@ -32,6 +42,7 @@ type Claim = {
   amount: number;
   originalAmount?: number;
   outstanding: number;
+  offsets?: Offset[];
   allocations: {
     id: string;
     transactionId?: string;
@@ -65,6 +76,15 @@ type Actions = {
     id: string,
     adjustment: { amount: number; kind: string; reason: string },
   ) => Promise<void>;
+  proposeOffset: (
+    id: string,
+    proposal: { otherClaimId: string; amount: number; reason: string },
+  ) => Promise<void>;
+  decideOffset: (
+    id: string,
+    offset: string,
+    decision: OffsetDecision,
+  ) => Promise<void>;
   incoming: (creditor: string) => Promise<{ label: string; value: string }[]>;
   settle: (
     id: string,
@@ -86,7 +106,9 @@ type Operation =
       type: "adjust" | "settle" | "remove" | "unlink";
       claim: Claim;
       allocation?: string;
-    };
+    }
+  | { type: "propose-offset"; claim: Claim }
+  | { type: "review-offset"; claim: Claim; offset: Offset };
 
 function MoneyOwed({
   claims: initial,
@@ -116,6 +138,7 @@ function MoneyOwed({
   const [originalAmount, setOriginalAmount] = useState("");
   const [kind, setKind] = useState("waiver");
   const [payment, setPayment] = useState("");
+  const [otherClaimId, setOtherClaimId] = useState("");
   const [payments, setPayments] = useState<{ value: string; label: string }[]>(
     [],
   );
@@ -154,12 +177,21 @@ function MoneyOwed({
       (net.get(key) || 0) + sign * Math.round(claim.outstanding * 100),
     );
   }
+  const opposite = (claim: Claim) =>
+    claims.filter(
+      (candidate) =>
+        !candidate.billId &&
+        candidate.outstanding > 0 &&
+        candidate.creditor === claim.debtor &&
+        candidate.debtor === claim.creditor,
+    );
   function open(next: Operation) {
     setOperation(next);
     setError("");
     setSuccess("");
     setAmount(next.type === "add" ? "" : next.claim.outstanding.toFixed(2));
     setPayment("");
+    setOtherClaimId("");
     setPayments([]);
     if (next.type !== "settle") return;
     setLoadingPayments(true);
@@ -169,9 +201,31 @@ function MoneyOwed({
       .catch((error: Error) => setError(error.message))
       .finally(() => setLoadingPayments(false));
   }
+  async function saveDecision(
+    claim: Claim,
+    offset: Offset,
+    decision: OffsetDecision,
+  ) {
+    setBusy(true);
+    setError("");
+    try {
+      await actions.decideOffset(claim.id, offset.id, decision);
+      setClaims(await actions.refresh());
+      setOperation(undefined);
+      setSuccess(
+        decision === "confirm"
+          ? "Both obligations were offset. Recorded cash is unchanged."
+          : "Offset request closed.",
+      );
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!operation) return;
+    if (!operation || operation.type === "review-offset") return;
     setBusy(true);
     setError("");
     const fields = new FormData(event.currentTarget);
@@ -191,6 +245,12 @@ function MoneyOwed({
         await actions.adjust(operation.claim.id, {
           amount: cadAmount(amount),
           kind,
+          reason: String(fields.get("reason")),
+        });
+      } else if (operation.type === "propose-offset") {
+        await actions.proposeOffset(operation.claim.id, {
+          otherClaimId,
+          amount: cadAmount(amount),
           reason: String(fields.get("reason")),
         });
       } else if (operation.type === "settle") {
@@ -217,6 +277,8 @@ function MoneyOwed({
     {
       add: "Record outside expense",
       adjust: "Record credit or waiver",
+      "propose-offset": "Propose an offset",
+      "review-offset": "Review offset request",
       settle: "Link repayment",
       remove: "Stop tracking obligation",
       unlink: "Unlink repayment",
@@ -415,6 +477,36 @@ function MoneyOwed({
                   ))}
                 </ul>
               )}
+              {!!claim.offsets?.length && (
+                <ul>
+                  {claim.offsets.map((offset) => (
+                    <li
+                      key={offset.id}
+                      className="tw:flex tw:flex-wrap tw:items-center tw:gap-2"
+                    >
+                      <span>
+                        {money(offset.amount)} offset ·{" "}
+                        {offset.status === "pending"
+                          ? "Awaiting the other creditor"
+                          : offset.status}{" "}
+                        · {offset.proposedBy}
+                      </span>
+                      {offset.status === "pending" &&
+                        [claim.creditor, claim.debtor].includes(user) && (
+                          <Button
+                            variant="outline"
+                            size="compact"
+                            onClick={() =>
+                              open({ type: "review-offset", claim, offset })
+                            }
+                          >
+                            Review offset
+                          </Button>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="tw:flex tw:flex-wrap tw:gap-2">
                 {!claim.billId && claim.outstanding > 0 && (
                   <Button
@@ -435,8 +527,20 @@ function MoneyOwed({
                     </Button>
                   )}
                 {!claim.billId &&
+                  claim.outstanding > 0 &&
+                  user === claim.creditor &&
+                  opposite(claim).length > 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => open({ type: "propose-offset", claim })}
+                    >
+                      Offset an obligation
+                    </Button>
+                  )}
+                {!claim.billId &&
                   !claim.allocations.length &&
                   !claim.adjustments?.length &&
+                  !claim.offsets?.some(({ status }) => status === "pending") &&
                   (claim.transactionId || user === claim.creditor) && (
                     <Button
                       variant="ghost"
@@ -467,103 +571,207 @@ function MoneyOwed({
                 ? "Record an obligation for an expense you paid outside tracked accounts."
                 : operation.claim.merchant}
             </DialogDescription>
-            <form className="pulse-financial-form" onSubmit={submit}>
-              {operation.type === "add" && (
-                <div className="pulse-financial-fields">
-                  <label>
-                    Description
-                    <input name="description" required maxLength={200} />
-                  </label>
-                  <FinancialDate
-                    label="Expense date"
-                    value={date}
-                    onChange={setDate}
-                    required
-                  />
-                  <CategorySelect
-                    label="Category"
-                    value={category}
-                    onChange={setCategory}
-                    categories={categories}
-                  />
+            {operation.type === "review-offset" ? (
+              <div className="pulse-financial-form">
+                <p>
+                  {money(operation.offset.amount)} against{" "}
+                  {claims.find(({ id }) => id === operation.offset.otherClaimId)
+                    ?.merchant ?? "the reciprocal obligation"}
+                  .
+                </p>
+                <p>{operation.offset.reason}</p>
+                <p>
+                  Confirming reduces both balances by the same amount. No bank
+                  transaction is created.
+                </p>
+                {error && <p role="alert">{error}</p>}
+                <div className="tw:flex tw:flex-wrap tw:gap-2">
+                  {user === operation.offset.proposedBy ? (
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        void saveDecision(
+                          operation.claim,
+                          operation.offset,
+                          "withdraw",
+                        )
+                      }
+                    >
+                      Withdraw request
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          void saveDecision(
+                            operation.claim,
+                            operation.offset,
+                            "confirm",
+                          )
+                        }
+                      >
+                        Confirm offset
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void saveDecision(
+                            operation.claim,
+                            operation.offset,
+                            "decline",
+                          )
+                        }
+                      >
+                        Decline offset
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setOperation(undefined)}
+                  >
+                    Close review
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form className="pulse-financial-form" onSubmit={submit}>
+                {operation.type === "add" && (
+                  <div className="pulse-financial-fields">
+                    <label>
+                      Description
+                      <input name="description" required maxLength={200} />
+                    </label>
+                    <FinancialDate
+                      label="Expense date"
+                      value={date}
+                      onChange={setDate}
+                      required
+                    />
+                    <CategorySelect
+                      label="Category"
+                      value={category}
+                      onChange={setCategory}
+                      categories={categories}
+                    />
+                    <FieldSelect
+                      label="Person who owes you"
+                      value={party}
+                      onChange={setParty}
+                      options={people.filter(({ value }) => value !== user)}
+                    />
+                    <label htmlFor={originalAmountId}>
+                      Original expense amount
+                      <CurrencyInput
+                        id={originalAmountId}
+                        value={originalAmount}
+                        onChange={setOriginalAmount}
+                      />
+                    </label>
+                    <label>
+                      Tags (comma separated)
+                      <input name="tags" />
+                    </label>
+                  </div>
+                )}
+                {operation.type === "adjust" && (
+                  <>
+                    <FieldSelect
+                      label="Adjustment"
+                      value={kind}
+                      onChange={setKind}
+                      options={[
+                        { value: "waiver", label: "Waiver" },
+                        { value: "credit", label: "Credit" },
+                      ]}
+                    />
+                    <label>
+                      Reason
+                      <input name="reason" required maxLength={500} />
+                    </label>
+                  </>
+                )}
+                {operation.type === "propose-offset" && (
+                  <>
+                    <p>
+                      {operation.claim.debtor} must confirm the offset before
+                      either balance changes.
+                    </p>
+                    <FieldSelect
+                      label="Reciprocal obligation"
+                      value={otherClaimId}
+                      onChange={(id) => {
+                        setOtherClaimId(id);
+                        const other = claims.find((claim) => claim.id === id);
+                        if (other)
+                          setAmount(
+                            Math.min(
+                              other.outstanding,
+                              operation.claim.outstanding,
+                            ).toFixed(2),
+                          );
+                      }}
+                      options={opposite(operation.claim).map((claim) => ({
+                        value: claim.id,
+                        label: `${claim.merchant} · ${money(claim.outstanding)}`,
+                      }))}
+                    />
+                    <label>
+                      Reason
+                      <input name="reason" required maxLength={500} />
+                    </label>
+                  </>
+                )}
+                {operation.type === "settle" && (
                   <FieldSelect
-                    label="Person who owes you"
-                    value={party}
-                    onChange={setParty}
-                    options={people.filter(({ value }) => value !== user)}
+                    label="Incoming payment"
+                    value={payment}
+                    options={payments}
+                    onChange={setPayment}
+                    disabled={loadingPayments}
                   />
-                  <label htmlFor={originalAmountId}>
-                    Original expense amount
+                )}
+                {["add", "adjust", "settle", "propose-offset"].includes(
+                  operation.type,
+                ) && (
+                  <label htmlFor={amountId}>
+                    {operation.type === "add"
+                      ? "Amount owed"
+                      : "Amount to apply"}
                     <CurrencyInput
-                      id={originalAmountId}
-                      value={originalAmount}
-                      onChange={setOriginalAmount}
+                      id={amountId}
+                      value={amount}
+                      onChange={setAmount}
                     />
                   </label>
-                  <label>
-                    Tags (comma separated)
-                    <input name="tags" />
-                  </label>
+                )}
+                {error && <p role="alert">{error}</p>}
+                <div className="tw:flex tw:gap-2">
+                  <Button
+                    type="submit"
+                    disabled={
+                      busy ||
+                      (operation.type === "settle" && !payment) ||
+                      (operation.type === "propose-offset" && !otherClaimId) ||
+                      (operation.type === "add" && (!category || !party))
+                    }
+                  >
+                    {title}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setOperation(undefined)}
+                  >
+                    Cancel
+                  </Button>
                 </div>
-              )}
-              {operation.type === "adjust" && (
-                <>
-                  <FieldSelect
-                    label="Adjustment"
-                    value={kind}
-                    onChange={setKind}
-                    options={[
-                      { value: "waiver", label: "Waiver" },
-                      { value: "credit", label: "Credit" },
-                    ]}
-                  />
-                  <label>
-                    Reason
-                    <input name="reason" required maxLength={500} />
-                  </label>
-                </>
-              )}
-              {operation.type === "settle" && (
-                <FieldSelect
-                  label="Incoming payment"
-                  value={payment}
-                  options={payments}
-                  onChange={setPayment}
-                  disabled={loadingPayments}
-                />
-              )}
-              {["add", "adjust", "settle"].includes(operation.type) && (
-                <label htmlFor={amountId}>
-                  {operation.type === "add" ? "Amount owed" : "Amount to apply"}
-                  <CurrencyInput
-                    id={amountId}
-                    value={amount}
-                    onChange={setAmount}
-                  />
-                </label>
-              )}
-              {error && <p role="alert">{error}</p>}
-              <div className="tw:flex tw:gap-2">
-                <Button
-                  type="submit"
-                  disabled={
-                    busy ||
-                    (operation.type === "settle" && !payment) ||
-                    (operation.type === "add" && (!category || !party))
-                  }
-                >
-                  {title}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setOperation(undefined)}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
+              </form>
+            )}
           </DialogContent>
         </Dialog>
       )}

@@ -155,3 +155,34 @@ test('shared recurring amounts are derived from Bills in both participant views 
   assert.equal(sender.outstanding, 600);
   assert.equal(sharedOccurrences(db, '2026-12-11', 'Outside household', new Set()).length, 0);
 });
+
+test('mutual offsets require both creditors, settle both obligations once and create no cash activity', () => {
+  const { proposeOffset, decideOffset } = require('../lib/claim-offsets');
+  const { db } = fixture();
+  const first = { ...travel, amount: 60 };
+  const second = { ...travel, id: 'second', creditor: first.debtor, debtor: first.creditor, amount: 60 };
+  db.reimbursements = [first, second];
+  const input = { amount: 60, reason: 'Offset the two verified obligations' };
+  const transactions = structuredClone(db.transactions);
+  assert.throws(() => proposeOffset(db, first, second, input, 'Avery'), /owed to you/);
+  const request = proposeOffset(db, first, second, input, 'Morgan');
+  assert.deepEqual([claimRemaining(db, first), claimRemaining(db, second)], [60, 60]);
+  assert.throws(() => proposeOffset(db, second, first, input, 'Avery'), /already awaits/);
+  assert.throws(() => decideOffset(db, first, second, request, 'confirm', 'Morgan'), /other creditor/);
+  second.amount = 59.99;
+  assert.throws(() => decideOffset(db, first, second, request, 'confirm', 'Avery'), /outstanding balances/);
+  assert.equal(request.status, 'pending');
+  assert.equal(first.adjustments, undefined);
+  assert.equal(second.adjustments, undefined);
+  second.amount = 60;
+  decideOffset(db, first, second, request, 'confirm', 'Avery');
+  assert.equal(request.status, 'confirmed');
+  assert.deepEqual([claimRemaining(db, first), claimRemaining(db, second)], [0, 0]);
+  assert.equal(first.adjustments[0].offsetId, second.adjustments[0].offsetId);
+  assert.equal(first.adjustments[0].otherClaimId, second.id);
+  assert.equal(second.adjustments[0].otherClaimId, first.id);
+  assert.equal(request.proposedBy, 'Morgan');
+  assert.equal(request.decidedBy, 'Avery');
+  assert.deepEqual(db.transactions, transactions);
+  assert.throws(() => decideOffset(db, first, second, request, 'confirm', 'Avery'), /no longer available/);
+});

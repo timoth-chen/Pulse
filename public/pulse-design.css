@@ -1425,6 +1425,14 @@ button{transition-duration:var(--motion-feedback)}
   max-width: 35%;
  }
 }
+@media (max-width: 440px) {
+ .signed-in[data-active-view="dashboard"] #ownerSwitcher .pulse-profile-trigger {
+  gap:4px;
+ }
+ .signed-in[data-active-view="dashboard"] #ownerSwitcher .pulse-profile-trigger .pulse-profile-icon {
+  display:none;
+ }
+}
 
 /* Keep forecast status, assumptions, and simulation on one shared surface. */
 .cash-forecast-surface .cash-purchase-panel {

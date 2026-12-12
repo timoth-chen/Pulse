@@ -41,6 +41,7 @@ const amountAxis = (color: ChartPalette) => ({
 });
 const dateAxis = (color: ChartPalette) => ({
   type: "time",
+  minInterval: 86_400_000,
   splitNumber: 5,
   axisLine: { lineStyle: { color: color.line } },
   axisLabel: { color: color.muted, formatter: axisDate, hideOverlap: true },

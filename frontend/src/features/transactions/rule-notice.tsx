@@ -28,6 +28,7 @@ function Notices() {
                 />
               </div>
               <Toast.Close
+                aria-hidden={false}
                 render={
                   <Button
                     variant="ghost"

@@ -13,6 +13,8 @@ function loadSharedSpending(){
     refresh:async()=>(await read()).claims,
     record:expense=>safe(()=>post('/api/reimbursements/outside-expense',expense)),
     adjust:(id,adjustment)=>safe(()=>post(route(id)+'/adjustments',adjustment)),
+    proposeOffset:(id,proposal)=>safe(()=>post(route(id)+'/offsets',proposal)),
+    decideOffset:(id,offset,decision)=>safe(()=>post(route(id)+'/offsets/'+encodeURIComponent(offset),{decision})),
     incoming:async creditor=>{
      const {transactions}=await api('/api/transactions?limit=2000&sort=date-desc');
      return transactions.filter(row=>row.amount>0&&!row.pending&&!row.scopePartial&&(!row.splits?.length||row.repaymentOriginal)&&
