@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Phase 4 closure candidate · Dec 13, 2026
+
+Historical shared balances, comparable net worth, valuation evidence, recurring offsets and approved reversal now use the existing recorded finance engines. Categories manages separate parent and subcategory identities. Shared controls cover compact signed splits, rounded status pills and typed import commit recovery. The [acceptance report](DASHBOARD_ACCEPTANCE.md#phase-4-closure-candidate--dec-13-2026) links the updated synthetic review package. The independent acceptance gate remains open.
+
 ## Signed reconciliation and Phase 4 release review · Dec 12, 2026
 
 The branch retains `5408954`, its subsequent checkpoints and the working Budget and Payroll changes present at the start. Signed allocation validation, Bill occurrence reconciliation, Money owed, Cash Outlook, targeted Net Worth attribution and independent dashboard preferences are implemented on the existing financial models. Categories, Rules, Manage, transfer and obligation forms, shared selection controls and transaction Sheet submission use the current component system. The review package includes the native and TanStack comparison, synthetic accounting examples, browser and performance evidence and outstanding gates. See the [current acceptance report](DASHBOARD_ACCEPTANCE.md#phase-4-signed-reconciliation-and-final-ui-review--dec-12-2026).

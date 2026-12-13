@@ -215,10 +215,6 @@ function dashboardHome(view, today) {
       date,
       merchant: displayName || merchant,
       category,
-      categoryIdentity: categoryInfo(
-        category || "Uncategorized",
-        view.categories || [],
-      ),
       amount,
       pending: Boolean(pending),
     }));
@@ -286,6 +282,11 @@ function dashboardHome(view, today) {
       : null;
   return {
     recent,
+    recentCategoryIdentity: Object.fromEntries(
+      [...new Set(recent.map((row) => row.category || "Uncategorized"))].map(
+        (name) => [name, categoryInfo(name, view.categories || [])],
+      ),
+    ),
     upcoming,
     accountCount: accounts.length,
     investments: {

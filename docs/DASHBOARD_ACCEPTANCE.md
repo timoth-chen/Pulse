@@ -1,5 +1,31 @@
 # Dashboard acceptance review
 
+## Phase 4 closure candidate · Dec 13, 2026
+
+This candidate continues from `b7a6102` on `codex/dashboard-modernization`. The [review package](../outputs/Pulse-Phase-4-Final-Closure-Review.zip) includes the original synthetic baseline, current browser captures, test transcripts, weighted assessments and reproduction commands.
+
+### Financial and functional evidence
+
+| Workspace | Verified evidence | Open review items |
+| --- | --- | --- |
+| Dashboard and Settings | Keyboard and pointer layout changes, independent profiles, two-card and detailed configurations, owner-scoped refresh and both themes at seven widths. Native Safari loaded the Dashboard and Categories. | Independent visual acceptance and VoiceOver. |
+| Cash Outlook | Compact and full projection parity, zero-buffer states, $1,200 recorded cash preserved through signed reconciliation and the projected close falls from $2,250 to $1,200. The opposite participant reserves a known outgoing bill until its settlement. | Additional real-world manual matching evidence and independent approval. |
+| Bills | Dated early, late, partial and advance settlement oracles, scoped funding, a two-process dispute over one occurrence and linked no-cash adjustment history. | Longer schedule revisions and broader manual-statement replay. |
+| Transactions | Anchored category, account, owner and merchant edits, failed-write rollback, verified $178.06 Chexy example and mixed-sign splits at two, three, four, five, ten and fifteen parts. | Classic path and attachment handoffs remain. |
+| Money owed | Outside expense, waiver, read isolation, a mutually confirmed $6 offset, independently verified recurring offset and a two-creditor reversal. | Additional dated history and cross-account reversal browser workflows. |
+| Net Worth | Recorded versus adjusted history, equivalent-side household elimination, comparable account coverage, refunds and fees, gain and loss on sales, valuation gaps, asset revaluation, signed reconciling residuals and UI date/account filters. | Source histories without activity, basis or verified valuations remain incomplete. Older point-in-time versions depend on retained records. |
+| Imports | Staged edits across 611 rows, ordinary retry and lost acknowledgement after an atomic commit, duplicate review and protected-field rejection. | Some classic cleanup and destination handoffs remain. Connected AI and a comprehensive overlapping-statement backfill are still open. |
+
+### Valuation investigation
+
+The currently accessible data was examined read-only. The reported positive expenses-and-fees figure could not be reproduced in the current personal view. Its current charge rows produced a negative net contribution. Independent tests verify a positive net credit when credits outweigh fees and charges. The UI labels that state as net expense credits. The unavailable unrealized result was reproduced. Some accounts lack complete activity records and confirmed opening evidence. Existing reconstructions on other accounts were outdated and ended before the selected closing date. The review fixtures include a verified sale and an absent-boundary case with a visible residual.
+
+### Review status
+
+All 477 Node regressions passed. Chromium completed the everyday and stress matrices at seven widths in both themes. Playwright Firefox and WebKit completed the Transactions and Imports workflows and Dashboard smoke checks. The production build, strict TypeScript, Biome, Docker startup and synthetic recovery passed. The review package has timings and static bundle sizes. The ordinary workflow met the approximate 100 ms feedback target in the captured run. The high-volume workflow exceeded that target.
+
+The tested financial, owner-scope and storage checks passed. Independent scoring and comprehensive mandatory gate approval remain open. The review data is synthetic. The four screenshot descriptions were available in the specification, and the prior synthetic ZIP supplied the visual baseline images. The connected Pages account returned no Spaces or matching LLM Wiki or Fieldnotes page. Repository standards are current and Wiki synchronization remains pending.
+
 ## Phase 4 signed reconciliation and final UI review · Dec 12, 2026
 
 The review uses isolated synthetic databases on temporary ports. The original branch checkpoint `5408954` is an ancestor of the current work. The active Budget and Payroll changes remained in the working tree. The review package is `outputs/Pulse-Phase-4-Final-Modernization-Review.zip`.

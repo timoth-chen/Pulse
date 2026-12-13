@@ -238,6 +238,7 @@ export type NetWorthAttribution = {
 
 export type DashboardHome = {
   recent: Transaction[];
+  recentCategoryIdentity?: Record<string, CategoryIdentity>;
   upcoming: {
     id: string;
     date: string;

@@ -51,7 +51,13 @@ export function HomeWidget({
                 <LedgerRow
                   key={t.id}
                   name={t.merchant || "Transaction"}
-                  icon={<CategoryGlyph {...t.categoryIdentity} />}
+                  icon={
+                    <CategoryGlyph
+                      {...home.recentCategoryIdentity?.[
+                        t.category || "Uncategorized"
+                      ]}
+                    />
+                  }
                   detail={`${t.category} · ${dateText(t.date)}${t.pending ? " · Pending" : ""}`}
                   value={signedMoney(t.amount)}
                   open={() => run({ type: "transaction", id: t.id })}
