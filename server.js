@@ -170,7 +170,10 @@ function validPlanning(key,b,res){
  if(error){res.status(400).json({error});return false;}return true;
 }
 function hasBillAllocations(billId) {
-  return db.transactions.some(transaction=>transaction.splits?.some(part=>part.settlement?.type==='bill'&&part.settlement.billId===billId));
+  const bill = db.bills.find(record => record.id === billId);
+  return Object.keys(bill?.settlementOccurrences || {}).length > 0 ||
+    require('./lib/claim-offsets').hasPendingOffset(db, id => id.slice(0,-11) === billId) ||
+    db.transactions.some(transaction=>transaction.splits?.some(part=>part.settlement?.type==='bill'&&part.settlement.billId===billId));
 }
 // ---------- generic CRUD helper ----------
 function crud(app, route, key, fields) {

@@ -169,3 +169,24 @@ test('verified charges, credits and added account balances remain separate from 
   assert.equal(result.comparableChange, 8);
   assert.equal(result.unexplained, 0);
 });
+
+test('source-backed revaluations and explicit manual balance adjustments reconcile separately', () => {
+  const db = emptyDb();
+  db.accounts = [
+    { id: 'vehicle', name: 'Synthetic vehicle', person: 'Avery', type: 'other', balance: 125 },
+    { id: 'cash', name: 'Synthetic cash', person: 'Avery', type: 'checking', balance: 110 },
+  ];
+  db.balanceHistory = [
+    { key: 'account:vehicle', group: 'other', person: 'Avery', at: '2026-11-10T00:00:00Z', balanceCents: 10000 },
+    { key: 'account:cash', group: 'cash', person: 'Avery', at: '2026-11-10T00:00:00Z', balanceCents: 10000 },
+    { key: 'account:vehicle', group: 'other', person: 'Avery', at: '2026-11-21T23:59:59.999Z', balanceCents: 12500, source: 'verified-asset-valuation' },
+    { key: 'account:cash', group: 'cash', person: 'Avery', at: '2026-11-25T00:00:00Z', balanceCents: 11000 },
+  ];
+  db.transactions = [{ id: 'adjustment', date: '2026-11-25', accountId: 'cash', person: 'Avery', amount: 10,
+    source: 'manual', category: 'Balance Adjustments' }];
+  const result = report(db);
+  assert.equal(result.change, 35);
+  assert.deepEqual(totals(result), { revaluation: 25, balanceAdjustment: 10 });
+  assert.equal(result.unexplained, 0);
+  assert.equal(report(db, { account: 'account:vehicle' }).change, 25);
+});

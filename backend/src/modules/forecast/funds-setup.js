@@ -44,6 +44,11 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
    const amount=require('../transactions/settlements').claimRemaining(db,claim,undefined,date);
    if(amount)unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?amount:-amount});
   }
+  const oppositeBills=new Set(db.bills.filter(bill=>bill.settlementCounterparty===owner&&bill.person!==owner&&bill.payFromAccountId!==account.id).map(bill=>bill.id));
+  if(oppositeBills.size)for(const claim of settlements.sharedOccurrences(db,date,owner,new Set(),{through:end})){
+   if(!oppositeBills.has(claim.billId)||claim.asserted||!claim.outstanding)continue;
+   unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?claim.outstanding:-claim.outstanding,dueDate:claim.date});
+  }
  }
  for(const bill of db.bills){
   if(bill.payFromAccountId!==account.id||bill.nextDueDate||bill.frequency!=='one-time'||
@@ -64,11 +69,12 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
  for(const id of reconciledBills)used.add(id);
  for(const bill of confirmation.needsConfirmation(db,date)){
   const expectedDate=bill.dueDate||bill.date;
-  const fundingId=bill.accountId||db.bills.find(row=>row.id===bill.billId)?.payFromAccountId;
+  const schedule=db.bills.find(row=>row.id===bill.billId);
+  const fundingId=bill.accountId||schedule?.payFromAccountId;
   const funding=fundingId===account.id?account:dueCards.find(row=>row.id===fundingId);
   const coveredThrough=funding?.transactionBalanceAnchor?.asOf||funding?.balanceAsOf;
   if(!funding)continue;
-  if(bill.settlementCounterparty||bill.direction==='incoming'){
+  if(schedule?.settlementCounterparty||bill.direction==='incoming'){
    if(bill.amount>0)unscheduled.push({id:bill.billId+':'+expectedDate,label:bill.name,amount:bill.direction==='incoming'?bill.amount:-bill.amount,dueDate:expectedDate});
    continue;
   }
@@ -136,7 +142,7 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
  for(const b of db.bills.filter(bill=>bill.payFromAccountId===account.id&&bill.direction!=='incoming'&&bill.nextDueDate&&bill.nextDueDate<date)){
   const key='bill:'+b.id+':'+b.nextDueDate;
   if(!require('../bills/schedule').active(b,b.nextDueDate)||known.has(key)||input.plannedCharges.some(row=>row.id===key))continue;
-  const remaining=settlements.remainingScheduled(db,b,b.nextDueDate,splitSettlements);
+  const remaining=settlements.remainingScheduled(db,b,b.nextDueDate,splitSettlements,date);
   if(remaining&&!b.settlementCounterparty&&splitSettlements.some(row=>row.billId===b.id&&row.dueDate===b.nextDueDate))
    unscheduled.push({id:key,label:b.name,amount:-remaining,dueDate:b.nextDueDate});
  }

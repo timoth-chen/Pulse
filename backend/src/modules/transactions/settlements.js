@@ -48,8 +48,7 @@ function remainingCents(claim, payments, asOf) {
     .reduce((total, row) => total + bills.cents(row.amount), 0));
 }
 
-function claimRemaining(db, claim, omitId, asOf) {
-  const payments = indexClaimPayments(db, { omitId, claimId: claim.id });
+function claimRemaining(db, claim, omitId, asOf, payments = indexClaimPayments(db, { omitId, claimId: claim.id })) {
   return remainingCents(claim, payments.get(claim.id) || [], asOf) / 100;
 }
 
@@ -115,8 +114,9 @@ function validateLinks(db, visible, transaction, parts) {
 
 function options(db, visible, transaction, today) {
   const occurrences = bills.options(db, visible, transaction, today);
+  const payments = indexClaimPayments(db, { omitId: transaction.id });
   const claims = visible.reimbursements.filter(claim => claim.transactionId !== transaction.id).flatMap(claim => {
-    const remaining = claimRemaining(db, claim, transaction.id);
+    const remaining = claimRemaining(db, claim, transaction.id, undefined, payments);
     if (!remaining) return [];
     return [1, -1].filter(sign => eligibleClaim(db, transaction, claim, sign)).map(direction => ({
       claimId: claim.id,
@@ -132,4 +132,4 @@ function options(db, visible, transaction, today) {
   return { occurrences, claims };
 }
 
-module.exports = { claimPayments, claimRemaining, personalClaimPositions, validateLinks, options };
+module.exports = { claimPayments, claimRemaining, indexClaimPayments, personalClaimPositions, validateLinks, options };

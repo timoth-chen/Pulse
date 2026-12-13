@@ -186,3 +186,58 @@ test('mutual offsets require both creditors, settle both obligations once and cr
   assert.deepEqual(db.transactions, transactions);
   assert.throws(() => decideOffset(db, first, second, request, 'confirm', 'Avery'), /no longer available/);
 });
+
+test('a dated recurring occurrence can offset a reciprocal claim and both creditors must reverse it', () => {
+  const { offsetObligation, proposeOffset, decideOffset } = require('../lib/claim-offsets');
+  const { personalClaimPositions } = require('../backend/src/modules/transactions/settlements');
+  const { db } = fixture();
+  const asOf = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  const prior = require('../backend/src/modules/forecast/dates').addDays(asOf, -1);
+  const bill = { ...rent, person: 'Avery', settlementCounterparty: 'Morgan', nextDueDate: prior, amount: 60 };
+  const claim = { ...travel, date: prior, amount: 35 };
+  db.bills = [bill];
+  db.reimbursements = [claim];
+  const id = bill.id + ':' + prior;
+  const view = name => scopedDb(db, name);
+  const current = () => offsetObligation(db, view('Avery'), id, 'Avery', asOf);
+  const transactions = structuredClone(db.transactions);
+  assert.equal(offsetObligation(db, view('Unrelated'), id, 'Unrelated', asOf), undefined);
+  const request = proposeOffset(db, current(), claim, { amount: 30, reason: 'Verified reciprocal charges' }, 'Avery');
+  assert.equal(current().outstanding, 60);
+  decideOffset(db, current(), claim, request, 'confirm', 'Morgan');
+  assert.equal(current().outstanding, 30);
+  assert.equal(claimRemaining(db, claim), 5);
+  assert.deepEqual(personalClaimPositions(db, 'Avery', [prior, asOf]), [
+    { receivables: 60, payables: 35, net: 25 },
+    { receivables: 30, payables: 5, net: 25 },
+  ]);
+  decideOffset(db, current(), claim, request, 'request-reversal', 'Morgan');
+  assert.throws(() => decideOffset(db, current(), claim, request, 'reverse', 'Morgan'), /other creditor/);
+  decideOffset(db, current(), claim, request, 'reverse', 'Avery');
+  assert.equal(current().outstanding, 60);
+  assert.equal(claimRemaining(db, claim), 35);
+  assert.equal(current().adjustments[1].kind, 'offset-reversal');
+  assert.deepEqual(db.transactions, transactions);
+  assert.deepEqual(db.billPayments, []);
+});
+
+test('the opposite participant reserves a known outgoing bill until its explicit settlement changes cash', () => {
+  const { db } = fixture();
+  db.transactions = [];
+  db.reimbursements = [];
+  const account = { id: 'morgan-cash', name: 'Morgan checking', type: 'checking', person: 'Morgan', balance: 400, balanceAsOf: '2026-12-10' };
+  db.accounts.push(account);
+  db.bills = [{ ...rent, amount: 75, frequency: 'one-time', settlementCounterparty: 'Morgan' }];
+  const setup = { accountId: account.id, days: 60, incomeSource: 'none', buffer: 0, dailySpend: 0 };
+  const before = prepare(db, setup, '2026-12-11', 'Morgan');
+  assert.equal(before.input.unscheduledReserve, 75);
+  assert.equal(before.input.unscheduledObligations[0].amount, -75);
+  assert.equal(project(db, account, before.input).recordedCash, 400);
+  const tx = { id: 'receipt', date: '2026-12-12', accountId: 'bank', account: 'Chequing', person: 'Avery', category: 'Transfer', amount: 75 };
+  db.transactions.push(tx, { id: 'payment', date: tx.date, accountId: account.id, account: account.name, person: 'Morgan', category: 'Transfer', amount: -75 });
+  apply(db, tx, [{ amount: 75, category: 'Rent', settlement: { type: 'bill', billId: rent.id, dueDate: rent.nextDueDate } }]);
+  const after = prepare(db, setup, '2026-12-13', 'Morgan');
+  assert.equal(after.input.unscheduledReserve, 0);
+  assert.equal(after.input.unscheduledObligations.length, 0);
+  assert.equal(project(db, account, after.input).recordedCash, 325);
+});

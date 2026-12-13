@@ -23,7 +23,7 @@ function project(db,account,input){const start=String(input.start||''),end=Strin
  const explicit=settlements.splitPayments(db,input.estimateAsOf||start);
  for(const b of db.bills.filter(b=>b.payFromAccountId===account.id))for(const date of require('../bills/schedule').dates(b,start,end)){
   if(!require('../bills/schedule').active(b,date))continue;
-  const amount=settlements.remainingScheduled(db,b,date,explicit);
+  const amount=settlements.remainingScheduled(db,b,date,explicit,input.estimateAsOf||start);
   if(amount)push('bill:'+b.id+':'+date,date,b.name,cents(amount)*settlements.direction(b),b.direction==='incoming'?'Scheduled incoming bill':'Bill');
  }
 

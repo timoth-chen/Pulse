@@ -72,6 +72,8 @@ module.exports = (app, {
     const splitPayments = require('./settlements').splitPayments(db, paidDate);
     if (splitPayments.some(payment => payment.billId === bill.id && payment.dueDate === dueDate))
       return res.status(400).json({ error: 'This occurrence already has a recorded allocation. Link another payment to cover the balance.' });
+    if (require('./settlements').occurrence(bill, dueDate, splitPayments, [], paidDate).offset > 0)
+      return res.status(400).json({ error: 'This occurrence has an approved offset. Link a recorded payment for any balance that remains.' });
     if (db.billPayments.some((payment) => payment.billId === bill.id && payment.dueDate === dueDate))
       return res.status(400).json({ error: 'This bill occurrence is already paid.' });
 

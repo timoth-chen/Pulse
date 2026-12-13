@@ -43,7 +43,7 @@ function schedule(db,checking,input,start,end,purchase,purchases=[]){const daily
  const explicit=settlements.splitPayments(db,input.estimateAsOf||start);
  for(const bill of (db.bills||[]).filter(b=>b.payFromAccountId===card.id))for(const date of require('../bills/schedule').dates(bill,start,end)){
   if(!require('../bills/schedule').active(bill,date))continue;
-  const amount=settlements.remainingScheduled(db,bill,date,explicit);
+  const amount=settlements.remainingScheduled(db,bill,date,explicit,input.estimateAsOf||start);
   if(amount)assign(date,-settlements.direction(bill)*cents(amount),bill.name);
  }
 
