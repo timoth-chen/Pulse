@@ -99,10 +99,25 @@ function status(row: DraftRow) {
       ? "Existing transaction · review changes"
       : "Existing transaction · unchanged";
   if (row.excluded) return "Excluded account";
-  if (row.duplicate) return "Duplicate";
+  if (row.duplicate) return "Confirmed duplicate";
+  if (!row.include) return "Excluded";
+  if (!row.transaction.account) return "Unmapped account";
   if (row.possibleMatches?.length) return "Possible existing match · review";
   if (row.recognized) return "Recognized history";
   return row.matchedRules.length ? "Rule applied" : "Ready";
+}
+
+function tone(row: DraftRow): "danger" | "warning" | "neutral" | "success" {
+  if (row.error) return "danger";
+  if (row.excluded || row.duplicate || !row.include) return "neutral";
+  if (
+    (row.existingReviewRequired && !row.existingDecision) ||
+    row.possibleMatches?.length ||
+    (row.captureReviewRequired && !row.captureDecision) ||
+    !row.transaction.account
+  )
+    return "warning";
+  return "success";
 }
 
 function fields(row: DraftRow): ImportField[] {
@@ -158,6 +173,7 @@ export function projectImportDraft(stage: Draft) {
               ? "Unreadable"
               : money(amount),
           status: status(row),
+          tone: tone(row),
         };
       });
     },

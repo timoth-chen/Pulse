@@ -1,14 +1,19 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { useEffect, useId, useState } from "react";
+import { ChevronDown, Percent, X } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
 } from "../../components/ui/category-select";
+import { ChoicePicker } from "../../components/ui/choice-picker";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { money } from "../dashboard/reporting/format";
+import { CategoryLabel } from "../../components/ui/financial-identity";
+import { FieldSelect } from "../../components/ui/select";
+import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 
 type Settlement =
   | { type: "bill"; billId: string; dueDate: string }
@@ -101,7 +106,9 @@ function AmountField({
   const id = useId();
   return (
     <div className="pulse-financial-field">
-      <label htmlFor={id}>{label}</label>
+      <label className="tw:sr-only" htmlFor={id}>
+        {label}
+      </label>
       <CurrencyInput
         id={id}
         value={amount}
@@ -140,6 +147,16 @@ function SplitEditor(props: EditorProps) {
       active = false;
     };
   }, [props.loadSettlements, props.setRevision]);
+  const choices = useMemo(
+    () =>
+      props.categories.map((category) => ({
+        value: category.name,
+        label: category.name,
+        group: category.group,
+        content: <CategoryLabel {...category} />,
+      })),
+    [props.categories],
+  );
   const total = Math.round(props.amount * 100);
   const allocated = parts.reduce(
     (sum, part) => sum + (partValue(part.amount) ?? 0),
@@ -191,89 +208,105 @@ function SplitEditor(props: EditorProps) {
       </h3>
       <div
         role="status"
-        className="tw:rounded-md tw:border tw:border-line tw:p-3 tw:tabular-nums"
+        className="tw:sticky tw:top-0 tw:z-10 tw:grid tw:gap-1 tw:rounded-md tw:border tw:border-line tw:bg-panel tw:px-3 tw:py-2 tw:text-sm tw:tabular-nums"
       >
-        <dl className="tw:m-0 tw:grid tw:grid-cols-3 tw:gap-2">
+        <dl className="tw:m-0 tw:grid tw:grid-cols-3 tw:gap-2 tw:wrap-anywhere">
           <div>
             <dt>Total</dt>
             <dd className="tw:m-0 tw:font-semibold">
-              {Number.isFinite(total) ? money(total / 100) : "Invalid"}
+              {Number.isFinite(total) ? signedMoney(total / 100) : "Invalid"}
             </dd>
           </div>
           <div>
             <dt>Allocated</dt>
             <dd className="tw:m-0 tw:font-semibold">
-              {money(allocated / 100)}
+              {signedMoney(allocated / 100)}
             </dd>
           </div>
           <div>
             <dt>Remaining</dt>
             <dd className="tw:m-0 tw:font-semibold">
-              {Number.isFinite(remainder) ? money(remainder / 100) : "—"}
+              {Number.isFinite(remainder) ? signedMoney(remainder / 100) : "—"}
             </dd>
           </div>
         </dl>
-        <p className="tw:mb-0 tw:mt-2">
-          {valid
-            ? "Parts match the total."
-            : remainder
-              ? `${money(remainder / 100)} remaining.`
-              : "Enter two nonzero parts or one linked settlement."}
-        </p>
+        <div className="tw:flex tw:items-center tw:gap-2">
+          <Badge tone={valid ? "success" : "warning"}>
+            {valid
+              ? "Parts match the total."
+              : remainder && Number.isFinite(remainder)
+                ? "Allocation incomplete"
+                : "Enter two nonzero parts or one linked settlement."}
+          </Badge>
+        </div>
       </div>
       {props.feePreset && (
-        <div className="tw:grid tw:gap-2">
-          <div className="pulse-financial-fields">
-            <CategorySelect
-              label="Base category"
-              value={presetCategory}
-              onChange={setPresetCategory}
-              categories={props.categories}
-            />
-            <label>
-              Processing fee (%)
-              <input
-                className="pulse-field"
-                type="text"
-                inputMode="decimal"
-                value={rate}
-                onChange={(event) => setRate(event.currentTarget.value)}
-              />
-            </label>
-          </div>
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => {
-                if (
-                  props.original.length > 0 ||
-                  (parts.length > 0 &&
-                    parts.some((part) => partValue(part.amount)))
-                )
-                  setConfirm("replace");
-                else void applyPreset();
-              }}
+        <div className="tw:flex tw:flex-wrap tw:items-start tw:gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            disabled={pending}
+            onClick={() => {
+              if (
+                props.original.length ||
+                parts.some((part) => partValue(part.amount))
+              )
+                setConfirm("replace");
+              else void applyPreset();
+            }}
+          >
+            <Percent size={14} aria-hidden /> Apply Chexy preset
+          </Button>
+          <Collapsible.Root className="tw:flex-1">
+            <Collapsible.Trigger
+              render={<Button type="button" variant="ghost" size="compact" />}
             >
-              Apply Chexy preset
-            </Button>
-            {confirm === "replace" && (
-              <>
-                <span role="status">Replace the current draft parts?</span>
-                <Button type="button" onClick={applyPreset}>
-                  Replace parts
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setConfirm(null)}
-                >
-                  Keep parts
-                </Button>
-              </>
-            )}
-          </div>
+              Preset settings <ChevronDown size={14} aria-hidden />
+            </Collapsible.Trigger>
+            <Collapsible.Panel className="tw:grid tw:gap-2 tw:pt-2">
+              <CategorySelect
+                label="Base category"
+                value={presetCategory}
+                onChange={setPresetCategory}
+                categories={props.categories}
+              />
+              <label>
+                Processing fee (%)
+                <input
+                  className="pulse-field"
+                  type="text"
+                  inputMode="decimal"
+                  value={rate}
+                  onChange={(event) => setRate(event.currentTarget.value)}
+                />
+              </label>
+            </Collapsible.Panel>
+          </Collapsible.Root>
+          {confirm === "replace" && (
+            <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:gap-2">
+              <span role="status">Replace the current draft parts?</span>
+              <Button type="button" onClick={applyPreset}>
+                Replace parts
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setConfirm(null)}
+              >
+                Keep parts
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {!!parts.length && (
+        <div
+          aria-hidden
+          className="tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(7rem,36%)] tw:gap-2 tw:text-xs tw:text-subtle"
+        >
+          <span>Category</span>
+          <span>Signed amount</span>
         </div>
       )}
       {parts.map((part, index) => {
@@ -305,18 +338,38 @@ function SplitEditor(props: EditorProps) {
             Math.round(bill.remaining * 100) ===
               Math.abs(partValue(part.amount) ?? 0),
         );
+        const linkedName = available.find(
+          (item) => settlementKey(item.settlement) === current,
+        )?.name;
+        const selectedCategory = props.categories.find(
+          (category) => category.name === part.category,
+        );
         return (
           <section
             aria-label={`Split part ${index + 1}`}
             key={part.key}
-            className="tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-3"
+            className="tw:grid tw:gap-1 tw:border-b tw:border-line tw:pb-2"
           >
-            <div className="pulse-financial-fields">
-              <CategorySelect
-                label={`Category for part ${index + 1}`}
+            <div className="tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)_minmax(7rem,36%)] tw:gap-2">
+              <ChoicePicker
+                label="Categories"
                 value={part.category}
-                onChange={(category) => update(part.key, { category })}
-                categories={props.categories}
+                choices={choices}
+                choose={(category) => update(part.key, { category })}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Show category for part ${index + 1} options`}
+                    className="tw:h-auto tw:min-h-control tw:min-w-0 tw:justify-between tw:whitespace-normal tw:py-1 tw:text-start"
+                  >
+                    <CategoryLabel
+                      {...selectedCategory}
+                      name={part.category || "Choose category"}
+                    />
+                    <ChevronDown size={14} aria-hidden />
+                  </Button>
+                }
               />
               <AmountField
                 amount={part.amount}
@@ -324,17 +377,22 @@ function SplitEditor(props: EditorProps) {
                 onChange={(amount) => update(part.key, { amount })}
               />
             </div>
-            {part.settlement && (
-              <p className="tw:m-0 tw:break-words tw:text-sm">
-                {part.settlement.type === "unallocated"
-                  ? "Unallocated settlement"
-                  : available.find(
-                      (item) => settlementKey(item.settlement) === current,
-                    )?.name || "Saved settlement"}
-                {part.settlement.type === "bill" &&
-                  ` · Due ${part.settlement.dueDate}`}
-              </p>
-            )}
+            <p className="tw:m-0 tw:wrap-anywhere tw:text-xs tw:text-subtle">
+              {part.person || "Account owner"}
+              {part.merchant &&
+                part.merchant !== linkedName &&
+                ` · ${part.merchant}`}
+              {part.settlement && " · "}
+              {part.settlement && (
+                <span>
+                  {part.settlement.type === "unallocated"
+                    ? "Unallocated settlement"
+                    : linkedName || "Saved settlement"}
+                  {part.settlement.type === "bill" &&
+                    ` · Due ${dateText(part.settlement.dueDate)}`}
+                </span>
+              )}
+            </p>
             <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
               <Collapsible.Root className="tw:min-w-0 tw:flex-1">
                 <Collapsible.Trigger
@@ -345,6 +403,7 @@ function SplitEditor(props: EditorProps) {
                   {part.settlement
                     ? "Settlement details"
                     : "Details and settlement"}
+                  <ChevronDown size={14} aria-hidden />
                 </Collapsible.Trigger>
                 <Collapsible.Panel className="tw:grid tw:gap-2 tw:pt-2">
                   <div className="pulse-financial-fields">
@@ -361,32 +420,19 @@ function SplitEditor(props: EditorProps) {
                         }
                       />
                     </label>
-                    <label>
-                      Owner
-                      <select
-                        className="pulse-field"
-                        value={part.person}
-                        onChange={(event) =>
-                          update(part.key, {
-                            person: event.currentTarget.value,
-                          })
-                        }
-                      >
-                        <option value="">Use account owner</option>
-                        {props.owners.map(({ value, label }) => (
-                          <option
-                            key={value}
-                            value={
-                              value === "__joint__"
-                                ? "Household / Joint"
-                                : value
-                            }
-                          >
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <FieldSelect
+                      label="Owner"
+                      value={part.person}
+                      options={[
+                        { value: "", label: "Use account owner" },
+                        ...props.owners.map(({ value, label }) => ({
+                          value:
+                            value === "__joint__" ? "Household / Joint" : value,
+                          label,
+                        })),
+                      ]}
+                      onChange={(person) => update(part.key, { person })}
+                    />
                   </div>
                   <label>
                     Tags (comma separated)
@@ -466,13 +512,15 @@ function SplitEditor(props: EditorProps) {
               <Button
                 type="button"
                 variant="ghost"
-                size="compact"
+                size="icon"
+                aria-label={`Remove part ${index + 1}`}
+                title={`Remove part ${index + 1}`}
                 onClick={() => {
                   setUndo({ index, part });
                   change(parts.filter(({ key }) => key !== part.key));
                 }}
               >
-                Remove part {index + 1}
+                <X size={15} aria-hidden />
               </Button>
             </div>
             {!current && suggested.length === 1 && (

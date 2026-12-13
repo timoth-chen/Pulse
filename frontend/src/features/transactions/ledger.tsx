@@ -17,6 +17,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
+  AccountLabel,
   CategoryLabel,
   FinancialAvatar,
 } from "../../components/ui/financial-identity";
@@ -36,12 +37,8 @@ export const loadRuleEditor = () => import("./rule-editor");
 export const loadRulePreview = () => import("./rule-preview");
 
 type Split = { category: string; person?: string; amount: number };
-type Category = {
-  name: string;
-  group?: string;
-  customIcon?: string;
-  color?: string;
-};
+type Category =
+  import("../../components/ui/financial-identity").CategoryIdentity;
 type Transaction = {
   id: string;
   date: string;
@@ -51,6 +48,8 @@ type Transaction = {
   account: string;
   accountId: string;
   accountLabel: string;
+  accountType?: string;
+  categoryType?: string;
   owner: string;
   merchantBrand?: string;
   pending?: boolean;
@@ -58,6 +57,9 @@ type Transaction = {
   flagged: boolean;
   transferLink?: { kind: string } | null;
   sharedContribution?: boolean;
+  manualTransfer?: boolean;
+  isReimbursement?: boolean;
+  isTransfer?: boolean;
   scopePartial?: boolean;
   locked?: boolean;
   person?: string;
@@ -67,14 +69,7 @@ type Transaction = {
 
 function categoryLabel(name: string, catalog: Map<string, Category>) {
   const category = catalog.get(name);
-  return (
-    <CategoryLabel
-      name={name}
-      group={category?.group}
-      customIcon={category?.customIcon}
-      color={category?.color}
-    />
-  );
+  return <CategoryLabel {...category} name={name} />;
 }
 
 function MerchantCell({
@@ -540,7 +535,10 @@ function Ledger({
                     <div className="transaction-cell">
                       {row.locked || row.scopePartial || row.splits?.length ? (
                         <span className="tw:min-w-0 tw:px-1 tw:text-sm tw:wrap-anywhere">
-                          {row.accountLabel}
+                          <AccountLabel
+                            name={row.accountLabel}
+                            type={row.accountType}
+                          />
                         </span>
                       ) : (
                         <InlineEditor
@@ -548,7 +546,7 @@ function Ledger({
                           field="account"
                           value={row.account}
                           context={edits}
-                          trigger={(_next, busy) => (
+                          trigger={(next, busy) => (
                             <Button
                               type="button"
                               variant="ghost"
@@ -557,9 +555,14 @@ function Ledger({
                               className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
                               aria-label={`Edit account for ${row.name}`}
                             >
-                              <span className="tw:min-w-0 tw:wrap-anywhere">
-                                {row.accountLabel}
-                              </span>
+                              <AccountLabel
+                                name={next || row.accountLabel}
+                                type={
+                                  next === row.account
+                                    ? row.accountType
+                                    : undefined
+                                }
+                              />
                             </Button>
                           )}
                         />
@@ -596,7 +599,9 @@ function Ledger({
                     )}
                   </td>
                   <td className="tx-money">
-                    <span className="transaction-amount-content">
+                    <span
+                      className={`transaction-amount-content ${!row.pending && !row.hidden && !row.splits?.length && !row.transferLink && !row.sharedContribution && !row.isReimbursement && !row.isTransfer && !row.manualTransfer && row.categoryType !== "transfer" && row.amount > 0 ? "tw:text-positive" : ""}`}
+                    >
                       <Annotations row={row} kind="Note" />
                       {row.locked || row.scopePartial || row.splits?.length ? (
                         <span className="tw:px-1 tw:text-sm tw:font-medium tw:tabular-nums">

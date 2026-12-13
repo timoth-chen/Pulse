@@ -12,7 +12,7 @@ function loadCategoryManager(){
   };
   return module.mountCategories(target,categories,{
    save:draft=>update(put('/api/categories',draft)),
-   color:(group,color)=>update(put('/api/category-groups/color',{group,color})),
+   parent:(group,identity)=>update(put('/api/category-groups/color',{group,...identity})),
    usage:name=>api('/api/categories/usage?name='+encodeURIComponent(name)),
    remove:(name,replacement)=>update(post('/api/categories/delete',{name,replacement,confirm:true})),
   });

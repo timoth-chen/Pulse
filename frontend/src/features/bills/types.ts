@@ -74,6 +74,7 @@ export type AgendaRow = {
   direction?: "incoming" | "outgoing";
   settlementStatus?: "paid" | "partial" | "unpaid" | "asserted";
   settled?: number;
+  offset?: number;
   timing?: "early" | "on-time" | "late";
   manualConfirmation?: unknown;
   statement?: {
@@ -86,6 +87,7 @@ export type AgendaRow = {
 };
 
 export type Agenda = {
+  offsets?: AgendaRow[];
   date: string;
   end: string;
   accounts: Account[];

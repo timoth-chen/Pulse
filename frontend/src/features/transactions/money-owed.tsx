@@ -1,5 +1,7 @@
+import { ArrowRight } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
@@ -13,6 +15,10 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { FinancialDate } from "../../components/ui/financial-date";
+import {
+  CategoryGlyph,
+  FinancialAvatar,
+} from "../../components/ui/financial-identity";
 import { FieldSelect } from "../../components/ui/select";
 import { dateText, money, today } from "../dashboard/reporting/format";
 import { Disclosure } from "../dashboard/widgets/widget-ui";
@@ -22,11 +28,25 @@ type Offset = {
   otherClaimId: string;
   amount: number;
   reason: string;
-  status: "pending" | "confirmed" | "declined" | "withdrawn";
+  status:
+    | "pending"
+    | "confirmed"
+    | "declined"
+    | "withdrawn"
+    | "reversal-pending"
+    | "reversed";
+  reversalRequestedBy?: string;
   proposedBy: string;
   decidedBy?: string;
 };
-type OffsetDecision = "confirm" | "decline" | "withdraw";
+type OffsetDecision =
+  | "confirm"
+  | "decline"
+  | "withdraw"
+  | "request-reversal"
+  | "reverse"
+  | "decline-reversal"
+  | "withdraw-reversal";
 type Claim = {
   id: string;
   transactionId?: string;
@@ -146,6 +166,9 @@ function MoneyOwed({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState("");
+  const categoryByName = new Map(
+    categories.map((category) => [category.name, category]),
+  );
   const active = claims
     .filter((claim) => {
       const matches =
@@ -180,7 +203,8 @@ function MoneyOwed({
   const opposite = (claim: Claim) =>
     claims.filter(
       (candidate) =>
-        !candidate.billId &&
+        (!candidate.billId || candidate.date <= today()) &&
+        !candidate.asserted &&
         candidate.outstanding > 0 &&
         candidate.creditor === claim.debtor &&
         candidate.debtor === claim.creditor,
@@ -215,7 +239,11 @@ function MoneyOwed({
       setSuccess(
         decision === "confirm"
           ? "Both obligations were offset. Recorded cash is unchanged."
-          : "Offset request closed.",
+          : decision === "request-reversal"
+            ? "Reversal requested. Balances change after the other creditor confirms."
+            : decision === "reverse"
+              ? "Offset reversed. Both balances were restored without changing recorded cash."
+              : "Offset request closed.",
       );
     } catch (error) {
       setError((error as Error).message);
@@ -389,18 +417,38 @@ function MoneyOwed({
         {active.map((claim) => (
           <li key={claim.id} className="tw:py-2">
             <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-3">
-              <strong className="tw:wrap-anywhere">{claim.merchant}</strong>
+              <strong className="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-2 tw:wrap-anywhere">
+                <CategoryGlyph {...categoryByName.get(claim.category ?? "")} />
+                {claim.merchant}
+              </strong>
               <strong className="pulse-money">
                 {money(claim.outstanding)} remaining
               </strong>
             </div>
-            <p className="tw:m-0 tw:text-sm tw:text-subtle">
-              {claim.outstanding
-                ? `${claim.debtor} owes ${claim.creditor}`
-                : `${claim.debtor} to ${claim.creditor} · Closed`}{" "}
-              · {dateText(claim.date)}
-              {claim.category && ` · ${claim.category}`}
-            </p>
+            <div className="tw:mt-1 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm tw:text-subtle">
+              <FinancialAvatar owner name={claim.debtor} />
+              <span>{claim.debtor}</span>
+              <ArrowRight size={14} aria-hidden />
+              <FinancialAvatar owner name={claim.creditor} />
+              <span>{claim.creditor}</span>
+              <span>· {dateText(claim.date)}</span>
+              {claim.category && <span>· {claim.category}</span>}
+              <Badge
+                tone={
+                  claim.outstanding === 0
+                    ? "success"
+                    : claim.outstanding < claim.amount
+                      ? "warning"
+                      : "neutral"
+                }
+              >
+                {claim.outstanding === 0
+                  ? "Settled"
+                  : claim.outstanding < claim.amount
+                    ? "Partially settled"
+                    : "Outstanding"}
+              </Badge>
+            </div>
             <Disclosure label={`Details for ${claim.merchant}`}>
               {claim.billId && (
                 <p>
@@ -488,10 +536,14 @@ function MoneyOwed({
                         {money(offset.amount)} offset ·{" "}
                         {offset.status === "pending"
                           ? "Awaiting the other creditor"
-                          : offset.status}{" "}
+                          : offset.status === "reversal-pending"
+                            ? "Reversal awaiting the other creditor"
+                            : offset.status}{" "}
                         · {offset.proposedBy}
                       </span>
-                      {offset.status === "pending" &&
+                      {["pending", "confirmed", "reversal-pending"].includes(
+                        offset.status,
+                      ) &&
                         [claim.creditor, claim.debtor].includes(user) && (
                           <Button
                             variant="outline"
@@ -500,7 +552,9 @@ function MoneyOwed({
                               open({ type: "review-offset", claim, offset })
                             }
                           >
-                            Review offset
+                            {offset.status === "confirmed"
+                              ? "Review reversal"
+                              : "Review offset"}
                           </Button>
                         )}
                     </li>
@@ -526,7 +580,8 @@ function MoneyOwed({
                       Credit or waiver
                     </Button>
                   )}
-                {!claim.billId &&
+                {(!claim.billId || claim.date <= today()) &&
+                  !claim.asserted &&
                   claim.outstanding > 0 &&
                   user === claim.creditor &&
                   opposite(claim).length > 0 && (
@@ -581,12 +636,69 @@ function MoneyOwed({
                 </p>
                 <p>{operation.offset.reason}</p>
                 <p>
-                  Confirming reduces both balances by the same amount. No bank
-                  transaction is created.
+                  {operation.offset.status === "pending"
+                    ? "Confirming reduces both balances by the same amount. No bank transaction is created."
+                    : "Both creditors must approve a reversal. Confirming restores the same amount to both obligations."}
                 </p>
                 {error && <p role="alert">{error}</p>}
                 <div className="tw:flex tw:flex-wrap tw:gap-2">
-                  {user === operation.offset.proposedBy ? (
+                  {operation.offset.status === "confirmed" ? (
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        void saveDecision(
+                          operation.claim,
+                          operation.offset,
+                          "request-reversal",
+                        )
+                      }
+                    >
+                      Request reversal
+                    </Button>
+                  ) : operation.offset.status === "reversal-pending" ? (
+                    user === operation.offset.reversalRequestedBy ? (
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          void saveDecision(
+                            operation.claim,
+                            operation.offset,
+                            "withdraw-reversal",
+                          )
+                        }
+                      >
+                        Withdraw reversal request
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          disabled={busy}
+                          onClick={() =>
+                            void saveDecision(
+                              operation.claim,
+                              operation.offset,
+                              "reverse",
+                            )
+                          }
+                        >
+                          Confirm reversal
+                        </Button>
+                        <Button
+                          disabled={busy}
+                          variant="outline"
+                          onClick={() =>
+                            void saveDecision(
+                              operation.claim,
+                              operation.offset,
+                              "decline-reversal",
+                            )
+                          }
+                        >
+                          Decline reversal
+                        </Button>
+                      </>
+                    )
+                  ) : user === operation.offset.proposedBy ? (
                     <Button
                       disabled={busy}
                       onClick={() =>

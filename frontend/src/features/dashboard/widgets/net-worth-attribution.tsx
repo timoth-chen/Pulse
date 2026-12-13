@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
+import { CategoryLabel } from "../../../components/ui/financial-identity";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { NetWorthAttribution } from "../types";
 import { Disclosure, Metric } from "./widget-ui";
@@ -145,7 +146,11 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
               {result.rows.map((row) => (
                 <li key={row.id} className="tw:py-2">
                   <div className="tw:flex tw:justify-between tw:gap-3">
-                    <span>{row.label}</span>
+                    {row.categoryIdentity ? (
+                      <CategoryLabel {...row.categoryIdentity} />
+                    ) : (
+                      <span>{row.label}</span>
+                    )}
                     <strong className="pulse-money">
                       {signedMoney(row.amount)}
                     </strong>

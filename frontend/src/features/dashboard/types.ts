@@ -1,3 +1,4 @@
+import type { CategoryIdentity } from "../../components/ui/financial-identity";
 import type { Preset } from "./reporting/dates";
 
 type Dates = { from: string; to: string };
@@ -9,6 +10,7 @@ export type Transaction = {
   date: string;
   merchant: string;
   category: string;
+  categoryIdentity?: CategoryIdentity;
   amount: number;
   pending?: boolean;
 };
@@ -110,7 +112,7 @@ export type DashboardReport = {
   transfersExcluded: number;
   transfersMoved: number;
   partnerBalances: { debtor: string; creditor: string; amount: number }[];
-  spendingGroups: Total[];
+  spendingGroups: (Total & { groupColor?: string; groupIcon?: string })[];
   spendingMonth: Period;
   incomeByPerson: Total[];
   spendingByPerson: Total[];
@@ -214,6 +216,7 @@ export type NetWorthAttribution = {
     id: string;
     kind: string;
     label: string;
+    categoryIdentity?: CategoryIdentity;
     amount: number;
     sourceCount: number;
     sources: {
@@ -241,6 +244,8 @@ export type DashboardHome = {
     name: string;
     amount: number;
     type: string;
+    direction?: "incoming" | "outgoing";
+    categoryIdentity?: CategoryIdentity;
     paymentMethod: string;
     estimate: boolean;
   }[];

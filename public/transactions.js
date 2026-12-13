@@ -110,12 +110,17 @@ async function saveInlineTransaction(scope,id,field,value){
  }
 }
 function renderTransactionLedger(scope){
+  const accountsById=new Map(accountsCache.map(account=>[account.id,account]));
+  const accountsByName=new Map(accountsCache.map(account=>[account.name,account]));
+  const categoryTypes=new Map(transactionCategories.map(category=>[category.name,category.type]));
   transactionLedgerView.render({
    rows:ledgerRows().map(t=>({
     ...t,
     name:t.displayName||t.merchant||'Unknown',
     owner:t.personResolved||'Account owner',
     accountLabel:t.account||'No account',
+    accountType:(accountsById.get(t.accountId)||accountsByName.get(t.account))?.type,
+    categoryType:categoryTypes.get(t.category),
     flagged:needsTransactionReview(t),
     locked:!!(t.transferLinkId||t.repaymentOriginal||t.sharedClaimId),
     merchantBrand:merchantBrand(t),

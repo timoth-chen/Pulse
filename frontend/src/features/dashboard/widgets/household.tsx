@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { CategoryGlyph } from "../../../components/ui/financial-identity";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { DashboardHome, WidgetId } from "../types";
 import { InvestmentHistory } from "./investment-history";
@@ -50,6 +51,7 @@ export function HomeWidget({
                 <LedgerRow
                   key={t.id}
                   name={t.merchant || "Transaction"}
+                  icon={<CategoryGlyph {...t.categoryIdentity} />}
                   detail={`${t.category} · ${dateText(t.date)}${t.pending ? " · Pending" : ""}`}
                   value={signedMoney(t.amount)}
                   open={() => run({ type: "transaction", id: t.id })}
@@ -89,14 +91,20 @@ export function HomeWidget({
                   <LedgerRow
                     key={`${bill.type}/${bill.id}/${bill.date}`}
                     name={bill.name}
+                    icon={<CategoryGlyph {...bill.categoryIdentity} />}
                     detail={[
                       dateText(bill.date),
                       source,
                       bill.estimate ? "Estimated" : "",
+                      bill.direction === "incoming" ? "Incoming" : "",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
-                    value={money(bill.amount)}
+                    value={signedMoney(
+                      bill.direction === "incoming"
+                        ? bill.amount
+                        : -bill.amount,
+                    )}
                   />
                 );
               }}

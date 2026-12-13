@@ -125,6 +125,7 @@ export function LedgerRow({
   action,
   tone,
   swatch,
+  icon,
 }: {
   name: string;
   detail?: string;
@@ -134,10 +135,12 @@ export function LedgerRow({
   action?: ReactNode;
   tone?: number;
   swatch?: string;
+  icon?: ReactNode;
 }) {
   const contents = (
     <>
       <span className="pulse-financial-description">
+        {icon}
         {swatch && (
           <span
             aria-hidden

@@ -1,3 +1,4 @@
+import { Check, CircleDot } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 
@@ -39,8 +40,11 @@ export function mountImportProgress(host: HTMLOListElement) {
           (number > 1 && !state.hasFile && !state.draftValid);
         return (
           <li
+            className="tw:flex-none"
             aria-current={current ? "step" : undefined}
-            className={complete ? "complete" : undefined}
+            data-state={
+              complete ? "complete" : current ? "current" : "upcoming"
+            }
             key={label}
           >
             <Button
@@ -48,9 +52,25 @@ export function mountImportProgress(host: HTMLOListElement) {
               variant="ghost"
               size="compact"
               disabled={disabled}
+              className={
+                current
+                  ? "tw:bg-quiet! tw:text-primary tw:disabled:opacity-100"
+                  : "tw:disabled:opacity-80"
+              }
               onClick={() => state.navigate(number)}
             >
-              <span aria-hidden="true">{complete ? "✓" : number}</span>
+              <span
+                className={`tw:inline-grid tw:size-5 tw:place-items-center tw:rounded-full ${complete ? "tw:bg-positive/10 tw:text-positive" : current ? "tw:bg-primary/10 tw:text-primary" : "tw:bg-quiet tw:text-subtle"}`}
+              >
+                {complete ? (
+                  <Check size={13} aria-hidden />
+                ) : current ? (
+                  <CircleDot size={13} aria-hidden />
+                ) : (
+                  <span aria-hidden>{number}</span>
+                )}
+              </span>
+              {complete && <span className="tw:sr-only">Completed </span>}
               {label}
             </Button>
           </li>

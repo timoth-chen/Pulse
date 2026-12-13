@@ -1,13 +1,20 @@
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
 import { Checkbox } from "../../components/ui/checkbox";
 import { ChoicePicker } from "../../components/ui/choice-picker";
 import { parseFinancialDate } from "../../components/ui/financial-date";
 import {
+  AccountLabel,
   CategoryLabel,
   FinancialAvatar,
 } from "../../components/ui/financial-identity";
@@ -22,7 +29,7 @@ export { mountImportProgress } from "./progress";
 export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
 export const loadUploadRouting = () => import("./upload-routing");
-export { mountCleanupGuide, mountImportSubmit } from "./workflow";
+export { mountCleanupGuide, mountImportSubmit, submitReview } from "./workflow";
 
 type Row = {
   id: string;
@@ -37,6 +44,7 @@ type Row = {
   account: string;
   owner: string;
   status: string;
+  tone: "success" | "warning" | "danger" | "neutral";
   original?: string;
 };
 type Proposal = {
@@ -65,6 +73,11 @@ type ReviewActions = {
 };
 
 const pageSize = 100;
+const editChoices = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: 30000, gcTime: 30000 },
+  },
+});
 let previousPage = { key: "", number: 1 };
 
 function Preview({
@@ -86,10 +99,11 @@ function Preview({
   } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
-  const [choices, setChoices] =
-    useState<Awaited<ReturnType<ReviewActions["choices"]>>>();
-  const [choiceError, setChoiceError] = useState("");
-  const [loadingChoices, setLoadingChoices] = useState(false);
+  const choicesQuery = useQuery({
+    queryKey: ["import-edit-choices", draftKey],
+    queryFn: actions.choices,
+  });
+  const choices = choicesQuery.data;
   const [page, setPage] = useState(
     previousPage.key === draftKey ? previousPage.number : 1,
   );
@@ -98,21 +112,6 @@ function Preview({
   const offset = (currentPage - 1) * pageSize;
   const rows = readRows(offset, pageSize);
   const table = useRef<HTMLTableElement>(null);
-
-  async function loadChoices() {
-    if (choices || loadingChoices) return;
-    setChoiceError("");
-    setLoadingChoices(true);
-    try {
-      setChoices(await actions.choices());
-    } catch (cause) {
-      setChoiceError(
-        cause instanceof Error ? cause.message : "Could not load options",
-      );
-    } finally {
-      setLoadingChoices(false);
-    }
-  }
 
   function goToPage(next: number) {
     if (
@@ -146,8 +145,8 @@ function Preview({
     const shown =
       field === "category" ? (
         <CategoryLabel
+          {...choices?.categories.find(({ name }) => name === value)}
           name={value}
-          group={choices?.categories.find(({ name }) => name === value)?.group}
         />
       ) : (
         value
@@ -159,17 +158,11 @@ function Preview({
           ? [...new Set([row.merchant, ...(choices?.merchants ?? [])])]
               .filter(Boolean)
               .map((label) => ({ label, value: label }))
-          : (choices?.categories ?? []).map(({ name, group, customIcon }) => ({
-              label: name,
-              value: name,
-              group,
-              content: (
-                <CategoryLabel
-                  name={name}
-                  group={group}
-                  customIcon={customIcon}
-                />
-              ),
+          : (choices?.categories ?? []).map((category) => ({
+              label: category.name,
+              value: category.name,
+              group: category.group,
+              content: <CategoryLabel {...category} />,
             }));
       const label = `Edit ${fieldLabels[field]}`;
       return (
@@ -177,10 +170,9 @@ function Preview({
           label={field === "merchant" ? "Merchants" : "Categories"}
           value={String(raw || "")}
           choices={options}
-          loading={loadingChoices}
-          error={choiceError}
-          retry={() => void loadChoices()}
-          onOpen={() => void loadChoices()}
+          loading={choicesQuery.isPending}
+          error={choicesQuery.error?.message}
+          retry={() => void choicesQuery.refetch()}
           newNameLimit={field === "merchant" ? 200 : undefined}
           trigger={
             <Button
@@ -349,10 +341,12 @@ function Preview({
               <td>
                 <span className="tw:flex tw:items-center tw:gap-2">
                   <FinancialAvatar owner name={row.owner} />
-                  {row.account}
+                  <AccountLabel name={row.account} />
                 </span>
               </td>
-              <td>{row.status}</td>
+              <td>
+                <Badge tone={row.tone}>{row.status}</Badge>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -457,12 +451,14 @@ export function mountImportReview(
   const render = (editing: boolean) => {
     flushSync(() => {
       previewRoot.render(
-        <Preview
-          {...draft}
-          draftKey={draft.key}
-          editing={editing}
-          actions={actions}
-        />,
+        <QueryClientProvider client={editChoices}>
+          <Preview
+            {...draft}
+            draftKey={draft.key}
+            editing={editing}
+            actions={actions}
+          />
+        </QueryClientProvider>,
       );
       proposalsRoot.render(<Proposals rows={changes} actions={actions} />);
     });

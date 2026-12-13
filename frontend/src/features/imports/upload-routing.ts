@@ -103,3 +103,97 @@ export async function routeSelectedUpload(
       );
   }
 }
+
+type OwnerChoice = { value: string; label: string };
+type ImportAccount = { name: string };
+type ImportDestination = {
+  person: HTMLSelectElement;
+  account: HTMLSelectElement;
+  owner: HTMLSelectElement;
+  readPeople: () => Promise<OwnerChoice[]>;
+  readAccounts: () => Promise<ImportAccount[]>;
+  defaultPerson: () => string;
+  resetDraft: () => void;
+  applyAccounts: (accounts: ImportAccount[]) => void;
+  announce: (message: string) => void;
+  changed: () => void;
+  scopeVersion: () => number;
+};
+
+export function connectImportDestination({
+  person,
+  account,
+  owner,
+  readPeople,
+  readAccounts,
+  defaultPerson,
+  resetDraft,
+  applyAccounts,
+  announce,
+  changed,
+  scopeVersion,
+}: ImportDestination) {
+  let revision = 0;
+  async function refresh() {
+    const version = ++revision;
+    const scope = scopeVersion();
+    const selectedPerson = person.value;
+    const accounts = await readAccounts();
+    if (
+      version !== revision ||
+      scope !== scopeVersion() ||
+      person.value !== selectedPerson
+    )
+      return false;
+    const previous = account.value;
+    account.replaceChildren(
+      new Option("Use accounts in file", ""),
+      ...accounts.map(({ name }) => new Option(name, name)),
+    );
+    if (accounts.some(({ name }) => name === previous))
+      account.value = previous;
+    applyAccounts(accounts);
+    owner.value = selectedPerson === "__everyone__" ? "" : selectedPerson;
+    return true;
+  }
+  person.onchange = async () => {
+    person.disabled = true;
+    try {
+      resetDraft();
+      account.value = "";
+      if (!(await refresh())) return;
+      const label =
+        person.value === "__everyone__"
+          ? "everyone"
+          : person.value || "the selected person";
+      announce(`Showing accounts for ${label}.`);
+      changed();
+    } catch (error) {
+      announce(
+        error instanceof Error ? error.message : "Could not load accounts.",
+      );
+    } finally {
+      person.disabled = false;
+    }
+  };
+  return async (useDefault = false) => {
+    const scope = scopeVersion();
+    const before = useDefault ? "" : person.value;
+    const people = (await readPeople()).filter(
+      ({ value }) => value && !value.startsWith("__"),
+    );
+    if (scope !== scopeVersion()) return;
+    person.replaceChildren(
+      new Option("Choose a person", ""),
+      ...people.map(({ label, value }) => new Option(label, value)),
+      new Option("Everyone · mixed-owner file", "__everyone__"),
+    );
+    owner.replaceChildren(
+      new Option("Use source / account owner", ""),
+      ...people.map(({ label, value }) => new Option(label, value)),
+    );
+    person.value = before || defaultPerson();
+    if (!person.value && people.length === 1) person.value = people[0].value;
+    await refresh();
+  };
+}

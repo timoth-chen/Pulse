@@ -73,6 +73,14 @@ A status badge communicates one short condition. Use semantic success, warning a
 
 ## Financial table geometry and split hierarchy
 
-Use a stable column model for shared ledger and import tables. Left-align text, right-align amounts, apply tabular numerals and give repeated selection and status controls fixed widths. Wrap meaningful merchant and account names within their columns. On narrow viewports confine horizontal scrolling to the table and keep the page edge clear. Display a separate relationship icon only for verified links and give it an accessible name. Use a subtle parent-colour surface with a readable Lucide category icon. Keep owner and merchant avatars visually distinct through verified images, initials and shared ownership symbols.
+Use a stable column model for shared ledger and import tables. Left-align text, right-align amounts, apply tabular numerals and give repeated selection and status controls fixed widths. Wrap meaningful merchant and account names within their columns. On narrow viewports confine horizontal scrolling to the table and keep the page edge clear. Display a separate relationship icon only for verified links and give it an accessible name. Keep owner and merchant avatars visually distinct through verified images, initials and shared ownership symbols.
 
-Place signed allocation totals before editing fields. Use the shared spacing, borders and control tokens for split parts. Keep compact attribution figures visible with details and source history in a disclosure. Indicate incomplete coverage in the attribution context.
+Place signed allocation totals before editing fields. Keep the reconciliation summary visible while navigating a long split and preserve the Sheet's explicit Save footer. Use shared choice, currency, button and disclosure controls. Give each part's accessible fields unique names while keeping visible labels shared. Show owner and explicit links on the allocation row. Use a disclosure for secondary fields. Keep compact attribution figures visible with details and source history in a disclosure. Indicate incomplete coverage in the affected measure.
+
+## Financial identity
+
+Pulse uses the Slate and Indigo light palette and neutral charcoal dark palette across a household ledger. Let signed figures, verified relationships and category icons carry the colour. Keep the surrounding controls, surfaces and labels quiet.
+
+Use the parent category identity for group summaries and the subcategory identity for individual classifications. Each has an independently configurable icon and colour managed in Categories. The registry supplies stable defaults for existing entries. Use one Lucide stroke and compact tinted glyph surface. The foreground carries the identity against light and dark surfaces. Existing custom symbols remain available for saved preferences. Preserve category IDs and historical classifications when changing visuals.
+
+Use account type and verified institution metadata for account identity, and retain the displayed account name. Use verified merchant assets or stable initials. Use recognizable individual and shared owner avatars with accessible labels. Keep those identities separate from financial status, direction, settlement and selection. Give status pills rounded ends, short labels and restrained semantic tints. Verify the state without relying on colour.

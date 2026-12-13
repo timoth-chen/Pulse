@@ -1,3 +1,4 @@
+import { CategoryGlyph } from "../../../components/ui/financial-identity";
 import { mixChart } from "../charts/options";
 import { Plot } from "../charts/presentation";
 import { money } from "../reporting/format";
@@ -56,7 +57,7 @@ export function SpendingMix({
             />
           )}
           <ul aria-label="Categories">
-            {spendingGroups.map(({ label, total }) => (
+            {spendingGroups.map(({ label, total, groupColor, groupIcon }) => (
               <LedgerRow
                 key={label}
                 name={label}
@@ -70,11 +71,7 @@ export function SpendingMix({
                     </>
                   )
                 }
-                swatch={
-                  total > 0
-                    ? `var(--dash-series-${indexFor(label) + 1})`
-                    : undefined
-                }
+                icon={<CategoryGlyph color={groupColor} iconName={groupIcon} />}
                 open={() => open(label)}
               />
             ))}

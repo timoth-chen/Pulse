@@ -105,6 +105,12 @@ The runtime TypeScript ledger module is `backend/src/modules/transactions/ledger
 
 ## Signed reconciliation and personalized reporting
 
+History reads derive account coverage and recorded position from dated account snapshots. Net Worth evaluates the existing claim and occurrence engines for independent opening and closing shared balances. Account-filtered reporting uses the selected account boundary. Household totals eliminate reciprocal claims. Money owed and Bills retain the effective dates of both creditor-confirmed adjustments when a no-cash offset is reversed.
+
+The category API resolves independent parent and subcategory identity from stored preferences and deterministic defaults in `lib/category-identity.js`. Finance calculations derive transaction kind from the classification contract. React displays category, account, merchant and owner identity through the shared financial identity components.
+
+Imports' typed destination controller replaces `public/import-owner.js`. The wizard adapter still provides classic host inputs, shell navigation and access to cross-feature destinations. The typed commit coordinator resolves an ambiguous result by reading the same scoped draft. SQLite owns the atomic commit and prevents a second ledger import.
+
 The Transactions write boundary validates all parts before saving a parent and its audit event. Bills derives paid status and outstanding amounts from authoritative allocations and legacy verified matches. The existing reimbursements collection holds one-off and off-ledger obligations with audited adjustments. Money owed consumes dated shared Bills occurrences and one-off records. A paired transfer keeps one settlement source. Cash Outlook reads posted sums and unsettled schedules. Each relationship retains its source identifiers and date.
 
 `backend/src/modules/accounts/net-worth-attribution.js` consumes the same scoped balance history as the account overview. It reconciles known cash and investment activity, then returns the residual and coverage. Accounts and Dashboard use the same attribution component. Dashboard preferences persist by profile and selected owner view, independently of financial records and the sidebar.

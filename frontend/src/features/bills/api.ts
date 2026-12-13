@@ -1,3 +1,4 @@
+import type { FinancialCategory } from "../../components/ui/category-select";
 import { today } from "../dashboard/reporting/format";
 import type { Agenda, Bill } from "./types";
 
@@ -26,5 +27,8 @@ export function loadAgenda(owner: string, days: string, signal: AbortSignal) {
       { signal },
     ),
     billsRequest<{ items: Bill[] }>("/api/bills", owner, { signal }),
+    billsRequest<{ categories: FinancialCategory[] }>("/api/categories", "", {
+      signal,
+    }),
   ]);
 }

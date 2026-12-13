@@ -14,6 +14,8 @@ const torontoDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 });
 
+const { parentIdentity } = require("../../../../lib/category-identity");
+
 function dashboardReport({
   db,
   view,
@@ -50,7 +52,11 @@ function dashboardReport({
     );
   }
   const spendingGroups = [...expenseGroups]
-    .map(([label, cents]) => ({ label, total: cents / 100 }))
+    .map(([label, cents]) => ({
+      label,
+      total: cents / 100,
+      ...parentIdentity(label, categories),
+    }))
     .sort((a, b) => b.total - a.total);
   // Sankey: sources (income by person) -> Household -> destinations (categories + savings, or + deficit source)
   const totalIn = s.income,
@@ -71,7 +77,7 @@ function dashboardReport({
         .map((c) => ({
           label: c.label,
           total: c.total,
-          color: categoryInfo(c.label, categories).color,
+          color: categoryInfo(c.label, categories).identityColor,
         })),
       ...s.incomeByPerson
         .filter((p) => p.total < 0)
@@ -165,6 +171,14 @@ function dashboardReport({
     nextAnchor:
       range === "custom" ? addDays(p.end, 1) : shiftAnchor(range, p.start, 1),
     ...s,
+    largest:
+      s.largest?.map((row) => ({
+        ...row,
+        categoryIdentity: categoryInfo(
+          row.category || "Uncategorized",
+          categories,
+        ),
+      })) || [],
     spendingGroups,
     spendingMonth: p,
     sankey,
@@ -201,21 +215,45 @@ function dashboardHome(view, today) {
       date,
       merchant: displayName || merchant,
       category,
+      categoryIdentity: categoryInfo(
+        category || "Uncategorized",
+        view.categories || [],
+      ),
       amount,
       pending: Boolean(pending),
     }));
+  const billCategories = new Map(
+    view.bills.map(({ id, category }) => [id, category]),
+  );
   const upcoming = agenda(view, today, 30)
     .upcoming.filter((bill) => bill.status === "upcoming")
     .slice(0, 8)
-    .map(({ id, date, name, amount, type, paymentMethod, estimate }) => ({
-      id,
-      date,
-      name,
-      amount,
-      type,
-      paymentMethod,
-      estimate: Boolean(estimate),
-    }));
+    .map(
+      ({
+        id,
+        date,
+        name,
+        amount,
+        type,
+        direction,
+        paymentMethod,
+        estimate,
+      }) => ({
+        id,
+        date,
+        name,
+        amount,
+        type,
+        direction,
+        categoryIdentity: categoryInfo(
+          billCategories.get(id) ||
+            (type === "credit-card" ? "Credit Card Payment" : "Uncategorized"),
+          view.categories || [],
+        ),
+        paymentMethod,
+        estimate: Boolean(estimate),
+      }),
+    );
   const accounts = view.accounts.filter((account) => !account.archived);
   const investmentAccounts = accounts.filter(
     (account) =>

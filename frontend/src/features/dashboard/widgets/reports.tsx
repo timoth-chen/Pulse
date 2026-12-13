@@ -1,3 +1,4 @@
+import { CategoryGlyph } from "../../../components/ui/financial-identity";
 import { flowChart } from "../charts/options";
 import { Plot, ValuesTable } from "../charts/presentation";
 import { dateText, money } from "../reporting/format";
@@ -72,6 +73,7 @@ export function ReportWidget({
                 <LedgerRow
                   key={t.id}
                   name={t.merchant}
+                  icon={<CategoryGlyph {...t.categoryIdentity} />}
                   value={money(t.amount)}
                   detail={`${t.category} · ${dateText(t.date)}`}
                   open={() => run({ type: "transaction", id: t.id })}

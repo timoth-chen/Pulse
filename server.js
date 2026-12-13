@@ -518,7 +518,7 @@ require('./backend/src/modules/transactions/read-routes')(app,{
 app.get('/api/categories',requireAuth,(_req,res)=>res.json({categories:categoryCatalog(db)}));
 app.put('/api/categories',requireAuth,(req,res)=>{try{const categories=require('./lib/category-settings').saveCategory(db,req.body,id);saveDb();res.json({categories});}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/categories/usage',requireAuth,(req,res)=>res.json(require('./lib/category-settings').categoryUsage(db,String(req.query.name||''))));
-app.put('/api/category-groups/color',requireAuth,(req,res)=>{try{const categories=require('./lib/category-settings').saveParentColor(db,req.body.group,req.body.color,id);saveDb();res.json({categories});}catch(e){res.status(400).json({error:e.message});}});
+app.put('/api/category-groups/color',requireAuth,(req,res)=>{try{const categories=require('./lib/category-settings').saveParentIdentity(db,req.body.group,req.body,id);saveDb();res.json({categories});}catch(e){res.status(400).json({error:e.message});}});
 app.post('/api/category-groups/move',requireAuth,(req,res)=>{try{if(req.body.confirm!==true)throw Error('Confirm the parent category change.');const categories=require('./lib/category-settings').moveParentGroup(db,req.body.from,req.body.to,id);saveDb();res.json({categories});}catch(e){res.status(400).json({error:e.message});}});
 app.post('/api/categories/delete',requireAuth,(req,res)=>{try{if(req.body.confirm!==true)throw Error('Confirm deletion first.');const result=require('./lib/category-settings').deleteCategory(db,req.body.name,req.body.replacement,id);saveDb();res.json(result);}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/summary-reconciliation',requireAuth,(req,res)=>{

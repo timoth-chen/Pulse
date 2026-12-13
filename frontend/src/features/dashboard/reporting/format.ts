@@ -22,8 +22,10 @@ const monthLabel = new Intl.DateTimeFormat("en-CA", {
   month: "long",
   year: "numeric",
 });
-export const money = (value: number) => currency.format(value);
-export const signedMoney = (value: number) => signedCurrency.format(value);
+export const money = (value: number) =>
+  Number.isFinite(value) ? currency.format(value) : "Amount unavailable";
+export const signedMoney = (value: number) =>
+  Number.isFinite(value) ? signedCurrency.format(value) : "Amount unavailable";
 export const today = () => calendarDay.format(new Date());
 export const day = (value: string) => new Date(`${value}T12:00:00Z`);
 export const iso = (value: Date) => value.toISOString().slice(0, 10);

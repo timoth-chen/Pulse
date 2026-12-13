@@ -1,7 +1,11 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import type { FinancialCategory } from "../../components/ui/category-select";
 import { FinancialDate } from "../../components/ui/financial-date";
-import { dateText, money } from "../dashboard/reporting/format";
+import { CategoryGlyph } from "../../components/ui/financial-identity";
+import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
 import type { Account, AgendaRow, Bill } from "./types";
 
@@ -112,6 +116,7 @@ type BillListProps = {
   rows: AgendaRow[];
   accounts: Account[];
   bills: Bill[];
+  categories: FinancialCategory[];
   actions: RowActions;
   collapsed?: boolean;
   canPay?: boolean;
@@ -122,10 +127,14 @@ export function BillList({
   rows,
   accounts,
   bills,
+  categories,
   actions,
   collapsed,
   canPay,
 }: BillListProps) {
+  const categoryByName = new Map(
+    categories.map((category) => [category.name, category]),
+  );
   const contents = rows.length ? (
     <ul>
       {rows.map((row) => {
@@ -138,7 +147,7 @@ export function BillList({
           : row.settlementStatus === "partial"
             ? row.transactionId
               ? "Part payment recorded"
-              : `${money(row.settled ?? 0)} settled · Partially paid`
+              : `${money((row.settled ?? 0) + (row.offset ?? 0))} settled · Partial`
             : row.status === "unconfirmed"
               ? "Awaiting confirmation"
               : row.type === "paid"
@@ -149,10 +158,16 @@ export function BillList({
                     ? ""
                     : row.status;
         const date = row.date || row.dueDate || bill?.nextDueDate;
+        const incoming = (row.direction || bill?.direction) === "incoming";
+        const DirectionIcon = incoming ? ArrowDownLeft : ArrowUpRight;
         const detail = [
           date && dateText(date),
-          status,
-          row.timing,
+          row.timing === "early"
+            ? "Paid early"
+            : row.timing === "late"
+              ? "Paid late"
+              : "",
+
           account?.name || bill?.lastChargeAccount,
         ]
           .filter(Boolean)
@@ -164,6 +179,8 @@ export function BillList({
           !card &&
           !loan &&
           row.type !== "paid" &&
+          row.status !== "No-cash offset" &&
+          row.status !== "Offset reversed" &&
           bill.status !== "cancelled";
         const payable =
           bill &&
@@ -179,11 +196,42 @@ export function BillList({
             key={`${row.id}/${date}/${row.type}`}
             name={row.name}
             detail={detail || "No due date"}
-            value={`${(row.direction || bill?.direction) === "incoming" ? "+" : ""}${money(row.amount)}`}
+            icon={
+              <CategoryGlyph {...categoryByName.get(bill?.category ?? "")} />
+            }
+            value={signedMoney(incoming ? row.amount : -row.amount)}
+            tone={incoming && row.type === "paid" ? row.amount : 0}
+            valueDetail={
+              <>
+                <DirectionIcon
+                  size={13}
+                  className="tw:me-1 tw:inline"
+                  aria-hidden
+                />
+                <span>{incoming ? "Incoming" : "Outgoing"}</span>
+                {status && (
+                  <span className="tw:block">
+                    <Badge
+                      tone={
+                        row.status === "overdue" ||
+                        row.status === "unconfirmed" ||
+                        row.settlementStatus === "partial"
+                          ? "warning"
+                          : row.type === "paid"
+                            ? "success"
+                            : "neutral"
+                      }
+                    >
+                      {status}
+                    </Badge>
+                  </span>
+                )}
+              </>
+            }
             action={
               <Disclosure label={`Details for ${row.name}`}>
                 <div className="pulse-bill-row-details">
-                  {row.transactionId && row.dueDate && (
+                  {row.dueDate && row.dueDate !== date && (
                     <p>Occurrence due {dateText(row.dueDate)}</p>
                   )}
                   {row.providerDueDate && (
@@ -201,6 +249,9 @@ export function BillList({
                           ? " · Checked"
                           : ""}
                     </p>
+                  )}
+                  {!!row.offset && (
+                    <p>{money(row.offset)} settled through an offset</p>
                   )}
                   {!!row.processingFee && (
                     <p>

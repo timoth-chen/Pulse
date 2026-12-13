@@ -5,7 +5,11 @@ import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
 import { type Choice, ChoicePicker } from "../../components/ui/choice-picker";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { CategoryLabel } from "../../components/ui/financial-identity";
+import {
+  AccountLabel,
+  CategoryLabel,
+  FinancialAvatar,
+} from "../../components/ui/financial-identity";
 
 export type Field =
   | "displayName"
@@ -52,18 +56,17 @@ function optionsFor(
 ): Choice[] {
   switch (field) {
     case "category":
-      return (data?.categories ?? []).map(({ name, group, customIcon }) => ({
-        value: name,
-        label: name,
-        group,
-        content: (
-          <CategoryLabel name={name} group={group} customIcon={customIcon} />
-        ),
+      return (data?.categories ?? []).map((category) => ({
+        value: category.name,
+        label: category.name,
+        group: category.group,
+        content: <CategoryLabel {...category} />,
       }));
     case "account":
       return (data?.accounts ?? []).map((account) => ({
         value: account.name,
         label: account.name,
+        content: <AccountLabel name={account.name} type={account.type} />,
         detail: [account.type, account.owners?.join(" & ") || account.person]
           .filter(Boolean)
           .join(" · "),
@@ -75,6 +78,12 @@ function optionsFor(
           value:
             owner.value === "__joint__" ? "Household / Joint" : owner.value,
           label: owner.label,
+          content: (
+            <span className="tw:inline-flex tw:items-center tw:gap-2">
+              <FinancialAvatar owner name={owner.label} />
+              {owner.label}
+            </span>
+          ),
         })),
       ];
     case "displayName": {

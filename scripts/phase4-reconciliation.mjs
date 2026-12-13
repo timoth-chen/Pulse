@@ -572,6 +572,167 @@ try {
     "account:synthetic-b",
   );
   assert.equal(preferences.dashboardScopes[avery], undefined);
+  await chooseSelect(
+    personal,
+    personal.getByRole("combobox", { name: "Net worth history", exact: true }),
+    "reporting",
+  );
+  await personal.getByText("Growth breakdown", { exact: true }).waitFor();
+  if (output)
+    await personal.locator('[data-widget="networth"]').screenshot({
+      path: join(output, "net-worth-growth-and-comparable-coverage.png"),
+      animations: "disabled",
+    });
+  await page.goto("/dashboard");
+  await page.locator('[data-widget="funds"]:visible').waitFor();
+  await screenshot(page, "detailed-management-dashboard");
+  await page.goto("/transactions/categories");
+  const coffee = page.getByRole("button", {
+    name: "Actions for Coffee Shops",
+    exact: true,
+  });
+  await coffee.click();
+  await page
+    .getByRole("menuitem", { name: "Edit category", exact: true })
+    .click();
+  const categoryDialog = page.getByRole("dialog", {
+    name: "Edit category",
+    exact: true,
+  });
+  await categoryDialog.getByLabel("Subcategory colour").fill("#86543c");
+  await categoryDialog
+    .getByRole("button", { name: "Coffee", exact: true })
+    .click();
+  await categoryDialog
+    .getByRole("button", { name: "Save category", exact: true })
+    .click();
+  await categoryDialog.waitFor({ state: "hidden" });
+  await page
+    .getByRole("button", { name: "Actions for Food & drink", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Edit parent identity", exact: true })
+    .click();
+  const parentDialog = page.getByRole("dialog", {
+    name: "Edit Food & drink identity",
+    exact: true,
+  });
+  await parentDialog.getByLabel("Parent colour").fill("#576529");
+  await parentDialog
+    .getByRole("button", { name: "ShoppingBasket", exact: true })
+    .click();
+  await parentDialog
+    .getByRole("button", { name: "Save category", exact: true })
+    .click();
+  await parentDialog.waitFor({ state: "hidden" });
+  await page.reload();
+  await page
+    .getByRole("heading", { name: "Categories", exact: true })
+    .waitFor();
+  const catalog = (await request("GET", "/api/categories")).categories;
+  const food = [
+    "Groceries",
+    "Restaurants & Eating out",
+    "Coffee Shops",
+    "Drinks",
+    "Desserts",
+  ].map((name) => catalog.find((row) => row.name === name));
+  assert.equal(new Set(food.map((row) => row.identityColor)).size, 5);
+  assert.equal(new Set(food.map((row) => row.iconName)).size, 5);
+  assert.equal(food[2].identityColor, "#86543c");
+  assert.equal(food[2].groupColor, "#576529");
+  assert.equal(food[2].groupIcon, "ShoppingBasket");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
+  await screenshot(page, "categories-independent-preferences");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await screenshot(page, "categories-independent-preferences-dark");
+
+  for (const count of [2, 3, 4, 5, 10, 15]) {
+    const merchant = `Synthetic ${count}-part allocation`;
+    const { transaction: entry } = await request("POST", "/api/transactions", {
+      date: today,
+      merchant,
+      displayName: merchant,
+      account: "Avery Cash Test",
+      accountId: "synthetic-a",
+      person: avery,
+      amount: -100,
+      category: "Groceries",
+    });
+    assert.ok(entry?.id);
+    await page.setViewportSize({ width: count < 5 ? 1440 : 390, height: 850 });
+    if (count < 5) {
+      await page.goto("/transactions");
+      await page
+        .getByRole("button", { name: `Open ${merchant}`, exact: true })
+        .click();
+    } else {
+      await page.goto(`/transactions/${entry.id}`);
+    }
+    await sheet.getByRole("button", { name: "Split", exact: true }).click();
+    const signed = [-(100 + count - 1), ...Array(count - 1).fill(1)];
+    for (const [index, amount] of signed.entries()) {
+      await sheet
+        .getByRole("button", { name: "Add part", exact: true })
+        .click();
+      const part = sheet.getByRole("region", {
+        name: `Split part ${index + 1}`,
+        exact: true,
+      });
+      await part
+        .getByRole("textbox", { name: `Amount for part ${index + 1}` })
+        .fill(String(amount));
+      if (index === 1) {
+        await part
+          .getByRole("button", { name: "Details and settlement", exact: true })
+          .click();
+        await chooseSelect(
+          page,
+          part.getByRole("combobox", { name: "Owner", exact: true }),
+          rebekah,
+        );
+        await part
+          .getByRole("textbox", { name: "Description", exact: true })
+          .fill(
+            "Synthetic shared spending · long allocation description for review",
+          );
+        await part
+          .getByRole("button", { name: "Details and settlement", exact: true })
+          .click();
+      }
+    }
+    await sheet.getByText("Parts match the total.").waitFor();
+    const saveButton = sheet.getByRole("button", {
+      name: "Save changes",
+      exact: true,
+    });
+    const geometry = await saveButton.boundingBox();
+    assert.ok(
+      geometry && geometry.y >= 0 && geometry.y + geometry.height <= 850,
+    );
+    await screenshot(page, `split-${count}-allocations`);
+    await saveButton.click();
+    await sheet.waitFor({ state: "hidden" });
+    const saved = (await request("GET", `/api/transactions/${entry.id}`))
+      .transaction;
+    assert.equal(saved.amount, -100);
+    assert.deepEqual(
+      saved.splits.map((part) => part.amount),
+      signed,
+    );
+    assert.equal(saved.splits[1].person, rebekah);
+    checks.push({
+      workspace: "Split allocations",
+      rows: count,
+      savedCents: -10000,
+      mobile: count >= 5,
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
   const { stage: cleanup } = await request("POST", "/api/transaction-imports", {
     filename: "synthetic-exported-cleanup.csv",
     format: "bank",
@@ -695,7 +856,7 @@ try {
       ),
     );
   console.log(
-    "Verified signed split UI, early paid bills, Cash Outlook before and after, explicit two-bank link, scoped source access, audited waiver, mutually confirmed offset, independently saved personal dashboard and exported cleanup review.",
+    "Verified signed splits from two through fifteen parts, independent category preferences, early bill settlement, Cash Outlook parity, scoped reciprocal offsets, personalized Dashboards and exported cleanup review.",
   );
 } finally {
   await browser?.close();

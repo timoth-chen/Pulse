@@ -1,6 +1,12 @@
 let inspectedBankFile=null;
 let csvImportFile=null,csvImportText='';
-async function loadImportOptions(){try{const [accounts,owners,status]=await Promise.all([api(uploadScopeUrl('/api/accounts')),api('/api/owners'),api('/api/import-ai/status')]);const selected=$('bankImportAccount').value;$('bankImportAccount').innerHTML='<option value="">Choose account when missing in CSV</option>'+accounts.items.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');$('bankImportAccount').value=selected;$('bankImportOwner').innerHTML='<option value="">Use source / account owner</option>'+owners.items.filter(o=>!o.value.startsWith('__')).map(o=>`<option>${esc(o.value)}</option>`).join('');$('openAiStatus').textContent=status.configured?'OpenAI configured · '+status.model:'OpenAI is not configured. Set OPENAI_API_KEY in the server’s .env file; never put a key in this chat or the browser.';$('extractScreenshot').disabled=!status.configured;}catch(e){$('openAiStatus').textContent=e.message;}}
+async function loadImportAiStatus(){
+ try{
+  const status=await api('/api/import-ai/status');
+  $('openAiStatus').textContent=status.configured?'OpenAI configured · '+status.model:'OpenAI is not configured on this server.';
+  $('extractScreenshot').disabled=!status.configured;
+ }catch(error){$('openAiStatus').textContent=error.message;}
+}
 let importMappingView,inspectionRevision=0;
 $('fileInput').onchange=async event=>{
  const file=event.target.files[0];

@@ -932,13 +932,11 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit{order:1;flex:none;align-self
 .account-icon-select select,.account-chart-select select{margin:0;width:100%}
 @media(max-width:600px){.account-chart-select>#accountsChartMode{min-width:158px}.account-icon-select{max-width:100%}}
 
-.upload-steps{display:flex;list-style:none;gap:20px;padding:0;margin:22px 0;flex-wrap:wrap}.upload-steps li{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:13px}.upload-steps li>span{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--border-strong);border-radius:50%;font-weight:600}.upload-steps [aria-current=step]{color:var(--accent);font-weight:600}.upload-steps [aria-current=step]>span,.upload-steps .complete>span{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}.upload-destination{font-weight:600;overflow-wrap:anywhere}.upload-file-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:145px;text-align:center;border-style:dashed!important}.upload-file-zone #uploadSelectedFile{overflow-wrap:anywhere;max-width:100%}.upload-primary-actions{gap:12px}.account-import-menu>summary{display:flex;align-items:center;gap:7px}.account-import-menu button{text-align:left;justify-content:flex-start}.filter-popover>summary:has(svg)::after{display:none}.account-icon-select select,.account-chart-select select{appearance:none;background-image:none;padding-right:12px}.upload-center[aria-busy=true]{opacity:.8}@media(max-width:600px){.upload-steps{gap:12px}.upload-steps li{font-size:12px}.upload-steps li>span{width:22px;height:22px}}
+.upload-destination{font-weight:600;overflow-wrap:anywhere}.upload-file-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:145px;text-align:center;border-style:dashed!important}.upload-file-zone #uploadSelectedFile{overflow-wrap:anywhere;max-width:100%}.upload-primary-actions{gap:12px}.account-import-menu>summary{display:flex;align-items:center;gap:7px}.account-import-menu button{text-align:left;justify-content:flex-start}.filter-popover>summary:has(svg)::after{display:none}.account-icon-select select,.account-chart-select select{appearance:none;background-image:none;padding-right:12px}.upload-center[aria-busy=true]{opacity:.8}
 
-.upload-center>#uploadCsvOptions{margin:18px 0;padding:16px 0;border-top:1px solid var(--border)}.upload-center>#uploadCsvOptions>summary{font-weight:600;cursor:pointer}.upload-center>#uploadCsvOptions .formgrid{margin-top:16px}.upload-steps li{white-space:nowrap}@media(max-width:600px){.upload-steps{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+.upload-center>#uploadCsvOptions{margin:18px 0;padding:16px 0;border-top:1px solid var(--border)}.upload-center>#uploadCsvOptions>summary{font-weight:600;cursor:pointer}.upload-center>#uploadCsvOptions .formgrid{margin-top:16px}.cleanup-guide{margin-bottom:24px}.cleanup-methods{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.cleanup-methods button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.import-ai-tools details{margin:16px 0}.import-ai-tools details>summary{font-weight:600}.import-ai-tools label{margin-top:12px}.import-ai-tools .toolbar-actions{gap:10px;margin:14px 0}@media(max-width:600px){.cleanup-methods{flex-direction:column}.cleanup-methods button{width:100%}}
 
-.upload-steps li>button{display:flex;align-items:center;gap:8px;border:0;background:none;color:inherit;padding:4px;font:inherit;min-height:34px}.upload-steps button>span{display:grid;place-items:center;border:1px solid var(--border-strong);border-radius:50%;width:26px;height:26px}.upload-steps [aria-current=step] button{color:var(--accent);font-weight:600}.upload-steps button:disabled{opacity:.6}.cleanup-guide{margin-bottom:24px}.cleanup-methods{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.cleanup-methods button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.import-ai-tools details{margin:16px 0}.import-ai-tools details>summary{font-weight:600}.import-ai-tools label{margin-top:12px}.import-ai-tools .toolbar-actions{gap:10px;margin:14px 0}@media(max-width:600px){.upload-steps{grid-template-columns:1fr 1fr}.cleanup-methods{flex-direction:column}.cleanup-methods button{width:100%}}
-
-#view-import>.upload-primary-actions{display:flex;align-items:center;gap:12px;padding:20px 0;margin-bottom:20px;border-bottom:1px solid var(--border)}.cleanup-guide p{line-height:1.6}.upload-steps button{cursor:pointer}.upload-steps button:disabled{cursor:default}
+#view-import>.upload-primary-actions{display:flex;align-items:center;gap:12px;padding:20px 0;margin-bottom:20px;border-bottom:1px solid var(--border)}.cleanup-guide p{line-height:1.6}
 
 .import-update-diff{display:grid;gap:10px;margin:12px 0}.import-update-diff>div{display:grid;grid-template-columns:100px 1fr;gap:12px}.import-update-diff dt{text-transform:capitalize;color:var(--text-2)}.import-update-diff dd{margin:0;overflow-wrap:anywhere}.import-update-diff del{color:var(--text-2)}
 
@@ -963,9 +961,6 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit{order:1;flex:none;align-self
 #view-import .upload-center{padding:28px;box-shadow:none}
 #view-import .upload-center-heading h3{font-family:var(--font-body);font-size:22px;letter-spacing:-.4px}
 #view-import .upload-center-heading p{font-size:14px}
-#view-import .upload-steps{border:0;background:transparent;padding:0;gap:8px}
-#view-import .upload-steps button{border-radius:10px;white-space:nowrap;min-height:40px;padding:8px 14px;font-family:var(--font-body)}
-#view-import .upload-steps li[aria-current=step] button{background:var(--surface-muted);box-shadow:inset 0 -2px var(--accent);color:var(--text)}
 #view-import .upload-file-zone{align-items:center;justify-content:center;min-height:180px;background:var(--surface);border-radius:14px;transition:border-color .18s ease,background .18s ease}
 #view-import .upload-file-zone:hover{border-color:var(--accent)}
 #view-import .upload-file-zone input{max-width:100%}
@@ -985,7 +980,7 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit{order:1;flex:none;align-self
 #view-import .cleanup-guide h3{font-family:var(--font-body);font-size:20px;letter-spacing:-.3px}
 #view-import .cleanup-guide p{font-size:13px;color:var(--text-3);max-width:760px}
 #view-import .provider-match-review>p{font-size:13px;color:var(--text-3);max-width:720px}
-@media(max-width:700px){#view-import .upload-center{padding:18px}#view-import #bankColumnMapping{grid-template-columns:repeat(2,minmax(0,1fr))}#view-import .upload-center-heading{align-items:flex-start;gap:8px}#view-import .upload-review-label{white-space:normal;max-width:110px}#view-import .upload-steps{overflow:auto}#view-import .upload-file-zone{min-height:150px}}
+@media(max-width:700px){#view-import .upload-center{padding:18px}#view-import #bankColumnMapping{grid-template-columns:repeat(2,minmax(0,1fr))}#view-import .upload-center-heading{align-items:flex-start;gap:8px}#view-import .upload-review-label{white-space:normal;max-width:110px}#view-import .upload-file-zone{min-height:150px}}
 @media(prefers-reduced-motion:reduce){#view-import *{transition:none!important;scroll-behavior:auto!important}}
 
 #view-import .provider-match-review{max-height:65vh;overflow:auto;overscroll-behavior:contain;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface-elevated)}
@@ -994,12 +989,10 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit{order:1;flex:none;align-self
 
 #view-import[data-upload-step="2"] .upload-context-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px;margin-bottom:20px}
 #view-import[data-upload-step="2"] .upload-context-grid>label:first-child,#view-import[data-upload-step="2"] #uploadKindHelp{display:none}
-#view-import .upload-steps{flex-wrap:nowrap;overflow-x:auto;align-items:center}
-#view-import .upload-steps li{flex:none}
 #view-import .bank-advanced{margin:20px 0;padding-top:14px;border-top:1px solid var(--border)}
 #view-import .bank-advanced summary{font-size:13px;color:var(--text-2);cursor:pointer;font-weight:600}
 #view-import .bank-advanced .formgrid{margin-top:14px;max-width:760px;gap:18px}
-@media(max-width:700px){#view-import[data-upload-step="2"] .upload-context-grid{grid-template-columns:1fr}#view-import .upload-steps{justify-content:flex-start}#view-import .upload-steps button{padding:8px 10px;font-size:12px}}
+@media(max-width:700px){#view-import[data-upload-step="2"] .upload-context-grid{grid-template-columns:1fr}}
 
 /* Import match review */
 #view-import .provider-match-review{max-height:none;overflow:visible;padding:0;border:0;background:transparent}

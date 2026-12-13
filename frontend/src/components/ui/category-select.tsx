@@ -3,13 +3,15 @@ import { Check, ChevronDown } from "lucide-react";
 import { type RefObject, useCallback, useId, useState } from "react";
 
 import { Button } from "./button";
-import { CategoryLabel } from "./financial-identity";
+import {
+  CategoryGlyph,
+  type CategoryIdentity,
+  CategoryLabel,
+} from "./financial-identity";
 
-export type FinancialCategory = {
-  name: string;
+export type FinancialCategory = CategoryIdentity & {
   group: string;
-  customIcon?: string;
-  color?: string;
+  groupColor?: string;
 };
 
 export function CategorySelect({
@@ -69,6 +71,7 @@ export function CategorySelect({
       <div className="pulse-financial-field">
         <label htmlFor={id}>{label}</label>
         <Combobox.InputGroup className="pulse-adorned-input">
+          {current && <CategoryGlyph {...current} />}
           <Combobox.Input
             ref={attachInput}
             id={id}
@@ -108,12 +111,7 @@ export function CategorySelect({
                         <Combobox.ItemIndicator>
                           <Check aria-hidden size={15} />
                         </Combobox.ItemIndicator>
-                        <CategoryLabel
-                          name={item.name}
-                          group={item.group}
-                          customIcon={item.customIcon}
-                          color={item.color}
-                        />
+                        <CategoryLabel {...item} />
                       </Combobox.Item>
                     )}
                   </Combobox.Collection>

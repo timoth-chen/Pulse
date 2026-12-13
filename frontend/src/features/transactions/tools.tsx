@@ -27,6 +27,8 @@ type Category = FinancialCategory & {
   type: string;
   lucideIcon?: string;
   icon?: string;
+  customIdentityColor?: string;
+  customGroupIcon?: string;
 };
 type CategoryDraft = {
   name: string;
@@ -36,10 +38,17 @@ type CategoryDraft = {
   lucideIcon?: string;
   originalName?: string;
   create?: boolean;
+  parent?: boolean;
+  identityColor?: string;
+  defaultColor?: string;
+  defaultIcon?: string;
 };
 type CategoryActions = {
   save: (draft: CategoryDraft) => Promise<Category[]>;
-  color: (group: string, color: string) => Promise<Category[]>;
+  parent: (
+    group: string,
+    identity: { color?: string; lucideIcon?: string },
+  ) => Promise<Category[]>;
   usage: (name: string) => Promise<Record<string, number>>;
   remove: (name: string, replacement: string) => Promise<Category[]>;
 };
@@ -147,6 +156,9 @@ function Categories({
             type: category.type,
             originalName: category.name,
             lucideIcon: category.lucideIcon,
+            identityColor: category.customIdentityColor,
+            defaultColor: category.identityColor,
+            defaultIcon: category.iconName,
           }
         : { name: "", group: group || "", type: "expense", create: true },
     );
@@ -200,19 +212,32 @@ function Categories({
                 }
               >
                 <ChevronDown size={16} aria-hidden />
-                <span className="tw:wrap-anywhere">{group}</span>
+                <CategoryLabel
+                  name={group}
+                  color={items[0].groupColor}
+                  iconName={items[0].groupIcon}
+                />
               </Collapsible.Trigger>
-              <input
-                type="color"
-                aria-label={`${group} colour`}
-                className="tw:h-7 tw:w-8 tw:rounded-md tw:cursor-pointer"
-                value={items[0].color}
-                disabled={busy}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  void mutate(() => actions.color(group, value));
-                }}
-              />
+              <Actions label={`Actions for ${group}`}>
+                <Menu.Item
+                  className={menuItemClass}
+                  onClick={() => {
+                    setError("");
+                    setIconSearch("");
+                    setDraft({
+                      name: group,
+                      group,
+                      type: items[0].type,
+                      parent: true,
+                      defaultColor: items[0].groupColor,
+                      defaultIcon: items[0].groupIcon,
+                      lucideIcon: items[0].customGroupIcon,
+                    });
+                  }}
+                >
+                  Edit parent identity
+                </Menu.Item>
+              </Actions>
               <Button
                 variant="ghost"
                 size="icon"
@@ -262,53 +287,98 @@ function Categories({
         >
           <DialogContent>
             <DialogTitle className="pulse-heading">
-              {draft.create ? "Add category" : "Edit category"}
+              {draft.parent
+                ? `Edit ${draft.name} identity`
+                : draft.create
+                  ? "Add category"
+                  : "Edit category"}
             </DialogTitle>
             <form
               className="pulse-financial-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                void mutate(() => actions.save(draft));
+                void mutate(() =>
+                  draft.parent
+                    ? actions.parent(draft.group, {
+                        color: draft.identityColor,
+                        lucideIcon: draft.lucideIcon,
+                      })
+                    : actions.save(draft),
+                );
               }}
             >
-              <div className="pulse-financial-fields">
+              {!draft.parent && (
+                <div className="pulse-financial-fields">
+                  <label>
+                    Name
+                    <input
+                      required
+                      maxLength={100}
+                      value={draft.name}
+                      onChange={(event) =>
+                        setDraft({ ...draft, name: event.currentTarget.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Parent category
+                    <input
+                      list={groupId}
+                      required
+                      maxLength={100}
+                      value={draft.group}
+                      onChange={(event) =>
+                        setDraft({ ...draft, group: event.currentTarget.value })
+                      }
+                    />
+                  </label>
+                  <datalist id={groupId}>
+                    {groups.map((group) => (
+                      <option key={group} value={group} />
+                    ))}
+                  </datalist>
+                  <FieldSelect
+                    label="Financial type"
+                    value={draft.type}
+                    options={["expense", "income", "transfer"].map((value) => ({
+                      value,
+                      label: value,
+                    }))}
+                    onChange={(type) => setDraft({ ...draft, type })}
+                  />
+                </div>
+              )}
+              <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-3">
                 <label>
-                  Name
+                  {draft.parent ? "Parent colour" : "Subcategory colour"}
                   <input
-                    required
-                    maxLength={100}
-                    value={draft.name}
+                    type="color"
+                    className="tw:w-16"
+                    value={
+                      draft.identityColor || draft.defaultColor || "#64748b"
+                    }
                     onChange={(event) =>
-                      setDraft({ ...draft, name: event.currentTarget.value })
+                      setDraft({
+                        ...draft,
+                        identityColor: event.currentTarget.value,
+                      })
                     }
                   />
                 </label>
-                <label>
-                  Parent category
-                  <input
-                    list={groupId}
-                    required
-                    maxLength={100}
-                    value={draft.group}
-                    onChange={(event) =>
-                      setDraft({ ...draft, group: event.currentTarget.value })
-                    }
-                  />
-                </label>
-                <datalist id={groupId}>
-                  {groups.map((group) => (
-                    <option key={group} value={group} />
-                  ))}
-                </datalist>
-                <FieldSelect
-                  label="Financial type"
-                  value={draft.type}
-                  options={["expense", "income", "transfer"].map((value) => ({
-                    value,
-                    label: value,
-                  }))}
-                  onChange={(type) => setDraft({ ...draft, type })}
+                <CategoryLabel
+                  name={draft.name || "Preview"}
+                  iconName={draft.lucideIcon || draft.defaultIcon}
+                  color={draft.identityColor || draft.defaultColor}
                 />
+                {!draft.parent && draft.identityColor && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setDraft({ ...draft, identityColor: "" })}
+                  >
+                    Use default colour
+                  </Button>
+                )}
               </div>
               <label>
                 Search icons
@@ -326,7 +396,9 @@ function Categories({
                   type="button"
                   variant="outline"
                   aria-pressed={draft.lucideIcon === ""}
-                  onClick={() => setDraft({ ...draft, lucideIcon: "" })}
+                  onClick={() =>
+                    setDraft({ ...draft, icon: "", lucideIcon: "" })
+                  }
                 >
                   Default
                 </Button>

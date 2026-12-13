@@ -252,3 +252,39 @@ export function mountImportSubmit(host: HTMLElement) {
     );
   };
 }
+
+export async function submitReview<T extends { status: string }>({
+  current,
+  blocked,
+  busy,
+  commit,
+  recover,
+  saved,
+}: {
+  current: () => boolean;
+  blocked: () => boolean;
+  busy: (value: boolean) => void;
+  commit: () => Promise<T>;
+  recover: () => Promise<T>;
+  saved: (draft: T) => Promise<void>;
+}) {
+  if (!current() || blocked()) {
+    throw new Error("The review changed. Reopen the draft to continue.");
+  }
+  busy(true);
+  try {
+    let draft: T;
+    try {
+      draft = await commit();
+    } catch (error) {
+      if (!current()) return;
+      // A lost acknowledgement can follow an atomic server commit.
+      const result = await recover().catch(() => null);
+      if (result?.status !== "committed") throw error;
+      draft = result;
+    }
+    if (current()) await saved(draft);
+  } finally {
+    busy(false);
+  }
+}

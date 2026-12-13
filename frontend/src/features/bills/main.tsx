@@ -217,7 +217,7 @@ function BillsWorkspace({ context }: { context: Context }) {
       )
     : null;
 
-  const [agenda, schedule] = query.data ?? [];
+  const [agenda, schedule, catalog] = query.data ?? [];
   const bills = (schedule?.items ?? []).map((bill) => ({
     ...bill,
     lastChargeAccount: agenda?.lastChargeAccounts?.[bill.id || ""],
@@ -289,7 +289,12 @@ function BillsWorkspace({ context }: { context: Context }) {
     save: (id: string, changes: Partial<Bill>) =>
       write(`/api/bills/${encodeURIComponent(id)}`, "PUT", changes),
   };
-  const list = { accounts, bills, actions };
+  const list = {
+    accounts,
+    bills,
+    actions,
+    categories: catalog?.categories ?? [],
+  };
   const transfers = agenda?.sharedTransfers ?? [];
 
   return (
@@ -422,7 +427,16 @@ function BillsWorkspace({ context }: { context: Context }) {
             </>
           )}
           {mode === "paid" && (
-            <BillList {...list} title="Recorded payments" rows={paid} />
+            <>
+              <BillList {...list} title="Recorded payments" rows={paid} />
+              {!!agenda?.offsets?.length && (
+                <BillList
+                  {...list}
+                  title="No-cash adjustments"
+                  rows={agenda.offsets.filter(accepts)}
+                />
+              )}
+            </>
           )}
           {mode === "all" && (
             <BillList

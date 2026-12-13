@@ -197,11 +197,11 @@ export function mixChart(
         labelLine: { show: false },
         data: groups
           .filter((group) => group.total > 0)
-          .map(({ label, total }) => ({
+          .map(({ label, total, groupColor }) => ({
             name: label,
             value: total,
             itemStyle: {
-              color: palette.categories[indexFor(label)],
+              color: groupColor ?? palette.categories[indexFor(label)],
               borderColor: palette.panel,
               borderWidth: 2,
             },

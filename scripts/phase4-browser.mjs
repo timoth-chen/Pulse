@@ -231,7 +231,7 @@ try {
       path: join(output, "chexy-split-sidebar.png"),
     });
     await chexyDrawer
-      .getByRole("button", { name: "Show category for part 1 options" })
+      .getByLabel("Show category for part 1 options", { exact: true })
       .click();
     await page
       .getByRole("dialog", { name: "Transaction details" })
@@ -1078,6 +1078,16 @@ try {
   );
   if (output)
     await page.screenshot({ path: join(output, "upload-submit-retry.png") });
+  let committedBeforeLostReply = false;
+  await page.route(
+    "**/api/transaction-imports/*/commit",
+    async (route) => {
+      const response = await route.fetch();
+      committedBeforeLostReply = response.ok();
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
   await page
     .getByRole("button", { name: "Submit import", exact: true })
     .click();
@@ -1089,6 +1099,7 @@ try {
     "GET",
     "/api/transactions?q=Synthetic%20UI%20merchant",
   );
+  assert.equal(committedBeforeLostReply, true);
   assert.equal(submitted.total, 1);
   assert.equal(submitted.transactions[0].category, "Parking & Tolls");
 
