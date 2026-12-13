@@ -556,7 +556,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   if(worthAccount.length>200)return res.status(400).json({error:'Choose a valid net worth account.'});
   if(!validMovementDate(budgetMonth+'-01')||budgetMonth>today.slice(0,7))
     return res.status(400).json({error:'Choose a budget month through the current month.'});
-  if(!['1m','3m','6m','ytd','1y','all'].includes(worthPeriod))
+  if(!['1m','3m','6m','ytd','1y','all','reporting'].includes(worthPeriod))
     return res.status(400).json({error:'Choose a net worth history period.'});
   if((Date.parse(period.end)-Date.parse(period.start))/86400000>366*120)
     return res.status(400).json({error:'Choose a reporting range of at most 120 years.'});

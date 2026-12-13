@@ -3,7 +3,8 @@
 const { belongsToAccount, postedDate } = require('../../../../lib/account-ledger');
 const { activities, stale } = require('../../../../lib/investment-history');
 const { expand, flowKind } = require('../../../../lib/categories');
-const { scopedDb } = require('../../../../lib/owner-scope');
+const { ownerMatches, scopedDb } = require('../../../../lib/owner-scope');
+const { personalClaimPositions } = require('../transactions/settlements');
 
 const cents = value => Math.round(Number(value) * 100);
 const dollars = value => value === null ? null : value / 100;
@@ -11,7 +12,7 @@ const trades = new Set(['Trade', 'Buy', 'Sell']);
 const unsupportedBasis = new Set(['SecurityTransfer', 'LegacyCorporateAction', 'OptionExpiry', 'ReturnOfCapital', 'NonCashDistribution']);
 const contributions = new Set(['MoneyMovement', 'Deposit', 'Withdrawal', 'CashDeposit', 'CashWithdrawal', 'Contribution']);
 const cashIncome = { Dividend: 'dividends', Distribution: 'dividends', Interest: 'interest', Fee: 'fees', Tax: 'expenses', WithholdingTax: 'expenses' };
-const labels = { employment: 'Employment income', otherIncome: 'Other income', expenses: 'Expenses', realized: 'Realized investment gains and losses', unrealized: 'Change in unrealized gains and losses', dividends: 'Dividends and distributions', interest: 'Interest', cashback: 'Cashback', fees: 'Fees', fx: 'Currency translation', boundary: 'Transfers across the selected accounts' };
+const labels = { employment: 'Employment income', otherIncome: 'Other income', expenses: 'Expenses', realized: 'Realized investment gains and losses', unrealized: 'Change in unrealized gains and losses', dividends: 'Dividends and distributions', interest: 'Interest', cashback: 'Cashback', fees: 'Fees', fx: 'Currency translation', boundary: 'Transfers across the selected accounts', sharedFunding: 'Shared purchases paid from recorded accounts', sharedSettlement: 'Shared payments received or sent', coverage: 'Change in account coverage' };
 
 function getRate(series, currency, date) {
   if (currency === 'CAD') return 1;
@@ -31,11 +32,15 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
   const name = account.name;
   const rows = activities(db, account.id).filter(row => row.date <= closing);
   const run = (db.investmentHistoryRuns || []).find(item => item.accountId === account.id);
-  const validatedHistory = run && !run.errors?.length && !stale(db, account, run);
+  const historyStale = Boolean(run && stale(db, account, run));
+  const validatedHistory = run && !run.errors?.length && !historyStale;
   const series = (db.historicalSeries || []).find(item => item.id === 'FXUSDCAD')?.points || [];
   const holdings = new Map();
   const realized = [];
-  let baseline = !!account.investmentActivityBaseline && !!rows.length && rows[0].date <= opening;
+  let baseline = !!account.investmentActivityBaseline && !!rows.length;
+  const historyIssues = !rows.length || !account.investmentActivityBaseline
+    ? ['activity']
+    : !run ? ['valuations'] : historyStale ? ['stale'] : run.errors?.length ? ['history'] : [];
   let usdCash = 0;
   let openingCash = 0;
   let usdFlows = 0;
@@ -44,8 +49,8 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     let total = 0;
     for (const [symbol, { shares, cost }] of holdings) {
       if (!shares) continue;
-      const evidence = validatedHistory && (run.holdingHistory[symbol] || []).find(point => point.date === date);
-      if (!evidence || Math.abs(evidence.shares - shares) > 0.000001) return null;
+      const evidence = validatedHistory && (run.holdingHistory?.[symbol] || []).find(point => point.date === date);
+      if (!evidence || !Number.isFinite(evidence.valueCAD) || Math.abs(evidence.shares - shares) > 0.000001) return null;
       total += cents(evidence.valueCAD) - cost;
     }
     return total;
@@ -91,11 +96,17 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
   openingCash = usdCash;
   for (const row of rows.filter(row => row.date > opening)) process(row, true);
   if (baseline) for (const [amount, source] of realized) add('realized', amount, source);
-  else warnings.add(name + ' has incomplete or unsupported average-cost evidence.');
+  else {
+    if (!historyIssues.includes('activity')) historyIssues.push('basis');
+    warnings.add(name + ' has incomplete or unsupported average-cost evidence.');
+  }
   const end = baseline ? valuation(closing) : null;
   if (start !== null && end !== null) {
     add('unrealized', end - start, { account: 'account:' + account.id, date: closing, name: 'Verified holdings and CAD valuations' });
-  } else warnings.add(name + ' is missing one or more boundary valuations for unrealized change.');
+  } else {
+    if (!historyIssues.length) historyIssues.push('valuations');
+    warnings.add(name + ' is missing one or more boundary valuations for unrealized change.');
+  }
   if (cashKnown && (openingCash || usdCash || usdFlows)) {
     const openingRate = openingCash ? getRate(series, 'USD', opening) : 1;
     const closingRate = usdCash ? getRate(series, 'USD', closing) : 1;
@@ -103,20 +114,26 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
       { account: 'account:' + account.id, date: closing, name: 'Verified USD cash and historical CAD rates' });
     else warnings.add(name + ' is missing historical cash FX evidence.');
   }
-  return { realized: baseline, unrealized: start !== null && end !== null };
+  return { realized: baseline, unrealized: start !== null && end !== null, historyIssues };
 }
 
-function attribution(db, { owner, records, opening, closing, openingDate, closingDate, coverage }) {
+function attribution(db, { owner, records, opening, closing, openingDate, closingDate, coverageEntries, includeShared }) {
   const position = { opening, closing, openingDate, closingDate,
     change: opening === null || closing === null ? null : dollars(cents(closing) - cents(opening)),
-    changePercent: opening > 0 ? Math.round((closing - opening) / opening * 1000) / 10 : null };
+    changePercent: opening > 0 && closing !== null ? Math.round((closing - opening) / opening * 1000) / 10 : null };
+  const [sharedOpening, sharedClosing] = includeShared
+    ? personalClaimPositions(db, owner, [openingDate, closingDate]) : [];
+  const adjustedOpening = opening !== null && sharedOpening ? dollars(cents(opening) + cents(sharedOpening.net)) : null;
+  const adjustedClosing = closing !== null && sharedClosing ? dollars(cents(closing) + cents(sharedClosing.net)) : null;
+  const shared = sharedClosing ? { opening: sharedOpening, closing: sharedClosing, adjustedOpening, adjustedClosing,
+    change: adjustedOpening !== null && adjustedClosing !== null ? dollars(cents(adjustedClosing) - cents(adjustedOpening)) : null,
+    movement: sharedOpening ? dollars(cents(sharedClosing.net) - cents(sharedOpening.net)) : null } : null;
   const warnings = new Set();
   if (opening === null || closing === null) {
-    return { ...position, rows: [], unexplained: null, complete: false, warnings: ['Two recorded position dates are required to attribute changes.'] };
+    return { ...position, shared, rows: [], unexplained: null, complete: false, warnings: ['Two recorded position dates are required to attribute changes.'] };
   }
-  if (coverage.added || coverage.removed) warnings.add('Selected balance coverage changed during this period.');
+  if (coverageEntries.length) warnings.add('Selected balance coverage changed during this period.');
   const view = scopedDb(db, owner);
-  if (owner && view.reimbursements?.length) warnings.add('Recorded balances exclude shared receivables and payables. Their cash settlement can affect the unexplained change.');
   const rows = new Map();
   function add(key, amount, source, category) {
     const id = category ? `${key}:${category}` : key;
@@ -132,6 +149,12 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     .map(payment => [payment.transactionId, { loan, payment }])));
   const selectedAccounts = records.filter(row => row.kind === 'account');
   const byId = new Map(selectedAccounts.map(account => [account.id, account]));
+  const claims = new Map();
+  if (owner) for (const claim of view.reimbursements || []) {
+    if (!claim.transactionId || !ownerMatches(claim.creditor, owner)) continue;
+    claims.set(claim.transactionId, (claims.get(claim.transactionId) || 0) + cents(claim.amount));
+  }
+  for (const entry of coverageEntries) add('coverage', entry.cents, { date: entry.date, account: entry.key, name: entry.name });
   const importedLedgerIds = new Set();
   for (const transaction of view.transactions) {
     const date = postedDate(transaction);
@@ -161,12 +184,26 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
         continue;
       }
     }
-    for (const part of expand([transaction])) {
+    const funded = claims.get(transaction.id);
+    const parts = expand([transaction]);
+    if (funded && transaction.scopePartial) {
+      const visibleCents = transaction.scopeReimbursement ? 0 : parts.reduce((sum, part) => sum + cents(part.amount), 0);
+      const missing = cents(transaction.bankAmount) - visibleCents;
+      if (missing < 0) add('sharedFunding', -Math.min(funded, -missing), source);
+      if (transaction.scopeReimbursement) continue;
+    }
+    for (const part of parts) {
       const kind = flowKind(part, db.categories);
       const category = part.category || 'Uncategorized';
       const name = part.displayName || part.merchant || source.name;
       const value = cents(part.amount);
-      if (kind === 'transfer') continue;
+      if (kind === 'transfer') {
+        if (owner && (part.settlement?.type === 'claim' || part.claimId ||
+          part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
+          add('sharedSettlement', value, { ...source, name });
+        }
+        continue;
+      }
       if (category === 'Cashback') add('cashback', value, { ...source, name });
       else if (category === 'Interest' && kind === 'income') add('interest', value, { ...source, name });
       else if (category === 'Financial Fees') add('fees', value, { ...source, name });
@@ -179,10 +216,13 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   const lines = [...rows.values()].sort((a, b) => Object.keys(labels).indexOf(a.kind) - Object.keys(labels).indexOf(b.kind) || a.label.localeCompare(b.label));
   const explained = lines.reduce((sum, row) => sum + row.cents, 0);
   const unexplained = cents(position.change) - explained;
-  return { ...position, explained: dollars(explained), unexplained: dollars(unexplained), complete: !warnings.size && unexplained === 0,
+  const coverageChange = coverageEntries.reduce((sum, row) => sum + row.cents, 0);
+  return { ...position, shared, coverageChange: dollars(coverageChange), comparableChange: dollars(cents(position.change) - coverageChange),
+    explained: dollars(explained), unexplained: dollars(unexplained), complete: !warnings.size && unexplained === 0,
     rows: lines.map(({ cents: amount, ...row }) => ({ ...row, amount: dollars(amount) })), warnings: [...warnings],
     investmentCoverage: { accounts: investments.length, realized: investmentCoverage.filter(item => item.realized).length,
-      unrealized: investmentCoverage.filter(item => item.unrealized).length } };
+      unrealized: investmentCoverage.filter(item => item.unrealized).length,
+      issues: [...new Set(investmentCoverage.flatMap(item => item.historyIssues))] } };
 }
 
 module.exports = { attribution };

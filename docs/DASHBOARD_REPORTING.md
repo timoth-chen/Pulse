@@ -41,6 +41,8 @@ Spending Pace divides recorded month-to-date spending by elapsed Toronto calenda
 
 Net Worth shows the latest scoped recorded position, total assets and total liabilities. History has a separate setting and discloses coverage changes, stale accounts and undated accounts. Keep the current headline visible as the history window changes.
 
+The Net Worth history control can follow the Dashboard reporting period for a specific historical date range. Its account boundary remains independent. A historical period compares the preceding close with the selected close when both observations are supported. Account coverage and shared balance effects are reported separately from recorded change. The growth summary reports partial valuation or activity coverage alongside the affected measure and links to recorded source details.
+
 Investments shows the latest included investment balances by account and the reported valuation dates. Account balances supply the portfolio total. Holdings supply the unrealized gain or loss for tracked positions when their recorded cost basis is complete. History uses recorded values, can cover fewer accounts than the current total and remains distinct from investment returns. Verified period performance requires dated flows and a supported return methodology.
 
 ## Updating a stale balance

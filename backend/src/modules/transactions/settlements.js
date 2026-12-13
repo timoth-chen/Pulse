@@ -23,15 +23,58 @@ function claimPayments(db, claimId, omitId) {
   return result;
 }
 
-function claimRemaining(db, claim, omitId, asOf) {
-  const old = (db.repaymentAllocations || []).filter(row => row.claimId === claim.id && row.transactionId !== omitId).map(row => {
-    const transaction = db.transactions.find(item => item.id === row.transactionId);
-    return { ...row, date: transaction ? bills.settlementDate(transaction) : row.at?.slice(0, 10) };
-  });
+function indexClaimPayments(db, { omitId, claimId } = {}) {
+  const index = new Map();
+  const transactions = new Map(db.transactions.map(transaction => [transaction.id, transaction]));
+  function add(row) {
+    const payments = index.get(row.claimId) || [];
+    payments.push(row);
+    index.set(row.claimId, payments);
+  }
+  for (const row of db.repaymentAllocations || []) {
+    if (row.transactionId === omitId || (claimId && row.claimId !== claimId)) continue;
+    const transaction = transactions.get(row.transactionId);
+    if (transaction?.pending || transaction?.hidden) continue;
+    add({ ...row, date: transaction ? bills.settlementDate(transaction) : row.at?.slice(0, 10) });
+  }
+  for (const row of claimPayments(db, claimId, omitId)) add(row);
+  return index;
+}
+
+function remainingCents(claim, payments, asOf) {
   if (asOf && claim.date > asOf) return 0;
-  return Math.max(0, bills.cents(claim.amount) - [...old, ...claimPayments(db, claim.id, omitId), ...(claim.adjustments || [])]
+  return Math.max(0, bills.cents(claim.amount) - [...payments, ...(claim.adjustments || [])]
     .filter(row => !asOf || row.date && row.date <= asOf)
-    .reduce((total, row) => total + bills.cents(row.amount), 0)) / 100;
+    .reduce((total, row) => total + bills.cents(row.amount), 0));
+}
+
+function claimRemaining(db, claim, omitId, asOf) {
+  const payments = indexClaimPayments(db, { omitId, claimId: claim.id });
+  return remainingCents(claim, payments.get(claim.id) || [], asOf) / 100;
+}
+
+function personalClaimPositions(db, owner, dates) {
+  const personal = (creditor, debtor) => owner && ownerMatches(creditor, owner) !== ownerMatches(debtor, owner);
+  const claims = (db.reimbursements || []).filter(claim =>
+    personal(claim.creditor, claim.debtor));
+  const payments = claims.length ? indexClaimPayments(db) : new Map();
+  return dates.map(date => {
+    if (!date) return null;
+    let receivables = 0;
+    let payables = 0;
+    for (const claim of claims) {
+      if (!claim.date) continue;
+      const remaining = remainingCents(claim, payments.get(claim.id) || [], date);
+      if (ownerMatches(claim.creditor, owner)) receivables += remaining;
+      else payables += remaining;
+    }
+    if (owner) for (const claim of bills.sharedOccurrences(db, date, owner, new Set(), { historical: true })) {
+      if (!personal(claim.creditor, claim.debtor)) continue;
+      if (ownerMatches(claim.creditor, owner)) receivables += bills.cents(claim.outstanding);
+      else payables += bills.cents(claim.outstanding);
+    }
+    return { receivables: receivables / 100, payables: payables / 100, net: (receivables - payables) / 100 };
+  });
 }
 
 function accountOwners(db, account) {
@@ -89,4 +132,4 @@ function options(db, visible, transaction, today) {
   return { occurrences, claims };
 }
 
-module.exports = { claimPayments, claimRemaining, validateLinks, options };
+module.exports = { claimPayments, claimRemaining, personalClaimPositions, validateLinks, options };

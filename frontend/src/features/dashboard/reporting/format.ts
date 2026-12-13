@@ -27,6 +27,17 @@ export const signedMoney = (value: number) => signedCurrency.format(value);
 export const today = () => calendarDay.format(new Date());
 export const day = (value: string) => new Date(`${value}T12:00:00Z`);
 export const iso = (value: Date) => value.toISOString().slice(0, 10);
-export const dateText = (value: string) => dateLabel.format(day(value));
-export const monthText = (value: string) =>
-  monthLabel.format(day(`${value.slice(0, 7)}-01`));
+export function dateText(value: string) {
+  const date = day(value);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(date.getTime()) &&
+    iso(date) === value
+    ? dateLabel.format(date)
+    : "Date unavailable";
+}
+export function monthText(value: string) {
+  const date = day(`${value.slice(0, 7)}-01`);
+  return Number.isFinite(date.getTime())
+    ? monthLabel.format(date)
+    : "Month unavailable";
+}

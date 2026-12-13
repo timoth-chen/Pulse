@@ -127,13 +127,14 @@ function dashboardReport({
   const wealth = accountOverview(db, {
     owner,
     period: worthPeriod,
+    range: worthPeriod === "reporting" ? p : undefined,
     account: worthAccount,
     today,
     includeAttribution: true,
   });
   const balanceDates = wealth.groups
     .flatMap(({ items }) => items)
-    .filter((item) => item.includeInOverview !== false)
+    .filter((item) => worthAccount || item.includeInOverview !== false)
     .map(
       (item) => item.transactionBalanceAnchor?.asOf || item.balanceAsOf || "",
     );

@@ -19,6 +19,7 @@ export const historyPeriods = [
   { value: "ytd", label: "YTD" },
   { value: "1y", label: "1Y" },
   { value: "all", label: "All" },
+  { value: "reporting", label: "Reporting period" },
 ];
 
 export function Overview({ report }: { report: DashboardReport }) {
@@ -97,19 +98,22 @@ export function Worth({
         {latestValuation &&
           ` · newest observation ${dateText(latestValuation)}`}
       </p>
+      {change != null && (
+        <div className="tw:mt-2 tw:text-sm">
+          <strong
+            className={`pulse-money ${change > 0 ? "tw:text-positive" : change < 0 ? "tw:text-negative" : ""}`}
+          >
+            {signedMoney(change)}
+            {attribution.changePercent !== null &&
+              ` (${attribution.changePercent > 0 ? "+" : ""}${attribution.changePercent}%)`}
+          </strong>{" "}
+          <span className="tw:text-subtle">recorded change</span>
+        </div>
+      )}
       <dl className="pulse-summary">
         <Metric label="Assets">{money(assets)}</Metric>
         <Metric label="Liabilities">{money(liabilities)}</Metric>
       </dl>
-      {!!(staleCount || undatedCount) && (
-        <p className="tw:text-xs tw:text-subtle">
-          {staleCount > 0 &&
-            `${staleCount} ${staleCount === 1 ? "balance" : "balances"} older than 14 days`}
-          {staleCount > 0 && undatedCount > 0 && " · "}
-          {undatedCount > 0 &&
-            `${undatedCount} ${undatedCount === 1 ? "balance" : "balances"} without an observation date`}
-        </p>
-      )}
       <div className="pulse-widget-period">
         <FieldSelect
           label="Net worth account"
@@ -128,31 +132,6 @@ export function Worth({
           onChange={setPeriod}
         />
       </div>
-      {change != null && (
-        <div className="tw:mt-2 tw:text-sm">
-          <strong className="pulse-money">
-            {signedMoney(change)}
-            {attribution.changePercent !== null &&
-              ` (${attribution.changePercent > 0 ? "+" : ""}${attribution.changePercent}%)`}
-          </strong>{" "}
-          <span className="tw:text-subtle">
-            {coverageChanged
-              ? "recorded change"
-              : "change in recorded balances"}
-          </span>
-          {coverageChanged && (
-            <p className="tw:mt-1 tw:text-xs tw:text-subtle">
-              Account coverage changed in this period.{" "}
-              {accountCoverage.added > 0
-                ? `${accountCoverage.added} newly included.`
-                : ""}{" "}
-              {accountCoverage.removed > 0
-                ? `${accountCoverage.removed} left the history.`
-                : ""}
-            </p>
-          )}
-        </div>
-      )}
       {history.length < 2 ? (
         <Empty>More balance observations are needed for a trend.</Empty>
       ) : (
@@ -177,6 +156,31 @@ export function Worth({
         </>
       )}
       <WorthAttribution result={attribution} />
+      {!!(coverageChanged || staleCount || undatedCount) && (
+        <Disclosure label="Balance coverage">
+          {coverageChanged && (
+            <p className="tw:text-xs tw:text-subtle">
+              {accountCoverage.added > 0 &&
+                `${accountCoverage.added} newly included. `}
+              {accountCoverage.removed > 0 &&
+                `${accountCoverage.removed} left the history. `}
+              {attribution.comparableChange !== undefined &&
+                `Change for comparable accounts: ${signedMoney(attribution.comparableChange)}.`}
+            </p>
+          )}
+          {!!(staleCount || undatedCount) && (
+            <p className="tw:text-xs tw:text-subtle">
+              {staleCount > 0 &&
+                `${staleCount} ${staleCount === 1 ? "balance" : "balances"} older than 14 days. `}
+              {undatedCount > 0 &&
+                `${undatedCount} ${undatedCount === 1 ? "balance lacks" : "balances lack"} an observation date.`}
+            </p>
+          )}
+          <ActionLink run={run} view="accounts">
+            Review account balances
+          </ActionLink>
+        </Disclosure>
+      )}
     </Panel>
   );
 }

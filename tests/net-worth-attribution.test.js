@@ -77,6 +77,16 @@ test('a realized loss and its unrealized reversal reconcile independently', () =
   assert.equal(result.unexplained, 0);
 });
 
+test('an explicitly selected reporting range uses its prior close and excludes later activity', () => {
+  const result = report(fixture(), { range: { start: '2026-11-19', end: '2026-11-20' } });
+  assert.equal(result.openingDate, '2026-11-18');
+  assert.equal(result.closingDate, '2026-11-20');
+  assert.equal(result.opening, 150);
+  assert.equal(result.closing, 150);
+  assert.deepEqual(totals(result), { realized: 60, unrealized: -59 });
+  assert.equal(result.unexplained, -1);
+});
+
 test('cash currency translation is separate from a verified external contribution', () => {
   const db = fixture();
   const activity = (id, date, amount, currency) => ({ id, accountId: 'portfolio', date, activityType: 'Deposit', currency, netCashAmount: amount });
@@ -89,5 +99,73 @@ test('cash currency translation is separate from a verified external contributio
   db.balanceHistory[1].balanceCents = 15000;
   const result = report(db);
   assert.deepEqual(totals(result), { unrealized: 0, fx: 10, boundary: 10 });
+  assert.equal(result.unexplained, 0);
+});
+
+test('historical shared balances use effective dates and settle without net wealth growth', () => {
+  const db = emptyDb();
+  db.users = [{ name: 'Avery' }, { name: 'Morgan' }];
+  db.accounts = [
+    { id: 'a', name: 'Cash A', type: 'checking', person: 'Avery', balance: 125 },
+    { id: 'b', name: 'Cash B', type: 'checking', person: 'Morgan', balance: 75 },
+  ];
+  db.balanceHistory = db.accounts.flatMap(account => [
+    { key: 'account:' + account.id, at: '2026-11-10T00:00:00Z', group: 'cash', person: account.person, balanceCents: 10000 },
+    { key: 'account:' + account.id, at: '2026-12-11T00:00:00Z', group: 'cash', person: account.person, balanceCents: account.balance * 100 },
+  ]);
+  db.reimbursements = [
+    { id: 'claim', date: '2026-11-01', creditor: 'Avery', debtor: 'Morgan', amount: 40,
+      adjustments: [{ date: '2026-11-25', kind: 'waiver', amount: 5 }] },
+    { id: 'future', date: '2026-12-12', creditor: 'Morgan', debtor: 'Avery', amount: 45 },
+  ];
+  db.transactions = [
+    { id: 'a-payment', person: 'Avery', date: '2026-11-17', accountId: 'a', category: 'Transfer', amount: 25,
+      splits: [{ allocationId: 'part', person: 'Avery', category: 'Reimbursement', amount: 25, settlement: { type: 'claim', claimId: 'claim' } }] },
+    { id: 'b-payment', person: 'Morgan', date: '2026-11-17', accountId: 'b', category: 'Transfer', amount: -25 },
+  ];
+  db.transferLinks = [{ id: 'link', fromAccountId: 'b', toAccountId: 'a', kind: 'household-settlement', settlementTransactionId: 'a-payment' }];
+  for (const transaction of db.transactions) transaction.transferLinkId = 'link';
+  db.bills = [{ id: 'bill', category: 'Rent', name: 'Shared rent', person: 'Avery', settlementCounterparty: 'Morgan',
+    frequency: 'monthly', direction: 'incoming', nextDueDate: '2026-11-20', payFromAccountId: 'a', amount: 20 }];
+  const creditor = report(db);
+  assert.deepEqual(creditor.shared, {
+    opening: { receivables: 40, payables: 0, net: 40 },
+    closing: { receivables: 30, payables: 0, net: 30 },
+    adjustedOpening: 140, adjustedClosing: 155, change: 15, movement: -10,
+  });
+  assert.equal(creditor.change, 25);
+  assert.equal(creditor.unexplained, 0);
+  const debtor = report(db, { owner: 'Morgan' });
+  assert.equal(debtor.shared.adjustedOpening, 60);
+  assert.equal(debtor.shared.adjustedClosing, 45);
+  assert.equal(debtor.shared.change, -15);
+  const household = report(db, { owner: '' });
+  assert.equal(household.shared.closing.net, 0);
+  assert.equal(household.shared.adjustedClosing, 200);
+  assert.equal(household.unexplained, 0);
+  assert.equal(report(db, { account: 'account:a' }).shared, null);
+});
+
+test('verified charges, credits and added account balances remain separate from comparable change', () => {
+  const db = emptyDb();
+  db.accounts = [
+    { id: 'cash', name: 'Cash', person: 'Avery', type: 'checking', balance: 108 },
+    { id: 'added', name: 'Newly observed account', person: 'Avery', type: 'savings', balance: 500 },
+  ];
+  db.balanceHistory = [
+    { key: 'account:cash', person: 'Avery', group: 'cash', at: '2026-11-10T00:00:00Z', balanceCents: 10000 },
+    { key: 'account:cash', person: 'Avery', group: 'cash', at: '2026-12-11T00:00:00Z', balanceCents: 10800 },
+    { key: 'account:added', person: 'Avery', group: 'cash', at: '2026-12-11T00:00:00Z', balanceCents: 50000 },
+  ];
+  db.transactions = [
+    { id: 'charge', person: 'Avery', date: '2026-11-15', accountId: 'cash', category: 'Groceries', amount: -10 },
+    { id: 'credit', person: 'Avery', date: '2026-11-16', accountId: 'cash', category: 'Groceries', amount: 20 },
+    { id: 'fee', person: 'Avery', date: '2026-11-17', accountId: 'cash', category: 'Financial Fees', amount: -2 },
+  ];
+  const result = report(db);
+  assert.deepEqual(totals(result), { expenses: 10, fees: -2, coverage: 500 });
+  assert.equal(result.change, 508);
+  assert.equal(result.coverageChange, 500);
+  assert.equal(result.comparableChange, 8);
   assert.equal(result.unexplained, 0);
 });

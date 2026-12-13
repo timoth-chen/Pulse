@@ -198,7 +198,17 @@ export type NetWorthAttribution = {
   closingDate: string | null;
   change: number | null;
   changePercent: number | null;
+  coverageChange?: number;
+  comparableChange?: number;
   unexplained: number | null;
+  shared: {
+    opening: { receivables: number; payables: number; net: number } | null;
+    closing: { receivables: number; payables: number; net: number };
+    adjustedOpening: number | null;
+    adjustedClosing: number | null;
+    change: number | null;
+    movement: number | null;
+  } | null;
   warnings: string[];
   rows: {
     id: string;
@@ -219,6 +229,7 @@ export type NetWorthAttribution = {
     accounts: number;
     realized: number;
     unrealized: number;
+    issues?: string[];
   };
 };
 

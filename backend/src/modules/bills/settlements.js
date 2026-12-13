@@ -113,11 +113,14 @@ function options(db, view, transaction, today) {
   }).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
 }
 
-function sharedOccurrences(db, today, owner, visibleTransactions) {
+function sharedOccurrences(db, today, owner, visibleTransactions, { historical = false } = {}) {
   const { active, dates } = require('./schedule');
   const { addDays } = require('../forecast/dates');
   const explicit = splitPayments(db, today);
-  const end = addDays(today, 60);
+  const end = historical ? today : addDays(today, 60);
+  const payments = historical
+    ? (db.billPayments || []).filter(payment => payment.date && payment.date <= today)
+    : db.billPayments;
   const result = [];
   for (const bill of db.bills) {
     if (!bill.settlementCounterparty || !ownerMatches([bill.person, bill.settlementCounterparty], owner)) continue;
@@ -128,8 +131,8 @@ function sharedOccurrences(db, today, owner, visibleTransactions) {
     if (!from) continue;
     for (const date of dates({ ...bill, nextDueDate: from }, from, end)) {
       if (!active(bill, date)) continue;
-      const state = occurrence(bill, date, explicit, db.billPayments);
-      if (state.status === 'paid' && date < addDays(today, -60)) continue;
+      const state = occurrence(bill, date, explicit, payments);
+      if (!historical && state.status === 'paid' && date < addDays(today, -60)) continue;
       result.push({ id: bill.id + ':' + date, billId: bill.id, date, creditor, debtor,
         merchant: bill.name, category: bill.category, amount: state.expected, outstanding: state.remaining,
         source: 'bill-occurrence', asserted: state.status === 'asserted',
