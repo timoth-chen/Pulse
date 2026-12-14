@@ -34,6 +34,7 @@ export type EditContext = {
   readOptions: () => Promise<EditorOptions>;
   save: (id: string, field: Field, value: string | number) => Promise<void>;
   owners: { value: string; label: string }[];
+  categories: EditorOptions["categories"];
 };
 
 const labels = {
@@ -52,11 +53,11 @@ function optionsFor(
   field: Exclude<Field, "amount">,
   value: string,
   data: EditorOptions | undefined,
-  owners: EditContext["owners"],
+  { owners, categories }: EditContext,
 ): Choice[] {
   switch (field) {
     case "category":
-      return (data?.categories ?? []).map((category) => ({
+      return categories.map((category) => ({
         value: category.name,
         label: category.name,
         group: category.group,
@@ -110,10 +111,12 @@ export function InlineEditor({
   context: EditContext;
 }) {
   const [requested, setRequested] = useState(false);
+  const needsRemoteOptions = field === "account" || field === "displayName";
   const options = useQuery({
     queryKey: editOptionsKey(context),
     queryFn: context.readOptions,
-    enabled: requested && field !== "amount" && field !== "person",
+    enabled: requested && needsRemoteOptions,
+    subscribed: requested && needsRemoteOptions,
     staleTime: 60_000,
   });
   const mutation = useMutation({
@@ -147,12 +150,15 @@ export function InlineEditor({
       <ChoicePicker
         label={labels[field]}
         value={value}
-        choices={optionsFor(field, value, options.data, context.owners)}
+        choices={
+          requested ? optionsFor(field, value, options.data, context) : []
+        }
         trigger={trigger(display, pending)}
-        loading={field !== "person" && options.isPending}
-        error={options.error?.message}
+        loading={needsRemoteOptions && options.isPending}
+        error={needsRemoteOptions ? options.error?.message : undefined}
         retry={() => void options.refetch()}
         onOpen={() => setRequested(true)}
+        onClose={() => setRequested(false)}
         choose={(next) => {
           if (!pending && next !== value) mutation.mutate(next);
         }}

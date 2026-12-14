@@ -39,11 +39,14 @@ export function ProfileSelector({
   const household = { value: "", label: "Everyone" };
   const choices = [household, ...scopes];
   const selected = choices.find((scope) => scope.value === owner) ?? household;
+  const crowded =
+    choices.length > 6 ||
+    (choices.length > 4 && choices.some((scope) => scope.label.length > 32));
 
   return (
     <div
       className="pulse-profile-control"
-      data-many={choices.length > 6}
+      data-many={crowded}
       data-dense={choices.length > 4}
       data-compact={
         choices.length <= 2 &&

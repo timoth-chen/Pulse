@@ -504,21 +504,22 @@ function SplitEditor(props: EditorProps) {
                     </select>
                   </label>
                   {linkError && <p role="alert">{linkError}</p>}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="compact"
+                    className="tw:justify-self-start"
+                    aria-label={`Remove part ${index + 1}`}
+                    onClick={() => {
+                      setUndo({ index, part });
+                      change(parts.filter(({ key }) => key !== part.key));
+                    }}
+                  >
+                    <X size={15} aria-hidden />
+                    Remove part
+                  </Button>
                 </Collapsible.Panel>
               </Collapsible.Root>
-              <Button
-                type="button"
-                variant="ghost"
-                size="compact"
-                aria-label={`Remove part ${index + 1}`}
-                title={`Remove part ${index + 1}`}
-                onClick={() => {
-                  setUndo({ index, part });
-                  change(parts.filter(({ key }) => key !== part.key));
-                }}
-              >
-                <X size={15} aria-hidden />
-              </Button>
             </div>
             {!current && suggested.length === 1 && (
               <Button

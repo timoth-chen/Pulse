@@ -91,8 +91,13 @@ function MerchantCell({
             : undefined
         }
       />
-      <span className="tw:min-w-0 tw:whitespace-normal! tw:wrap-anywhere">
-        <span>{name}</span>
+      <span className="tw:block tw:min-w-0 tw:flex-1">
+        <span
+          data-slot="ledger-merchant-name"
+          className="tw:whitespace-normal! tw:wrap-anywhere!"
+        >
+          {name}
+        </span>
         {(row.pending || row.hidden) && (
           <span className="tw:mt-0.5 tw:flex tw:flex-wrap tw:items-center tw:gap-1">
             {row.pending && <Badge tone="neutral">Pending</Badge>}
@@ -504,7 +509,7 @@ function Ledger({
                               variant="ghost"
                               size="compact"
                               disabled={busy}
-                              className="tw:h-auto! tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal tw:max-sm:min-h-touch"
+                              className="tw:h-auto! tw:min-h-8 tw:w-full tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal tw:max-sm:min-h-touch"
                               aria-label={`Edit merchant for ${row.name}`}
                             >
                               <MerchantCell

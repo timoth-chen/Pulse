@@ -131,7 +131,7 @@ function renderTransactionLedger(scope){
    groupDates:$('txSort').value.startsWith('date'),
    onImport:()=>openUploadCenter('transactions'),
    edits:{
-    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,
+    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:transactionCategories,
     readOptions:async()=>{
      const [options,accounts]=await Promise.all([api('/api/transaction-options'),api('/api/accounts')]);
      if(scope!==ownerScopeVersion)throw Error('The owner view changed.');

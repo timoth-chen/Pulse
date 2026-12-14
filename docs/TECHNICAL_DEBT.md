@@ -6,6 +6,8 @@
 - Synthetic backup and recovery covers SQLite and its four sidecars. Verify the actual deployment’s complete private backup and recovery configuration before any large authorized household import.
 - React owns both forecast surfaces. Retire the root mount and invalidation hooks after the remaining legacy route and write callers migrate. Keep compact/full parity coverage.
 - Continue ECharts migration on other pages with hand-drawn charts. Add application-wide static analysis when more pages share the typed frontend and the architectural boundaries are stable.
+- Keep the Calendar transfer editor bridge until its shared account choices, owner scopes, date and recurrence controls, and obligation picker have equivalent typed feature ownership. Bills uses that editor for the same schedules.
+- The 3,900-row ledger still exceeds the approximately 100 ms interaction feedback target. Retain the native table while separately measuring local render, keyboard dispatch, server write and targeted reconciliation costs.
 
 
 | Boundary | Current limitation | Retirement or follow-up |

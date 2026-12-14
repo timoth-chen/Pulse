@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Phase 4 defect-closure increment · Dec 13, 2026
+
+Guarded synthetic storage is enforced before SQLite opens. Bills and Calendar share dated amount corrections and payment confirmation. E-transfer plans can reference existing obligations, and Cash Outlook reserves the remaining amount once. Net Worth can reuse verified cached quotes for its boundary values. The ledger allows long merchant and account labels to wrap in their cells, and staged imports reuse inspection results while protecting the active scope. See the [defect-closure review](DASHBOARD_ACCEPTANCE.md#december-13-defect-closure-investigation).
+
 ## Phase 4 closure candidate · Dec 13, 2026
 
 Historical shared balances, comparable net worth, valuation evidence, recurring offsets and approved reversal now use the existing recorded finance engines. Categories manages separate parent and subcategory identities. Shared controls cover compact signed splits, rounded status pills and typed import commit recovery. The [acceptance report](DASHBOARD_ACCEPTANCE.md#phase-4-closure-candidate--dec-13-2026) links the updated synthetic review package. The independent acceptance gate remains open.

@@ -42,7 +42,10 @@ async function applyUploadDestination(current){
 
 function openUploadCenter(kind='transactions',context={}){uploadCenterContext={kind,...context};if(isTransactionDetailOpen())closeTransactionDetail();goView('import');$('uploadKind').value=kind;updateUploadKind();history.replaceState({},'','/import?type='+encodeURIComponent(kind));$('unifiedUploadFile').value='';$('uploadCenterMessage').textContent='';}
 $('uploadKind').onchange=()=>{$('unifiedUploadFile').value='';$('screenshotImportFile').value='';$('screenshotConsent').checked=false;$('uploadCenterMessage').textContent='';updateUploadKind();if(!$('view-import').classList.contains('hidden'))history.replaceState({},'','/import?type='+encodeURIComponent($('uploadKind').value));};
-function uploadBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Could not read the selected file.'));reader.readAsDataURL(file);});}
+async function uploadBase64(file){
+ const module=await loadImportWorkspace();
+ return (await module.loadUploadRouting()).readUploadBase64(file);
+}
 function setInternalFile(input,file){const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;}
 $('unifiedUploadFile').onchange=()=>{const file=$('unifiedUploadFile').files[0];if(!file)return;$('uploadCenterMessage').textContent=file.name+' · ready for review';if($('uploadKind').value==='screenshot')setInternalFile($('screenshotImportFile'),file);};
 $('unifiedUploadPreview').onclick=async()=>{
@@ -61,7 +64,7 @@ $('unifiedUploadPreview').onclick=async()=>{
   await routeSelectedUpload({file,kind,account,owner,receiptTransactionId:$('receiptTransactionSelect').value},{
    checkCurrent,
    async bank(file){
-    if(csvImportFile!==file)await $('fileInput').onchange({target:{files:[file]}});
+    if(csvImportFile!==file)await readTransactionCsv(file);
     checkCurrent();
     await previewCsv();
     status($('importMsg').textContent);

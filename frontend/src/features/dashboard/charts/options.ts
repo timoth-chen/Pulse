@@ -78,6 +78,7 @@ export function valueHistoryChart(
     yAxis: {
       ...axis,
       scale: true,
+      splitNumber: 3,
       axisLabel: { ...axis.axisLabel, formatter: historyCurrency.format },
     },
     tooltip: {

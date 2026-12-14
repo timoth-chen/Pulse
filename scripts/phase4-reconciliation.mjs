@@ -647,6 +647,23 @@ try {
   await screenshot(page, "categories-independent-preferences-dark");
 
   for (const count of [2, 3, 4, 5, 10, 15]) {
+    const categories = [
+      "Groceries",
+      "Coffee Shops",
+      "Restaurants & Eating out",
+      "Desserts",
+      "Drinks",
+      "Rent",
+      "Utilities",
+      "Parking & Tolls",
+      "Phone",
+      "Clothing",
+      "Pets",
+      "Education",
+      "Internet & Streaming",
+      "Fitness",
+      "Subscriptions",
+    ];
     const merchant = `Synthetic ${count}-part allocation`;
     const { transaction: entry } = await request("POST", "/api/transactions", {
       date: today,
@@ -681,6 +698,14 @@ try {
       await part
         .getByRole("textbox", { name: `Amount for part ${index + 1}` })
         .fill(String(amount));
+      await part
+        .getByLabel(`Show category for part ${index + 1} options`, {
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("option", { name: categories[index], exact: true })
+        .click();
       if (index === 1) {
         await part
           .getByRole("button", { name: "Details and settlement", exact: true })

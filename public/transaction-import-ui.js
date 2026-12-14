@@ -8,20 +8,67 @@ async function loadImportAiStatus(){
  }catch(error){$('openAiStatus').textContent=error.message;}
 }
 let importMappingView,inspectionRevision=0;
-$('fileInput').onchange=async event=>{
- const file=event.target.files[0];
+$('fileInput').onchange=event=>readTransactionCsv(event.target.files[0]);
+async function readTransactionCsv(file,known){
  if(!file)return;
+ const scope=ownerScopeVersion,profile=signedInUser?.id;
  csvImportFile=file;
- const text=await file.text();
- if(csvImportFile!==file)return;
+ const text=known?.text??await file.text();
+ const current=()=>csvImportFile===file&&scope===ownerScopeVersion&&profile===signedInUser?.id;
+ if(!current())return;
  csvImportText=text;
  if(!$('bankImportOwner').dataset.explicitOverride)$('bankImportOwner').value='';
- await inspectProviderCsv();
- $('importMsg').textContent='Check the mapping, then continue to review.';
-};
-async function previewCsv(){if(!csvImportFile){$('importMsg').textContent='Choose a CSV first.';return;}try{$('importMsg').textContent='Preparing preview…';const header=csvImportText.split(/\r?\n/)[0].toLowerCase(),format=$('importFormat').value==='auto'?(header.includes('original statement')||header.includes('merchant')&&header.includes('category')?'monarch':'bank'):$('importFormat').value;const {columns={},accountMap={},rememberFormat=false}=importMappingView?.read()||{};const d=await post(uploadScopeUrl('/api/transaction-imports'),{csvText:csvImportText,filename:csvImportFile.name,format,bankOptions:{rememberFormat,accountMap,columns,hasHeader:$('bankHasHeader').checked,dateFormat:$('bankDateFormat').value,amountSign:$('bankAmountSign').value,account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue())}});if(typeof validateUploadAccount==='function')validateUploadAccount(d.stage.rows.map(r=>r.transaction.account));activeImport=d.stage;renderImport();$('importMsg').textContent='Preview ready. Rules/history handled recognized rows. Nothing added to transactions.';loadTransactionImports();return d;}catch(e){$('importMsg').textContent=e.message;throw e;}}
+ await inspectProviderCsv(known);
+ if(current())$('importMsg').textContent='Check the mapping, then continue to review.';
+}
+
+async function previewCsv(){
+ const file=csvImportFile,version=inspectionRevision,scope=ownerScopeVersion,profile=signedInUser?.id;
+ if(!file){$('importMsg').textContent='Choose a CSV first.';return;}
+ const current=()=>file===csvImportFile&&version===inspectionRevision&&scope===ownerScopeVersion&&profile===signedInUser?.id;
+ try{
+  $('importMsg').textContent='Preparing preview…';
+  const header=csvImportText.split(/\r?\n/)[0].toLowerCase(),selected=$('importFormat').value;
+  const format=selected==='auto'?(header.includes('original statement')||header.includes('merchant')&&header.includes('category')?'monarch':'bank'):selected;
+  const {columns={},accountMap={},rememberFormat=false}=importMappingView?.read()||{};
+  const {stage}=await post(uploadScopeUrl('/api/transaction-imports'),{csvText:csvImportText,filename:file.name,format,bankOptions:{
+   rememberFormat,accountMap,columns,hasHeader:$('bankHasHeader').checked,dateFormat:$('bankDateFormat').value,amountSign:$('bankAmountSign').value,
+   account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue()),
+  }});
+  if(!current())return;
+  validateUploadAccount(stage.rows.map(row=>row.transaction.account));
+  activeImport=stage;renderImport();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
+  loadTransactionImports();
+  return {stage};
+ }catch(error){if(current())$('importMsg').textContent=error.message;throw error;}
+}
 $('previewCsvImport').onclick=()=>previewCsv().catch(()=>{});
-$('extractScreenshot').onclick=async()=>{try{if(!$('screenshotConsent').checked)throw Error('Confirm sending this image to OpenAI.');const file=$('screenshotImportFile').files[0];if(!file)throw Error('Choose a screenshot first.');if(file.size>5*1024*1024)throw Error('Choose an image up to 5 MB.');const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});$('extractScreenshot').disabled=true;$('screenshotImportMsg').textContent='Extracting visible rows…';const d=await post(uploadScopeUrl('/api/screenshot-imports'),{filename:file.name,image,account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue()),consent:true});activeImport=d.stage;renderImport();$('transactionImportReview').scrollIntoView({block:'start'});$('screenshotImportMsg').textContent='Draft ready. Check the source image before importing.';loadTransactionImports();}catch(e){$('screenshotImportMsg').textContent=e.message;}finally{$('extractScreenshot').disabled=false;}};
+$('extractScreenshot').onclick=async()=>{
+ const button=$('extractScreenshot'),input=$('screenshotImportFile'),consent=$('screenshotConsent');
+ const file=input.files[0],scope=ownerScopeVersion,profile=signedInUser?.id,owner=uploadPersonValue(),account=$('bankImportAccount').value;
+ const current=()=>activePulseView==='import'&&scope===ownerScopeVersion&&profile===signedInUser?.id&&
+  file===input.files[0]&&owner===uploadPersonValue()&&account===$('bankImportAccount').value;
+ const status=message=>{if(current())$('screenshotImportMsg').textContent=message;};
+ try{
+  if(!consent.checked)throw Error('Confirm sending this image to OpenAI.');
+  if(!file)throw Error('Choose a screenshot first.');
+  if(file.size>5*1024*1024)throw Error('Choose an image up to 5 MB.');
+  button.disabled=true;status('Extracting visible rows…');
+  const module=await loadImportWorkspace();
+  const image=await (await module.loadUploadRouting()).readUploadDataURL(file);
+  if(!current()||!consent.checked)return;
+  const {stage}=await post(uploadScopeUrl('/api/screenshot-imports'),{
+   filename:file.name,image,account,owner:$('bankImportOwner').value||(owner==='__everyone__'?'':owner),consent:true,
+  });
+  if(!current())return;
+  activeImport=stage;renderImport();
+  $('transactionImportReview').scrollIntoView({block:'start'});
+  status('Draft ready. Check the source image before importing.');
+  loadTransactionImports();
+ }catch(error){status(error.message);}
+ finally{if(current())button.disabled=false;}
+};
+
 let sourceReviewView,unmountChatgptReview;
 function clearImportReviewFeatures(){
  sourceReviewView?.unmount();
@@ -123,11 +170,11 @@ function renderImportSourceReview(s){
  });
 }
 
-async function inspectProviderCsv(){
+async function inspectProviderCsv(known){
  const revision=++inspectionRevision,scope=ownerScopeVersion,owner=uploadPersonValue(),file=csvImportFile;
  const hasHeader=$('bankHasHeader').checked;
  const [info,{mountImportMapping}]=await Promise.all([
-  post(uploadScopeUrl('/api/import-inspect'),{csvText:csvImportText,hasHeader}),
+  known?.info&&known.hasHeader===hasHeader?known.info:post(uploadScopeUrl('/api/import-inspect'),{csvText:csvImportText,hasHeader}),
   import('/dashboard-assets/import-review.js')
  ]);
  if(revision!==inspectionRevision||scope!==ownerScopeVersion||file!==csvImportFile||owner!==uploadPersonValue()||hasHeader!==$('bankHasHeader').checked)return;

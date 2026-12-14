@@ -20,6 +20,7 @@ export function ChoicePicker({
   error,
   retry,
   onOpen,
+  onClose,
   choose,
   newNameLimit,
 }: {
@@ -31,6 +32,7 @@ export function ChoicePicker({
   error?: string;
   retry?: () => void;
   onOpen?: () => void;
+  onClose?: () => void;
   choose: (value: string) => void;
   newNameLimit?: number;
 }) {
@@ -67,7 +69,10 @@ export function ChoicePicker({
       onOpenChange={(next) => {
         setOpen(next);
         if (next) onOpen?.();
-        else setSearch("");
+        else {
+          setSearch("");
+          onClose?.();
+        }
       }}
       items={[...groups].map(([group, items]) => ({ group, items }))}
       value={choices.find((item) => item.value === value) ?? null}

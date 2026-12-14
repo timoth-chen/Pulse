@@ -36,15 +36,12 @@ type UploadActions = {
   attachment: (file: File, transactionId: string) => Promise<void>;
 };
 
-function base64(file: File) {
+export function readUploadDataURL(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const result =
-        typeof reader.result === "string"
-          ? reader.result.split(",", 2)[1]
-          : undefined;
-      if (result === undefined)
+      const result = reader.result;
+      if (typeof result !== "string")
         reject(new Error("Could not read the selected file."));
       else resolve(result);
     };
@@ -54,6 +51,12 @@ function base64(file: File) {
       reject(new Error("Reading the selected file was canceled."));
     reader.readAsDataURL(file);
   });
+}
+
+export async function readUploadBase64(file: File) {
+  const data = (await readUploadDataURL(file)).split(",", 2)[1];
+  if (data === undefined) throw new Error("Could not read the selected file.");
+  return data;
 }
 
 export async function routeSelectedUpload(
@@ -82,14 +85,14 @@ export async function routeSelectedUpload(
     }
     case "payroll": {
       if (!owner) throw new Error("Choose the owner of this pay stub.");
-      const data = await base64(file);
+      const data = await readUploadBase64(file);
       actions.checkCurrent();
       return actions.payroll({ name: file.name, data, owner });
     }
     case "investments": {
       const accountId = await actions.accountId(account);
       if (!accountId) throw new Error("Choose an investment account.");
-      const data = await base64(file);
+      const data = await readUploadBase64(file);
       actions.checkCurrent();
       return actions.investments({ accountId, name: file.name, data, owner });
     }

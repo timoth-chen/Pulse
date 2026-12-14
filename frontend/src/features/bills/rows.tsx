@@ -215,7 +215,7 @@ export function BillList({
                   <Button
                     variant="ghost"
                     size="compact"
-                    aria-label={`Mark ${row.name} paid`}
+                    aria-label={`Mark paid for ${row.name}`}
                     title="Mark paid"
                     onClick={() => actions.pay(bill, row)}
                   >

@@ -104,6 +104,30 @@ try {
     balance: 20,
     balanceAsOf: date,
   });
+  const personalCash = {
+    id: "synthetic-salary-cash",
+    name: "Synthetic Personal Chequing",
+    type: "checking",
+    person: syntheticOwner,
+    balance: 1080,
+    balanceAsOf: date,
+  };
+  data.accounts.push(personalCash);
+  for (const [id, merchant, offset, amount, category] of [
+    ["synthetic-salary", "Synthetic Paycheque", -3, 800, "Paychecks"],
+    ["synthetic-groceries", "Synthetic Groceries", -2, -120, "Groceries"],
+  ]) {
+    data.transactions.push({
+      id,
+      merchant,
+      date: fixture.day(offset),
+      amount,
+      category,
+      account: personalCash.name,
+      accountId: personalCash.id,
+      person: syntheticOwner,
+    });
+  }
   const activity = (offset, activityType, netCashAmount, symbol, quantity) => ({
     id: `investment-${offset}-${symbol || activityType}`,
     accountId: portfolio.id,
@@ -174,6 +198,20 @@ try {
     ),
   );
   data.balanceHistory.push(
+    {
+      key: `account:${personalCash.id}`,
+      at: `${fixture.day(-36)}T00:00:00Z`,
+      balanceCents: 40000,
+      group: "cash",
+      person: syntheticOwner,
+    },
+    {
+      key: `account:${personalCash.id}`,
+      at: `${date}T00:00:00Z`,
+      balanceCents: 108000,
+      group: "cash",
+      person: syntheticOwner,
+    },
     {
       key: "account:complete-investment",
       at: `${fixture.day(-36)}T00:00:00Z`,
@@ -345,6 +383,25 @@ try {
     .filter({ hasText: "Synthetic one-time transfer" });
   await scheduled.getByText(/One-time/).waitFor();
   await capture(page, "e-transfers-outstanding");
+  await scheduled
+    .getByRole("button", { name: "Edit Synthetic one-time transfer" })
+    .click();
+  const cancelTransfer = page
+    .locator("dialog[open]")
+    .filter({ hasText: "Edit transfer" });
+  await cancelTransfer
+    .getByRole("button", { name: "Cancel transfer", exact: true })
+    .click();
+  await cancelTransfer
+    .getByRole("button", { name: "Confirm cancellation", exact: true })
+    .click();
+  await cancelTransfer.waitFor({ state: "hidden" });
+  await chooseSelect(
+    page,
+    page.getByRole("combobox", { name: "Show e-transfers" }),
+    "history",
+  );
+  await scheduled.getByText("Cancelled", { exact: true }).waitFor();
 
   await page.goto("/transactions");
   const geometries = [];
@@ -364,12 +421,21 @@ try {
               element.querySelector(sel)?.getBoundingClientRect().toJSON();
             const label = box('[data-slot="account-label"] span:last-child');
             const account = box(".tx-account");
+            const nameNode = element.querySelector(
+              '[data-slot="ledger-merchant-name"]',
+            );
+            const range = document.createRange();
+            range.selectNodeContents(nameNode);
+            const merchant = range.getBoundingClientRect().toJSON();
+            const merchantCell = box(".tx-merchant");
             const owner = box(".tx-owner");
             const amount = box(".tx-money");
             const details = box(".tx-open");
             return {
               label,
               account,
+              merchant,
+              merchantCell,
               owner,
               amount,
               details,
@@ -382,11 +448,23 @@ try {
         .locator('[data-transaction-row="long-linked"]')
         .scrollIntoViewIfNeeded();
       await capture(page, `ledger-${width}-${theme}`);
-      for (const { label, account, owner, amount, table } of rows) {
+      for (const {
+        label,
+        account,
+        owner,
+        amount,
+        merchant,
+        merchantCell,
+        table,
+      } of rows) {
         assert.equal(table, "fixed");
         assert.ok(
           label.left >= account.left - 1 && label.right <= account.right + 1,
           `Account text spills at ${width} ${theme} ${JSON.stringify({ label, account, owner, amount })}`,
+        );
+        assert.ok(
+          merchant.right <= merchantCell.right + 1,
+          `Merchant name spills at ${width} ${theme} ${JSON.stringify({ merchant, merchantCell })}`,
         );
         for (const other of [owner, amount]) {
           const overlaps =
@@ -448,6 +526,8 @@ try {
     worth.attribution.rows.map((row) => [row.kind, row.amount]),
   );
   assert.deepEqual(totals, {
+    employment: 800,
+    expenses: -120,
     realized: 50,
     unrealized: -10,
     dividends: 9,
@@ -455,12 +535,15 @@ try {
     boundary: 55,
     coverage: 20,
   });
-  assert.equal(worth.attribution.change, 130);
+  assert.equal(worth.attribution.change, 810);
   assert.equal(worth.attribution.unexplained, 0);
   assert.equal(worth.attribution.shared.closing.receivables, 25);
   const dashboard = await personal.newPage();
   await dashboard.goto("/dashboard");
   await dashboard.getByText("Growth breakdown", { exact: true }).waitFor();
+  await dashboard
+    .getByRole("img", { name: "Net worth for the selected history period" })
+    .waitFor();
   assert.match(
     await dashboard.locator('[data-widget="networth"]').textContent(),
     /\+\$50\.00/,
