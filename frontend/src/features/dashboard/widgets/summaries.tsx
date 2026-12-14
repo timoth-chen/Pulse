@@ -3,7 +3,7 @@ import { valueHistoryChart } from "../charts/options";
 import { Plot, ValuesTable } from "../charts/presentation";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { DashboardReport } from "../types";
-import { WorthAttribution } from "./net-worth-attribution";
+import { WorthGrowth } from "./net-worth-attribution";
 import {
   ActionLink,
   Disclosure,
@@ -155,31 +155,37 @@ export function Worth({
           )}
         </>
       )}
-      <WorthAttribution result={attribution} />
-      {!!(coverageChanged || staleCount || undatedCount) && (
-        <Disclosure label="Balance coverage">
-          {coverageChanged && (
-            <p className="tw:text-xs tw:text-subtle">
-              {accountCoverage.added > 0 &&
-                `${accountCoverage.added} newly included. `}
-              {accountCoverage.removed > 0 &&
-                `${accountCoverage.removed} left the history. `}
-              {attribution.comparableChange !== undefined &&
-                `Change for comparable accounts: ${signedMoney(attribution.comparableChange)}.`}
-            </p>
-          )}
-          {!!(staleCount || undatedCount) && (
-            <p className="tw:text-xs tw:text-subtle">
-              {staleCount > 0 &&
-                `${staleCount} ${staleCount === 1 ? "balance" : "balances"} older than 14 days. `}
-              {undatedCount > 0 &&
-                `${undatedCount} ${undatedCount === 1 ? "balance lacks" : "balances lack"} an observation date.`}
-            </p>
-          )}
+      <WorthGrowth result={attribution} />
+      {attribution.shared?.adjustedClosing != null &&
+        !!(
+          attribution.shared.closing.payables ||
+          attribution.shared.closing.receivables
+        ) && (
+          <p className="tw:mt-2 tw:text-xs tw:text-subtle">
+            With shared balances{" "}
+            <strong className="pulse-money">
+              {money(attribution.shared.adjustedClosing)}
+            </strong>
+          </p>
+        )}
+      {!!(
+        coverageChanged ||
+        staleCount ||
+        undatedCount ||
+        attribution.investmentCoverage?.issues?.length
+      ) && (
+        <p className="tw:mt-2 tw:text-xs tw:text-subtle">
+          {coverageChanged && "Account coverage changed. "}
+          {staleCount > 0 &&
+            `${staleCount} ${staleCount === 1 ? "balance" : "balances"} older than 14 days. `}
+          {undatedCount > 0 &&
+            `${undatedCount} ${undatedCount === 1 ? "balance lacks" : "balances lack"} a date. `}
+          {!!attribution.investmentCoverage?.issues?.length &&
+            "Investment evidence is incomplete. "}
           <ActionLink run={run} view="accounts">
-            Review account balances
+            Review balances
           </ActionLink>
-        </Disclosure>
+        </p>
       )}
     </Panel>
   );

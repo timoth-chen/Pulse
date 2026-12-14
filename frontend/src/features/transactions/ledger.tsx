@@ -364,10 +364,7 @@ function Ledger({
         columnsHost,
       )}
       {reviewError && <p role="alert">{reviewError}</p>}
-      <table
-        className="transaction-table tw:w-full tw:table-fixed"
-        aria-label="Transactions"
-      >
+      <table className="transaction-table tw:w-full" aria-label="Transactions">
         <colgroup className="tw:max-[700px]:hidden">
           <col className="tw:w-9" />
           <col className="tw:w-10" />
@@ -375,7 +372,7 @@ function Ledger({
           {!hiddenColumns.includes("category") && (
             <col className="tw:w-[20%]" />
           )}
-          {!hiddenColumns.includes("account") && <col className="tw:w-[18%]" />}
+          {!hiddenColumns.includes("account") && <col className="tw:w-[22%]" />}
           {!hiddenColumns.includes("owner") && <col className="tw:w-17" />}
           <col className="tw:w-29" />
           <col className="tw:w-10" />

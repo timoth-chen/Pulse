@@ -47,6 +47,35 @@ test('missing or changed pricing leaves the residual visible without making up g
   assert.match(result.warnings.join(' '), /missing.*boundary valuations/);
 });
 
+test('current cached quotes recover boundary values after a reconstruction becomes stale', () => {
+  const db = fixture();
+  db.investmentActivities[1].raw.quantity = -0.5;
+  db.investmentActivities[1].netCashAmount = 80;
+  storeSeries(db, { providerSymbol: 'SYN', currency: 'CAD', points: [{ date: '2026-12-10', close: 160 }] });
+  const before = JSON.stringify(db.investmentHistoryRuns);
+  const result = report(db);
+  assert.deepEqual(totals(result), { realized: 30, unrealized: -20, dividends: 7 });
+  assert.equal(result.investmentCoverage.details[0].unrealized, true);
+  assert.equal(result.unexplained, 0);
+  assert.equal(JSON.stringify(db.investmentHistoryRuns), before);
+});
+
+test('cached quotes do not substitute for a missing boundary or unsupported cost basis', () => {
+  const db = fixture();
+  db.investmentActivities[1].raw.quantity = -0.5;
+  db.investmentActivities[1].netCashAmount = 80;
+  let result = report(db);
+  assert.equal(result.investmentCoverage.details[0].missingClosing, true);
+  assert.equal(result.investmentCoverage.unrealized, 0);
+  storeSeries(db, { providerSymbol: 'SYN', currency: 'CAD', points: [{ date: '2026-12-10', close: 160 }] });
+  db.investmentActivities.push({ id: 'basis-only', accountId: 'portfolio', date: '2026-11-19',
+    activityType: 'Trade', currency: 'CAD', netCashAmount: 0, raw: { description: 'Adjusted Cost Base Entry Only' } });
+  result = report(db);
+  assert.equal(result.investmentCoverage.realized, 0);
+  assert.equal(result.investmentCoverage.unrealized, 0);
+  assert.ok(result.investmentCoverage.details[0].historyIssues.includes('basis'));
+});
+
 test('verified internal transfers are neutral and become boundary movements in a filtered account', () => {
   const db = emptyDb();
   db.accounts = ['cash', 'savings'].map((id, index) => ({ id, name: id, type: 'savings', person: 'Avery', balance: index ? 40 : 60 }));

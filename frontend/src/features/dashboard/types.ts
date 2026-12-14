@@ -202,6 +202,7 @@ export type NetWorthAttribution = {
   changePercent: number | null;
   coverageChange?: number;
   comparableChange?: number;
+  explained?: number;
   unexplained: number | null;
   shared: {
     opening: { receivables: number; payables: number; net: number } | null;
@@ -233,6 +234,17 @@ export type NetWorthAttribution = {
     realized: number;
     unrealized: number;
     issues?: string[];
+    details: {
+      account: string;
+      name: string;
+      realized: boolean;
+      unrealized: boolean;
+      missingOpening: boolean;
+      missingClosing: boolean;
+      lastActivity: string | null;
+      reconstructionThrough: string | null;
+      historyIssues: string[];
+    }[];
   };
 };
 

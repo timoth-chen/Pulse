@@ -1,84 +1,128 @@
-import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  CircleHelp,
+  Coins,
+  Layers3,
+  PiggyBank,
+} from "lucide-react";
 import { CategoryLabel } from "../../../components/ui/financial-identity";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { NetWorthAttribution } from "../types";
 import { Disclosure, Metric } from "./widget-ui";
 
-export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
-  function total(kind: string) {
-    return (
-      result.rows
-        .filter((row) => row.kind === kind)
-        .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100
-    );
+export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
+  if (result.change === null) return null;
+  function total(...kinds: string[]) {
+    return result.rows
+      .filter((row) => kinds.includes(row.kind))
+      .reduce((sum, row) => sum + Math.round(row.amount * 100), 0);
   }
+  const income = total("employment", "otherIncome", "cashback");
+  const expenses = total("expenses", "fees");
+  const investmentIncome = total("dividends", "interest");
+  const realized = total("realized");
+  const unrealized = total("unrealized");
+  const other =
+    Math.round((result.explained ?? 0) * 100) -
+    income -
+    expenses -
+    investmentIncome -
+    realized -
+    unrealized;
   const coverage = result.investmentCoverage;
-  const income = total("employment") + total("otherIncome") + total("cashback");
-  const investmentIncome = total("dividends") + total("interest");
-  const expenses =
-    (Math.round(total("expenses") * 100) + Math.round(total("fees") * 100)) /
-    100;
-  const shared = result.shared;
-  function investmentValue(kind: "realized" | "unrealized") {
+  function investmentValue(kind: "realized" | "unrealized", amount: number) {
     if (!coverage?.[kind])
       return kind === "realized" ? "Activity needed" : "Valuations needed";
-    return `${signedMoney(total(kind))}${coverage[kind] < coverage.accounts ? " · partial" : ""}`;
+    return `${signedMoney(amount / 100)}${coverage[kind] < coverage.accounts ? " · partial" : ""}`;
   }
+  const rows = [
+    { label: "Net savings", Icon: PiggyBank, tone: income + expenses },
+    ...(investmentIncome
+      ? [
+          {
+            label: "Dividends and interest",
+            Icon: Coins,
+            tone: investmentIncome,
+          },
+        ]
+      : []),
+    ...(coverage?.accounts
+      ? [
+          {
+            label: "Realized gain or loss",
+            Icon: ArrowUpRight,
+            tone: realized,
+            value: investmentValue("realized", realized),
+          },
+          {
+            label: "Unrealized change",
+            Icon: ChartNoAxesCombined,
+            tone: unrealized,
+            value: investmentValue("unrealized", unrealized),
+          },
+        ]
+      : []),
+    ...(other
+      ? [{ label: "Other recorded changes", Icon: Layers3, tone: other }]
+      : []),
+    ...(result.unexplained
+      ? [
+          {
+            label: "Unexplained change",
+            Icon: CircleHelp,
+            tone: Math.round(result.unexplained * 100),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <section className="tw:mt-4 tw:grid tw:gap-2" aria-label="Growth breakdown">
+      <h3 className="tw:m-0 tw:text-sm tw:font-semibold">Growth breakdown</h3>
+      <dl className="tw:m-0 tw:grid tw:gap-2 tw:text-sm">
+        {rows.map(({ label, Icon, tone, ...row }) => (
+          <div
+            key={label}
+            className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-2"
+          >
+            <dt className="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-subtle">
+              <Icon
+                className="tw:size-4 tw:shrink-0 tw:text-primary"
+                aria-hidden="true"
+              />
+              <span>{label}</span>
+            </dt>
+            <dd
+              className={`pulse-money tw:m-0 tw:text-end tw:font-medium ${tone < 0 ? "tw:text-negative" : tone > 0 ? "tw:text-positive" : "tw:text-subtle"}`}
+            >
+              {"value" in row ? row.value : signedMoney(tone / 100)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <Disclosure label="Savings details">
+        <dl className="pulse-summary">
+          <Metric label="Income" tone={income}>
+            {signedMoney(income / 100)}
+          </Metric>
+          <Metric
+            label={expenses > 0 ? "Net expense credits" : "Expenses and fees"}
+            tone={expenses}
+          >
+            {signedMoney(expenses / 100)}
+          </Metric>
+        </dl>
+      </Disclosure>
+    </section>
+  );
+}
+
+export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
+  const shared = result.shared;
   return (
     <div className="tw:grid tw:gap-2 tw:mt-3">
-      {result.change !== null && (
-        <section className="tw:grid tw:gap-2" aria-label="Growth breakdown">
-          <h3 className="tw:m-0 tw:text-sm tw:font-semibold tw:flex tw:items-center tw:gap-2">
-            <ChartNoAxesCombined
-              className="tw:size-4 tw:text-primary"
-              aria-hidden="true"
-            />
-            Growth breakdown
-          </h3>
-          <dl className="pulse-summary">
-            <Metric label="Net savings" tone={income + expenses}>
-              {signedMoney(income + expenses)}
-            </Metric>
-            <Metric label="Income" tone={income}>
-              {signedMoney(income)}
-            </Metric>
-            <Metric
-              label={expenses > 0 ? "Net expense credits" : "Expenses and fees"}
-              tone={expenses}
-            >
-              {signedMoney(expenses)}
-            </Metric>
-            {investmentIncome !== 0 && (
-              <Metric label="Dividends and interest" tone={investmentIncome}>
-                {signedMoney(investmentIncome)}
-              </Metric>
-            )}
-            {!!coverage?.accounts && (
-              <>
-                <Metric label="Realized gain or loss" tone={total("realized")}>
-                  {investmentValue("realized")}
-                </Metric>
-                <Metric label="Unrealized change" tone={total("unrealized")}>
-                  {investmentValue("unrealized")}
-                </Metric>
-              </>
-            )}
-          </dl>
-          {!!coverage?.issues?.length && (
-            <p className="tw:m-0 tw:text-xs tw:text-subtle">
-              {coverage.issues.includes("activity") &&
-                "Some investment accounts lack a complete activity history. "}
-              {coverage.issues.includes("stale") &&
-                "Some valuation histories need rebuilding. "}
-              {coverage.issues.includes("valuations") &&
-                "Some opening or closing holdings lack verified prices. "}
-              {(coverage.issues.includes("basis") ||
-                coverage.issues.includes("history")) &&
-                "Some investment activity needs review."}
-            </p>
-          )}
-        </section>
-      )}
+      <WorthGrowth result={result} />
       {shared?.adjustedClosing != null &&
         (shared.closing.payables > 0 ||
           shared.closing.receivables > 0 ||
@@ -192,6 +236,41 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
               ))}
             </ul>
           </>
+        )}
+        {result.investmentCoverage?.details.some(
+          (item) => !item.unrealized,
+        ) && (
+          <Disclosure label="Investment valuation coverage">
+            <ul className="tw:grid tw:list-none tw:gap-3 tw:p-0">
+              {result.investmentCoverage.details
+                .filter((item) => !item.unrealized)
+                .map((item) => (
+                  <li key={item.account} className="tw:text-sm">
+                    <a
+                      className="pulse-context-link"
+                      href={`/accounts/${encodeURIComponent(item.account.slice("account:".length))}`}
+                    >
+                      {item.name}
+                    </a>
+                    <p className="tw:m-0 tw:text-xs tw:text-subtle">
+                      {item.historyIssues.includes("activity")
+                        ? "Confirm complete investment activity and opening positions."
+                        : item.historyIssues.includes("basis")
+                          ? "Review trades, currency conversions and cost basis."
+                          : item.missingOpening && item.missingClosing
+                            ? "Opening and closing prices need verification."
+                            : item.missingOpening
+                              ? "Opening prices need verification."
+                              : "Closing prices need verification."}
+                      {item.reconstructionThrough &&
+                        ` Last reconstruction through ${dateText(item.reconstructionThrough)}.`}
+                      {item.lastActivity &&
+                        ` Last recorded activity ${dateText(item.lastActivity)}.`}
+                    </p>
+                  </li>
+                ))}
+            </ul>
+          </Disclosure>
         )}
         {result.warnings.map((warning) => (
           <p key={warning} className="tw:text-sm tw:text-subtle">

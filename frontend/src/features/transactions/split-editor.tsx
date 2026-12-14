@@ -11,7 +11,10 @@ import {
 } from "../../components/ui/category-select";
 import { ChoicePicker } from "../../components/ui/choice-picker";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { CategoryLabel } from "../../components/ui/financial-identity";
+import {
+  CategoryLabel,
+  FinancialAvatar,
+} from "../../components/ui/financial-identity";
 import { FieldSelect } from "../../components/ui/select";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 
@@ -208,37 +211,29 @@ function SplitEditor(props: EditorProps) {
       </h3>
       <div
         role="status"
-        className="tw:sticky tw:top-0 tw:z-10 tw:grid tw:gap-1 tw:rounded-md tw:border tw:border-line tw:bg-panel tw:px-3 tw:py-2 tw:text-sm tw:tabular-nums"
+        className="tw:sticky tw:top-0 tw:z-10 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-lg tw:bg-quiet tw:px-3 tw:py-2 tw:text-sm tw:tabular-nums"
       >
-        <dl className="tw:m-0 tw:grid tw:grid-cols-3 tw:gap-2 tw:wrap-anywhere">
-          <div>
-            <dt>Total</dt>
-            <dd className="tw:m-0 tw:font-semibold">
+        <div className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-3 tw:gap-y-1">
+          <span>
+            <span className="tw:text-subtle">Total</span>{" "}
+            <strong>
               {Number.isFinite(total) ? signedMoney(total / 100) : "Invalid"}
-            </dd>
-          </div>
-          <div>
-            <dt>Allocated</dt>
-            <dd className="tw:m-0 tw:font-semibold">
-              {signedMoney(allocated / 100)}
-            </dd>
-          </div>
-          <div>
-            <dt>Remaining</dt>
-            <dd className="tw:m-0 tw:font-semibold">
-              {Number.isFinite(remainder) ? signedMoney(remainder / 100) : "—"}
-            </dd>
-          </div>
-        </dl>
-        <div className="tw:flex tw:items-center tw:gap-2">
-          <Badge tone={valid ? "success" : "warning"}>
-            {valid
-              ? "Parts match the total."
-              : remainder && Number.isFinite(remainder)
-                ? "Allocation incomplete"
-                : "Enter two nonzero parts or one linked settlement."}
-          </Badge>
+            </strong>
+          </span>
+          {!!remainder && Number.isFinite(remainder) && (
+            <span>
+              <span className="tw:text-subtle">Remaining</span>{" "}
+              <strong>{signedMoney(remainder / 100)}</strong>
+            </span>
+          )}
         </div>
+        <Badge tone={valid ? "success" : "warning"}>
+          {valid
+            ? "Parts match the total."
+            : remainder && Number.isFinite(remainder)
+              ? "Allocation incomplete"
+              : "Enter two nonzero parts or one linked settlement."}
+        </Badge>
       </div>
       {props.feePreset && (
         <div className="tw:flex tw:flex-wrap tw:items-start tw:gap-2">
@@ -348,7 +343,7 @@ function SplitEditor(props: EditorProps) {
           <section
             aria-label={`Split part ${index + 1}`}
             key={part.key}
-            className="tw:grid tw:gap-1 tw:border-b tw:border-line tw:pb-2"
+            className="tw:grid tw:gap-1"
           >
             <div className="tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)_minmax(7rem,36%)] tw:gap-2">
               <ChoicePicker
@@ -361,7 +356,8 @@ function SplitEditor(props: EditorProps) {
                     type="button"
                     variant="outline"
                     aria-label={`Show category for part ${index + 1} options`}
-                    className="tw:h-auto tw:min-h-control tw:min-w-0 tw:justify-between tw:whitespace-normal tw:py-1 tw:text-start"
+                    size="compact"
+                    className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-between tw:whitespace-normal tw:py-1 tw:text-start"
                   >
                     <CategoryLabel
                       {...selectedCategory}
@@ -377,23 +373,24 @@ function SplitEditor(props: EditorProps) {
                 onChange={(amount) => update(part.key, { amount })}
               />
             </div>
-            <p className="tw:m-0 tw:wrap-anywhere tw:text-xs tw:text-subtle">
-              {part.person || "Account owner"}
-              {part.merchant &&
-                part.merchant !== linkedName &&
-                ` · ${part.merchant}`}
-              {part.settlement && " · "}
-              {part.settlement && (
-                <span>
-                  {part.settlement.type === "unallocated"
-                    ? "Unallocated settlement"
-                    : linkedName || "Saved settlement"}
-                  {part.settlement.type === "bill" &&
-                    ` · Due ${dateText(part.settlement.dueDate)}`}
-                </span>
-              )}
-            </p>
-            <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
+            <div className="tw:flex tw:flex-wrap tw:items-start tw:gap-x-2">
+              <div className="tw:flex tw:min-h-8 tw:min-w-0 tw:items-center tw:gap-2 tw:text-xs tw:text-subtle">
+                <FinancialAvatar owner name={part.person || "Account owner"} />
+                {part.merchant && part.merchant !== linkedName && (
+                  <span className="tw:min-w-0 tw:wrap-anywhere">
+                    {part.merchant}
+                  </span>
+                )}
+                {part.settlement && (
+                  <span className="tw:min-w-0 tw:wrap-anywhere">
+                    {part.settlement.type === "unallocated"
+                      ? "Unallocated settlement"
+                      : linkedName || "Saved settlement"}
+                    {part.settlement.type === "bill" &&
+                      ` · Due ${dateText(part.settlement.dueDate)}`}
+                  </span>
+                )}
+              </div>
               <Collapsible.Root className="tw:min-w-0 tw:flex-1">
                 <Collapsible.Trigger
                   render={
@@ -512,7 +509,7 @@ function SplitEditor(props: EditorProps) {
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="compact"
                 aria-label={`Remove part ${index + 1}`}
                 title={`Remove part ${index + 1}`}
                 onClick={() => {

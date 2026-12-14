@@ -88,7 +88,10 @@ try {
     }
   }
   execFileSync(process.execPath, [path.join(__dirname, "backup-db.js")], {
-    env: { ...verificationEnvironment(source), PULSE_VERIFY_PROFILES: '["profile"]' },
+    env: {
+      ...verificationEnvironment(source),
+      PULSE_VERIFY_PROFILES: '["profile"]',
+    },
     stdio: "pipe",
   });
   const backups = path.join(source, "backups");

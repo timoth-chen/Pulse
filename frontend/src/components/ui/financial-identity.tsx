@@ -142,8 +142,8 @@ const hex = /^#[0-9a-f]{6}$/i;
 function identityStyle(color?: string) {
   return color && hex.test(color)
     ? {
-        color: `color-mix(in srgb, ${color} 58%, var(--dash-ink))`,
-        backgroundColor: `color-mix(in srgb, ${color} 15%, var(--dash-panel))`,
+        color: `color-mix(in srgb, ${color} 68%, var(--dash-ink))`,
+        backgroundColor: `color-mix(in srgb, ${color} 21%, var(--dash-panel))`,
       }
     : undefined;
 }
@@ -194,9 +194,11 @@ export function CategoryGlyph({
 
 export function CategoryLabel({ name, ...identity }: CategoryIdentity) {
   return (
-    <span className="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-sm tw:font-normal">
+    <span className="tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center tw:gap-2 tw:text-sm tw:font-normal">
       <CategoryGlyph {...identity} />
-      <span className="tw:wrap-anywhere">{name}</span>
+      <span className="tw:min-w-0 tw:whitespace-normal tw:wrap-anywhere">
+        {name}
+      </span>
     </span>
   );
 }
@@ -216,11 +218,16 @@ export function AccountLabel({ name, type }: { name: string; type?: string }) {
       ? accountStyles[type as keyof typeof accountStyles]
       : [Wallet, "#65758c"];
   return (
-    <span className="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-2">
+    <span
+      data-slot="account-label"
+      className="tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center tw:gap-2"
+    >
       <IdentityGlyph color={color}>
         <Icon size={15} strokeWidth={1.75} />
       </IdentityGlyph>
-      <span className="tw:wrap-anywhere">{name}</span>
+      <span className="tw:min-w-0 tw:whitespace-normal tw:wrap-anywhere">
+        {name}
+      </span>
     </span>
   );
 }

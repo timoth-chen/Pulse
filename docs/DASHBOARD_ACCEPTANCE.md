@@ -1,5 +1,15 @@
 # Dashboard acceptance review
 
+## December 13 defect-closure investigation
+
+Verification now requires private synthetic SQLite fixtures and checks synthetic identities before server startup. The separate read-only household investigation used a private SQLite and WAL copy verified against source hashes. Its temporary copy was removed after analysis. Household records and preferences were excluded from browser fixtures and the review package.
+
+The current personal view and its standard reporting windows did not reproduce the historical figures quoted in the defect brief. Both the reporting month and rolling month contained posted expense debits and credits with net expenses. This does not establish the causes of the older reported expense credit.
+
+Five balance-only investment accounts had different opening and closing values but lacked signed activity and verified historical positions. Four had carried or unchanged recorded balances without investment evidence. Two had confirmed CAD trade history and saved symbol mappings. The saved reconstructions stopped before the report date, but suitable cached prices supported part of the previously missing unrealized change. Two statement-based accounts first appeared in the rolling window. Their new positions had closing value and cost basis, while opening basis and signed trades were absent. The new account balances remain coverage changes. Detailed evidence checks and account links are available in Accounts.
+
+Recorded wealth change includes supported transfers across the comparable account set and changes in coverage. A residual remains after those movements, ledger activity and the supported investment results. The remaining difference cannot be allocated to market losses, spending or another source from the evidence available. The dashboard shows that residual with the verified growth contributions.
+
 ## Phase 4 closure candidate · Dec 13, 2026
 
 This candidate continues from `b7a6102` on `codex/dashboard-modernization`. The [review package](../outputs/Pulse-Phase-4-Final-Closure-Review.zip) includes the original synthetic baseline, current browser captures, test transcripts, weighted assessments and reproduction commands.

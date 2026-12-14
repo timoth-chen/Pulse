@@ -851,7 +851,10 @@ try {
     let server;
     try {
       const seed = seedAcceptance(directory, today, stress);
-      server = startVerificationServer(directory, ["avery-demo", "morgan-demo"]);
+      server = startVerificationServer(directory, [
+        "avery-demo",
+        "morgan-demo",
+      ]);
       const baseURL = await verificationServerURL(server);
       assert.ok(baseURL);
       const { context, page, assets } = await openDashboard(
