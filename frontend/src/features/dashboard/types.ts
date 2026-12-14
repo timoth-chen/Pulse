@@ -237,13 +237,22 @@ export type NetWorthAttribution = {
     details: {
       account: string;
       name: string;
-      realized: boolean;
-      unrealized: boolean;
-      missingOpening: boolean;
-      missingClosing: boolean;
-      lastActivity: string | null;
-      reconstructionThrough: string | null;
+      realized?: boolean;
+      unrealized?: boolean;
+      missingOpening?: boolean;
+      missingClosing?: boolean;
+      lastActivity?: string | null;
+      reconstructionThrough?: string | null;
       historyIssues: string[];
+      tradeCount?: number;
+      movementCount?: number;
+      currencies?: string[];
+      mappedPrices?: number;
+      observations?: ({
+        date: string;
+        amount: number;
+        source: string;
+      } | null)[];
     }[];
   };
 };

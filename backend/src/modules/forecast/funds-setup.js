@@ -34,6 +34,8 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   else input.extra.push({id,date,expectedDate,label,amount,awaitingImport:true,frequency:'once'});
  }
  const scheduled=require('../../../../lib/cash-calendar').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
+ const scheduledObligations=new Map(scheduled.filter(row=>row.obligationId)
+  .map(row=>[row.obligationId,Math.abs(row.amount)]));
  const confirmation=require('../bills/confirmation'),settlements=require('../bills/settlements');
  const unscheduled=[];
  const payer=require('../../../../lib/owner-scope').recordOwners(account,db);
@@ -41,13 +43,15 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   const owner=payer[0];
   for(const claim of db.reimbursements||[]){
    if(claim.billId||claim.creditor!==owner&&claim.debtor!==owner)continue;
-   const amount=require('../transactions/settlements').claimRemaining(db,claim,undefined,date);
+   const amount=Math.max(0,require('../transactions/settlements').claimRemaining(db,claim,undefined,date)
+    -(scheduledObligations.get('claim:'+claim.id)||0));
    if(amount)unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?amount:-amount});
   }
   const oppositeBills=new Set(db.bills.filter(bill=>bill.settlementCounterparty===owner&&bill.person!==owner&&bill.payFromAccountId!==account.id).map(bill=>bill.id));
   if(oppositeBills.size)for(const claim of settlements.sharedOccurrences(db,date,owner,new Set(),{through:end})){
    if(!oppositeBills.has(claim.billId)||claim.asserted||!claim.outstanding)continue;
-   unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?claim.outstanding:-claim.outstanding,dueDate:claim.date});
+   const amount=Math.max(0,claim.outstanding-(scheduledObligations.get('bill:'+claim.billId+':'+claim.date)||0));
+   if(amount)unscheduled.push({id:claim.id,label:claim.merchant,amount:claim.creditor===owner?amount:-amount,dueDate:claim.date});
   }
  }
  for(const bill of db.bills){
@@ -93,7 +97,7 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   for(const on of recurring(row.date,row.frequency,from,end)){
    const occurrence={...row,id:row.scheduledTransfer?row.id:(row.id||row.label)+':'+on};
    if(skipped.has(occurrence.id))continue;
-   const amount=reconcile(account,on,occurrence,{partial:row.amount<0});
+   const amount=row.obligationId?row.amount:reconcile(account,on,occurrence,{partial:row.scheduledTransfer||row.amount<0});
    if(!amount)continue;
    const awaitingImport=on<date;
    input.extra.push({...occurrence,amount,date:awaitingImport?date:on,expectedDate:on,awaitingImport,frequency:'once'});
@@ -122,7 +126,7 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   .map(transaction=>({transaction,remaining:Math.round(transaction.amount*100)}));
  for(const row of input.extra){
   const expectedDate=row.expectedDate||row.date;
-  if(row.kind!=='incoming'||expectedDate>date)continue;
+  if(row.kind!=='incoming'||row.scheduledTransfer||expectedDate>date)continue;
   for(const deposit of deposits){
    const transaction=deposit.transaction,posted=transaction.bankPostedDate||transaction.date;
    if(row.label.startsWith('Expected take-home pay')&&isInternalTransfer(transaction))continue;

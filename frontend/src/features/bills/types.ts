@@ -60,6 +60,9 @@ export type AgendaRow = {
   endDate?: string;
   baseAmount?: number;
   processingFee?: number;
+  amountConfirmed?: boolean;
+  category?: string;
+  paymentType?: string;
   amount: number;
   status?: string;
   type?: string;
@@ -86,6 +89,45 @@ export type AgendaRow = {
   note?: string;
 };
 
+export type TransferSchedule = {
+  id: string;
+  label: string;
+  date: string | null;
+  amount: number;
+  category?: string;
+  fromPerson?: string;
+  toPerson?: string;
+  contact?: string;
+  frequency: string;
+  endDate?: string | null;
+  fromAccountId?: string;
+  toAccountId?: string;
+  obligationId?: string;
+  note?: string;
+  tags?: string;
+};
+
+export type TransferEntry = {
+  id: string;
+  date: string | null;
+  label: string;
+  amount: number;
+  remaining: number;
+  direction: "in" | "out" | "shared";
+  fromPerson: string;
+  toPerson: string;
+  category: string;
+  frequency: string;
+  paid: boolean;
+  settled: boolean;
+  recorded: boolean;
+  cancelled: boolean;
+  partial: boolean;
+  transactionId: string | null;
+  obligation?: string;
+  transfer: TransferSchedule;
+};
+
 export type Agenda = {
   offsets?: AgendaRow[];
   date: string;
@@ -97,11 +139,5 @@ export type Agenda = {
   needsConfirmation: AgendaRow[];
   unscheduledCards: { id: string; name: string; reason: string }[];
   lastChargeAccounts?: Record<string, string>;
-  sharedTransfers: {
-    date: string;
-    label: string;
-    amount: number;
-    fromPerson: string;
-    toPerson: string;
-  }[];
+  sharedTransfers: TransferEntry[];
 };

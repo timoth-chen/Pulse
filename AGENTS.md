@@ -45,3 +45,5 @@ Use the [financial identity standards](docs/DESIGN_SYSTEM.md#financial-identity)
 Review the actual application in both themes with representative and stress data. Operate the changed workflows and inspect the resulting states. Verify signed splits at two, three, four, five, ten and fifteen parts, including a readable persistent reconciliation summary and reachable explicit Save action at 390 px. Compare the financial source and both individual views against independent expected values.
 
 Use the registered synthetic storage fixtures and the dedicated verification launcher described in [Testing standards](docs/TESTING_STANDARDS.md#verification-storage-isolation). Use synthetic stand-ins for rejection tests and keep any separately authorized read-only review of household data outside verification processes and exported review artifacts.
+
+Verify real text bounds in ledger cells at every supported width, including unbroken account labels, owner avatars and row actions. Keep dated bill amounts, Calendar confirmations and planned e-transfers on the shared financial rules. Show brief Dashboard attribution and keep evidence drill-down in Accounts.

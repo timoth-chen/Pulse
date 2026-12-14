@@ -1,0 +1,96 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { emptyDb } = require('../lib/storage');
+const { scopedDb } = require('../lib/owner-scope');
+const { agenda } = require('../backend/src/modules/bills/schedule');
+const { occurrence } = require('../backend/src/modules/bills/settlements');
+const { prepare } = require('../backend/src/modules/forecast/funds-setup');
+const { project } = require('../backend/src/modules/forecast/cash-plan');
+const calendar = require('../lib/cash-calendar');
+
+const today = '2026-12-13';
+const first = '2026-12-15';
+const next = '2027-01-15';
+const after = '2027-02-15';
+const routeContext = db => {
+  const handlers = new Map();
+  const app = Object.fromEntries(['get', 'post', 'put'].map(method =>
+    [method, (path, auth, handler) => handlers.set(`${method} ${path}`, handler)]));
+  const deps = { getDb: () => db, readDb: req => scopedDb(db, req.query.scopeOwner),
+    requireAuth() {}, saveDb() {}, id: () => 'confirmation', crud() {},
+    todayStr: () => today, round: value => Math.round(value * 100) / 100,
+    addDays: require('../backend/src/modules/forecast/dates').addDays, steps: {} };
+  require('../backend/src/modules/bills/routes')(app, deps);
+  calendar.install(app, deps);
+  return (route, body, query={}) => {
+    let status = 200;
+    let payload;
+    const response = { status(code) { status = code; return this; }, json(value) { payload = value; } };
+    handlers.get(route)({ params: { id: 'hydro' }, user: { name: 'Avery' }, query, body }, response);
+    return { status, payload };
+  };
+};
+
+test('one-date and forward bill amounts flow into Bills, Calendar and the same conservative cash plan', () => {
+  const db = emptyDb();
+  db.accounts = [{ id: 'cash', name: 'Synthetic Cash', type: 'checking', person: 'Avery', balance: 1000, balanceAsOf: today }];
+  const bill = { id: 'hydro', name: 'Synthetic Hydro', category: 'Utilities', kind: 'variable',
+    amount: 80, processingFeePercent: 2.5, person: 'Avery', payFromAccountId: 'cash',
+    frequency: 'monthly', nextDueDate: first, scheduleAnchorDate: first };
+  db.bills.push(bill);
+  const run = routeContext(db);
+  const write = (dueDate, amount, applyTo, scopeOwner = 'Avery') =>
+    run('put /api/bills/:id/occurrence-amount', { dueDate, amount, applyTo }, { scopeOwner });
+  assert.equal(write(first, 100, 'occurrence', 'Morgan').status, 404);
+  assert.equal(write('2026-12-16', 100, 'occurrence').status, 400);
+  assert.equal(write(first, 100.123, 'occurrence').status, 400);
+  assert.equal(write(first, 100, 'occurrence').payload.amount, 102.50);
+  assert.deepEqual(agenda(db, today, 60).upcoming.map(row => [row.amount, row.estimate]), [[102.5, false], [82, true]]);
+  const calendarQuery = { month: '2026-12', today, scopeOwner: 'Avery' };
+  assert.equal(run('get /api/cash-calendar', {}, calendarQuery).payload.events.find(row=>row.billId==='hydro').amount, 102.5);
+  let forecast = prepare(db, { accountId: 'cash', days: 30, incomeSource: 'none' }, today);
+  assert.equal(project(db, forecast.account, forecast.input).timeline.find(row=>row.date===first).events.find(e=>e.kind==='Bill').amount, -102.5);
+
+  db.billPayments.push({ id: 'future-paid', billId: bill.id, date: today, dueDate: after, amount: 82 });
+  assert.equal(write(after, 120, 'occurrence').status, 409);
+  assert.equal(write(next, 120, 'future').payload.amount, 123);
+  assert.equal(occurrence(bill, first, [], db.billPayments).expected, 102.5);
+  assert.equal(occurrence(bill, next, [], db.billPayments).expected, 123);
+  assert.equal(occurrence(bill, after, [], db.billPayments).expected, 82);
+  assert.equal(bill.amount, 80);
+  assert.equal(run('post /api/bills/:id/pay', { dueDate: first, amount: 50 }).status, 400);
+  assert.equal(run('post /api/bills/:id/pay', { dueDate: first }).status, 200);
+  assert.equal(db.transactions.length, 0);
+  assert.equal(db.billPayments.at(-1).amount, 102.5);
+  assert.equal(db.billPayments.at(-1).timing, 'early');
+  assert.equal(run('post /api/bills/:id/pay', { dueDate: first }).status, 400);
+  forecast = prepare(db, { accountId: 'cash', days: 30, incomeSource: 'none' }, today);
+  assert.equal(project(db, forecast.account, forecast.input).timeline.find(row=>row.date===first).events.some(e=>e.kind==='Bill'), false);
+});
+
+test('linked transfer views and the cash plan reserve only the outstanding shared amount', () => {
+  const db = emptyDb();
+  db.accounts = [{ id: 'bank', name: 'Synthetic Bank', type: 'checking', person: 'Avery', balance: 1000, balanceAsOf: today }];
+  db.reimbursements = [{ id: 'shared', debtor: 'Avery', creditor: 'Morgan', date: '2026-12-01', amount: 100, merchant: 'Synthetic groceries' }];
+  db.scheduledTransfers = [
+    { id: 'later', date: next, amount: 30, label: 'Other transfer', frequency: 'once', fromPerson: 'Morgan', toPerson: 'Avery', toAccountId: 'bank' },
+    { id: 'linked', date: first, amount: 100, label: 'Shared groceries', frequency: 'once', fromPerson: 'Avery', toPerson: 'Morgan', fromAccountId: 'bank', obligationId: 'claim:shared' },
+  ];
+  db.transactions = [{ id: 'bank-debit', date: today, amount: -25, accountId: 'bank', person: 'Avery',
+    splits: [{ allocationId: 'partial', amount: -25, person: 'Avery', settlement: { type: 'claim', claimId: 'shared' } }] }];
+  const owner = scopedDb(db, 'Avery');
+  const result = calendar.transferEntries(db, owner, today, next, 'Avery', 'Avery', today);
+  assert.deepEqual(result.map(row=>[row.id,row.direction]), [['linked','out'],['later','in']]);
+  assert.equal(result[0].remaining, 75);
+  assert.equal(result[0].transactionId, 'bank-debit');
+  assert.equal(result[0].paid, false);
+  assert.equal(calendar.transferEntries(db, db, today, next, '', 'Avery', today)[0].direction, 'shared');
+  const plan = () => prepare(db, { accountId: 'bank', days: 45, incomeSource: 'none' }, today, 'Avery').input;
+  assert.equal(plan().extra.find(row=>row.id===`linked:${first}`).amount, -75);
+  assert.equal(plan().unscheduledReserve, 0);
+  db.scheduledTransfers[1].cancelledOn = today;
+  assert.equal(plan().extra.some(row=>row.id===`linked:${first}`), false);
+  assert.equal(plan().unscheduledReserve, 75);
+});

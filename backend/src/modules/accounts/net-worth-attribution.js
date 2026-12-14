@@ -128,10 +128,14 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     lastActivity: rows.at(-1)?.date || null,
     reconstructionThrough: run?.end || null,
     historyIssues,
+    tradeCount: rows.filter(row => trades.has(row.activityType)).length,
+    movementCount: rows.filter(row => contributions.has(row.activityType)).length,
+    currencies: [...new Set(rows.map(row => row.currency).filter(Boolean))],
+    mappedPrices: mappings.filter(mapping => marketSeries.has(mapping.providerSymbol + '|' + mapping.currency)).length,
   };
 }
 
-function attribution(db, { owner, records, opening, closing, openingDate, closingDate, coverageEntries, revaluations, includeShared }) {
+function attribution(db, { owner, records, opening, closing, openingDate, closingDate, observations, coverageEntries, revaluations, includeShared }) {
   const position = { opening, closing, openingDate, closingDate,
     change: opening === null || closing === null ? null : dollars(cents(closing) - cents(opening)),
     changePercent: opening > 0 && closing !== null ? Math.round((closing - opening) / opening * 1000) / 10 : null };
@@ -234,6 +238,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   const investments = selectedAccounts.filter(account => account.type === 'investment');
   const marketSeries = new Map((db.historicalSeries || []).map(item => [item.id, item]));
   const investmentCoverage = investments.map(account => averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries));
+  const details = investmentCoverage.map(item => ({ ...item, observations: observations.get(item.account) }));
+  for (const { key, name } of coverageEntries.filter(entry => entry.investment)) {
+    details.push({ account: key, name, historyIssues: ['coverage'], observations: observations.get(key) });
+  }
   const lines = [...rows.values()].sort((a, b) => Object.keys(labels).indexOf(a.kind) - Object.keys(labels).indexOf(b.kind) || a.label.localeCompare(b.label));
   const explained = lines.reduce((sum, row) => sum + row.cents, 0);
   const unexplained = cents(position.change) - explained;
@@ -245,7 +253,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     investmentCoverage: { accounts: investments.length, realized: investmentCoverage.filter(item => item.realized).length,
       unrealized: investmentCoverage.filter(item => item.unrealized).length,
       issues: [...new Set(investmentCoverage.flatMap(item => item.historyIssues))],
-      details: investmentCoverage } };
+      details } };
 }
 
 module.exports = { attribution };

@@ -28,6 +28,7 @@ async function renderBillsWorkspace(initialBill, target) {
       document.dispatchEvent(new Event("pulse-bill-saved"));
     },
     repayments: openBudgetRepayments,
+    openTransfer: openCalendarTransfer,
   });
   return billsWorkspace.refresh(profile, owner);
 }

@@ -142,7 +142,9 @@ The staged import page still receives the server draft snapshot. Its typed proje
 | Money owed and account transfers | Shared Dialog, Select, CurrencyInput, FinancialDate and Disclosure |
 | Transaction split | Signed CurrencyInput, CategorySelect and Base UI Collapsible. The labelled grouped occurrence selector retains the visible due date and outstanding amount. |
 | Rule suggestion | Base UI Toast with one replaceable notice, action and dismiss controls |
-| Net Worth | Shared report-card metrics, ECharts, and one attribution disclosure for personal dashboards and Accounts |
+| Net Worth | Shared growth rows and ECharts on the Dashboard. Accounts owns detailed attribution, observations, source drill-down and valuation diagnostics. |
+| Bills amount and payment | Shared CurrencyInput, FieldSelect, Base UI Popover and Dialog. Full template editing uses the existing Sheet. Calendar opens the same payment confirmation. |
+| E-transfers | Shared financial rows and a Base UI Select in Bills. The existing Calendar transfer editor serves both entry points while its account and scheduling handoffs remain in the classic shell. |
 
 The native table remains the production choice. The isolated TanStack prototype uses the same JSX renderer and server pagination. Compare the synthetic measurements and emitted JavaScript in the Phase 4 review. Add a table dependency when a measured workflow needs capabilities that the present accessible renderer cannot provide efficiently.
 | Composition | Source and reused implementation | Exception or active bridge |
@@ -152,3 +154,5 @@ The native table remains the production choice. The isolated TanStack prototype 
 | Compact signed allocations | `frontend/src/features/transactions/split-editor.tsx`. Shared currency input, ChoicePicker, Select, Button and Badge inside the Base UI Sheet. | Financial reconciliation and dated settlement suggestions are domain-specific. The existing host still owns navigation and selected transaction loading. |
 | Net worth, Bills and Money owed | `frontend/src/features/dashboard/widgets/net-worth-attribution.tsx`, `frontend/src/features/bills/rows.tsx`, and `frontend/src/features/transactions/money-owed.tsx`. Shared financial rows, badges, avatars, disclosures and ECharts history. | Source links and approval actions use native links and Base UI controls. Account coverage and adjusted net worth share recorded observation evidence. |
 | Import progression, review and recovery | `frontend/src/features/imports/progress.tsx`, `review.tsx`, `workflow.tsx` and `upload-routing.ts`. Shared Button, Badge, Checkbox, Combobox and TanStack Query. | Ordered list with `aria-current=step` expresses the existing workflow. The classic shell owns route handoff to existing Payroll, Accounts and Investments destinations. |
+
+For compact control and overlay composition, use the [shadcn Base Badge](https://ui.shadcn.com/docs/components/base/badge), [shadcn Base Sheet](https://ui.shadcn.com/docs/components/base/sheet), [Base UI Popover](https://base-ui.com/react/components/popover) and [Base UI Collapsible](https://base-ui.com/react/components/collapsible) examples.

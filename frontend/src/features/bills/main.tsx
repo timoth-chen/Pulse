@@ -14,13 +14,15 @@ import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
 import { billsRequest, loadAgenda } from "./api";
 import { RecurringCandidates } from "./candidates";
 import { BillEditor } from "./editor";
+import type { AmountScope } from "./occurrence-amount";
 import { RecordPayment } from "./payment";
 import { BillList, FormStatus } from "./rows";
-import type { Account, AgendaRow, Bill } from "./types";
+import { ScheduledTransfers } from "./transfers";
+import type { Account, AgendaRow, Bill, TransferSchedule } from "./types";
 import "../../components/financial-form.css";
 import "./theme.css";
 
-type Target = { id: string; date: string };
+type Target = { id: string; date: string; action?: "pay" };
 type Context = {
   active: boolean;
   profile: string;
@@ -32,6 +34,7 @@ type Context = {
   target?: Target;
   changed: () => void;
   repayments: (id: string) => void;
+  openTransfer: (row?: TransferSchedule) => void;
 };
 type Mode = "upcoming" | "all" | "paid";
 
@@ -86,7 +89,7 @@ function BillsWorkspace({ context }: { context: Context }) {
       setMode("upcoming");
       setKind("");
       setGroup("");
-      setDays("30");
+      setDays(context.target.action ? "90" : "30");
     }
   }, [context.initialBill, context.target]);
 
@@ -95,6 +98,27 @@ function BillsWorkspace({ context }: { context: Context }) {
     queryFn: ({ signal }) => loadAgenda(owner, days, signal),
   });
   useEffect(() => {
+    if (
+      context.target?.action === "pay" &&
+      query.data &&
+      handledTarget.current !== context.request
+    ) {
+      const [agenda, schedule] = query.data;
+      const { id, date } = context.target;
+      const row = [...agenda.upcoming, ...agenda.needsConfirmation].find(
+        (item) =>
+          (item.billId || item.id) === id &&
+          (item.dueDate || item.date) === date &&
+          item.type === "bill" &&
+          item.settlementStatus !== "partial",
+      );
+      const bill = schedule.items.find((item) => item.id === id);
+      if (row && bill) {
+        handledTarget.current = context.request;
+        setPayment({ bill, row });
+      }
+      return;
+    }
     if (
       context.target &&
       query.data &&
@@ -242,14 +266,19 @@ function BillsWorkspace({ context }: { context: Context }) {
   );
   const direct = charges.filter(
     (charge) =>
-      isDirect(accountFor(charge)) ||
-      (!charge.accountId &&
-        bills.some(
-          (bill) => bill.id === charge.id && bill.frequency === "one-time",
-        )),
+      charge.direction !== "incoming" &&
+      (isDirect(accountFor(charge)) ||
+        (!charge.accountId &&
+          bills.some(
+            (bill) => bill.id === charge.id && bill.frequency === "one-time",
+          ))),
   );
+  const incoming = charges.filter((row) => row.direction === "incoming");
   const unassigned = charges.filter(
-    (charge) => !cardCharges.includes(charge) && !direct.includes(charge),
+    (charge) =>
+      charge.direction !== "incoming" &&
+      !cardCharges.includes(charge) &&
+      !direct.includes(charge),
   );
   const all = bills.map(fromSchedule).filter(accepts);
   const undated = all.filter(
@@ -286,8 +315,19 @@ function BillsWorkspace({ context }: { context: Context }) {
   const actions = {
     edit: setEditor,
     pay: (bill: Bill, row: AgendaRow) => setPayment({ bill, row }),
-    save: (id: string, changes: Partial<Bill>) =>
-      write(`/api/bills/${encodeURIComponent(id)}`, "PUT", changes),
+    saveAmount: async (
+      id: string,
+      dueDate: string,
+      amount: number,
+      applyTo: AmountScope,
+    ) => {
+      await write(
+        `/api/bills/${encodeURIComponent(id)}/occurrence-amount`,
+        "PUT",
+        { dueDate, amount, applyTo },
+      );
+      setNotice("Bill amount updated in Bills, Calendar and Cash Outlook.");
+    },
   };
   const list = {
     accounts,
@@ -409,6 +449,14 @@ function BillsWorkspace({ context }: { context: Context }) {
                 />
               )}
               <BillList {...list} title="Cash payments" rows={direct} canPay />
+              {!!incoming.length && (
+                <BillList
+                  {...list}
+                  title="Expected receipts"
+                  rows={incoming}
+                  canPay
+                />
+              )}
               <BillList {...list} title="Credit-card payments" rows={cards} />
               <BillList
                 {...list}
@@ -470,26 +518,11 @@ function BillsWorkspace({ context }: { context: Context }) {
               </ul>
             </Disclosure>
           )}
-          {mode === "upcoming" && transfers.length > 0 && (
-            <section className="pulse-panel">
-              <div className="pulse-widget-header">
-                <h2 className="pulse-heading">Scheduled e-transfers</h2>
-                <a className="pulse-context-link" href="/calendar">
-                  Calendar
-                </a>
-              </div>
-              <ul>
-                {transfers.map((row) => (
-                  <LedgerRow
-                    key={`${row.date}/${row.label}/${row.fromPerson}`}
-                    name={row.label}
-                    value={money(row.amount)}
-                    detail={`${dateText(row.date)} · ${row.fromPerson} → ${row.toPerson}`}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
+          <ScheduledTransfers
+            entries={transfers}
+            categories={list.categories}
+            open={context.openTransfer}
+          />
           <RecurringCandidates
             queryKey={keyFor(profile, owner)}
             owner={owner}
@@ -505,7 +538,11 @@ function BillsWorkspace({ context }: { context: Context }) {
           people={people}
           save={(change) =>
             editor.id
-              ? actions.save(editor.id, change)
+              ? write(
+                  `/api/bills/${encodeURIComponent(editor.id)}`,
+                  "PUT",
+                  change,
+                )
               : write("/api/bills", "POST", change)
           }
           close={() => setEditor(undefined)}

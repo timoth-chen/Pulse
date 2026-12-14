@@ -1,5 +1,6 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -23,13 +24,16 @@ export function RecordPayment({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [date, setDate] = useState(today);
+  const [amount, setAmount] = useState(row.amount.toFixed(2));
+  const amountId = useId();
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
     setSaving(true);
     setError("");
     try {
-      await submit(date, Number(data.get("amount")));
+      const actual = cadAmount(amount);
+      if (actual < 0) throw new Error("Enter a nonnegative payment amount.");
+      await submit(date, actual);
       close();
     } catch (error) {
       setError(
@@ -64,17 +68,14 @@ export function RecordPayment({
           onSubmit={save}
         >
           <div className="pulse-financial-fields">
-            <label>
-              Actual amount paid
-              <input
-                name="amount"
-                type="number"
-                min="0"
-                step=".01"
-                defaultValue={row.amount}
-                required
+            <div className="pulse-financial-field">
+              <label htmlFor={amountId}>Actual amount paid</label>
+              <CurrencyInput
+                id={amountId}
+                value={amount}
+                onChange={setAmount}
               />
-            </label>
+            </div>
             <FinancialDate
               label="Payment date"
               value={date}

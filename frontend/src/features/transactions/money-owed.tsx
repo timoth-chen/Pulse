@@ -52,6 +52,7 @@ type Claim = {
   transactionId?: string;
   billId?: string;
   asserted?: boolean;
+  transferDate?: string;
   merchant: string;
   creditor: string;
   debtor: string;
@@ -433,6 +434,11 @@ function MoneyOwed({
               <span>{claim.creditor}</span>
               <span>· {dateText(claim.date)}</span>
               {claim.category && <span>· {claim.category}</span>}
+              {claim.transferDate && claim.outstanding > 0 && (
+                <a className="pulse-context-link" href="/recurring">
+                  Transfer {dateText(claim.transferDate)}
+                </a>
+              )}
               <Badge
                 tone={
                   claim.outstanding === 0

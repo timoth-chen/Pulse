@@ -18,7 +18,7 @@ const calendarGrid=document.createElement('div');
 calendarGrid.className='cash-calendar-grid';
 calendarDays.before(calendarGrid);
 let selectedCalendarDate='';
-const calendarEventAmount=event=>(event.direction==='in'?'+':event.direction==='out'?'−':'')+money(event.amount);
+const calendarEventAmount=event=>(event.direction==='in'?'+':['out','card'].includes(event.direction)?'−':'')+money(event.amount);
 const calendarUnscheduled=$('cashCalendarUnscheduled');
 function calendarCategoryChoices(categories,selected){
  const choices=[{name:'No category',value:'',group:'Optional'},...categories];
@@ -28,28 +28,30 @@ function calendarCategoryChoices(categories,selected){
 function calendarCategoryOptions(choices,selected){
  return choices.map(({name,value=name})=>`<option value="${esc(value)}" ${value===(selected||'')?'selected':''}>${esc(name)}</option>`).join('');
 }
+const calendarAccess=()=>[signedInUser?.id,selectedOwner].join('/');
 function renderCalendarEvent(event){
  const transfer=!!event.id,showCategory=transfer||!!event.category;
  const editable=(value,field)=>`<button type="button" class="text-action calendar-edit-cell" data-transfer-inline="${esc(event.id)}" data-edit-field="${field}" aria-label="Edit ${field} for ${esc(event.label)}">${esc(value)}</button>`;
  const route=event.fromPerson?`${esc(event.fromPerson)} → ${esc(event.toPerson)}`:'';
- const amount=calendarEventAmount(event);
+ const amount=calendarEventAmount(event.partial?{...event,amount:event.remaining}:event);
  const details=[
   event.paymentAccount?(event.direction==='card'?'Card: ':'Paid from: ')+event.paymentAccount:'',
   event.paymentMethod==='chexy'?'Chexy':'',
   event.providerDueDate&&event.providerDueDate!==event.date?'Provider due '+txDateLabel(event.providerDueDate):'',
-  event.statementCloseDate?'Statement closes '+txDateLabel(event.statementCloseDate):''
+  event.statementCloseDate?'Statement closes '+txDateLabel(event.statementCloseDate):'',
+  event.obligation?'Linked to '+event.obligation:'',event.partial?'Partial payment':''
  ].filter(Boolean);
  return `<div class="calendar-event ${transfer?'calendar-transfer-row':showCategory?'calendar-categorized-row':''}" data-direction="${esc(event.direction||'')}">
   <div>${transfer?editable(event.label,'label'):'<strong>'+esc(event.label)+'</strong>'}
    <small>${[esc(event.kind),route].filter(Boolean).join(' · ')}</small>
-   ${!transfer&&details.length?`<small class="calendar-event-detail">${details.map(esc).join(' · ')}</small>`:''}</div>
+   ${details.length?`<small class="calendar-event-detail">${details.map(esc).join(' · ')}</small>`:''}</div>
   ${showCategory?`<div class="calendar-row-category"><small>Category</small>${transfer?editable(event.category||'No category','category'):`<span>${esc(event.category)}</span>`}</div>`:''}
-  <strong class="calendar-row-amount">${transfer?editable(amount,'amount'):esc(amount)}${event.estimated?'<small>Estimated</small>':''}</strong>
+  <strong class="calendar-row-amount">${transfer?editable(amount,'amount'):esc(amount)}${event.estimated?'<small>Estimated</small>':event.amountConfirmed?'<small>Confirmed amount</small>':''}</strong>
   ${transfer?`<div class="calendar-row-actions">
-   ${event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">Verified · view transaction</a>`:event.date?`<button type="button" class="text-action" data-transfer-id="${esc(event.id)}" data-transfer-date="${esc(event.date)}" data-transfer-paid="${event.paid}">${event.paid?'Paid · undo':'Mark paid'}</button>`:'<button type="button" class="text-action" data-transfer-details="'+esc(event.id)+'">Set date</button>'}
+   ${event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">Verified · view transaction</a>`:event.obligation?'<small>Settle from the posted transaction</small>':event.date?`<button type="button" class="text-action" data-transfer-id="${esc(event.id)}" data-transfer-date="${esc(event.date)}" data-transfer-paid="${event.paid}">${event.paid?'Paid · undo':'Mark paid'}</button>`:'<button type="button" class="text-action" data-transfer-details="'+esc(event.id)+'">Set date</button>'}
    <button type="button" class="icon-button calendar-edit-details" data-transfer-details="${esc(event.id)}" aria-label="Edit transfer details" title="Edit transfer details">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg>
-   </button></div>`:''}
+   </button></div>`:event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">View payment</a>`:event.paid?'<small>Awaiting bank transaction</small>':event.billId&&event.settlementStatus!=='partial'?`<button type="button" class="text-action" data-calendar-bill="${esc(event.billId)}" data-bill-due="${esc(event.dueDate)}">Mark paid</button>`:''}
  </div>`;
 }
 function renderCalendarGrid(month,days){
@@ -75,13 +77,14 @@ calendarGrid.onclick=event=>{
 
 async function refreshAfterCalendarTransfer(){
  await loadCashCalendar();
- await Promise.all([loadDashboardForecast(),refreshFundsForecast()]);
+ document.dispatchEvent(new Event('pulse:financial-records-changed'));
+ if(activePulseView==='bills')await loadBills();
 }
 async function loadCashCalendar(){
  closeCalendarCell?.();
  const request=++cashCalendarRequest;
  exportCashCalendar.disabled=true;
- if(cashCalendarScope!==selectedOwner){cashCalendarScope=selectedOwner;cashCalendarData=null;calendarDays.replaceChildren();calendarGrid.replaceChildren();calendarUnscheduled.hidden=true;}
+ if(cashCalendarScope!==calendarAccess()){cashCalendarScope=calendarAccess();cashCalendarData=null;calendarDays.replaceChildren();calendarGrid.replaceChildren();calendarUnscheduled.hidden=true;}
  if(!calendarMonth.value)calendarMonth.value=localToday().slice(0,7);
  try{
   const data=await api('/api/cash-calendar?month='+encodeURIComponent(calendarMonth.value)+'&today='+localToday());
@@ -107,6 +110,8 @@ async function loadCashCalendar(){
 }
 calendarMonth.onchange=()=>{selectedCalendarDate='';loadCashCalendar();};
 calendarDays.onclick=async event=>{
+ const bill=event.target.closest('[data-calendar-bill]');
+ if(bill){goView('bills',{id:bill.dataset.calendarBill,date:bill.dataset.billDue,action:'pay'});return;}
  const button=event.target.closest('[data-transfer-id]');
  if(!button)return;
  button.disabled=true;
@@ -249,14 +254,14 @@ function editCalendarRow(transfer,trigger){
  position();
 }
 async function openCalendarTransfer(existing,setDate=false){
- if(!cashCalendarData)await loadCashCalendar();
+ if(!cashCalendarData||cashCalendarScope!==calendarAccess())await loadCashCalendar();
  if(!cashCalendarData)return;
- const {people,accounts,contacts,categories,purposes=[]}=cashCalendarData;
+ const {people,accounts,contacts,categories,purposes=[],obligations=[]}=cashCalendarData;
  const dialog=payrollDialog(existing?'Edit transfer':'Add e-transfer'),body=dialog.querySelector('.payroll-dialog-body');
  const names=side=>[...new Set(contacts?.[side]||[])].filter(name=>!people.some(person=>person.toLowerCase()===name.toLowerCase())).map(name=>`<option value="${esc(name)}"></option>`).join('');
  const household=name=>people.find(person=>person.toLowerCase()===name.trim().toLowerCase())||'';
  const owner=activeOwnerName()||signedInUser.name;
- const today=localToday(),date=selectedCalendarDate||(calendarMonth.value===today.slice(0,7)?today:calendarMonth.value+'-01');
+ const today=localToday(),date=activePulseView==='calendar'?(selectedCalendarDate||(calendarMonth.value===today.slice(0,7)?today:calendarMonth.value+'-01')):today;
  body.innerHTML=`<form class="calendar-transfer-form"><div class="formgrid">
   <label>Transfer type<select name="transferType"><option value="household">Within household</option><option value="outside">Outside contact</option></select></label>
   <label>For what?<input name="label" list="calendarTransferPurposes" maxlength="120" placeholder="Search bills or merchants" required></label>
@@ -276,10 +281,14 @@ async function openCalendarTransfer(existing,setDate=false){
   <label hidden>Contact name<input name="contact" list="calendarRecipients" maxlength="120" placeholder="Choose a previous contact or type a new name"></label>
   <label>Category<select name="calendarCategory"><option value="">No category</option>${categories.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select></label>
   <label>Payer’s account<select name="fromAccountId"></select></label><label>Recipient’s account<select name="toAccountId"></select></label>
- </div></fieldset><datalist id="calendarTransferPurposes">${purposes.map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist><datalist id="calendarPayers">${names('from')}</datalist><datalist id="calendarRecipients">${names('to')}</datalist>
+ <label hidden>Linked obligation<select name="obligationId"><option value="">None</option></select></label>
+ </div></fieldset><details><summary>Notes and tags</summary><div class="formgrid">
+ <label>Note<input name="note" maxlength="500"></label><label>Tags<input name="tags" maxlength="300"></label></div></details><datalist id="calendarTransferPurposes">${purposes.map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist><datalist id="calendarPayers">${names('from')}</datalist><datalist id="calendarRecipients">${names('to')}</datalist>
  ${existing?.date&&existing.frequency!=='once'?'<p class="muted">Changes apply to the recurring transfer series.</p>':''}
  <p class="muted">Choose an account to include that side in Cash Outlook, or choose Calendar only for a reminder.</p>
- <p role="status"></p><button class="primary">Schedule transfer</button></form>`;
+ <p role="status"></p><button class="primary">Schedule transfer</button>
+ ${existing&&!existing.cancelledOn?'<button type="button" class="text-action" data-cancel-transfer>Cancel transfer</button><button type="button" class="danger" data-confirm-cancel hidden>Confirm cancellation</button>':''}
+ </form>`;
  const form=body.querySelector('form'),fields=form.elements;
  const saveButton=form.querySelector('button.primary');
  fields.fromPerson.value=people.includes(owner)?owner:people[0];
@@ -292,13 +301,28 @@ async function openCalendarTransfer(existing,setDate=false){
   fields.endDate.value=existing.endDate||'';
   fields.transferType.value=existing.contact?'outside':'household';
   fields.outsideDirection.value=existing.fromPerson?'out':'in';
-  fields.contact.value=existing.contact;
+  fields.contact.value=existing.contact||'';
+  fields.note.value=existing.note||'';
+  fields.tags.value=existing.tags||'';
   if(existing.fromPerson)fields.fromPerson.value=existing.fromPerson;
   if(existing.toPerson)fields.toPerson.value=existing.toPerson;
  }
  const choices=calendarCategoryChoices(categories,existing?.category);
  fields.calendarCategory.innerHTML=calendarCategoryOptions(choices,existing?.category);
  bindDrawerCategoryPicker(fields.calendarCategory,()=>choices);
+ let selectedObligation=existing?.obligationId||'';
+ function updateObligations(){
+  const select=fields.obligationId,enabled=fields.transferType.value==='household'&&fields.frequency.value==='once';
+  const eligible=obligations.filter(item=>item.from===fields.fromPerson.value&&item.to===fields.toPerson.value);
+  select.closest('label').hidden=!enabled||(!eligible.length&&!selectedObligation);
+  select.disabled=!enabled;
+  select.replaceChildren(new Option('None',''),...eligible.map(item=>new Option(item.name+' · '+money(item.remaining),item.id)));
+  if(selectedObligation&&!eligible.some(item=>item.id===selectedObligation)&&selectedObligation===existing?.obligationId){
+   select.add(new Option('Previously linked obligation',selectedObligation));
+  }
+  select.value=[...select.options].some(option=>option.value===selectedObligation)?selectedObligation:'';
+ }
+ fields.obligationId.onchange=()=>{selectedObligation=fields.obligationId.value;};
  function updateAccounts(){
   const outside=fields.transferType.value==='outside',incoming=fields.outsideDirection.value==='in';
   for(const name of ['fromPerson','toPerson'])fields[name].closest('label').hidden=outside;
@@ -317,6 +341,7 @@ async function openCalendarTransfer(existing,setDate=false){
    select.value=select.dataset.person===person&&(current==='__calendar__'||options.some(a=>a.id===current))?current:checking.length===1?checking[0].id:options.length===1?options[0].id:options.length?'':'__calendar__';
    select.dataset.person=person;
   }
+  updateObligations();
  }
  function updateDateFields(){
   const undated=fields.unscheduled.checked;
@@ -329,6 +354,7 @@ async function openCalendarTransfer(existing,setDate=false){
   fields.endDate.closest('label').hidden=fields.endDate.disabled;
   fields.date.closest('.formgrid').hidden=undated;
   fields.endDate.min=fields.date.value;
+  updateObligations();
   saveButton.textContent=undated?'Save without date':existing?.date?'Save changes':'Schedule transfer';
  }
  fields.unscheduled.onchange=fields.frequency.onchange=fields.date.onchange=updateDateFields;
@@ -338,6 +364,17 @@ async function openCalendarTransfer(existing,setDate=false){
  if(existing)for(const key of ['fromAccountId','toAccountId']){
   const value=existing[key]||'__calendar__';
   if([...fields[key].options].some(option=>option.value===value))fields[key].value=value;
+ }
+ const cancel=form.querySelector('[data-cancel-transfer]'),confirmCancel=form.querySelector('[data-confirm-cancel]');
+ if(cancel&&confirmCancel){
+  cancel.onclick=()=>{cancel.hidden=true;confirmCancel.hidden=false;confirmCancel.focus();};
+  confirmCancel.onclick=async()=>{
+   confirmCancel.disabled=true;
+   try{
+    await post('/api/cash-calendar/transfers/'+encodeURIComponent(existing.id)+'/cancel',{});
+    dialog.close();await refreshAfterCalendarTransfer();
+   }catch(error){form.querySelector('[role=status]').textContent=error.message;confirmCancel.disabled=false;}
+  };
  }
  form.onsubmit=async event=>{
   event.preventDefault();
@@ -351,7 +388,8 @@ async function openCalendarTransfer(existing,setDate=false){
    const payload={
     label:values.label,amount:values.amount,date:values.date||null,frequency:values.frequency||'once',endDate:values.endDate||null,category:values.calendarCategory,
     fromPerson,toPerson,contact:outside?values.contact:'',
-    fromAccountId:account('fromAccountId'),toAccountId:account('toAccountId')
+    fromAccountId:account('fromAccountId'),toAccountId:account('toAccountId'),
+    obligationId:values.obligationId||'',note:values.note,tags:values.tags
    };
    if(existing)await put('/api/cash-calendar/transfers/'+encodeURIComponent(existing.id),payload);
    else await post('/api/cash-calendar/transfers',payload);

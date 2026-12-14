@@ -261,7 +261,11 @@ export function FinancialAvatar({
       aria-label={owner ? name : undefined}
       aria-hidden={owner ? undefined : true}
       title={owner ? name : undefined}
-      style={!multiple ? identityStyle(tone) : undefined}
+      style={
+        !multiple
+          ? { ...identityStyle(tone), color: "var(--dash-ink)" }
+          : undefined
+      }
       className="tw:inline-grid tw:size-7 tw:shrink-0 tw:place-items-center tw:overflow-hidden tw:rounded-full tw:bg-quiet tw:text-xs tw:font-medium tw:text-ink"
     >
       {image && (

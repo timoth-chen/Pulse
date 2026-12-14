@@ -437,7 +437,7 @@ require('./lib/cash-calendar').install(app,{requireAuth,getDb:()=>db,readDb,save
 const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
   quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
 require('./backend/src/modules/bills/routes')(app,{
-  crud,requireAuth,getDb:()=>db,readDb,saveDb,id,todayStr,addDays,round,steps:FREQ_STEP,
+  crud,requireAuth,getDb:()=>db,readDb,saveDb,id,todayStr:()=>torontoDay.format(new Date()),addDays,round,steps:FREQ_STEP,
 });
 require('./lib/cushion-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
@@ -625,17 +625,20 @@ app.get('/api/summary', requireAuth, (req, res) => {
 // ---------- bills / investments / loans overviews ----------
 app.get('/api/bills-overview', requireAuth, (req, res) => {
   const view=readDb(req);
-  const bills = view.bills.filter(b=>require('./backend/src/modules/bills/schedule').active(b,todayStr())).map(b => ({ ...b, overdue: b.nextDueDate && b.nextDueDate < todayStr(),
-    dueInDays: b.nextDueDate ? Math.round((new Date(b.nextDueDate) - new Date(todayStr())) / 864e5) : null }));
+  const date=torontoDay.format(new Date());
+  const schedule=require('./backend/src/modules/bills/schedule');
+  const bills = view.bills.filter(b=>schedule.active(b,date)).map(b => ({ ...b, overdue: b.nextDueDate && b.nextDueDate < date,
+    dueInDays: b.nextDueDate ? Math.round((new Date(b.nextDueDate) - new Date(date)) / 864e5) : null }));
   const fixed = bills.filter(b => b.kind !== 'variable');
   const variable = bills.filter(b => b.kind === 'variable');
   const monthlyEstimate = list => round(list.reduce((s, b) => {
     const perMonth = { weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3, semiannual: 1 / 6, yearly: 1 / 12, 'one-time': 0 }[b.frequency || 'monthly'] ?? 1;
-    return s + require('./backend/src/modules/bills/cost')(b) * perMonth;
+    return s + require('./backend/src/modules/bills/cost')(b,b.nextDueDate || date) * perMonth;
   }, 0));
   res.json({ bills: bills.sort((a, b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate))),
     fixedMonthly: monthlyEstimate(fixed), variableMonthly: monthlyEstimate(variable),
-    totalMonthly: monthlyEstimate(bills), next30DaysTotal: round(bills.reduce((s, b) => s + occurrences({ ...b, _monthlyOnly: false }, todayStr(), 30).length * require('./backend/src/modules/bills/cost')(b), 0)) });
+    totalMonthly: monthlyEstimate(bills), next30DaysTotal: round(schedule.agenda(view,date).upcoming
+      .filter(row=>row.type==='bill'&&row.status==='upcoming').reduce((sum,row)=>sum+row.amount,0)) });
 });
 app.get('/api/investments-overview', requireAuth, (req, res) => {
   const view=readDb(req);
@@ -671,10 +674,10 @@ app.get('/api/loans-overview', requireAuth, (req, res) => {
 function coverageFor(account, days = 30) {
   const from = todayStr();
   const billsDue = db.bills.filter(b => (b.payFromAccountId || '') === account.id)
-    .flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b) })));
+    .flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b,d) })));
   const firstChecking = db.accounts.find(a => a.type === 'checking');
   const billsUnassigned = account.id === (firstChecking && firstChecking.id)
-    ? db.bills.filter(b => !b.payFromAccountId).flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill (unassigned — counted here)', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b) }))) : [];
+    ? db.bills.filter(b => !b.payFromAccountId).flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill (unassigned — counted here)', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b,d) }))) : [];
   const loanDue = db.loans.filter(l => (l.payFromAccountId || '') === account.id && l.nextDueDate && l.nextDueDate <= addDays(from, days))
     .map(l => ({ kind: 'Loan payment', name: l.name, date: l.nextDueDate, amount: Number(l.monthlyPayment) || 0 }));
   const creditDue = db.accounts.filter(a => a.type === 'credit' && a.payFromAccountId === account.id && a.minimumPayment)

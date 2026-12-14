@@ -1,0 +1,504 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium, firefox, webkit } from "playwright";
+import investment from "../lib/investment-history.js";
+import storage from "../lib/storage.js";
+import {
+  chooseSelect,
+  seedAcceptance,
+} from "./dashboard-acceptance-fixtures.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
+
+const output = process.env.PULSE_PHASE4_OUTPUT;
+if (output) await mkdir(output, { recursive: true });
+const date = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+}).format(new Date());
+const directory = createVerificationDirectory("phase4-defects");
+const fixture = seedAcceptance(directory, date, true);
+const provider = "Synth Utility Statement";
+const unbroken =
+  "HarbourWorldEliteVisaUnlimitedNorthernTravellersHomeExpensesProtection";
+const syntheticOwner = "Rebekah Synthetic";
+const due = fixture.day(5);
+const labels = {};
+const { Store } = storage;
+const store = new Store(directory);
+try {
+  const data = store.load();
+  const hydro = data.bills.find(({ id }) => id === "hydro");
+  hydro.name = provider;
+  delete hydro.statementDate;
+  const card = data.accounts.find(({ id }) => id === "visa");
+  card.name = `Northern Harbour Rewards Visa ${unbroken}`;
+  const account = data.accounts.find(({ id }) => id === "cash");
+  for (const [id, merchant, category, amount, linked] of [
+    [
+      "long-linked",
+      "Synthetic linked Visa payment",
+      "Credit Card Payment",
+      50,
+      true,
+    ],
+    [
+      "long-ordinary",
+      "Synthetic ordinary Visa payment",
+      "Credit Card Payment",
+      51,
+      false,
+    ],
+    [
+      "long-expense",
+      "Synthetic long-account expense",
+      "Groceries",
+      -4.5,
+      false,
+    ],
+  ]) {
+    data.transactions.push({
+      id,
+      date,
+      merchant,
+      category,
+      amount,
+      accountId: card.id,
+      account: card.name,
+      person: fixture.avery,
+      ...(linked && { transferLinkId: "synthetic-review-link" }),
+    });
+    labels[id] = merchant;
+  }
+  data.transferLinks.push({
+    id: "synthetic-review-link",
+    kind: "card-payment",
+    fromAccountId: account.id,
+    toAccountId: card.id,
+  });
+  data.users.push({
+    id: "rebekah-closure",
+    name: syntheticOwner,
+    preferences: { defaultView: "me" },
+  });
+  const portfolio = {
+    id: "complete-investment",
+    name: "Synthetic Complete Portfolio",
+    type: "investment",
+    person: syntheticOwner,
+    balance: 1190,
+    balanceAsOf: date,
+    investmentActivityBaseline: { openingCash: 1000 },
+  };
+  data.accounts.push(portfolio, {
+    id: "coverage-new",
+    name: "Synthetic newly tracked savings",
+    type: "savings",
+    person: syntheticOwner,
+    balance: 20,
+    balanceAsOf: date,
+  });
+  const activity = (offset, activityType, netCashAmount, symbol, quantity) => ({
+    id: `investment-${offset}-${symbol || activityType}`,
+    accountId: portfolio.id,
+    date: fixture.day(offset),
+    activityType,
+    netCashAmount,
+    currency: "CAD",
+    raw: symbol ? { symbol, quantity } : {},
+  });
+  data.investmentActivities.push(
+    activity(-45, "Buy", -200, "FIRST", 2),
+    activity(-44, "Buy", -160, "SECOND", 2),
+    activity(-19, "Sell", 170, "FIRST", -1),
+    activity(-18, "Sell", 60, "SECOND", -1),
+    activity(-17, "Buy", -50, "THIRD", 1),
+    activity(-16, "Deposit", 100),
+    activity(-15, "Withdrawal", -45),
+    activity(-14, "Dividend", 9),
+    activity(-13, "Interest", 6),
+  );
+  for (const [symbol, points] of [
+    [
+      "FIRST",
+      [
+        { date: fixture.day(-34), close: 150 },
+        { date, close: 180 },
+      ],
+    ],
+    [
+      "SECOND",
+      [
+        { date: fixture.day(-34), close: 70 },
+        { date, close: 65 },
+      ],
+    ],
+    ["THIRD", [{ date, close: 55 }]],
+  ]) {
+    investment.storeSeries(data, {
+      providerSymbol: symbol,
+      currency: "CAD",
+      points,
+    });
+  }
+  // Seven calendar days of opening price coverage, independent of month length.
+  for (const series of data.historicalSeries) {
+    if (series.providerSymbol !== "THIRD") {
+      for (const offset of [-33, -32, -31, -30, -29]) {
+        series.points.splice(series.points.length - 1, 0, {
+          date: fixture.day(offset),
+          close: series.points[0].close,
+        });
+      }
+    }
+  }
+  data.investmentHistoryRuns.push(
+    investment.build(
+      data,
+      portfolio.id,
+      {
+        end: date,
+        mappings: ["FIRST", "SECOND", "THIRD"].map((symbol) => ({
+          symbol,
+          providerSymbol: symbol,
+          currency: "CAD",
+        })),
+      },
+      { today: date },
+    ),
+  );
+  data.balanceHistory.push(
+    {
+      key: "account:complete-investment",
+      at: `${fixture.day(-36)}T00:00:00Z`,
+      balanceCents: 108000,
+      group: "investments",
+      person: syntheticOwner,
+    },
+    {
+      key: "account:complete-investment",
+      at: `${date}T00:00:00Z`,
+      balanceCents: 119000,
+      group: "investments",
+      person: syntheticOwner,
+    },
+    {
+      key: "account:coverage-new",
+      at: `${date}T00:00:00Z`,
+      balanceCents: 2000,
+      group: "cash",
+      person: syntheticOwner,
+    },
+  );
+  data.reimbursements.push({
+    id: "synthetic-history-claim",
+    date: fixture.day(-5),
+    creditor: syntheticOwner,
+    debtor: fixture.avery,
+    amount: 25,
+    merchant: "Synthetic shared groceries",
+    category: "Groceries",
+  });
+  store.save(data);
+} finally {
+  store.close();
+}
+
+const server = startVerificationServer(directory, [
+  "avery-demo",
+  "morgan-demo",
+  "rebekah-closure",
+]);
+let browser;
+const screenshots = [];
+async function request(context, method, path, data) {
+  const response = await context.request.fetch(path, { method, data });
+  assert.ok(
+    response.ok(),
+    `${method} ${path}: ${response.status()} ${await response.text()}`,
+  );
+  return response.json();
+}
+async function capture(page, name) {
+  if (!output) return;
+  const path = join(output, `${name}.png`);
+  await page.screenshot({ path, animations: "disabled" });
+  screenshots.push(name);
+}
+
+try {
+  const baseURL = await verificationServerURL(server);
+  const engine = process.env.PULSE_PHASE4_ENGINE || "chrome";
+  browser =
+    engine === "webkit"
+      ? await webkit.launch()
+      : engine === "firefox"
+        ? await firefox.launch()
+        : await chromium.launch({ channel: "chrome" });
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 960 },
+    serviceWorkers: "block",
+  });
+  await request(context, "POST", "/api/profiles/select", {
+    userId: "avery-demo",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const billEvent = (result) =>
+    result.timeline
+      .find(({ date }) => date === due)
+      ?.events.find((event) => event.label === provider);
+
+  const seededAgenda = await request(
+    context,
+    "GET",
+    `/api/bills-agenda?date=${date}&days=30`,
+  );
+  assert.ok(
+    seededAgenda.upcoming.some((bill) => bill.name === provider),
+    JSON.stringify(seededAgenda.inactive.map((bill) => bill.name)),
+  );
+  await page.goto("/recurring");
+  const editor = page.getByRole("button", {
+    name: `Edit amount for ${provider}`,
+    exact: true,
+  });
+  try {
+    await editor.click();
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        url: page.url(),
+        errors,
+        body: (await page.locator("body").textContent())
+          .replace(/\s+/g, " ")
+          .slice(0, 7000),
+      }),
+    );
+    await capture(page, "bill-workflow-startup");
+    throw error;
+  }
+  await capture(page, "bill-estimated-amount-editor");
+  await page
+    .getByRole("textbox", { name: "Bill amount", exact: true })
+    .fill("191.24");
+  await page.getByRole("button", { name: "Save amount", exact: true }).click();
+  await page
+    .getByText("Bill amount updated in Bills, Calendar and Cash Outlook.")
+    .waitFor();
+  assert.equal(
+    billEvent(
+      await request(context, "POST", "/api/funds-setup/check", {
+        date,
+        days: 60,
+      }),
+    ).amount,
+    -191.24,
+  );
+
+  await page.goto("/calendar");
+  if (date.slice(0, 7) !== due.slice(0, 7))
+    await page.getByRole("button", { name: "Next month" }).click();
+  const calendarBill = page
+    .locator(".calendar-event")
+    .filter({ hasText: provider });
+  await calendarBill.getByText("Confirmed amount").waitFor();
+  assert.match(await calendarBill.textContent(), /191\.24/);
+  await capture(page, "calendar-confirmed-amount");
+  await calendarBill.getByRole("button", { name: "Mark paid" }).click();
+  const payment = page.getByRole("dialog", { name: "Record bill payment" });
+  await payment.waitFor();
+  await capture(page, "calendar-record-payment");
+  await payment.getByRole("button", { name: "Confirm paid" }).click();
+  await payment.waitFor({ state: "hidden" });
+  assert.equal(
+    billEvent(
+      await request(context, "POST", "/api/funds-setup/check", {
+        date,
+        days: 60,
+      }),
+    ),
+    undefined,
+  );
+
+  await page.getByRole("button", { name: "Add e-transfer" }).click();
+  const transfer = page
+    .locator("dialog[open]")
+    .filter({ hasText: "Add e-transfer" });
+  await transfer.getByLabel("For what?").fill("Synthetic one-time transfer");
+  await transfer.getByLabel("Amount (CAD)").fill("35.25");
+  await transfer.getByLabel("Recipient’s account").selectOption("morgan-cash");
+  await capture(page, "one-time-transfer-editor");
+  await transfer.getByRole("button", { name: "Schedule transfer" }).click();
+  await transfer.waitFor({ state: "hidden" });
+  const scheduled = page
+    .getByRole("listitem")
+    .filter({ hasText: "Synthetic one-time transfer" });
+  await scheduled.getByText(/One-time/).waitFor();
+  await capture(page, "e-transfers-outstanding");
+
+  await page.goto("/transactions");
+  const geometries = [];
+  for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      const rows = [];
+      for (const id of Object.keys(labels)) {
+        const row = page.locator(`[data-transaction-row="${id}"]`);
+        await row.waitFor();
+        rows.push(
+          await row.evaluate((element) => {
+            const box = (sel) =>
+              element.querySelector(sel)?.getBoundingClientRect().toJSON();
+            const label = box('[data-slot="account-label"] span:last-child');
+            const account = box(".tx-account");
+            const owner = box(".tx-owner");
+            const amount = box(".tx-money");
+            const details = box(".tx-open");
+            return {
+              label,
+              account,
+              owner,
+              amount,
+              details,
+              table: getComputedStyle(element.closest("table")).tableLayout,
+            };
+          }),
+        );
+      }
+      await page
+        .locator('[data-transaction-row="long-linked"]')
+        .scrollIntoViewIfNeeded();
+      await capture(page, `ledger-${width}-${theme}`);
+      for (const { label, account, owner, amount, table } of rows) {
+        assert.equal(table, "fixed");
+        assert.ok(
+          label.left >= account.left - 1 && label.right <= account.right + 1,
+          `Account text spills at ${width} ${theme} ${JSON.stringify({ label, account, owner, amount })}`,
+        );
+        for (const other of [owner, amount]) {
+          const overlaps =
+            label.right > other.left + 1 &&
+            label.left < other.right - 1 &&
+            label.bottom > other.top + 1 &&
+            label.top < other.bottom - 1;
+          assert.equal(
+            overlaps,
+            false,
+            `Ledger columns collide at ${width} ${theme} ${JSON.stringify({ label, account, owner, amount, other })}`,
+          );
+        }
+      }
+      const readIcon = (id) =>
+        page
+          .locator(`[data-transaction-row="${id}"] .tx-category svg`)
+          .first()
+          .getAttribute("class");
+      assert.equal(
+        await readIcon("long-linked"),
+        await readIcon("long-ordinary"),
+      );
+      geometries.push({ width, theme, rows });
+    }
+  }
+  const axe = await new AxeBuilder({ page })
+    .include("#txTable")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  assert.equal(
+    axe.violations.length,
+    0,
+    JSON.stringify(
+      axe.violations.map(({ id, nodes }) => ({
+        id,
+        nodes: nodes.map(({ target, failureSummary }) => ({
+          target,
+          failureSummary,
+        })),
+      })),
+    ),
+  );
+
+  const personal = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 960 },
+    serviceWorkers: "block",
+  });
+  await request(personal, "POST", "/api/profiles/select", {
+    userId: "rebekah-closure",
+  });
+  const worth = await request(
+    personal,
+    "GET",
+    `/api/accounts-overview?period=1m&scopeOwner=${encodeURIComponent(syntheticOwner)}`,
+  );
+  const totals = Object.fromEntries(
+    worth.attribution.rows.map((row) => [row.kind, row.amount]),
+  );
+  assert.deepEqual(totals, {
+    realized: 50,
+    unrealized: -10,
+    dividends: 9,
+    interest: 6,
+    boundary: 55,
+    coverage: 20,
+  });
+  assert.equal(worth.attribution.change, 130);
+  assert.equal(worth.attribution.unexplained, 0);
+  assert.equal(worth.attribution.shared.closing.receivables, 25);
+  const dashboard = await personal.newPage();
+  await dashboard.goto("/dashboard");
+  await dashboard.getByText("Growth breakdown", { exact: true }).waitFor();
+  assert.match(
+    await dashboard.locator('[data-widget="networth"]').textContent(),
+    /\+\$50\.00/,
+  );
+  await capture(dashboard, "two-card-complete-investment");
+  await chooseSelect(
+    dashboard,
+    dashboard.getByRole("combobox", { name: "Net worth account" }),
+    "account:complete-investment",
+  );
+  await dashboard
+    .locator('[data-widget="networth"]')
+    .getByText("Growth breakdown", { exact: true })
+    .waitFor();
+  assert.deepEqual(errors, []);
+  if (output)
+    await writeFile(
+      join(output, "evidence.json"),
+      JSON.stringify(
+        {
+          engine,
+          geometries,
+          screenshots,
+          investing: totals,
+          axeViolations: axe.violations.length,
+        },
+        null,
+        2,
+      ),
+    );
+  console.log(
+    "Verified isolated bill amounts, Calendar payment, e-transfer creation, ledger geometry and complete investment attribution.",
+  );
+} finally {
+  await browser?.close();
+  if (server.exitCode === null && server.signalCode === null) {
+    server.kill();
+    await once(server, "exit");
+  }
+  removeVerificationDirectory(directory);
+}

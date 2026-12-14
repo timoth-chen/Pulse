@@ -237,14 +237,11 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
             </ul>
           </>
         )}
-        {result.investmentCoverage?.details.some(
-          (item) => !item.unrealized,
-        ) && (
-          <Disclosure label="Investment valuation coverage">
-            <ul className="tw:grid tw:list-none tw:gap-3 tw:p-0">
-              {result.investmentCoverage.details
-                .filter((item) => !item.unrealized)
-                .map((item) => (
+        {result.investmentCoverage &&
+          result.investmentCoverage.details.length > 0 && (
+            <Disclosure label="Investment valuation coverage">
+              <ul className="tw:grid tw:list-none tw:gap-3 tw:p-0">
+                {result.investmentCoverage.details.map((item) => (
                   <li key={item.account} className="tw:text-sm">
                     <a
                       className="pulse-context-link"
@@ -253,25 +250,49 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
                       {item.name}
                     </a>
                     <p className="tw:m-0 tw:text-xs tw:text-subtle">
-                      {item.historyIssues.includes("activity")
-                        ? "Confirm complete investment activity and opening positions."
-                        : item.historyIssues.includes("basis")
-                          ? "Review trades, currency conversions and cost basis."
-                          : item.missingOpening && item.missingClosing
-                            ? "Opening and closing prices need verification."
-                            : item.missingOpening
-                              ? "Opening prices need verification."
-                              : "Closing prices need verification."}
+                      {item.historyIssues.includes("coverage")
+                        ? "Account entered or left the selected balance history."
+                        : item.unrealized
+                          ? "Verified activity, basis and boundary prices."
+                          : item.historyIssues.includes("activity")
+                            ? "Confirm complete investment activity and opening positions."
+                            : item.historyIssues.includes("basis")
+                              ? "Review trades, currency conversions and cost basis."
+                              : item.missingOpening && item.missingClosing
+                                ? "Opening and closing prices need verification."
+                                : item.missingOpening
+                                  ? "Opening prices need verification."
+                                  : "Closing prices need verification."}
                       {item.reconstructionThrough &&
                         ` Last reconstruction through ${dateText(item.reconstructionThrough)}.`}
                       {item.lastActivity &&
                         ` Last recorded activity ${dateText(item.lastActivity)}.`}
                     </p>
+                    {item.observations && (
+                      <ul className="tw:my-1 tw:grid tw:list-none tw:gap-1 tw:p-0 tw:text-xs tw:text-subtle">
+                        {item.observations.map((observation, index) => (
+                          <li key={index === 0 ? "Opening" : "Closing"}>
+                            {index === 0 ? "Opening" : "Closing"}{" "}
+                            {observation
+                              ? `${money(observation.amount)} · ${dateText(observation.date)} · ${observation.source}`
+                              : "observation missing"}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {item.tradeCount !== undefined && (
+                      <p className="tw:m-0 tw:text-xs tw:text-subtle">
+                        {item.tradeCount} trades · {item.movementCount} funding
+                        movements · {item.mappedPrices} mapped price series
+                        {!!item.currencies?.length &&
+                          ` · ${item.currencies.join(", ")}`}
+                      </p>
+                    )}
                   </li>
                 ))}
-            </ul>
-          </Disclosure>
-        )}
+              </ul>
+            </Disclosure>
+          )}
         {result.warnings.map((warning) => (
           <p key={warning} className="tw:text-sm tw:text-subtle">
             {warning}

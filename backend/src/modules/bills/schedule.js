@@ -16,7 +16,13 @@ function agenda(db,date,days=30){const {recurring}=require('../forecast/dates'),
   if(statement.nextPaymentDueDate<=end)addCard(statement.nextPaymentDueDate,statement.unbilled,true,statement.nextCloseDate);
  }
  const cardPayments=(db.transactions||[]).filter(t=>!t.pending&&!t.hidden&&t.category==='Credit Card Payment'&&Number(t.amount)>0&&t.date>=historyFrom&&t.date<=date).flatMap(t=>{const card=db.accounts.find(a=>a.type==='credit'&&(a.id===t.accountId||require('../../../../lib/account-names').matches(a,t.account)));return card?[{id:'card-payment:'+t.id,name:card.name,date:t.date,amount:Number(t.amount),accountId:card.id,transactionId:t.id,source:'transaction-match',paymentType:'credit-card'}]:[];});
- for(const row of upcoming){const b=db.bills.find(b=>b.id===row.id);if(b){row.baseAmount=Number(b.amount);row.processingFee=Math.round(Number(b.amount)*Number(b.processingFeePercent||0))/100;row.statement=require('./statements').forCharge(b,row.date,date);}}
+ for(const row of upcoming){
+  const b=db.bills.find(b=>b.id===row.id);
+  if(!b)continue;
+  const {baseAmount,processingFee,amountConfirmed}=cost.amounts(b,row.date);
+  Object.assign(row,{baseAmount,processingFee,amountConfirmed,category:b.category,
+   estimate:b.kind==='variable'&&!amountConfirmed,statement:require('./statements').forCharge(b,row.date,date)});
+ }
  const lastChargeAccounts={};
  const accounts=new Map(db.accounts.filter(account=>account.type==='credit').map(account=>[account.id,account]));
  for(const match of [...(db.billPayments||[])].sort((a,b)=>b.date.localeCompare(a.date))){

@@ -7,7 +7,7 @@ const { providerDate } = require('./charge-dates');
 const cost = require('./cost');
 const { sync } = require('./matching');
 const { active, agenda, dates } = require('./schedule');
-const { isOccurrence } = require('./settlements');
+const { isOccurrence, occurrence, splitPayments } = require('./settlements');
 const { candidates } = require('./candidates');
 
 const fields = [
@@ -40,18 +40,53 @@ module.exports = (app, {
     if (!validDate(date)) return res.status(400).json({ error: 'Choose a valid date.' });
     const days = Number(req.query.days);
     sync(getDb(), date);
-    const result = agenda(readDb(req), date, [30, 60, 90].includes(days) ? days : 30);
+    const view = readDb(req);
+    const result = agenda(view, date, [30, 60, 90].includes(days) ? days : 30);
     const owner = String(req.query.scopeOwner || '');
-    const sharedTransfers = calendar.occurrences(getDb(), date, result.end, owner, req.user.name)
-      .filter((item) => !item.paid)
-      .map(({ row, date: due }) => ({
-        date: due,
-        label: row.label,
-        amount: row.amount,
-        fromPerson: row.fromPerson || row.contact,
-        toPerson: row.toPerson || row.contact,
-      }));
+    const sharedTransfers = calendar.transferEntries(getDb(), view, result.historyFrom,
+      result.end, owner, req.user.name, date, { includeUndated: true });
     res.json({ ...result, sharedTransfers });
+  });
+
+  app.put('/api/bills/:id/occurrence-amount', requireAuth, (req, res) => {
+    const db = getDb();
+    const bill = readDb(req).bills.find(record => record.id === req.params.id);
+    if (!bill) return res.status(404).json({ error: 'Bill unavailable in this owner view.' });
+    const { dueDate, amount, applyTo } = req.body;
+    const today = todayStr();
+    if (!validDate(dueDate) || dueDate < today || !isOccurrence(bill, dueDate) ||
+        !active(bill, dueDate) || !['occurrence', 'future'].includes(applyTo)) {
+      return res.status(400).json({ error: 'Choose an upcoming bill occurrence.' });
+    }
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 ||
+        amount > 1e9 || round(amount) !== amount) {
+      return res.status(400).json({ error: 'Enter a nonnegative amount with up to two decimal places.' });
+    }
+    const explicit = splitPayments(db, today);
+    const protectedDates = new Set([
+      ...db.billPayments.filter(payment => payment.billId === bill.id).map(payment => payment.dueDate),
+      ...explicit.filter(payment => payment.billId === bill.id).map(payment => payment.dueDate),
+      ...Object.keys(bill.settlementOccurrences || {}),
+    ]);
+    if (protectedDates.has(dueDate)) {
+      return res.status(409).json({ error: 'This occurrence has payment or settlement history. Its amount is locked.' });
+    }
+    const amounts = { ...bill.occurrenceAmounts };
+    if (applyTo === 'occurrence') {
+      amounts[dueDate] = amount;
+    } else {
+      for (const date of protectedDates) {
+        if (date && date >= dueDate && !Object.hasOwn(amounts, date)) {
+          amounts[date] = cost.amounts(bill, date).baseAmount;
+        }
+      }
+      delete amounts[dueDate];
+      bill.amountPeriods = [...(bill.amountPeriods || []).filter(period => period.from < dueDate),
+        { from: dueDate, amount }];
+    }
+    bill.occurrenceAmounts = amounts;
+    saveDb();
+    res.json({ dueDate, ...cost.amounts(bill, dueDate) });
   });
 
   app.post('/api/bills/:id/pay', requireAuth, (req, res) => {
@@ -61,7 +96,7 @@ module.exports = (app, {
     const { amount, date } = req.body;
     if (amount !== undefined && (!Number.isFinite(Number(amount)) || Number(amount) < 0))
       return res.status(400).json({ error: 'Enter a nonnegative payment amount.' });
-    if (date && !validDate(date))
+    if (date && (!validDate(date) || date > todayStr()))
       return res.status(400).json({ error: 'Enter a valid payment date.' });
     const paidDate = date || todayStr();
     const undated = bill.frequency === 'one-time' && !bill.nextDueDate && bill.paymentMethod !== 'chexy';
@@ -69,15 +104,19 @@ module.exports = (app, {
     if (!validDate(dueDate) || !active(bill, dueDate) ||
         (!undated && !isOccurrence(bill, dueDate)))
       return res.status(400).json({ error: 'Choose an active scheduled bill occurrence.' });
-    const splitPayments = require('./settlements').splitPayments(db, paidDate);
-    if (splitPayments.some(payment => payment.billId === bill.id && payment.dueDate === dueDate))
+    const explicit = splitPayments(db, paidDate);
+    if (explicit.some(payment => payment.billId === bill.id && payment.dueDate === dueDate))
       return res.status(400).json({ error: 'This occurrence already has a recorded allocation. Link another payment to cover the balance.' });
-    if (require('./settlements').occurrence(bill, dueDate, splitPayments, [], paidDate).offset > 0)
+    if (occurrence(bill, dueDate, explicit, [], paidDate).offset > 0)
       return res.status(400).json({ error: 'This occurrence has an approved offset. Link a recorded payment for any balance that remains.' });
     if (db.billPayments.some((payment) => payment.billId === bill.id && payment.dueDate === dueDate))
       return res.status(400).json({ error: 'This bill occurrence is already paid.' });
+    const expected = cost(bill, dueDate);
+    if (amount !== undefined && round(amount) < expected) {
+      return res.status(400).json({ error: 'Link the posted part payment from Transactions to keep the remaining balance open.' });
+    }
 
-    bill.lastAmount = amount === undefined ? cost(bill) : round(amount);
+    bill.lastAmount = amount === undefined ? expected : round(amount);
     bill.lastPaidAt = paidDate;
     db.billPayments.push({
       id: id(),
@@ -87,6 +126,8 @@ module.exports = (app, {
       date: paidDate,
       amount: bill.lastAmount,
       accountId: bill.payFromAccountId || '',
+      direction: bill.direction || 'outgoing',
+      timing: paidDate < dueDate ? 'early' : paidDate > dueDate ? 'late' : 'on-time',
       dueDate,
       ...(bill.paymentMethod === 'chexy' ? { providerDueDate: providerDate(bill, dueDate) } : {}),
     });

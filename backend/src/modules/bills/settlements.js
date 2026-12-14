@@ -52,7 +52,7 @@ function occurrence(bill, dueDate, explicit, payments = [], asOf) {
   const asserted = inherited.some(p => p.source !== 'transaction-match');
   const documented = links.find(payment => Number.isFinite(payment.expected));
   const metadata = bill.settlementOccurrences?.[dueDate];
-  const expectedCents = cents(documented?.expected ?? metadata?.expected ?? cost(bill));
+  const expectedCents = cents(documented?.expected ?? metadata?.expected ?? cost(bill, dueDate));
   const recordedCents = actual.reduce((total, p) => total + cents(p.amount), 0);
   const adjustments = metadata?.adjustments || [];
   const adjustedCents = adjustments.filter(row => !asOf || row.date <= asOf)

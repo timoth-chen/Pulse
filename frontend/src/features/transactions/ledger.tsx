@@ -91,7 +91,7 @@ function MerchantCell({
             : undefined
         }
       />
-      <span className="tw:min-w-0 tw:wrap-anywhere">
+      <span className="tw:min-w-0 tw:whitespace-normal! tw:wrap-anywhere">
         <span>{name}</span>
         {(row.pending || row.hidden) && (
           <span className="tw:mt-0.5 tw:flex tw:flex-wrap tw:items-center tw:gap-1">
@@ -173,7 +173,7 @@ function Categories({
                 variant="ghost"
                 size="compact"
                 disabled={busy}
-                className="tw:px-1 tw:font-normal"
+                className="tw:h-auto! tw:min-h-8 tw:px-1 tw:font-normal tw:max-sm:min-h-touch"
                 aria-label={`Edit category for ${row.name}`}
               >
                 {categoryLabel(next, catalog)}
@@ -504,7 +504,7 @@ function Ledger({
                               variant="ghost"
                               size="compact"
                               disabled={busy}
-                              className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
+                              className="tw:h-auto! tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal tw:max-sm:min-h-touch"
                               aria-label={`Edit merchant for ${row.name}`}
                             >
                               <MerchantCell
@@ -531,7 +531,7 @@ function Ledger({
                   >
                     <div className="transaction-cell">
                       {row.locked || row.scopePartial || row.splits?.length ? (
-                        <span className="tw:min-w-0 tw:px-1 tw:text-sm tw:wrap-anywhere">
+                        <span className="tw:block tw:w-full tw:min-w-0 tw:px-1 tw:text-sm tw:wrap-anywhere">
                           <AccountLabel
                             name={row.accountLabel}
                             type={row.accountType}
@@ -549,7 +549,7 @@ function Ledger({
                               variant="ghost"
                               size="compact"
                               disabled={busy}
-                              className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal"
+                              className="tw:h-auto! tw:min-h-8 tw:w-full tw:min-w-0 tw:justify-start tw:whitespace-normal tw:px-1 tw:text-start tw:font-normal tw:max-sm:min-h-touch"
                               aria-label={`Edit account for ${row.name}`}
                             >
                               <AccountLabel

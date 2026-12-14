@@ -5,14 +5,11 @@
 #billsHeaderActions {
   order: 2;
 }
-.pulse-bills .pulse-financial-item[data-action="true"] > .pulse-disclosure {
-  flex: 1 0 100%;
-  margin-top: 0;
+.pulse-bills .pulse-financial-item[data-action="true"] > .pulse-financial-row {
+  flex-basis: 12rem;
 }
-.pulse-bill-row-details {
-  display: grid;
-  gap: 0.5rem;
-  padding-block: 0.5rem;
+.pulse-bills .pulse-financial-item + .pulse-financial-item {
+  border-top: 0;
 }
 .pulse-bills-summary {
   display: flex;
