@@ -558,6 +558,28 @@ try {
     .locator('[data-widget="networth"]')
     .getByText("Growth breakdown", { exact: true })
     .waitFor();
+  await dashboard.goto("/accounts");
+  await dashboard.locator("#accountsRange").selectOption("1m");
+  await dashboard.getByText("What changed net worth", { exact: true }).click();
+  await dashboard
+    .getByText("Investment valuation coverage", { exact: true })
+    .click();
+  await dashboard
+    .getByText(/Verified activity, basis and boundary prices/)
+    .waitFor();
+  await dashboard
+    .getByRole("link", { name: "Synthetic Complete Portfolio", exact: true })
+    .scrollIntoViewIfNeeded();
+  await capture(dashboard, "accounts-valuation-evidence");
+
+  await dashboard.goto("/dashboard");
+  await chooseSelect(
+    dashboard,
+    dashboard.getByRole("combobox", { name: "Net worth history" }),
+    "3m",
+  );
+  await dashboard.getByText("Valuations needed", { exact: true }).waitFor();
+  await capture(dashboard, "net-worth-incomplete-evidence");
   assert.deepEqual(errors, []);
   if (output)
     await writeFile(

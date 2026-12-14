@@ -111,8 +111,8 @@ module.exports = (app, {
       return res.status(400).json({ error: 'This occurrence has an approved offset. Link a recorded payment for any balance that remains.' });
     if (db.billPayments.some((payment) => payment.billId === bill.id && payment.dueDate === dueDate))
       return res.status(400).json({ error: 'This bill occurrence is already paid.' });
-    const expected = cost(bill, dueDate);
-    if (amount !== undefined && round(amount) < expected) {
+    const { amount: expected, amountConfirmed } = cost.amounts(bill, dueDate);
+    if (amount !== undefined && round(amount) < expected && (bill.kind !== 'variable' || amountConfirmed)) {
       return res.status(400).json({ error: 'Link the posted part payment from Transactions to keep the remaining balance open.' });
     }
 

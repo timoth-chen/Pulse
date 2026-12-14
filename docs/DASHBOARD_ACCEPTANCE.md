@@ -10,6 +10,24 @@ Five balance-only investment accounts had different opening and closing values b
 
 Recorded wealth change includes supported transfers across the comparable account set and changes in coverage. A residual remains after those movements, ledger activity and the supported investment results. The remaining difference cannot be allocated to market losses, spending or another source from the evidence available. The dashboard shows that residual with the verified growth contributions.
 
+### Current review package
+
+The [defect-closure review ZIP](../outputs/Pulse-Phase-4-Defect-Closure-Review.zip) contains the earlier synthetic baseline, current screenshots and accessibility evidence, exact financial examples, test logs, bundle measurements, controller ownership and per-workspace review notes.
+
+| Workspace | Current checked evidence | Review still open |
+| --- | --- | --- |
+| Dashboard and Settings | Browser-rendered two-card personal Dashboard with loaded chart, independent scope preferences and revised growth summary. Native Safari reached the Dashboard and the bill amount editor. | Independent visual assessment and VoiceOver speech. |
+| Cash Outlook | Single-occurrence edit changed cash by the exact charge difference. Calendar confirmation released that occurrence in the projection. A $100 linked obligation with $25 in posted payments contributed $75 to the forecast. | Additional ambiguous matching and interaction measurements. |
+| Bills and Calendar | Confirmed and estimated amounts, single and series edits, direct payment confirmation, linked and cancelled e-transfers, matched scopes and distinct category treatment. Safari showed the saved $155.34 bill in Calendar. | Broader historical statement and transfer replay. |
+| Transactions | Wrapped merchant and account text, including an unbroken account label, inside real ledger cells at seven widths in both themes. Signed split workflows from two through fifteen parts, including mixed signs and distinct categories. | High-volume feedback target and the remaining detail and route bridges. |
+| Money owed | Linked posted allocations, date-scoped claims, reciprocal offsets and reversal, transfer plans and separate actual cash. | Further assistive-technology and cross-account replay. |
+| Net Worth | Synthetic $1,480 opening position plus $810 of independently expected changes reconciled to $2,290. The separate $25 shared receivable produced a $2,315 adjusted position. Account-level evidence and explicit missing coverage remain accessible. | The older household screenshot cannot be reproduced from the present records and standard windows. |
+| Imports | Scoped file inspection and stage transitions, duplicate decisions, staged edits, explicit commit, retry and recovery, and a 611-row browser review. | Live connected AI with approved synthetic credentials, additional historical source coverage and classic wizard handoffs. |
+
+There were 484 passing Node regressions, a clean Biome and TypeScript check, a production build, a network-isolated Docker smoke test, and an independently readable synthetic backup restore. Chromium, Firefox and WebKit exercised the new workflows. The native Safari check used the macOS accessibility tree. VoiceOver speech and connected AI were outside the verified cases. The connected Pages account returned no Spaces for the shared Wiki.
+
+In the 3,900-row local fixture, elapsed time for category search fell from 388 ms to 139 ms and visible post-choice feedback fell from 432 ms to 156 ms. Backend first-page reads were 26–35 ms. The revised interaction still exceeds 100 ms in this measured workload. The branch stays open for the independent 95/100 gate, the remaining controller handoffs, actual assistive-technology verification and remaining financial cases.
+
 ## Phase 4 closure candidate · Dec 13, 2026
 
 This candidate continues from `b7a6102` on `codex/dashboard-modernization`. The [review package](../outputs/Pulse-Phase-4-Final-Closure-Review.zip) includes the original synthetic baseline, current browser captures, test transcripts, weighted assessments and reproduction commands.

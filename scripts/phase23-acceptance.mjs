@@ -325,12 +325,7 @@ export async function exercisePhaseWorkflows({
     has: page.getByRole("heading", { name: "Cash payments", exact: true }),
   });
   await paymentSection
-    .locator("summary")
-    .filter({ hasText: "Details for Harbour Hydro" })
-    .first()
-    .press("Enter");
-  await paymentSection
-    .getByRole("button", { name: "Mark paid" })
+    .getByRole("button", { name: "Mark paid for Harbour Hydro", exact: true })
     .press("Enter");
   const dialog = page.getByRole("dialog", { name: "Record bill payment" });
   await dialog.getByLabel("Actual amount paid").fill("40.25");
