@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
@@ -10,25 +8,23 @@ import {
   chooseSelect,
   seedAcceptance,
 } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
 
 const output = process.env.PULSE_PHASE4_OUTPUT;
 const stress = process.env.PULSE_PHASE4_STRESS === "1";
 const engine = process.env.PULSE_PHASE4_ENGINE ?? "chrome";
 const measurements = [];
-const data = await mkdtemp(join(tmpdir(), "pulse-phase4-fixture-"));
+const data = createVerificationDirectory("phase4-fixture");
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 }).format(new Date());
 const fixture = seedAcceptance(data, today, stress);
-const server = spawn(process.execPath, ["server.js"], {
-  env: {
-    PATH: process.env.PATH,
-    HF_DATA_DIR: data,
-    HOST: "127.0.0.1",
-    PORT: "0",
-  },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const server = startVerificationServer(data, ["avery-demo", "morgan-demo"]);
 let browser;
 
 async function checkTableWidths(page, name, selector) {
@@ -108,8 +104,7 @@ async function checkTableWidths(page, name, selector) {
 }
 
 try {
-  const [chunk] = await once(server.stdout, "data");
-  const baseURL = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  const baseURL = await verificationServerURL(server);
   assert.ok(baseURL);
   browser =
     engine === "firefox"
@@ -1455,5 +1450,5 @@ try {
     server.kill("SIGTERM");
     await once(server, "exit");
   }
-  await rm(data, { recursive: true, force: true });
+  removeVerificationDirectory(data);
 }

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
@@ -18,6 +16,12 @@ import {
   goPhaseView,
   phaseViewSmoke,
 } from "./phase23-acceptance.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(
@@ -843,24 +847,12 @@ const browser = await chromium.launch({ channel: "chrome" });
 try {
   for (const stress of [false, true]) {
     const fixture = stress ? "stress" : "everyday";
-    const directory = await mkdtemp(
-      join(tmpdir(), `pulse-acceptance-${fixture}-`),
-    );
+    const directory = createVerificationDirectory(`acceptance-${fixture}`);
     let server;
     try {
       const seed = seedAcceptance(directory, today, stress);
-      server = spawn(process.execPath, [join(root, "server.js")], {
-        cwd: directory,
-        env: {
-          PATH: process.env.PATH,
-          HF_DATA_DIR: directory,
-          HOST: "127.0.0.1",
-          PORT: "0",
-        },
-        stdio: ["ignore", "pipe", "inherit"],
-      });
-      const [message] = await once(server.stdout, "data");
-      const baseURL = String(message).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      server = startVerificationServer(directory, ["avery-demo", "morgan-demo"]);
+      const baseURL = await verificationServerURL(server);
       assert.ok(baseURL);
       const { context, page, assets } = await openDashboard(
         browser,
@@ -953,7 +945,7 @@ try {
         server.kill("SIGTERM");
         await once(server, "exit");
       }
-      await rm(directory, { recursive: true, force: true });
+      removeVerificationDirectory(directory);
     }
   }
   await writeFile(

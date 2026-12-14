@@ -1,28 +1,23 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import { chooseSelect } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const fixture = await mkdtemp(join(tmpdir(), "pulse-dashboard-browser-"));
+const fixture = createVerificationDirectory("dashboard-browser");
 const output = join(root, "outputs/dashboard-modernization");
 await mkdir(output, { recursive: true });
-const server = spawn(process.execPath, [join(root, "server.js")], {
-  cwd: fixture,
-  env: {
-    PATH: process.env.PATH,
-    HF_DATA_DIR: fixture,
-    HOST: "127.0.0.1",
-    PORT: "0",
-  },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const server = startVerificationServer(fixture, []);
 let browser;
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
@@ -268,8 +263,7 @@ async function checkOwnerTransitions(page, cash, ownCash) {
 }
 
 try {
-  const [message] = await once(server.stdout, "data");
-  const baseURL = String(message).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  const baseURL = await verificationServerURL(server);
   assert.ok(baseURL, "Isolated Pulse server started");
   browser = await chromium.launch({
     channel: process.env.PULSE_CHROME_CHANNEL || "chrome",
@@ -1028,5 +1022,5 @@ try {
     server.kill("SIGTERM");
     await once(server, "exit");
   }
-  await rm(fixture, { recursive: true, force: true });
+  removeVerificationDirectory(fixture);
 }

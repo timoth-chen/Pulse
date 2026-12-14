@@ -1,7 +1,5 @@
 const assert = require("node:assert/strict");
-const { mkdtempSync, rmSync } = require("node:fs");
-const { tmpdir } = require("node:os");
-const { join } = require("node:path");
+const { createVerificationDirectory, removeVerificationDirectory } = require('../lib/verification-storage');
 const test = require("node:test");
 const {
   alertUpdate,
@@ -67,8 +65,8 @@ function fixture() {
 }
 
 test("Action Centre acknowledgment and snooze persist independently of financial records", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "pulse-action-test-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const directory = createVerificationDirectory("action-test");
+  t.after(() => removeVerificationDirectory(directory));
   const data = fixture();
   let store = new Store(directory);
   store.save(data);

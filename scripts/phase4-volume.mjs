@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import storage from "../lib/storage.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
 
-const directory = await mkdtemp(join(tmpdir(), "pulse-ledger-volume-"));
+const directory = createVerificationDirectory("ledger-volume");
 const output = process.env.PULSE_VOLUME_OUTPUT;
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
@@ -49,19 +53,10 @@ try {
   store.close();
 }
 
-const child = spawn(process.execPath, ["server.js"], {
-  env: {
-    PATH: process.env.PATH,
-    HF_DATA_DIR: directory,
-    HOST: "127.0.0.1",
-    PORT: "0",
-  },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const child = startVerificationServer(directory, ["avery-demo", "morgan-demo"]);
 let browser;
 try {
-  const [log] = await once(child.stdout, "data");
-  const baseURL = String(log).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  const baseURL = await verificationServerURL(child);
   assert.ok(baseURL);
   browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({
@@ -298,5 +293,5 @@ try {
     child.kill("SIGTERM");
     await once(child, "exit");
   }
-  await rm(directory, { recursive: true, force: true });
+  removeVerificationDirectory(directory);
 }

@@ -1,17 +1,21 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import dates from "../backend/src/modules/forecast/dates.js";
 import storage from "../lib/storage.js";
 import { chooseSelect } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
 
 const output = process.env.PULSE_PHASE4_OUTPUT;
-const directory = await mkdtemp(join(tmpdir(), "pulse-signed-acceptance-"));
+const directory = createVerificationDirectory("signed-acceptance");
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 }).format(new Date());
@@ -147,15 +151,7 @@ db.transactionRules = [
 const store = new storage.Store(directory);
 store.save(db);
 store.close();
-const server = spawn(process.execPath, ["server.js"], {
-  env: {
-    PATH: process.env.PATH,
-    HF_DATA_DIR: directory,
-    HOST: "127.0.0.1",
-    PORT: "0",
-  },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const server = startVerificationServer(directory, ["review-a", "review-b"]);
 let browser;
 const checks = [];
 async function screenshot(page, name) {
@@ -193,8 +189,7 @@ async function captureSurface(page, name) {
   await page.setViewportSize({ width: 1440, height: 960 });
 }
 try {
-  const [ready] = await once(server.stdout, "data");
-  const baseURL = String(ready).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  const baseURL = await verificationServerURL(server);
   assert.ok(baseURL);
   browser = await chromium.launch({ channel: "chrome" });
   if (output) await mkdir(output, { recursive: true });
@@ -864,5 +859,5 @@ try {
     server.kill();
     await once(server, "exit");
   }
-  await rm(directory, { recursive: true, force: true });
+  removeVerificationDirectory(directory);
 }

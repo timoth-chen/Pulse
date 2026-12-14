@@ -1,5 +1,6 @@
-const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {Store}=require('../lib/storage');
-function temp(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pulse-sqlite-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
+const { createVerificationDirectory, removeVerificationDirectory } = require('../lib/verification-storage');
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const {Store}=require('../lib/storage');
+function temp(t){const dir=createVerificationDirectory('sqlite-test');t.after(()=>removeVerificationDirectory(dir));return dir;}
 test('migration preserves profiles, sessions, IDs, unknown fields and creates a JSON backup',t=>{
  const dir=temp(t);const old={users:[{id:'p',name:'Person',passwordHash:'keep'}],sessions:[{tokenHash:'sessionhash',userId:'p'}],accounts:[{id:'a',name:'Cash',type:'cash',balance:1.23}],transactions:[{id:'t',date:'2026-11-05',amount:-.10,custom:'keep'}],customSetting:{keep:true}};
  fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify(old));const store=new Store(dir);const data=store.load();

@@ -1,14 +1,14 @@
 'use strict';
+const { createVerificationDirectory, removeVerificationDirectory } = require('../lib/verification-storage');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, readdirSync, readFileSync, rmSync } = require('node:fs');
+const { readdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { tmpdir } = require('node:os');
 const attachRoutes = require('../backend/src/modules/transactions/attachment-routes');
 
 test('a rejected attachment metadata write removes the staged bytes and permits a safe retry', t => {
-  const directory = mkdtempSync(join(tmpdir(), 'pulse-attachment-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const directory = createVerificationDirectory('attachment');
+  t.after(() => removeVerificationDirectory(directory));
   const db = { transactions: [{ id: 'transaction' }], transactionAttachments: [] };
   let writeFails = true;
   let submit;

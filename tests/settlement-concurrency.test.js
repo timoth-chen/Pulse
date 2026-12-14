@@ -3,10 +3,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdtempSync, rmSync } = require('node:fs');
-const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { Store } = require('../lib/storage');
+const { createVerificationDirectory, removeVerificationDirectory, verificationEnvironment } = require('../lib/verification-storage');
 const { occurrence, splitPayments } = require('../backend/src/modules/bills/settlements');
 
 const worker = `
@@ -30,8 +29,8 @@ const worker = `
 `;
 
 test('two SQLite processes cannot both settle the same occurrence from a stale state', { timeout: 10000 }, async t => {
-  const directory = mkdtempSync(join(tmpdir(), 'pulse-settlement-processes-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const directory = createVerificationDirectory('settlement-processes');
+  t.after(() => removeVerificationDirectory(directory));
   const store = new Store(directory);
   const db = store.load();
   db.accounts = [{ id: 'bank', name: 'Synthetic bank', type: 'checking', person: 'Avery' }];
@@ -42,7 +41,9 @@ test('two SQLite processes cannot both settle the same occurrence from a stale s
   store.save(db);
   store.close();
   const processes = db.transactions.map(({ id }) => spawn(process.execPath,
-    ['-e', worker, directory, join(__dirname, '..'), id], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] }));
+    ['-e', worker, directory, join(__dirname, '..'), id], {
+      env: verificationEnvironment(directory), stdio: ['ignore', 'ignore', 'inherit', 'ipc']
+    }));
   t.after(() => processes.forEach(child => { if (child.exitCode === null) child.kill(); }));
   const ready = await Promise.all(processes.map(child => once(child, 'message')));
   assert.deepEqual(ready.map(([message]) => message), ['ready', 'ready']);

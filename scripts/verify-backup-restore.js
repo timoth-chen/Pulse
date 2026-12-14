@@ -3,17 +3,19 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { Store } = require("../lib/storage");
+const {
+  assertFixtureProfiles,
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  verificationEnvironment,
+} = require("../lib/verification-storage");
 
-const fixture = fs.mkdtempSync(
-  path.join(os.tmpdir(), "pulse-backup-verification-"),
-);
+const source = createVerificationDirectory("backup-source");
+const restored = createVerificationDirectory("backup-restored");
 try {
-  const source = path.join(fixture, "source");
-  const restored = path.join(fixture, "restored");
   const documents = {
     attachments: { "receipt.txt": "Synthetic transaction receipt" },
     imports: { "source.txt": "Synthetic import source" },
@@ -86,7 +88,7 @@ try {
     }
   }
   execFileSync(process.execPath, [path.join(__dirname, "backup-db.js")], {
-    env: { ...process.env, HF_DATA_DIR: source },
+    env: { ...verificationEnvironment(source), PULSE_VERIFY_PROFILES: '["profile"]' },
     stdio: "pipe",
   });
   const backups = path.join(source, "backups");
@@ -95,7 +97,6 @@ try {
     .filter((name) => name.endsWith(".sqlite"));
   assert.ok(snapshot);
   const database = path.join(restored, "pulse.sqlite");
-  fs.mkdirSync(restored);
   fs.copyFileSync(path.join(backups, snapshot), database);
   for (const [folder, files] of Object.entries(documents)) {
     fs.cpSync(
@@ -111,6 +112,7 @@ try {
     }
   }
 
+  assertFixtureProfiles(restored, ["profile"]);
   const connection = new DatabaseSync(database, { readOnly: true });
   try {
     assert.equal(
@@ -130,5 +132,6 @@ try {
     "Synthetic backup restored. SQLite integrity, category, tags, preferences, import configuration and provenance, attachments, import sources, and payroll and investment document bytes matched.",
   );
 } finally {
-  fs.rmSync(fixture, { recursive: true, force: true });
+  removeVerificationDirectory(restored);
+  removeVerificationDirectory(source);
 }

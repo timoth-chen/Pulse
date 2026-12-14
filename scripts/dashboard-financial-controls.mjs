@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import storage from "../lib/storage.js";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
 
-const directory = await mkdtemp(join(tmpdir(), "pulse-financial-controls-"));
+const directory = createVerificationDirectory("financial-controls");
 const output = process.env.PULSE_CONTROL_OUTPUT;
 if (output) await mkdir(output, { recursive: true });
 const today = new Intl.DateTimeFormat("en-CA", {
@@ -72,19 +76,10 @@ try {
   store.close();
 }
 
-const child = spawn(process.execPath, ["server.js"], {
-  env: {
-    PATH: process.env.PATH,
-    HF_DATA_DIR: directory,
-    HOST: "127.0.0.1",
-    PORT: "0",
-  },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const child = startVerificationServer(directory, ["demo", "demo-sender"]);
 let browser;
 try {
-  const [message] = await once(child.stdout, "data");
-  const baseURL = String(message).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  const baseURL = await verificationServerURL(child);
   assert.ok(baseURL);
   browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({
@@ -307,5 +302,5 @@ try {
     child.kill("SIGTERM");
     await once(child, "exit");
   }
-  await rm(directory, { recursive: true, force: true });
+  removeVerificationDirectory(directory);
 }

@@ -1,5 +1,12 @@
 'use strict';
-try{process.loadEnvFile();}catch(e){if(e.code!=='ENOENT')throw e;}
+const { assertFixtureProfiles, configuredVerificationDirectory } = require('./lib/verification-storage');
+const verification = Object.hasOwn(process.env, 'PULSE_VERIFY_TOKEN') || Boolean(process.env.NODE_TEST_CONTEXT);
+if (verification) {
+  const directory = configuredVerificationDirectory();
+  assertFixtureProfiles(directory, JSON.parse(process.env.PULSE_VERIFY_PROFILES ?? 'null'));
+} else {
+  try{process.loadEnvFile();}catch(e){if(e.code!=='ENOENT')throw e;}
+}
 /*
   Household Finance App v2 — self-hostable, for a couple with combined finances.
   Build-on-Monarch: import Monarch CSVs. No bank connection, no Plaid.
@@ -25,8 +32,8 @@ const {syncOwnerProfiles}=require('./lib/profiles');
 const { scopedDb, ownerOptions, ownerKey, ownerMatches, recordOwners } = require('./lib/owner-scope');
 const { stageBalances, importBalances, publicBalanceImport } = require('./lib/balance-import');
 
-const PORT = process.env.PORT || 8080;
-const HOST = process.env.HOST;
+const PORT = verification ? 0 : process.env.PORT || 8080;
+const HOST = verification ? '127.0.0.1' : process.env.HOST;
 const DATA_DIR = process.env.HF_DATA_DIR || path.join(__dirname, 'data');
 const SESSION_DAYS = 30;
 const store = new Store(DATA_DIR);
