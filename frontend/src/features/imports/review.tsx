@@ -29,7 +29,12 @@ export { mountImportProgress } from "./progress";
 export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
 export const loadUploadRouting = () => import("./upload-routing");
-export { mountCleanupGuide, mountImportSubmit, submitReview } from "./workflow";
+export {
+  mountCleanupGuide,
+  mountImportSubmit,
+  openCommittedDestination,
+  submitReview,
+} from "./workflow";
 
 type Row = {
   id: string;

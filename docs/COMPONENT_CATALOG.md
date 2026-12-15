@@ -144,6 +144,8 @@ The staged import page still receives the server draft snapshot. Its typed proje
 | Rule suggestion | Base UI Toast with one replaceable notice, action and dismiss controls |
 | Net Worth | Shared growth rows and ECharts on the Dashboard. Accounts owns detailed attribution, observations, source drill-down and valuation diagnostics. |
 | Bills amount and payment | Shared CurrencyInput, FieldSelect, Base UI Popover and Dialog. Full template editing uses the existing Sheet. Calendar opens the same payment confirmation. |
+| Financial concept colour and bill urgency | Semantic theme tokens and shared Badge, CategoryLabel and IdentityGlyph. The server supplies stable bill ranks and readable urgency labels. The classic Calendar renderer consumes those labels and the same shared CSS variables. |
+| Direct transaction entry | React form, shared CategorySelect, signed CurrencyInput and FinancialDate. The native dialog host provides modality for the active classic Account Detail and global Add actions. |
 | E-transfers | Shared financial rows and a Base UI Select in Bills. The existing Calendar transfer editor serves both entry points while its account and scheduling handoffs remain in the classic shell. |
 
 The native table remains the production choice. The isolated TanStack prototype uses the same JSX renderer and server pagination. Compare the synthetic measurements and emitted JavaScript in the Phase 4 review. Add a table dependency when a measured workflow needs capabilities that the present accessible renderer cannot provide efficiently.

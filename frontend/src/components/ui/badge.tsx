@@ -34,6 +34,7 @@ export function Badge({
   return (
     <span
       className={badge({ tone, appearance })}
+      data-slot="badge"
       data-tone={tone ?? "neutral"}
       style={style}
     >

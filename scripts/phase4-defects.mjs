@@ -62,6 +62,8 @@ try {
       -4.5,
       false,
     ],
+    ["identity-health", "Synthetic medical refund", "Healthcare", 10, false],
+    ["identity-parking", "Synthetic parking", "Parking & Tolls", -10, false],
   ]) {
     data.transactions.push({
       id,
@@ -404,6 +406,38 @@ try {
   await scheduled.getByText("Cancelled", { exact: true }).waitFor();
 
   await page.goto("/transactions");
+  await page
+    .getByRole("button", { name: "Add transaction", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Full transaction form" }).click();
+  const entry = page.getByRole("dialog", { name: "Add a transaction" });
+  await entry.getByLabel("Merchant").fill("Synthetic direct entry");
+  await entry
+    .getByRole("combobox", { name: "Category", exact: true })
+    .fill("Groceries");
+  await entry.getByRole("option", { name: "Groceries", exact: true }).click();
+  await entry.getByLabel("Amount (negative = spending)").fill("-14.32");
+  await entry
+    .getByLabel("Account", { exact: true })
+    .selectOption("Juniper Chequing");
+  const saved = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/transactions" &&
+      response.request().method() === "POST" &&
+      response.ok(),
+  );
+  await entry.getByRole("button", { name: "Add transaction" }).click();
+  await saved;
+  await entry.waitFor({ state: "hidden" });
+  const added = page
+    .getByRole("row")
+    .filter({ hasText: "Synthetic direct entry" });
+  const addedId = await added.getAttribute("data-transaction-row");
+  await page.goto(`/transactions/${addedId}`);
+  await page.getByRole("dialog", { name: "Transaction details" }).waitFor();
+  await page.getByRole("button", { name: "Close transaction" }).click();
+  await page.waitForURL("**/transactions");
+
   const geometries = [];
   for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
@@ -488,7 +522,35 @@ try {
         await readIcon("long-linked"),
         await readIcon("long-ordinary"),
       );
-      geometries.push({ width, theme, rows });
+      const identities = [
+        ["long-linked", "credit-card"],
+        ["identity-health", "heart-pulse"],
+        ["identity-parking", "square-parking"],
+      ];
+      const colours = [];
+      for (const [id, icon] of identities) {
+        assert.match(await readIcon(id), new RegExp(`lucide-${icon}(?:\\s|$)`));
+        const tinted = page.locator(
+          `[data-transaction-row="${id}"] .tx-category [data-slot="badge"]`,
+        );
+        colours.push(
+          await tinted.evaluate(
+            (element) => getComputedStyle(element).backgroundColor,
+          ),
+        );
+      }
+      assert.equal(new Set(colours).size, 3);
+      if (width === 1440) {
+        const audit = await new AxeBuilder({ page })
+          .include("#txTable")
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        assert.deepEqual(
+          audit.violations.map(({ id }) => id),
+          [],
+        );
+      }
+      geometries.push({ width, theme, rows, colours });
     }
   }
   const axe = await new AxeBuilder({ page })

@@ -136,20 +136,24 @@ export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
               <IdentityGlyph color={financialColour(concept)}>
                 <Icon size={15} />
               </IdentityGlyph>
-              <span>{label}</span>
+              <span>
+                {label}
+                {coverage && (
+                  <small className="tw:block tw:text-xs tw:font-normal tw:text-subtle">
+                    {coverage}
+                  </small>
+                )}
+              </span>
             </dt>
             <dd
-              className={`pulse-money tw:m-0 tw:text-end tw:font-medium ${concept === "warning" ? "tw:text-(--finance-warning)" : tone < 0 ? "tw:text-negative" : tone > 0 ? "tw:text-positive" : "tw:text-subtle"}`}
+              className={`tw:m-0 tw:text-end tw:font-medium ${concept === "warning" ? "tw:text-(--finance-warning)" : tone < 0 ? "tw:text-negative" : tone > 0 ? "tw:text-positive" : "tw:text-subtle"}`}
             >
               {value === "Valuations needed" || value === "Activity needed" ? (
                 <Badge tone="warning">{value}</Badge>
               ) : (
-                (value ?? signedMoney(tone / 100))
-              )}
-              {coverage && (
-                <small className="tw:block tw:max-w-40 tw:text-xs tw:font-normal tw:text-subtle">
-                  {coverage}
-                </small>
+                <span className="pulse-money">
+                  {value ?? signedMoney(tone / 100)}
+                </span>
               )}
             </dd>
           </div>

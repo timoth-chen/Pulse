@@ -3,8 +3,7 @@ const localToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto"
 const pulseCurrency = new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',signDisplay:'negative'});
 const money = n => pulseCurrency.format(Number(n)||0);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Chart palette: muted greys + one accent only. No rainbow, no bright colours.
-   First (largest) slice gets the accent; the rest step down through greys. */
+/* Legacy chart fallback. Modern financial charts read the shared theme tokens. */
 const COLORS=['#3e9df5','#ed7da8','#40af90','#ef5a6b','#e2b15b','#74b9e9','#de95be','#7893bb'];
 
 let accountsCache=[];
@@ -104,9 +103,6 @@ function activatePulseView(v, billTarget){
 async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCache=d.items.filter(a=>!a.archived);
   const opts='<option value="">— none —</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
   ['blAccount','lAccount','aPayFrom'].forEach(i=>{ if($(i)) $(i).innerHTML=opts; });
-  const currentTxAccount=$('txAccount').value;
-  $('txAccount').innerHTML='<option value="">No account</option>'+accountsCache.map(a=>`<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');
-  if(accountsCache.some(a=>a.name===currentTxAccount))$('txAccount').value=currentTxAccount;
 
 }
 
@@ -137,7 +133,6 @@ function budgetHtml(list, month){
 function loadCoverage(){ return refreshFundsForecast(); }
 
 // ---------- transactions ----------
-$('txDate').value=new Date().toISOString().slice(0,10);
 async function fillTxFilters(d){
  for(const [id,values,label] of [['fCategory',d.categories,'All categories'],['fPerson',d.persons,'All people'],['fAccount',d.accounts,'All accounts']]){
   const current=$(id).value;const available=current&&!values.includes(current)?[current,...values]:values;$(id).innerHTML=`<option value="">${label}</option>`+available.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');$(id).value=current;
@@ -147,8 +142,6 @@ function loadTransactions(){return loadTransactionWorkspace();}
 
 ['searchBox'].forEach(i=>$(i).oninput=loadTransactions);
 ['fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount'].forEach(i=>$(i).onchange=loadTransactions);
-$('addTxBtn').onclick=async()=>{ try{ await post('/api/transactions',{date:$('txDate').value,merchant:$('txMerchant').value,category:$('txCategory').value,person:$('txPerson').value||activeOwnerName(),amount:$('txAmount').value,account:$('txAccount').value,notes:$('txNotes').value});
-  $('txMsg').textContent='Added.';$('newTxDialog').close(); await refreshAccounts(); loadTransactions(); loadDashboard(); }catch(e){ $('txMsg').textContent=e.message; }};
 
 // ---------- budgets & buckets ----------
 async function loadBudgets(){

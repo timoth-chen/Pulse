@@ -233,7 +233,12 @@ function syncImportFooter(){
      if(!current())return;
      loadDashboard();
      loadTransactionImports();
-     await finishImportDestination();
+     await importStageFlow.openCommittedDestination(submitted,{
+      accountId:accountsCache.find(account=>account.name===uploadAccountTarget)?.id,
+      current:()=>scope===ownerScopeVersion&&profile===signedInUser?.id,
+      open:goView,
+      openAccount:id=>openAccountDetail('account:'+id),
+     });
     },
    });
   }
@@ -257,6 +262,3 @@ const choosing=uploadWizardStep===2;box.classList.toggle('hidden',!choosing);if(
 const existingContextAccountChange=$('bankImportAccount').onchange;$('bankImportAccount').onchange=e=>{if(existingContextAccountChange)existingContextAccountChange(e);renderImportContext();};const existingContextOwnerChange=$('bankImportOwner').onchange;$('bankImportOwner').onchange=e=>{if(existingContextOwnerChange)existingContextOwnerChange(e);renderImportContext();};
 const fileZone=document.querySelector('.upload-file-zone');for(const name of ['dragenter','dragover'])fileZone.addEventListener(name,e=>{if(!e.dataTransfer?.types.includes('Files'))return;e.preventDefault();fileZone.classList.add('is-dragging');});fileZone.addEventListener('dragleave',e=>{if(!fileZone.contains(e.relatedTarget))fileZone.classList.remove('is-dragging');});fileZone.addEventListener('drop',e=>{e.preventDefault();fileZone.classList.remove('is-dragging');if(uploadWizardBusy)return;const files=e.dataTransfer?.files;if(!files?.length)return;if(files.length!==1){$('uploadCenterMessage').textContent='Choose one file at a time.';return;}const transfer=new DataTransfer();transfer.items.add(files[0]);$('unifiedUploadFile').files=transfer.files;$('unifiedUploadFile').dispatchEvent(new Event('change',{bubbles:true}));});
 renderImportContext();
-
-
-async function finishImportDestination(){const stage=activeImport,result=stage.result||{};if(stage.providerKind==='investment')goView('investments');else if(uploadAccountTarget){const account=accountsCache.find(a=>a.name===uploadAccountTarget);if(account)await openAccountDetail('account:'+account.id);else goView('transactions');}else goView('transactions');let notice=$('importSavedNotice');if(!notice){notice=document.createElement('div');notice.id='importSavedNotice';notice.className='import-saved-notice';notice.setAttribute('role','status');document.body.append(notice);}notice.replaceChildren();const text=document.createElement('span');text.textContent=stage.providerKind==='investment'?'✓ Investment activity saved · '+(result.investmentActivities||0)+' new · '+((result.investmentReconciliation||[]).some(r=>r.needsReview)?'Holdings updates need review in Investments':(result.investmentReconciliation||[]).some(r=>r.applied)?'Holdings and cash updated':'Open an account to review & apply its history'):'✓ Import saved · '+(result.imported||0)+' new · '+(result.updated||0)+' updated';const close=document.createElement('button');close.className='ghost';close.textContent='×';close.setAttribute('aria-label','Dismiss import confirmation');close.onclick=()=>notice.remove();notice.append(text,close);setTimeout(()=>notice.remove(),10000);}

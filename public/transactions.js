@@ -17,6 +17,8 @@ function clearTransactionWorkspace(){
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('transactionAnnotationTooltip')?.remove();
  transactionSelection.clear();
+ $('newTxDialog').close();
+ closeTransactionDetail();
  transactionSplitDraft?.unmount?.();
  editingTransaction=transactionSplitDraft=null;
  ++transactionDetailRevision;
@@ -153,11 +155,24 @@ function renderTransactionLedger(scope){
 function updateTransactionBulk(){
  $('transactionBulk').classList.toggle('hidden',!transactionSelection.size);transactionBulkView?.render([...transactionSelection]);
 }
-function openNewTransaction(defaults={}){
- for(const id of ['txMerchant','txCategory','txAmount','txAccount','txNotes'])$(id).value='';$('txDate').value=new Date().toLocaleDateString('en-CA');$('txPerson').value=defaults.person??activeOwnerName();$('txAccount').value=defaults.account||'';$('txMsg').textContent='';$('newTxDialog').showModal();$('txMerchant').focus();
+let openDirectTransaction;
+async function openNewTransaction(defaults={}){
+ const scope=ownerScopeVersion;
+ try{
+  const [{connectDirectTransactionEntry},catalog]=await Promise.all([
+   loadTransactionLedger().then(module=>module.loadTransactionDetails()),
+   api('/api/categories'),
+  ]);
+  if(scope!==ownerScopeVersion)return;
+  openDirectTransaction||=connectDirectTransactionEntry($('newTxDialog'),entry=>post('/api/transactions'+(selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):''),entry),async()=>{
+   await refreshAccounts();
+   await refreshTransactionAfterEdit();
+  });
+  openDirectTransaction({today:localToday(),account:defaults.account||'',person:defaults.person??activeOwnerName(),
+   accounts:accountsCache,categories:catalog.categories,current:()=>scope===ownerScopeVersion});
+ }catch(error){$('transactionMsg').textContent=error.message;}
 }
-$('closeNewTx').onclick=()=>$('newTxDialog').close();
-let transactionCategories=[],transactionDetailRevision=0,transactionSheet,unmountTransactionAttachments,unmountTransactionContribution,unmountTransactionSheetActions,unmountTransactionRelationship;
+let transactionCategories=[],transactionDetailRevision=0,transactionSheet,recordTransactionDetail,unmountTransactionAttachments,unmountTransactionContribution,unmountTransactionSheetActions,unmountTransactionRelationship;
 const isTransactionDetailOpen=()=>$('transactionDialog').hasAttribute('open');
 const closeTransactionDetail=()=>transactionSheet?.close();
 function categoryOptions(selected,query=''){const groups=new Map();for(const c of transactionCategories.filter(c=>!query||PulseCategorySearch.matches(c,query))){if(!groups.has(c.group))groups.set(c.group,[]);groups.get(c.group).push(c);}if(selected&&!transactionCategories.some(c=>c.name===selected)){groups.set('Other',[...(groups.get('Other')||[]),{name:selected}]);}return (query&&!transactionCategories.some(c=>c.name===selected&&PulseCategorySearch.matches(c,query))?`<option value="${esc(selected)}" selected hidden>${esc(selected)}</option>`:'')+[...groups].map(([g,items])=>`<optgroup label="${esc(g)}">${items.map(c=>`<option value="${esc(c.name)}" ${c.name===selected?'selected':''}>${esc(c.icon||'')} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');}
@@ -165,8 +180,8 @@ function personOptions(selected,empty=true){return (empty?'<option value="">Use 
 async function openTransactionDetail(t){
  if(!t)return;
  const detailRevision=++transactionDetailRevision,version=ownerScopeVersion;
- let mountTransactionEditor,mountSplitEditor,mountTransactionSheet,mountTransactionAttachments,mountTransactionContribution,mountTransactionSheetActions,mountTransactionRelationship;
- try{({mountTransactionEditor,mountSplitEditor,mountTransactionSheet,mountTransactionAttachments,mountTransactionContribution,mountTransactionSheetActions,mountTransactionRelationship}=await (await loadTransactionLedger()).loadTransactionDetails());}
+ let mountTransactionEditor,mountSplitEditor,mountTransactionSheet,mountTransactionAttachments,mountTransactionContribution,mountTransactionSheetActions,mountTransactionRelationship,connectTransactionNavigation;
+ try{({mountTransactionEditor,mountSplitEditor,mountTransactionSheet,mountTransactionAttachments,mountTransactionContribution,mountTransactionSheetActions,mountTransactionRelationship,connectTransactionNavigation}=await (await loadTransactionLedger()).loadTransactionDetails());}
  catch(error){if(detailRevision===transactionDetailRevision)$('transactionMsg').textContent=error.message;return;}
  if(detailRevision!==transactionDetailRevision||version!==ownerScopeVersion)return;
  transactionSplitDraft?.unmount?.();
@@ -208,6 +223,8 @@ async function openTransactionDetail(t){
  let dirty=false;
  const markChanged=()=>{dirty=true;};
  const confirmDiscard=()=>!dirty||window.confirm('Discard unsaved transaction changes?');
+ recordTransactionDetail||=connectTransactionNavigation($('transactionDialog'),()=>restoringPage);
+ recordTransactionDetail(t.id,isTransactionDetailOpen());
  transactionSheet||=mountTransactionSheet($('transactionDialog'));
  transactionSheet.show(confirmDiscard);
  let editorProps={

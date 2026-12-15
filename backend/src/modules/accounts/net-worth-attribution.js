@@ -9,7 +9,13 @@ const { personalClaimPositions } = require('../transactions/settlements');
 const cents = value => Math.round(Number(value) * 100);
 const dollars = value => value === null ? null : value / 100;
 const trades = new Set(['Trade', 'Buy', 'Sell']);
-const unsupportedBasis = new Set(['SecurityTransfer', 'LegacyCorporateAction', 'OptionExpiry', 'ReturnOfCapital', 'NonCashDistribution']);
+const unsupportedBasis = new Map([
+  ['SecurityTransfer', 'a transfer of securities'],
+  ['LegacyCorporateAction', 'a broker corporate action'],
+  ['OptionExpiry', 'an option expiration'],
+  ['ReturnOfCapital', 'a return of capital'],
+  ['NonCashDistribution', 'a non-cash distribution'],
+]);
 const contributions = new Set(['MoneyMovement', 'Deposit', 'Withdrawal', 'CashDeposit', 'CashWithdrawal', 'Contribution']);
 const cashIncome = { Dividend: 'dividends', Distribution: 'dividends', Interest: 'interest', Fee: 'fees', Tax: 'expenses', WithholdingTax: 'expenses' };
 const knownActivity = new Set([...trades, ...contributions, ...Object.keys(cashIncome), 'AdministrativePayment']);
@@ -73,10 +79,12 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
   }
   function process(row, withinPeriod) {
     const { activityType: type, currency, raw = {} } = row;
-    if (unsupportedBasis.has(type) || !knownActivity.has(type) ||
-        /Adjusted Cost Base Entry Only/i.test(raw.description || row.merchant || '')) {
+    const basisEntry = /Adjusted Cost Base Entry Only/i.test(raw.description || row.merchant || '');
+    const unsupported = unsupportedBasis.get(type);
+    if (unsupported || !knownActivity.has(type) || basisEntry) {
       baseline = false;
-      note(`Cost basis needs review after ${type || 'an unsupported activity'}.`, row.date, raw.symbol);
+      const reason = unsupported || (basisEntry ? 'a broker cost-basis adjustment' : 'an unrecognized activity');
+      note(`Review the cost basis after ${reason}.`, row.date, raw.symbol);
     }
     const rate = getRate(series, currency, row.date);
     const amount = Number.isFinite(row.netCashAmount) && rate ? cents(row.netCashAmount * rate) : null;

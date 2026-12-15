@@ -16,13 +16,8 @@ async function openCurrentPath(){
   if(account){goView('accounts');await openAccountDetail((path.startsWith('/accounts/loans/')?'loan:':'account:')+decodeURIComponent(account[1]));return;}
   const entity=path.match(/^\/transactions\/(categories|groups|merchants)\/(.+)$/);if(entity){await openTransactionEntity(entity[1]==='groups'?'category-group':entity[1]==='categories'?'category':'merchant',decodeURIComponent(entity[2]),'',true,entity[1]==='groups'?Object.fromEntries(new URLSearchParams(location.search)):null);return;}
   const transaction=path.match(/^\/transactions\/([^/]+)$/);
-  if(transaction){goView('transactions');const tab={receipts:'receipt','retail-orders':'retail',rules:'rules',categories:'categories',shared:'shared',transfers:'transfers'}[transaction[1]];if(tab){transactionToolTab=tab;renderToolTabs();}else{transactionToolTab='all';renderToolTabs();try{const d=await api('/api/transactions/'+encodeURIComponent(decodeURIComponent(transaction[1])));openTransactionDetail(d.transaction);}catch(e){$('transactionMsg').textContent=e.message;}}return;}
+  if(transaction){goView('transactions');const tab={receipts:'receipt','retail-orders':'retail',rules:'rules',categories:'categories',shared:'shared',transfers:'transfers'}[transaction[1]];if(tab){transactionToolTab=tab;renderToolTabs();}else{transactionToolTab='all';renderToolTabs();const scope=ownerScopeVersion;try{const d=await api('/api/transactions/'+encodeURIComponent(decodeURIComponent(transaction[1])));if(version===pageRouteVersion&&scope===ownerScopeVersion)await openTransactionDetail(d.transaction);}catch(e){if(version===pageRouteVersion&&scope===ownerScopeVersion)$('transactionMsg').textContent=e.message;}}return;}
   goView('dashboard');history.replaceState({},'','/dashboard');
  }finally{if(version===pageRouteVersion)restoringPage=false;}
 }
 window.addEventListener('popstate',()=>{if(document.body.classList.contains('signed-in'))openCurrentPath();});
-document.addEventListener('DOMContentLoaded',()=>{
- let transactionReturnPath='/transactions';
- const original=openTransactionDetail;openTransactionDetail=function(t){if(!isTransactionDetailOpen())transactionReturnPath=location.pathname;original(t);if(!restoringPage){const path='/transactions/'+encodeURIComponent(t.id);if(location.pathname!==path)history.pushState({},'',path);}};
- $('transactionDialog').addEventListener('close',()=>{if(!restoringPage&&/^\/transactions\/[^/]+$/.test(location.pathname)&&!['receipts','retail-orders','rules','categories','shared','transfers'].includes(location.pathname.split('/').at(-1)))history.replaceState({},'',/^\/transactions\/[^/]+$/.test(transactionReturnPath)&&!['receipts','retail-orders','rules','categories','shared','transfers'].includes(transactionReturnPath.split('/').at(-1))?'/transactions':transactionReturnPath);});
-});

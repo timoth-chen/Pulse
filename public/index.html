@@ -187,17 +187,7 @@
         </div>
 <p id="loanFormMsg" role="status"></p><div class="row"><button id="addLoanBtn" type="submit" class="primary">Save loan</button><button id="deleteLoanBtn" type="button" class="danger hidden">Delete loan</button></div><div id="loanDeleteConfirm" class="hidden"><p>Delete this loan and remove its current balance from Accounts?</p><button id="confirmDeleteLoan" type="button" class="danger">Yes, delete loan</button><button id="cancelDeleteLoan" type="button">Keep loan</button></div></form></dialog>
 
-<dialog id="newTxDialog"><div class="widget-head"><h2>Add a transaction</h2><button class="icon-button" id="closeNewTx" type="button" aria-label="Close new transaction">×</button></div>        <div class="formgrid">
-          <label>Date<input id="txDate" type="date"/></label>
-          <label>Merchant<input id="txMerchant" placeholder="Loblaws"/></label>
-          <label>Category<input id="txCategory" placeholder="Groceries"/></label>
-          <label>Person<input id="txPerson" placeholder="Timothy / Partner / Household / Joint"/></label>
-          <label>Amount (negative = spending)<input id="txAmount" type="number" step="0.01" placeholder="-42.50"/></label>
-          <label>Account<select id="txAccount"><option value="">No account</option></select></label>
-          <label>Notes<input id="txNotes" placeholder="Optional"/></label>
-        </div>
-        <button id="addTxBtn" class="primary">Add transaction</button><span id="txMsg" class="msg"></span>
-</dialog>
+<dialog id="newTxDialog" aria-labelledby="newTxTitle"></dialog>
 <div id="transactionDialog" class="transaction-drawer" hidden><div id="transactionDetail"></div><div id="transactionSaveFooter" class="transaction-save-footer"></div></div>
     <dialog id="goalDialog"><form id="goalSpendForm"><div class="row"><h2>Enjoy what you saved for.</h2><button type="button" class="icon-button" id="closeGoal" aria-label="Close">×</button></div><p id="goalSpendName" class="muted"></p><label>Merchant<input id="goalMerchant" required maxlength="200" placeholder="Where did you spend?"/></label><div class="formgrid"><label>Amount<input id="goalAmount" type="number" min="0.01" step="0.01" required/></label><label>Date<input id="goalDate" type="date" required/></label></div><label>Paid with<select id="goalAccount" required></select></label><label>Category<input id="goalCategory" value="Shopping" required/></label><p class="muted">Records one expense and reduces this goal. Account balances stay as your manual snapshots.</p><p id="goalSpendMsg" role="status"></p><button class="primary" id="goalSubmit">Record purchase</button></form></dialog>
     <!-- IMPORT -->

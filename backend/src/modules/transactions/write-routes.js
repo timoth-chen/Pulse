@@ -161,7 +161,7 @@ module.exports = function registerTransactionWriteRoutes(
     const { date, merchant, category, amount, account, notes, person } =
       req.body || {};
     if (!validTransaction(req.body || {}, res)) return;
-    const selectedAccount = db.accounts.find(
+    const selectedAccount = readDb(req).accounts.find(
       (a) => a.name === account && !a.archived,
     );
     if (!selectedAccount)

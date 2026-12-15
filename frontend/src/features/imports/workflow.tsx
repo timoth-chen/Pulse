@@ -288,3 +288,61 @@ export async function submitReview<T extends { status: string }>({
     busy(false);
   }
 }
+
+export async function openCommittedDestination(
+  stage: {
+    providerKind?: string;
+    result?: {
+      imported?: number;
+      updated?: number;
+      investmentActivities?: number;
+      investmentReconciliation?: { needsReview?: boolean; applied?: boolean }[];
+    };
+  },
+  {
+    accountId,
+    current,
+    open,
+    openAccount,
+  }: {
+    accountId?: string;
+    current: () => boolean;
+    open: (name: "investments" | "transactions") => void;
+    openAccount: (id: string) => Promise<void>;
+  },
+) {
+  if (!current()) return;
+  const { result = {} } = stage;
+  let message: string;
+  if (stage.providerKind === "investment") {
+    const reconciliation = result.investmentReconciliation ?? [];
+    const next = reconciliation.some(({ needsReview }) => needsReview)
+      ? "Holdings updates need review in Investments"
+      : reconciliation.some(({ applied }) => applied)
+        ? "Holdings and cash updated"
+        : "Open an account to review and apply its history";
+    message = `Investment activity saved · ${result.investmentActivities ?? 0} new · ${next}`;
+    open("investments");
+  } else {
+    message = `Import saved · ${result.imported ?? 0} new · ${result.updated ?? 0} updated`;
+    if (accountId) await openAccount(accountId);
+    else open("transactions");
+  }
+  if (!current()) return;
+  document.getElementById("importSavedNotice")?.remove();
+  const notice = document.createElement("div");
+  notice.id = "importSavedNotice";
+  notice.className = "import-saved-notice";
+  notice.setAttribute("role", "status");
+  const text = document.createElement("span");
+  text.textContent = message;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "ghost";
+  close.textContent = "×";
+  close.setAttribute("aria-label", "Dismiss import confirmation");
+  close.onclick = () => notice.remove();
+  notice.append(text, close);
+  document.body.append(notice);
+  setTimeout(() => notice.remove(), 10000);
+}
