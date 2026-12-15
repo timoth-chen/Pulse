@@ -105,6 +105,8 @@ React owns the step indicator, CSV column and investment account mapping, duplic
 
 CSV inspection is reused during a single upload when the selected file and header setting agree. The typed upload module owns reading and encoding files. `features/imports/workflow.tsx` owns final approval, commit recovery and the committed CSV or investment activity destination. It calls the existing Accounts, Investments or Transactions navigation through typed callbacks. An in-flight CSV or screenshot result is applied only to its original profile, owner, file and draft context.
 
+Imports uses one Upload History view. The hidden transaction-only history and its secondary file-upload entry have been removed. CSV and screenshot drafts refresh the unified history.
+
 Bill occurrence urgency is a read model in `backend/src/modules/bills/priority.js` and `schedule.js`. The Dashboard, Bills, Calendar and Action Centre receive the same occurrence state and label. Calendar keeps chronological placement. The forecast continues to use the existing settlement and outstanding amount engines.
 
 The runtime TypeScript ledger module is `backend/src/modules/transactions/ledger-page.cts`. The strict backend configuration compiles it to `backend/dist/modules/transactions/ledger-page.cjs`. After applying owner scope and filters, the CommonJS read route delegates sorting, CSV serialization and pagination to it. Export source identity is resolved once through a transaction ID lookup. Node 24 can load the erasable source directly in a source-only checkout. The production build and Docker use compiled output. Transaction writes and import commits retain the existing authorization and persistence boundaries.

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
+import { financialColour } from "../../components/ui/financial-colour";
 import {
   AccountLabel,
   CategoryGlyph,
@@ -42,25 +43,15 @@ type BillListProps = {
 };
 
 const examples = [
-  [/\brent\b/i, "Rent", "House", "#5b5aba"],
-  [
-    /\b(?:utilit\w+|electric\w*|hydro|carma|water)\b/i,
-    "Utilities",
-    "Zap",
-    "#a57417",
-  ],
-  [
-    /\b(?:internet|wi-fi|broadband)\b/i,
-    "Internet & Streaming",
-    "Wifi",
-    "#227f8a",
-  ],
-  [/\b(?:phone|mobile plan)\b/i, "Phone", "Smartphone", "#4f78a7"],
-  [/\b(?:furniture|cozey)\b/i, "Furniture & Housewares", "Armchair", "#9766a8"],
-  [/\bstudent\b/i, "Student Loans", "GraduationCap", "#a55078"],
-  [/\b(?:financing|loan)\b/i, "Loan Repayment", "HandCoins", "#56814f"],
-  [/\bparking\b/i, "Parking & Tolls", "SquareParking", "#3a83a6"],
-  [/\bsubscription\b/i, "Subscriptions", "Repeat2", "#456ba6"],
+  [/\brent\b/i, "Rent"],
+  [/\b(?:utilit\w+|electric\w*|hydro|carma|water)\b/i, "Utilities"],
+  [/\b(?:internet|wi-fi|broadband)\b/i, "Internet & Streaming"],
+  [/\b(?:phone|mobile plan)\b/i, "Phone"],
+  [/\b(?:furniture|cozey)\b/i, "Furniture & Housewares"],
+  [/\bstudent\b/i, "Student Loans"],
+  [/\b(?:financing|loan)\b/i, "Loan Repayment"],
+  [/\bparking\b/i, "Parking & Tolls"],
+  [/\bsubscription\b/i, "Subscriptions"],
 ] as const;
 
 function billIdentity(
@@ -73,15 +64,12 @@ function billIdentity(
     return (
       catalogue.get("Credit Card Payment") ?? {
         iconName: "CreditCard",
-        identityColor: "#4b6597",
+        identityColor: financialColour("card"),
       }
     );
   }
   const suggested = examples.find(([matches]) => matches.test(row.name));
-  if (suggested) {
-    const [, name, iconName, identityColor] = suggested;
-    return catalogue.get(name) ?? { iconName, identityColor };
-  }
+  if (suggested) return catalogue.get(suggested[1]);
   return row.type === "loan" ? catalogue.get("Loan Repayment") : undefined;
 }
 
@@ -185,7 +173,12 @@ export function BillList({
                   <DirectionIcon size={13} aria-hidden />
                 </span>
                 {row.priority && row.priority.rank <= 3 ? (
-                  <BillPriorityBadge priority={row.priority} />
+                  <>
+                    <BillPriorityBadge priority={row.priority} />
+                    {row.settlementStatus === "partial" && (
+                      <Badge tone="warning">Partial</Badge>
+                    )}
+                  </>
                 ) : (
                   status && (
                     <Badge

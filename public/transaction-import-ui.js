@@ -8,7 +8,6 @@ async function loadImportAiStatus(){
  }catch(error){$('openAiStatus').textContent=error.message;}
 }
 let importMappingView,inspectionRevision=0;
-$('fileInput').onchange=event=>readTransactionCsv(event.target.files[0]);
 async function readTransactionCsv(file,known){
  if(!file)return;
  const scope=ownerScopeVersion,profile=signedInUser?.id;
@@ -38,7 +37,7 @@ async function previewCsv(){
   if(!current())return;
   validateUploadAccount(stage.rows.map(row=>row.transaction.account));
   activeImport=stage;renderImport();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
-  loadTransactionImports();
+  void loadUnifiedImportHistory();
   return {stage};
  }catch(error){if(current())$('importMsg').textContent=error.message;throw error;}
 }
@@ -64,7 +63,7 @@ $('extractScreenshot').onclick=async()=>{
   activeImport=stage;renderImport();
   $('transactionImportReview').scrollIntoView({block:'start'});
   status('Draft ready. Check the source image before importing.');
-  loadTransactionImports();
+  void loadUnifiedImportHistory();
  }catch(error){status(error.message);}
  finally{if(current())button.disabled=false;}
 };

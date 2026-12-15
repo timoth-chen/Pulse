@@ -96,7 +96,7 @@ function activatePulseView(v, billTarget){
   if(v==='goals')loadPlanningGoals();
   if(v==='payoff')loadPayoff();
   if(v==='dashboard') loadDashboard(); if(v==='funds'||v==='accounts') loadCoverage();
-  if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadTransactionImports();loadImportOptions();}
+  if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadImportOptions();}
   if(v==='transactions') loadTransactions(); if(v==='budgets') loadBudgets();
   if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(billTarget); if(v==='accounts') loadAccountsLoans(); if(v==='investments') loadInvestments();
 }

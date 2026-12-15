@@ -242,7 +242,6 @@ header,#transactionListControls {--control-height:38px}
 .split-part label:nth-child(4) {grid-column:1/-1}
 .split-part input,.split-part select {width:100%;min-width:0}
 .split-part [data-part-search] {margin:0 0 8px}
-#inlineSplitPanel:not(.hidden)+#saveTransaction {margin-top:20px;width:100%}
 @media(max-width:700px){.transaction-cell{gap:8px}.transaction-cell>.cell-detail-arrow{margin-left:8px;flex-basis:28px;width:28px;min-width:28px}.split-remainder{flex-wrap:wrap}}
 .split-part select[size]:not([size="1"]) {height:auto;min-height:80px;max-height:220px;padding:8px}
 .drawer-category-picker {width:100%;min-width:0;margin:0 0 12px}

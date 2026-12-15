@@ -209,6 +209,17 @@ try {
     .click();
   await chexyDrawer.getByText(/Parts match the total/).waitFor();
   assert.equal(
+    await chexyDrawer.evaluate((drawer) => {
+      const breakdown = drawer.querySelector("#inlineSplitPanel");
+      const notes = drawer.querySelector("#editTxNotes");
+      return Boolean(
+        breakdown.compareDocumentPosition(notes) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }),
+    true,
+  );
+  assert.equal(
     await chexyDrawer
       .getByRole("textbox", { name: "Amount for part 1" })
       .inputValue(),
@@ -1189,6 +1200,7 @@ try {
     name: "Record transfer",
     exact: true,
   });
+  await transfer.getByLabel("Transfer date", { exact: true }).fill(today);
   const openingBalances = await fetch(main, "GET", "/api/accounts");
   for (const [label, account] of [
     ["From account", "Juniper Chequing"],

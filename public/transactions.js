@@ -209,7 +209,7 @@ async function openTransactionDetail(t){
  ${partial?`<p class="chart-caption">${t.scopeReimbursement?'Paid for someone else; tracked under Shared spending.':'Selected portion: '+money(t.amount)+'. Choose Everyone and clear category filters to edit the full purchase.'}</p>`:''}
  <div id="transactionEditorFields"></div>
  ${split?`<div class="split-summary">${t.splits.map(p=>`<div><span>${categoryBadge(p.category)}</span><strong>${money(Math.abs(p.amount))}</strong></div>`).join('')}</div>`:''}
- <div id="inlineSplitPanel" class="hidden"></div><div id="moneyMovementPanel" class="hidden"></div>
+ <div id="moneyMovementPanel" class="hidden"></div>
  ${partial?'':'<div id="drawerAttachmentHost"></div>'}
  ${!locked&&!split&&t.amount>0&&!t.pending&&!t.hidden&&!t.sharedContribution?'<div id="drawerContributionHost"></div>':''}
  <details class="tw:mt-3 tw:text-sm">

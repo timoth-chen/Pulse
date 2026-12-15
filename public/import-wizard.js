@@ -232,7 +232,7 @@ function syncImportFooter(){
      await refreshAccounts();
      if(!current())return;
      loadDashboard();
-     loadTransactionImports();
+     void loadUnifiedImportHistory();
      await importStageFlow.openCommittedDestination(submitted,{
       accountId:accountsCache.find(account=>account.name===uploadAccountTarget)?.id,
       current:()=>scope===ownerScopeVersion&&profile===signedInUser?.id,

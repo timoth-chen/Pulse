@@ -40,7 +40,7 @@ function renderCalendarEvent(event){
   event.paymentMethod==='chexy'?'Chexy':'',
   event.providerDueDate&&event.providerDueDate!==event.date?'Provider due '+txDateLabel(event.providerDueDate):'',
   event.statementCloseDate?'Statement closes '+txDateLabel(event.statementCloseDate):'',
-  event.obligation?'Linked to '+event.obligation:'',event.partial?'Partial payment':''
+  event.obligation?'Linked to '+event.obligation:'',event.partial||event.settlementStatus==='partial'?'Partial payment':''
  ].filter(Boolean);
  return `<div class="calendar-event ${transfer?'calendar-transfer-row':showCategory?'calendar-categorized-row':''}" data-direction="${esc(event.direction||'')}">
   <div>${transfer?editable(event.label,'label'):'<strong>'+esc(event.label)+'</strong>'}

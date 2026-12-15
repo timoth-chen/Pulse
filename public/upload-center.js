@@ -180,5 +180,4 @@ async function openUploadHistoryItem(item){
 
 document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){$('uploadCenterMessage').textContent='Pay statement saved. Open Payroll to see your gross-to-net breakdown.';loadUnifiedImportHistory();}});updateUploadKind();
 
-const originalUploadTransactionHistory=loadTransactionImports;loadTransactionImports=async function(){await originalUploadTransactionHistory();if(!$('view-import').classList.contains('hidden'))await loadUnifiedImportHistory();};
 const originalUploadBalanceHistory=loadBalanceImports;loadBalanceImports=async function(){await originalUploadBalanceHistory();if(!$('view-import').classList.contains('hidden'))await loadUnifiedImportHistory();};

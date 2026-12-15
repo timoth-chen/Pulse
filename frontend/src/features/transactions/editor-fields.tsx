@@ -206,9 +206,9 @@ function EditorFields({
                 variant="outline"
                 aria-labelledby="transactionAccountLabel"
                 disabled={locked || split}
-                className="tw:w-full tw:justify-start tw:truncate"
+                className="tw:h-auto! tw:min-h-control tw:w-full tw:justify-start tw:whitespace-normal tw:py-1.5 tw:text-start tw:max-sm:min-h-touch"
               >
-                <span className="tw:truncate">
+                <span className="tw:min-w-0 tw:wrap-anywhere">
                   {account || "Choose account"}
                 </span>
               </Button>
@@ -238,6 +238,7 @@ function EditorFields({
           <input id="editTxPerson" type="hidden" value={owner} />
         </div>
       </div>
+      <div id="inlineSplitPanel" className="hidden" />
       <label>
         Notes
         <textarea
