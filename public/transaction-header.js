@@ -9,7 +9,9 @@ let transactionDates,transactionFacets;
 async function renderTransactionDateFilter(active){
  if(!active){transactionDates?.clear();transactionFacets?.clear();return;}
  try{
-  const {mountTransactionDates,mountTransactionFacets}=await loadTransactionLedger();
+  const module=await loadTransactionLedger();
+  const {mountTransactionDates,mountTransactionFacets}=module;
+  bindLedgerFilters(module);
   if(transactionHeaderTools.classList.contains('hidden'))return;
   transactionDates||=mountTransactionDates(transactionDateHost,({from,to})=>{
    transactionChartRange=null;
@@ -61,3 +63,12 @@ async function renderTransactionDateFilter(active){
 const ledgerCard=$('txTable').closest('.card'),summary=document.querySelector('.transaction-statistics');summary.classList.remove('card');ledgerCard.prepend(summary);
 function updateTransactionHeader(){const signed=document.body.classList.contains('signed-in'),active=signed&&!$('view-transactions').classList.contains('hidden');transactionHeaderTools.classList.toggle('hidden',!active);void renderTransactionDateFilter(active);}
 new MutationObserver(updateTransactionHeader).observe($('view-transactions'),{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe(document.body,{attributes:true,attributeFilter:['class']});new MutationObserver(updateTransactionHeader).observe($('activeTxFilters'),{childList:true});updateTransactionHeader();
+
+const transactionReviewButton=document.createElement('button');
+transactionReviewButton.id='showReviewTransactions';
+transactionReviewButton.textContent='Needs review';
+transactionReviewButton.setAttribute('aria-pressed','false');
+transactionToolbar.append(transactionReviewButton);
+transactionReviewButton.onclick=()=>{$('txReview').value=$('txReview').value==='needs-review'?'':'needs-review';loadTransactions();};
+$('applyTxFilters').onclick=()=>{$('applyTxFilters').closest('details').open=false;};
+$('txReview').closest('details').classList.add('hidden');

@@ -32,8 +32,14 @@ export type BudgetCategory = BudgetAmounts & {
   name: string;
   owner: string;
   kind: string;
+  identity?: {
+    groupColor: string;
+    groupIcon: string;
+    defaultGroupIcon: string;
+  };
   children: {
     name: string;
+    identity?: CategoryIdentity;
     planned: number;
     actual: number;
     scheduled?: boolean;
@@ -112,7 +118,11 @@ export type DashboardReport = {
   transfersExcluded: number;
   transfersMoved: number;
   partnerBalances: { debtor: string; creditor: string; amount: number }[];
-  spendingGroups: (Total & { groupColor?: string; groupIcon?: string })[];
+  spendingGroups: (Total & {
+    groupColor?: string;
+    groupIcon?: string;
+    defaultGroupIcon?: string;
+  })[];
   spendingMonth: Period;
   incomeByPerson: Total[];
   spendingByPerson: Total[];

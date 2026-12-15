@@ -355,7 +355,7 @@ export async function exercisePhaseWorkflows({
   await page.getByRole("button", { name: "Bill filters" }).press("Enter");
   await page.locator("#billsView").selectOption("paid");
   await page.keyboard.press("Escape");
-  await page.getByRole("heading", { name: "Recorded payments" }).waitFor();
+  await page.getByRole("heading", { name: "Payment history" }).waitFor();
   await page.screenshot({ path: state("recorded-bill-payment.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#activeProfile").press("Enter");

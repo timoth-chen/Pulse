@@ -37,7 +37,7 @@ export function InlineEditor({
 
   return (
     <form
-      className="pulse-import-inline"
+      className="pulse-import-inline tw:static tw:grid tw:w-auto tw:min-w-40 tw:gap-1.5"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented && !saving) {
           event.preventDefault();
@@ -97,7 +97,7 @@ export function InlineEditor({
           />
         </>
       )}
-      <div className="pulse-import-inline-actions">
+      <div className="tw:flex tw:flex-wrap tw:gap-1">
         <Button type="submit" size="compact" disabled={saving}>
           {saving ? "Saving…" : "Save"}
         </Button>

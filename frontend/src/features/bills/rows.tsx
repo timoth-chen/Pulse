@@ -40,6 +40,7 @@ type BillListProps = {
   actions: RowActions;
   collapsed?: boolean;
   canPay?: boolean;
+  statementAction?: (row: AgendaRow) => ReactNode;
 };
 
 const examples = [
@@ -82,6 +83,7 @@ export function BillList({
   actions,
   collapsed,
   canPay,
+  statementAction,
 }: BillListProps) {
   const catalogue = new Map(
     categories.map((category) => [category.name, category]),
@@ -101,11 +103,11 @@ export function BillList({
           (row.type === "paid" && !row.transactionId && !row.paymentType)
             ? "Awaiting bank transaction"
             : row.settlementStatus === "partial"
-              ? "Partial"
+              ? "Partially paid"
               : row.status === "unconfirmed"
-                ? "Awaiting confirmation"
+                ? "Needs confirmation"
                 : row.type === "paid"
-                  ? "Recorded"
+                  ? "Paid"
                   : row.amountConfirmed
                     ? "Confirmed amount"
                     : row.estimate
@@ -127,6 +129,11 @@ export function BillList({
           date && dateText(date),
           timing,
           account?.name || bill?.lastChargeAccount,
+          row.statement?.needsReview &&
+            `Statement ${dateText(row.statement.date)}`,
+          row.type !== "paid" &&
+            row.settlementStatus === "partial" &&
+            `${money(row.settled ?? 0)} paid · ${money(row.amount)} outstanding`,
         ]
           .filter(Boolean)
           .join(" · ");
@@ -172,11 +179,11 @@ export function BillList({
                 >
                   <DirectionIcon size={13} aria-hidden />
                 </span>
-                {row.priority && row.priority.rank <= 3 ? (
+                {row.priority?.label ? (
                   <>
                     <BillPriorityBadge priority={row.priority} />
                     {row.settlementStatus === "partial" && (
-                      <Badge tone="warning">Partial</Badge>
+                      <Badge tone="warning">Partially paid</Badge>
                     )}
                   </>
                 ) : (
@@ -199,7 +206,10 @@ export function BillList({
               </span>
             }
             action={
-              <div className="tw:ms-auto tw:flex tw:items-center tw:gap-1">
+              <div className="tw:ms-auto tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1">
+                {row.priority?.state === "statement" &&
+                  row.statement?.needsReview &&
+                  statementAction?.(row)}
                 {canEditAmount && (
                   <OccurrenceAmount
                     row={row}

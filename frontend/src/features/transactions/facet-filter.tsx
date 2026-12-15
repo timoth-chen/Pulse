@@ -1,5 +1,5 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
@@ -8,6 +8,10 @@ import {
   DialogContent,
   DialogTitle,
 } from "../../components/ui/dialog";
+import {
+  type CategoryIdentity,
+  CategoryLabel,
+} from "../../components/ui/financial-identity";
 
 import { type SavedViewActions, SavedViews } from "./saved-views";
 
@@ -25,7 +29,7 @@ type Facets = Partial<Record<Group, string[]>>;
 type Details = { min: string; max: string; review: string; status: string };
 type FilterValues = { facets: Facets; extra: Details };
 type Options = {
-  categories: { group: string; name: string; icon?: string }[];
+  categories: (CategoryIdentity & { group: string })[];
   merchants: string[];
   accounts: { name: string }[];
   tags: string[];
@@ -80,7 +84,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
     }
     setValues({ ...values, facets: { ...facets, [group]: [...next] } });
   }
-  function option(group: Group, value: string, label: string) {
+  function option(group: Group, value: string, label: ReactNode) {
     return (
       <label className="facet-option" key={value}>
         <input
@@ -233,11 +237,11 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
                         />
                         <strong>{group}</strong>
                       </label>
-                      {categories.map(({ name, icon }) =>
+                      {categories.map((category) =>
                         option(
                           "categories",
-                          name,
-                          `${icon || ""} ${name}`.trim(),
+                          category.name,
+                          <CategoryLabel {...category} />,
                         ),
                       )}
                     </div>

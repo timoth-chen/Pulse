@@ -1,5 +1,6 @@
 const { sections } = require("../../../../public/budget-expense-sections");
 const { workspace } = require("../../../../lib/budget-workspace");
+const { parentIdentity } = require("../../../../lib/category-identity");
 
 const cents = (amount) => Math.round(amount * 100);
 function sum(rows, key) {
@@ -16,10 +17,13 @@ function summarize(planned, available, actual) {
 }
 
 function dashboardBudget(data, month, today) {
-  const { families, flexPoolSummary, flexPools, totals } = workspace(
+  const { catalog, families, flexPoolSummary, flexPools, totals } = workspace(
     data,
     month,
     today,
+  );
+  const identities = new Map(
+    catalog.map((category) => [category.name, category]),
   );
   const expenseSections = sections(families).map((section) =>
     section.kind === "Flexible" && flexPoolSummary
@@ -67,11 +71,13 @@ function dashboardBudget(data, month, today) {
       .map((family) => ({
         id: family.key,
         name: family.group,
+        identity: parentIdentity(family.group, data.categories || []),
         owner: family.person,
         kind,
         ...summarize(family.planned, family.available, family.actual),
         children: family.children.map((child) => ({
           name: child.category,
+          identity: identities.get(child.category),
           actual: child.actual,
           planned: child.planned,
           scheduled: child.estimated && child.source === "bill-schedule",

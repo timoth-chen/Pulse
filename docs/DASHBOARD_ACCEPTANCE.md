@@ -1,5 +1,13 @@
 # Dashboard acceptance review
 
+## December 15 category identity and workflow review
+
+The candidate continues from `ed87f36` on `codex/dashboard-modernization`. The synthetic review package is `outputs/Pulse-Phase-4-Expressive-Workflow-Review.zip`. It includes the same-input comparison, workspace evidence, source inventory, measurements, and remaining exit criteria. The independent review remains open.
+
+The category comparison measured 6.79:1 through 9.02:1 contrast for five identities in both themes. Chromium, Firefox and WebKit verified the shared identity and ledger geometry. The fixture exercised a legacy parking glyph, an unavailable Lucide identifier and a saved colour. Chrome verified the Categories handoff and the effect of a confirmed parent move. Guarded browser workflows exercised dated amount changes and bill confirmation, signed mobile allocations, scoped transaction edits and rollback, and staged and committed imports beyond row 500.
+
+The [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) identifies typed ownership and the classic request and host boundaries. The [retirement inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage) tracks the remaining controllers and CSS. Calendar, Accounts and Budget Workspace migration follow the Phase 4 implementation gate.
+
 ## December 14 financial attribution and colour review
 
 The [colour and attribution review ZIP](../outputs/Pulse-Phase-4-Colour-and-Attribution-Review.zip) includes synthetic browser evidence, a sanitized valuation investigation, independent arithmetic, test output, before-and-after measurements, a component inventory and per-workspace gate status. The development branch continues from `a26713d` and preserves unrelated Budget and Payroll edits.

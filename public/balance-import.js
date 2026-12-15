@@ -15,7 +15,7 @@ async function loadBalanceImports(){
     try{
      const mapping=[...box.querySelectorAll('[data-balance-row]')].map(row=>{const original=item.mapping[Number(row.dataset.balanceRow)],choice=row.querySelector('[data-map-include]').value;return {...original,type:row.querySelector('[data-map-type]').value,owner:row.querySelector('[data-map-owner]').value.trim(),include:choice!=='exclude',historyOnly:choice==='history'};});
      await post(`/api/balance-imports/${item.id}/commit`,{mapping,currencyBasis:box.querySelector('[data-currency]').checked?'CAD':'',reviewed:box.querySelector('[data-reviewed]').checked,acknowledgeStale:box.querySelector('[data-stale]')?.checked||false});
-     $('balanceImportMsg').textContent='Balance history imported. Open Accounts to explore your charts.';await refreshAccounts();await loadBalanceImports();if(typeof loadUnifiedImportHistory==='function')await loadUnifiedImportHistory();$('uploadCenterMessage').textContent='Balances saved. Open Accounts to see the imported balances and history.';
+     $('balanceImportMsg').textContent='Balance history imported. Open Accounts to explore your charts.';await refreshAccounts();await loadBalanceImports();if(typeof loadUnifiedImportHistory==='function')await loadUnifiedImportHistory();completeUploadDestination('balances','Balances saved. Open Accounts to see the imported balances and history.');
     }catch(e){box.querySelector('[data-import-result]').textContent=e.message;}finally{button.disabled=false;}
    };
   });

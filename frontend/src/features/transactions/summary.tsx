@@ -32,9 +32,9 @@ function Summary({
           <dd className="pulse-money">{value}</dd>
         </div>
       ))}
-      <div className="pulse-transaction-summary-meta">
+      <div className="tw:col-span-full">
         <dt>Matching transactions</dt>
-        <dd>
+        <dd className="tw:text-[0.8125rem]! tw:font-normal! tw:text-subtle!">
           <span data-matching-transactions>
             {total.toLocaleString("en-CA")}
           </span>

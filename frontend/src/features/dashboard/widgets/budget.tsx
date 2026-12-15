@@ -1,3 +1,4 @@
+import { CategoryGlyph } from "../../../components/ui/financial-identity";
 import { FinancialMonth } from "../../../components/ui/financial-month";
 import { money, today } from "../reporting/format";
 import type { BudgetAmounts, DashboardReport } from "../types";
@@ -21,12 +22,14 @@ function BudgetProgress({
   overall = false,
   detail,
   tone,
+  icon,
 }: {
   label: string;
   figures: BudgetAmounts;
   overall?: boolean;
   detail?: string;
   tone: "overall" | "fixed" | "flexible" | "non-monthly";
+  icon?: React.ReactNode;
 }) {
   const { planned, available, actual, remaining } = figures;
   const over = remaining < 0;
@@ -36,7 +39,12 @@ function BudgetProgress({
     <section className="pulse-budget-progress" data-overall={overall}>
       <div className="pulse-budget-heading">
         <div>
-          <h3>{label}</h3>
+          <h3
+            className={icon ? "tw:flex tw:items-center tw:gap-1.5" : undefined}
+          >
+            {icon}
+            {label}
+          </h3>
           {detail && <p className="tw:text-xs tw:text-subtle">{detail}</p>}
         </div>
         <p className={over ? "tw:text-negative" : undefined}>
@@ -251,6 +259,15 @@ export function BudgetWidget({
                 <BudgetProgress
                   label={category.name}
                   figures={category}
+                  icon={
+                    category.identity && (
+                      <CategoryGlyph
+                        color={category.identity.groupColor}
+                        iconName={category.identity.groupIcon}
+                        defaultGroupIcon={category.identity.defaultGroupIcon}
+                      />
+                    )
+                  }
                   tone={
                     category.kind === "Fixed"
                       ? "fixed"
@@ -269,6 +286,11 @@ export function BudgetWidget({
                         <LedgerRow
                           key={child.name}
                           name={child.name}
+                          icon={
+                            child.identity && (
+                              <CategoryGlyph {...child.identity} />
+                            )
+                          }
                           detail={
                             child.planned
                               ? `${money(child.planned)} ${child.scheduled ? "from scheduled bills" : "allocated"}`

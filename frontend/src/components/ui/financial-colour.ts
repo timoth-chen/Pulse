@@ -22,7 +22,7 @@ export function financialColour(concept: FinancialColour) {
 
 export function identityTint(colour: string, readableText = false) {
   return {
-    color: `color-mix(in srgb, ${colour} ${readableText ? 33 : 65}%, var(--dash-ink))`,
-    backgroundColor: `color-mix(in srgb, ${colour} 23%, var(--dash-panel))`,
+    color: `oklch(from ${colour} var(--identity-ink-lightness) clamp(0, calc(c * 1.25), 0.16) h)`,
+    backgroundColor: `oklch(from ${colour} var(--identity-tint-lightness) clamp(0, calc(c * ${readableText ? 0.48 : 0.6}), 0.085) h)`,
   };
 }

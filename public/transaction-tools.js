@@ -60,7 +60,7 @@ function renderImport(){importReviewView?.unmount();clearImportReviewFeatures();
  importReviewView=importReviewMount(viewport,$('pendingProposals'),{key:JSON.stringify([profile,version,s.id]),count,readRows},changes,{
   choices:async()=>{const d=await api(uploadScopeUrl('/api/transaction-options'));return {categories:d.categories,merchants:d.merchants};},
   async update(rowId,patch){
-   if(!viewport.isConnected||uploadWizardStep!==4||version!==ownerScopeVersion||signedInUser?.id!==profile)throw Error('The import view changed. Reopen the draft to continue.');
+   if(!viewport.isConnected||importWizard?.state.step!==4||version!==ownerScopeVersion||signedInUser?.id!==profile)throw Error('The import view changed. Reopen the draft to continue.');
    const {scrollTop,scrollLeft}=viewport;
    const result=await put(`/api/transaction-imports/${s.id}/rows/${rowId}`,patch);
    if(!viewport.isConnected||version!==ownerScopeVersion||signedInUser?.id!==profile||activeImport?.id!==s.id)return;

@@ -10,11 +10,11 @@ const badge = cva(
         category: "tw:text-sm tw:leading-5 tw:font-medium",
       },
       tone: {
-        success: "tw:bg-positive/10 tw:text-positive",
+        success: "tw:bg-positive/15 tw:text-positive",
         warning:
-          "tw:bg-[color-mix(in_srgb,var(--dash-warning)_10%,var(--dash-panel))] tw:text-(--dash-warning)",
-        danger: "tw:bg-negative/10 tw:text-negative",
-        active: "tw:bg-primary/10 tw:text-primary",
+          "tw:bg-[color-mix(in_srgb,var(--dash-warning)_17%,var(--dash-panel))] tw:text-(--dash-warning)",
+        danger: "tw:bg-negative/16 tw:text-negative",
+        active: "tw:bg-primary/15 tw:text-primary",
         neutral: "tw:bg-quiet tw:text-subtle",
       },
     },

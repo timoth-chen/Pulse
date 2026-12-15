@@ -129,11 +129,11 @@ function CleanupGuide({
       />
       <p
         id="importDraftFeedback"
-        className="import-edit-feedback"
+        className="import-edit-feedback tw:empty:hidden"
         role="status"
       />
       <section
-        className="cleanup-overview"
+        className="cleanup-overview tw:my-3! tw:border-0! tw:p-0! tw:[&_button]:min-h-control"
         aria-labelledby="cleanupChoiceHeading"
       >
         <h4 id="cleanupChoiceHeading">Optional label cleanup</h4>

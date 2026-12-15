@@ -11,12 +11,26 @@ async function openCurrentPath(){
   const path=location.pathname.replace(/\/$/,'')||'/';
   if(path==='/goals')history.replaceState({},'','/savings');
   const page=path==='/goals'?'goals':Object.keys(pagePaths).find(k=>pagePaths[k]===path);
-  if(page){if(page==='transactions')clearTransactionInsight();goView(page);if(page==='transactions'){transactionToolTab='all';renderToolTabs();await loadTransactions();}return;}
+  if(path==='/transactions'||/^\/transactions\/(?:(?:categories|groups|merchants)\/.+|[^/]+)$/.test(path)){
+   const scope=ownerScopeVersion,search=location.search;
+   const current=()=>version===pageRouteVersion&&scope===ownerScopeVersion;
+   try{
+    const {openLedgerRoute}=await loadTransactionLedger();
+    await openLedgerRoute(path,search,{
+     current,resetInsight:clearTransactionInsight,
+     enter(tab){goView('transactions');transactionToolTab=tab;renderToolTabs();},
+     loadLedger:loadTransactions,
+     read:async id=>(await api('/api/transactions/'+encodeURIComponent(id))).transaction,
+     show:openTransactionDetail,
+     entity:(kind,name,filters)=>openTransactionEntity(kind,name,'',true,filters),
+     error:message=>{$('transactionMsg').textContent=message;},
+    });
+   }catch(error){if(current())$('transactionMsg').textContent=error.message;}
+   return;
+  }
+  if(page){goView(page);return;}
   const account=path.match(/^\/accounts\/(?:loans\/)?([^/]+)$/);
   if(account){goView('accounts');await openAccountDetail((path.startsWith('/accounts/loans/')?'loan:':'account:')+decodeURIComponent(account[1]));return;}
-  const entity=path.match(/^\/transactions\/(categories|groups|merchants)\/(.+)$/);if(entity){await openTransactionEntity(entity[1]==='groups'?'category-group':entity[1]==='categories'?'category':'merchant',decodeURIComponent(entity[2]),'',true,entity[1]==='groups'?Object.fromEntries(new URLSearchParams(location.search)):null);return;}
-  const transaction=path.match(/^\/transactions\/([^/]+)$/);
-  if(transaction){goView('transactions');const tab={receipts:'receipt','retail-orders':'retail',rules:'rules',categories:'categories',shared:'shared',transfers:'transfers'}[transaction[1]];if(tab){transactionToolTab=tab;renderToolTabs();}else{transactionToolTab='all';renderToolTabs();const scope=ownerScopeVersion;try{const d=await api('/api/transactions/'+encodeURIComponent(decodeURIComponent(transaction[1])));if(version===pageRouteVersion&&scope===ownerScopeVersion)await openTransactionDetail(d.transaction);}catch(e){if(version===pageRouteVersion&&scope===ownerScopeVersion)$('transactionMsg').textContent=e.message;}}return;}
   goView('dashboard');history.replaceState({},'','/dashboard');
  }finally{if(version===pageRouteVersion)restoringPage=false;}
 }

@@ -10,7 +10,7 @@ import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import { dateText, money, today } from "../dashboard/reporting/format";
-import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
+import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { billsRequest, loadAgenda } from "./api";
 import { RecurringCandidates } from "./candidates";
 import { BillEditor } from "./editor";
@@ -184,9 +184,9 @@ function BillsWorkspace({ context }: { context: Context }) {
                       value={mode}
                       onChange={(event) => setMode(event.target.value as Mode)}
                     >
-                      <option value="upcoming">Upcoming</option>
+                      <option value="upcoming">Active payments</option>
                       <option value="all">All schedules</option>
-                      <option value="paid">Recorded payments</option>
+                      <option value="paid">Payment history</option>
                     </select>
                   </label>
                   <label>
@@ -266,10 +266,6 @@ function BillsWorkspace({ context }: { context: Context }) {
     (row) => row.status === "upcoming" && accepts(row),
   );
   const cards = upcoming.filter(({ type }) => type === "credit-card");
-  const overdueCards = (agenda?.upcoming ?? []).filter(
-    (row) =>
-      row.type === "credit-card" && row.status === "overdue" && accepts(row),
-  );
   const charges = upcoming.filter(({ type }) => type !== "credit-card");
   const accountFor = (row: AgendaRow) =>
     accounts.find(({ id }) => row.accountId === id);
@@ -314,16 +310,21 @@ function BillsWorkspace({ context }: { context: Context }) {
       };
     })
     .filter(accepts);
-  const statements = upcoming.filter((row) => row.statement?.needsReview);
   const priorityRows = (agenda?.prioritized ?? []).filter(accepts);
-  const urgent = priorityRows.filter(
-    (row) => row.priority && row.priority.rank < 2,
+  const needsAttention = priorityRows.filter(
+    (row) =>
+      row.priority?.state === "overdue" ||
+      row.priority?.state === "confirmation",
   );
-  const unresolved = (agenda?.prioritized ?? agenda?.needsConfirmation ?? [])
-    .filter(accepts)
-    .filter((row) => row.priority?.state === "confirmation" || !row.priority);
-  const remainingRows = priorityRows.filter(
-    (row) => row.priority && row.priority.rank > 3,
+  const amountsToConfirm = priorityRows.filter(
+    (row) => row.priority?.state === "statement",
+  );
+  const dueSoon = priorityRows.filter(
+    (row) =>
+      row.priority?.state === "due-today" || row.priority?.state === "soon",
+  );
+  const upcomingLater = priorityRows.filter(
+    (row) => row.priority?.state === "scheduled",
   );
   const inactive = (agenda?.inactive ?? [])
     .filter((bill) => !undated.some((row) => row.id === bill.id))
@@ -355,6 +356,24 @@ function BillsWorkspace({ context }: { context: Context }) {
     bills,
     actions,
     categories: catalog?.categories ?? [],
+    statementAction: (row: AgendaRow) => {
+      const match =
+        context.target?.id === row.id &&
+        context.target.date === row.statement?.date;
+      return (
+        <Button
+          ref={match ? target : undefined}
+          data-review-statement={row.id}
+          data-confirm-statement={row.id}
+          variant="outline"
+          size="compact"
+          disabled={checking === row.id}
+          onClick={() => confirmStatement(row)}
+        >
+          Amount checked
+        </Button>
+      );
+    },
   };
   const transfers = agenda?.sharedTransfers ?? [];
 
@@ -409,78 +428,45 @@ function BillsWorkspace({ context }: { context: Context }) {
               )}
             </dl>
           </section>
-          {mode === "upcoming" && order === "priority" && !!urgent.length && (
+          {mode === "upcoming" &&
+            order === "priority" &&
+            !!needsAttention.length && (
+              <BillList
+                {...list}
+                title="Needs attention"
+                rows={needsAttention}
+                canPay
+              />
+            )}
+          {mode === "upcoming" &&
+            order === "priority" &&
+            !!amountsToConfirm.length && (
+              <BillList
+                {...list}
+                title="Amounts to confirm"
+                rows={amountsToConfirm}
+                canPay
+              />
+            )}
+          {mode === "upcoming" && order === "priority" && !!dueSoon.length && (
             <BillList
               {...list}
-              title="Overdue and due today"
-              rows={urgent}
+              title="Due today and this week"
+              rows={dueSoon}
               canPay
             />
           )}
           {mode === "upcoming" &&
-            order === "priority" &&
-            !!statements.length && (
-              <section className="pulse-panel">
-                <h2 className="pulse-heading">Check statement amounts</h2>
-                <ul>
-                  {statements.map((row) => {
-                    const bill = bills.find(({ id }) => id === row.id);
-                    const match =
-                      context.target?.id === row.id &&
-                      context.target.date === row.statement?.date;
-                    return (
-                      <LedgerRow
-                        key={`${row.id}/${row.date}`}
-                        name={row.name}
-                        value={money(row.amount)}
-                        detail={`Statement ${dateText(row.statement?.date || agenda.date)} · Charge ${dateText(row.date || agenda.date)}`}
-                        action={
-                          <div className="tw:flex tw:flex-wrap tw:gap-2">
-                            {bill && (
-                              <Button
-                                ref={match ? target : undefined}
-                                data-review-statement={row.id}
-                                variant="outline"
-                                onClick={() => setEditor(bill)}
-                              >
-                                Review amount
-                              </Button>
-                            )}
-                            <Button
-                              data-confirm-statement={row.id}
-                              variant="ghost"
-                              disabled={checking === row.id}
-                              onClick={() => confirmStatement(row)}
-                            >
-                              Amount checked
-                            </Button>
-                          </div>
-                        }
-                      />
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
-          {mode === "upcoming" &&
-            order === "priority" &&
-            !!unresolved.length && (
-              <BillList
-                {...list}
-                title="Needs confirmation"
-                rows={unresolved}
-                canPay
-              />
-            )}
-          {mode === "upcoming" &&
             agenda.prioritized &&
             (order === "priority" ? (
-              <BillList
-                {...list}
-                title="Scheduled bills"
-                rows={remainingRows}
-                canPay
-              />
+              !!upcomingLater.length && (
+                <BillList
+                  {...list}
+                  title="Upcoming"
+                  rows={upcomingLater}
+                  canPay
+                />
+              )
             ) : (
               <BillList
                 {...list}
@@ -496,13 +482,6 @@ function BillsWorkspace({ context }: { context: Context }) {
             ))}
           {mode === "upcoming" && !agenda.prioritized && (
             <>
-              {!!overdueCards.length && (
-                <BillList
-                  {...list}
-                  title="Past-due card payments"
-                  rows={overdueCards}
-                />
-              )}
               <BillList {...list} title="Cash payments" rows={direct} canPay />
               {!!incoming.length && (
                 <BillList
@@ -531,7 +510,7 @@ function BillsWorkspace({ context }: { context: Context }) {
           )}
           {mode === "paid" && (
             <>
-              <BillList {...list} title="Recorded payments" rows={paid} />
+              <BillList {...list} title="Payment history" rows={paid} />
               {!!agenda?.offsets?.length && (
                 <BillList
                   {...list}

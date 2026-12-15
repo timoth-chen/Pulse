@@ -50,6 +50,7 @@ type CategoryActions = {
     identity: { color?: string; lucideIcon?: string },
   ) => Promise<Category[]>;
   usage: (name: string) => Promise<Record<string, number>>;
+  moveParent: (from: string, to: string) => Promise<Category[]>;
   remove: (name: string, replacement: string) => Promise<Category[]>;
 };
 
@@ -116,12 +117,18 @@ function Categories({
     usage: Record<string, number>;
   }>();
   const [replacement, setReplacement] = useState("");
+  const [parentMove, setParentMove] = useState<{
+    from: string;
+    to: string;
+    removing: boolean;
+  }>();
   const [iconSearch, setIconSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const groups = [...new Set(categories.map((category) => category.group))];
   const normalized = search.trim().toLowerCase();
   const groupId = useId();
+  const targetId = useId();
   const eligible = groups
     .map((group) => ({
       group,
@@ -139,6 +146,7 @@ function Categories({
       setCategories(await change());
       setDraft(undefined);
       setDeletion(undefined);
+      setParentMove(undefined);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -216,6 +224,7 @@ function Categories({
                   name={group}
                   color={items[0].groupColor}
                   iconName={items[0].groupIcon}
+                  defaultGroupIcon={items[0].defaultGroupIcon}
                 />
               </Collapsible.Trigger>
               <Actions label={`Actions for ${group}`}>
@@ -236,6 +245,25 @@ function Categories({
                   }}
                 >
                   Edit parent identity
+                </Menu.Item>
+                <Menu.Item
+                  className={menuItemClass}
+                  onClick={() => {
+                    setError("");
+                    setParentMove({ from: group, to: "", removing: false });
+                  }}
+                >
+                  Rename or merge
+                </Menu.Item>
+                <Menu.Item
+                  className={menuItemClass}
+                  disabled={groups.length < 2}
+                  onClick={() => {
+                    setError("");
+                    setParentMove({ from: group, to: "", removing: true });
+                  }}
+                >
+                  Remove parent
                 </Menu.Item>
               </Actions>
               <Button
@@ -494,6 +522,89 @@ function Categories({
                 Cancel
               </Button>
             </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {parentMove && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setParentMove(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogTitle>
+              {parentMove.removing ? "Remove" : "Rename or merge"}{" "}
+              {parentMove.from}
+            </DialogTitle>
+            <DialogDescription>
+              Subcategories and budget allocations move to the destination
+              parent. Review the combined caps after a merge.
+            </DialogDescription>
+            <form
+              className="tw:grid tw:gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void mutate(() =>
+                  actions.moveParent(parentMove.from, parentMove.to.trim()),
+                );
+              }}
+            >
+              {parentMove.removing ? (
+                <FieldSelect
+                  label="Move subcategories to"
+                  value={parentMove.to}
+                  onChange={(to) => setParentMove({ ...parentMove, to })}
+                  options={groups
+                    .filter((group) => group !== parentMove.from)
+                    .map((value) => ({ value, label: value }))}
+                />
+              ) : (
+                <label className="tw:grid tw:gap-1.5">
+                  Parent name
+                  <input
+                    list={targetId}
+                    maxLength={100}
+                    required
+                    value={parentMove.to}
+                    onChange={(event) =>
+                      setParentMove({
+                        ...parentMove,
+                        to: event.currentTarget.value,
+                      })
+                    }
+                  />
+                  <datalist id={targetId}>
+                    {groups
+                      .filter((group) => group !== parentMove.from)
+                      .map((group) => (
+                        <option key={group} value={group} />
+                      ))}
+                  </datalist>
+                </label>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <div className="tw:flex tw:flex-wrap tw:gap-2">
+                <Button
+                  type="submit"
+                  disabled={
+                    busy ||
+                    !parentMove.to.trim() ||
+                    parentMove.to.trim() === parentMove.from
+                  }
+                >
+                  Confirm parent change
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setParentMove(undefined)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
           </DialogContent>
         </Dialog>
       )}

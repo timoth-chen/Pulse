@@ -57,24 +57,35 @@ export function SpendingMix({
             />
           )}
           <ul aria-label="Categories">
-            {spendingGroups.map(({ label, total, groupColor, groupIcon }) => (
-              <LedgerRow
-                key={label}
-                name={label}
-                detail={total < 0 ? "Net refund" : undefined}
-                value={money(total)}
-                valueDetail={
-                  total > 0 && (
-                    <>
-                      {Math.round((total * 10_000) / positiveCents)}%
-                      <span className="tw:sr-only"> of positive spending</span>
-                    </>
-                  )
-                }
-                icon={<CategoryGlyph color={groupColor} iconName={groupIcon} />}
-                open={() => open(label)}
-              />
-            ))}
+            {spendingGroups.map(
+              ({ label, total, groupColor, groupIcon, defaultGroupIcon }) => (
+                <LedgerRow
+                  key={label}
+                  name={label}
+                  detail={total < 0 ? "Net refund" : undefined}
+                  value={money(total)}
+                  valueDetail={
+                    total > 0 && (
+                      <>
+                        {Math.round((total * 10_000) / positiveCents)}%
+                        <span className="tw:sr-only">
+                          {" "}
+                          of positive spending
+                        </span>
+                      </>
+                    )
+                  }
+                  icon={
+                    <CategoryGlyph
+                      color={groupColor}
+                      iconName={groupIcon}
+                      defaultGroupIcon={defaultGroupIcon}
+                    />
+                  }
+                  open={() => open(label)}
+                />
+              ),
+            )}
           </ul>
         </div>
       )}

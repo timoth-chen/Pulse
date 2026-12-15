@@ -25,6 +25,8 @@
   --dash-line: #dee4ef;
   --dash-control: #bdc7da;
   --dash-quiet: #f1f4fa;
+  --identity-ink-lightness: 0.39;
+  --identity-tint-lightness: 0.91;
   --dash-primary: #4338ca;
   --dash-on-primary: #fff;
   --dash-link: #4338ca;
@@ -51,9 +53,9 @@
   --finance-recorded: #58647e;
   --dash-progress-overall: var(--dash-accent);
   --dash-progress-income: var(--dash-income);
-  --dash-progress-fixed: #416aa2;
-  --dash-progress-flexible: #a47126;
-  --dash-progress-non-monthly: #28766f;
+  --dash-progress-fixed: #1f64c4;
+  --dash-progress-flexible: #a96508;
+  --dash-progress-non-monthly: #087e73;
   --dash-progress-over: var(--dash-negative);
   --dash-series-1: #5350ce;
   --dash-series-2: #158170;
@@ -77,6 +79,8 @@
   --dash-line: var(--border);
   --dash-control: var(--border-strong);
   --dash-quiet: var(--surface-muted);
+  --identity-ink-lightness: 0.88;
+  --identity-tint-lightness: 0.32;
   --dash-primary: var(--accent);
   --dash-on-primary: var(--on-accent);
   --dash-link: var(--accent);
@@ -98,9 +102,9 @@
   --finance-warning: #ffbd62;
   --finance-missing: #eac372;
   --finance-recorded: #a8b6ce;
-  --dash-progress-fixed: #8eafe5;
-  --dash-progress-flexible: #d2a863;
-  --dash-progress-non-monthly: #69b9ae;
+  --dash-progress-fixed: #76b3ff;
+  --dash-progress-flexible: #ffc154;
+  --dash-progress-non-monthly: #54dfc6;
   --dash-series-1: #a5b4fc;
   --dash-series-2: #5dc4ad;
   --dash-series-3: #ecb75f;

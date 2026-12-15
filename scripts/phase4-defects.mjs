@@ -48,6 +48,34 @@ try {
     frequency: "once",
     person: fixture.avery,
   });
+  data.bills.push({
+    id: "priority-needs-confirmation",
+    name: "Synthetic unverified payment",
+    amount: 18.35,
+    category: "Utilities",
+    nextDueDate: fixture.day(-2),
+    scheduleAnchorDate: fixture.day(-2),
+    frequency: "one-time",
+    person: fixture.avery,
+  });
+  data.categories.push(
+    {
+      id: "household-style-medical",
+      name: "Healthcare",
+      group: "Health & wellbeing",
+      type: "expense",
+      identityColor: "#e11768",
+      lucideIcon: "RetiredMedicalIcon",
+    },
+    {
+      id: "household-style-parking",
+      name: "Parking & Tolls",
+      group: "Transport",
+      type: "expense",
+      identityColor: "#1186dc",
+      icon: "🅿️",
+    },
+  );
   const card = data.accounts.find(({ id }) => id === "visa");
   card.name = `Northern Harbour Rewards Visa ${unbroken}`;
   const account = data.accounts.find(({ id }) => id === "cash");
@@ -324,8 +352,13 @@ try {
     "due-today",
   );
   await page.goto("/recurring");
-  const urgent = page.getByRole("heading", { name: "Overdue and due today" });
+  const urgent = page.getByRole("heading", { name: "Needs attention" });
   await urgent.waitFor();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Synthetic unverified payment" })
+    .getByText("Needs confirmation", { exact: true })
+    .waitFor();
   await page
     .getByRole("listitem")
     .filter({ hasText: "Synthetic priority payment" })
@@ -370,6 +403,11 @@ try {
   );
 
   await page.goto("/calendar");
+  await page
+    .locator(".calendar-event")
+    .filter({ hasText: "Synthetic unverified payment" })
+    .getByText("Needs confirmation", { exact: true })
+    .waitFor();
   await page
     .locator(".calendar-event")
     .filter({ hasText: "Synthetic priority payment" })
@@ -563,13 +601,38 @@ try {
         const tinted = page.locator(
           `[data-transaction-row="${id}"] .tx-category [data-slot="badge"]`,
         );
-        colours.push(
-          await tinted.evaluate(
-            (element) => getComputedStyle(element).backgroundColor,
-          ),
-        );
+        const colour = await tinted.evaluate((element) => {
+          const { color, backgroundColor } = getComputedStyle(element);
+          const context = document.createElement("canvas").getContext("2d");
+          const luminance = (paint) => {
+            context.fillStyle = paint;
+            context.fillRect(0, 0, 1, 1);
+            const pixel = context.getImageData(0, 0, 1, 1).data;
+            const [red, green, blue] = Array.from(pixel).map((value) => {
+              const channel = value / 255;
+              return channel <= 0.04045
+                ? channel / 12.92
+                : ((channel + 0.055) / 1.055) ** 2.4;
+            });
+            return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+          };
+          const foreground = luminance(color);
+          const background = luminance(backgroundColor);
+          return {
+            color,
+            backgroundColor,
+            contrast:
+              (Math.max(foreground, background) + 0.05) /
+              (Math.min(foreground, background) + 0.05),
+          };
+        });
+        assert.ok(colour.contrast >= 4.5, JSON.stringify(colour));
+        colours.push(colour);
       }
-      assert.equal(new Set(colours).size, 3);
+      assert.equal(
+        new Set(colours.map(({ backgroundColor }) => backgroundColor)).size,
+        3,
+      );
       const amountColours = [];
       for (const id of [
         "long-ordinary",
@@ -613,6 +676,68 @@ try {
       })),
     ),
   );
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/budget");
+  const budgetHealth = page.locator(
+    '#budgetWorkspaceTable [data-category-glyph="Healthcare"] svg',
+  );
+  await budgetHealth.first().waitFor({ state: "attached" });
+  const expenseGroup = page
+    .locator("details[data-expense-plan]")
+    .filter({
+      has: page.locator('[data-category-glyph="Healthcare"] svg'),
+    })
+    .first();
+  await expenseGroup.locator(":scope > summary").click();
+  const healthIcon = budgetHealth.first();
+  await healthIcon.waitFor();
+  assert.match(await healthIcon.getAttribute("class"), /lucide-heart-pulse/);
+  const budgetIdentity = [];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    const foreground = await healthIcon.evaluate(
+      (icon) => getComputedStyle(icon).color,
+    );
+    const ledger = geometries.find(
+      (entry) => entry.width === 1440 && entry.theme === theme,
+    );
+    assert.equal(foreground, ledger.colours[1].color);
+    budgetIdentity.push({ theme, icon: "HeartPulse", foreground });
+    await capture(page, `budget-identity-${theme}`);
+  }
+  const catalog = await request(context, "GET", "/api/categories");
+  const medical = catalog.categories.find(
+    ({ id }) => id === "household-style-medical",
+  );
+  assert.equal(medical.identityColor, "#e11768");
+  assert.equal(medical.lucideIcon, "RetiredMedicalIcon");
+  await page
+    .getByRole("button", { name: "Manage categories", exact: true })
+    .click();
+  await page.waitForURL("**/transactions/categories");
+  await page
+    .getByRole("button", {
+      name: "Actions for Health & wellbeing",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Rename or merge", exact: true })
+    .click();
+  const move = page.getByRole("dialog", {
+    name: "Rename or merge Health & wellbeing",
+  });
+  await move.getByLabel("Parent name").fill("Synthetic care group");
+  await capture(page, "category-parent-confirmation");
+  await move.getByRole("button", { name: "Confirm parent change" }).click();
+  await move.waitFor({ state: "hidden" });
+  const moved = await request(context, "GET", "/api/categories");
+  const afterMove = moved.categories.find(({ id }) => id === medical.id);
+  assert.equal(afterMove.group, "Synthetic care group");
+  assert.equal(afterMove.identityColor, medical.identityColor);
 
   const personal = await browser.newContext({
     baseURL,
@@ -693,6 +818,7 @@ try {
         {
           engine,
           geometries,
+          budgetIdentity,
           screenshots,
           investing: totals,
           axeViolations: axe.violations.length,

@@ -2,6 +2,10 @@ const merchantBrands=[[/amazon|amzn/i,'amazon'],[/apple\b|itunes/i,'apple'],[/sp
 function merchantBrand(t){const name=t.displayName||t.merchant||t.originalName||'?';return merchantBrands.find(([re])=>re.test(name+' '+(t.originalName||t.originalStatement||'')))?.[1];}
 function merchantIcon(t,large=false){const name=t.displayName||t.merchant||t.originalName||'?',brand=merchantBrand(t);return `<span class="company-avatar ${large?'company-avatar-large':''}" aria-hidden="true">${brand?`<img src="/assets/merchants/${brand}.svg" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"/><span hidden>${esc(name.charAt(0).toUpperCase())}</span>`:`<span>${esc(name.charAt(0).toUpperCase())}</span>`}</span>`;}
 function categoryBadge(name){const category=transactionCategories.find(c=>c.name===name)||{icon:'◈',hue:210};return `<span class="category-badge" style="--category-hue:${Number(category.hue)||0};--category-color:${/^#[0-9a-f]{6}$/i.test(category.color)?category.color:'#8fa0d2'}"><span aria-hidden="true">${esc(category.icon||'◈')}</span>${esc(name||'Uncategorized')}</span>`;}
+let categoryGlyphModule;
+function loadCategoryGlyphs(){
+ return categoryGlyphModule||=import('/dashboard-assets/category-glyphs.js').catch(error=>{categoryGlyphModule=null;throw error;});
+}
 function ownerAvatar(name){const names=String(name||'').split(',').map(n=>n.trim()).filter(Boolean);return `<span class="transaction-owner" title="${esc(name||'Account owner')}" aria-label="Owner: ${esc(name||'Account owner')}">${esc(names.length>1?'♧':(name||'?').charAt(0).toUpperCase())}</span>`;}
 function shortAccountName(name){return String(name||'No account').replace(/TIMOTHY CHEN -81009/i,'Amex').replace(/QIFAN LUO -41004/i,'Amex');}
 function needsTransactionReview(t){return !t.reviewed&&!!(t.reviewRequired||t.reviewAssignee);}

@@ -24,7 +24,11 @@ async function readTransactionCsv(file,known){
 async function previewCsv(){
  const file=csvImportFile,version=inspectionRevision,scope=ownerScopeVersion,profile=signedInUser?.id;
  if(!file){$('importMsg').textContent='Choose a CSV first.';return;}
- const current=()=>file===csvImportFile&&version===inspectionRevision&&scope===ownerScopeVersion&&profile===signedInUser?.id;
+ const configuration=()=>JSON.stringify([$('bankImportAccount').value,$('bankImportOwner').value,uploadPersonValue(),
+  $('importFormat').value,$('bankHasHeader').checked,$('bankDateFormat').value,$('bankAmountSign').value,importMappingView?.read()]);
+ const snapshot=configuration();
+ const current=()=>activePulseView==='import'&&file===csvImportFile&&version===inspectionRevision&&
+  scope===ownerScopeVersion&&profile===signedInUser?.id&&snapshot===configuration();
  try{
   $('importMsg').textContent='Preparing preview…';
   const header=csvImportText.split(/\r?\n/)[0].toLowerCase(),selected=$('importFormat').value;
@@ -35,7 +39,10 @@ async function previewCsv(){
    account:$('bankImportAccount').value,owner:$('bankImportOwner').value||(uploadPersonValue()==='__everyone__'?'':uploadPersonValue()),
   }});
   if(!current())return;
-  validateUploadAccount(stage.rows.map(row=>row.transaction.account));
+  const module=await loadImportWorkspace();
+  const {requireUploadAccount}=await module.loadUploadRouting();
+  if(!current())return;
+  requireUploadAccount(importWizard.state.target,stage.rows.map(row=>row.transaction.account));
   activeImport=stage;renderImport();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
   void loadUnifiedImportHistory();
   return {stage};
@@ -116,10 +123,10 @@ function renderImportSourceReview(s){
    check();
    activeImport=stage;
    renderImport();
-   uploadCleanupMethod='chat';
+   importWizard.choose('chat');
    navigateImportStage(4);
    renderUploadWizard();
-   if(uploadWizardStep!==4){$('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';return;}
+   if(importWizard.state.step!==4){$('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';return;}
    document.querySelector('.chatgpt-import-review [data-chat-response]')?.dispatchEvent(new CustomEvent('pulse-response-paste',{detail:{text}}));
   },
   async apply(text,replace){
@@ -149,7 +156,7 @@ function renderImportSourceReview(s){
   sources:s.aiReview?.sources||[],
   status:()=>api('/api/import-ai/status'),
   async review(webLookup){
-   if(!current()||uploadWizardStep!==4)throw Error('Open the current draft to review these rows.');
+   if(!current()||importWizard.state.step!==4)throw Error('Open the current draft to review these rows.');
    const d=await post('/api/transaction-imports/'+id+'/ai-cleanup',{consent:true,webLookup});
    if(!current())return;
    activeImport=d.stage;
@@ -184,11 +191,9 @@ async function inspectProviderCsv(known){
   $('uploadCsvOptions').before(box);
  }
  importMappingView||=mountImportMapping($('bankColumnMapping'),box,()=>{
-  if(uploadWizardStep>=3){
-   uploadWizardStep=2;
+  if(importWizard.invalidateMapping()){
    $('uploadCenterMessage').textContent='Column mapping changed. Prepare a new review before saving.';
   }
-  uploadDraftValid=false;
   renderImportContext();
  });
  inspectedBankFile=info;

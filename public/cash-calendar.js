@@ -40,19 +40,19 @@ function renderCalendarEvent(event){
   event.paymentMethod==='chexy'?'Chexy':'',
   event.providerDueDate&&event.providerDueDate!==event.date?'Provider due '+txDateLabel(event.providerDueDate):'',
   event.statementCloseDate?'Statement closes '+txDateLabel(event.statementCloseDate):'',
-  event.obligation?'Linked to '+event.obligation:'',event.partial||event.settlementStatus==='partial'?'Partial payment':''
+  event.obligation?'Linked to '+event.obligation:'',event.partial||event.settlementStatus==='partial'?'Partially paid':''
  ].filter(Boolean);
  return `<div class="calendar-event ${transfer?'calendar-transfer-row':showCategory?'calendar-categorized-row':''}" data-direction="${esc(event.direction||'')}">
   <div>${transfer?editable(event.label,'label'):'<strong>'+esc(event.label)+'</strong>'}
    <small>${[esc(event.kind),route].filter(Boolean).join(' · ')}${priority?` · <span data-bill-priority="${esc(priority.state)}">${esc(priority.label)}</span>`:''}</small>
    ${details.length?`<small class="calendar-event-detail">${details.map(esc).join(' · ')}</small>`:''}</div>
-  ${showCategory?`<div class="calendar-row-category"><small>Category</small>${transfer?editable(event.category||'No category','category'):`<span>${esc(event.category)}</span>`}</div>`:''}
+  ${showCategory?`<div class="calendar-row-category"><small>Category</small>${transfer?editable(event.category||'No category','category'):`<span class="tw:flex tw:items-center tw:gap-1.5"><span data-category-glyph="${esc(event.category)}" aria-hidden="true"></span>${esc(event.category)}</span>`}</div>`:''}
   <strong class="calendar-row-amount">${transfer?editable(amount,'amount'):esc(amount)}${event.estimated?'<small>Estimated</small>':event.amountConfirmed?'<small>Confirmed amount</small>':''}</strong>
   ${transfer?`<div class="calendar-row-actions">
    ${event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">Verified · view transaction</a>`:event.obligation?'<small>Settle from the posted transaction</small>':event.date?`<button type="button" class="text-action" data-transfer-id="${esc(event.id)}" data-transfer-date="${esc(event.date)}" data-transfer-paid="${event.paid}">${event.paid?'Paid · undo':'Mark paid'}</button>`:'<button type="button" class="text-action" data-transfer-details="'+esc(event.id)+'">Set date</button>'}
    <button type="button" class="icon-button calendar-edit-details" data-transfer-details="${esc(event.id)}" aria-label="Edit transfer details" title="Edit transfer details">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg>
-   </button></div>`:event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">View payment</a>`:event.paid?'<small>Awaiting bank transaction</small>':event.billId&&event.settlementStatus!=='partial'?`<button type="button" class="text-action" data-calendar-bill="${esc(event.billId)}" data-bill-due="${esc(event.dueDate)}">Mark paid</button>`:''}
+   </button></div>`:event.transactionId?`<a class="text-action" href="/transactions/${encodeURIComponent(event.transactionId)}">View payment</a>`:event.paid?'<small>Awaiting bank match</small>':event.billId&&event.settlementStatus!=='partial'?`<button type="button" class="text-action" data-calendar-bill="${esc(event.billId)}" data-bill-due="${esc(event.dueDate)}">Mark paid</button>`:''}
  </div>`;
 }
 function renderCalendarGrid(month,days){
@@ -107,6 +107,9 @@ async function loadCashCalendar(){
   calendarDays.innerHTML=(days.size?[...days].map(([date,events])=>`<section class="calendar-day" data-calendar-section="${date}" ${selectedCalendarDate&&selectedCalendarDate!==date?'hidden':''}>
    <h3>${esc(txDateLabel(date))}</h3>${events.map(renderCalendarEvent).join('')}</section>`).join(''):'<p class="muted">No scheduled cash events for this month.</p>')+
    `<p id="cashCalendarEmptyDate" class="muted" ${selectedCalendarDate&&!days.has(selectedCalendarDate)?'':'hidden'}>Nothing scheduled for this date.</p>`;
+  void loadCategoryGlyphs().then(({renderCategoryGlyphs})=>{
+   if(request===cashCalendarRequest&&cashCalendarData===data)renderCategoryGlyphs(calendarDays,data.categories);
+  }).catch(()=>{});
  }catch(error){if(request===cashCalendarRequest)calendarStatus.textContent=error.message;}
 }
 calendarMonth.onchange=()=>{selectedCalendarDate='';loadCashCalendar();};

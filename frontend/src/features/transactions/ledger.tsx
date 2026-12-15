@@ -11,7 +11,7 @@ import {
   Tags,
   UsersRound,
 } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Badge } from "../../components/ui/badge";
@@ -25,11 +25,17 @@ import {
 } from "../../components/ui/financial-identity";
 import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
 import { dateText, money, signedMoney } from "../dashboard/reporting/format";
-import { type EditContext, InlineEditor } from "./inline-editor";
+import {
+  type EditContext,
+  InlineEditor,
+  scopedEditOptions,
+} from "./inline-editor";
 
 export { mountTransactionBulk } from "./bulk-actions";
 export { mountTransactionDates } from "./date-filter";
 export { mountTransactionFacets } from "./facet-filter";
+export { connectLedgerFilters } from "./ledger-filters";
+export { openLedgerRoute } from "./navigation";
 export { createLedgerWorkspace } from "./workspace";
 
 export const loadTransactionDetails = () => import("./detail-components");
@@ -314,6 +320,26 @@ function Ledger({
   useEffect(() => setSelection(selected), [selected]);
   const [reviewing, setReviewing] = useState<string[]>([]);
   const [reviewError, setReviewError] = useState("");
+  const catalog = useMemo(
+    () =>
+      new Map(
+        categories.map((category) => [
+          category.name.trim().toLowerCase(),
+          category,
+        ]),
+      ),
+    [categories],
+  );
+  const dailyTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    if (groupDates)
+      for (const row of rows)
+        totals.set(
+          row.date,
+          (totals.get(row.date) ?? 0) + Math.round(row.amount * 100),
+        );
+    return totals;
+  }, [groupDates, rows]);
   const select = (ids: string[]) => {
     setSelection(ids);
     onSelection(ids);
@@ -334,23 +360,10 @@ function Ledger({
       </div>
     );
 
-  const catalog = new Map(
-    categories.map((category) => [
-      category.name.trim().toLowerCase(),
-      category,
-    ]),
-  );
   const checked = new Set(selection);
   const eligible = rows.filter((row) => !row.scopePartial).map((row) => row.id);
   const selectedCount = eligible.filter((id) => checked.has(id)).length;
   const allSelected = selectedCount > 0 && selectedCount === eligible.length;
-  const dailyTotals = new Map<string, number>();
-  if (groupDates)
-    for (const row of rows)
-      dailyTotals.set(
-        row.date,
-        (dailyTotals.get(row.date) ?? 0) + Math.round(row.amount * 100),
-      );
   return (
     <>
       {createPortal(
@@ -708,12 +721,16 @@ export function mountTransactionLedger(
           </QueryClientProvider>,
         ),
       );
+      if (props.rows.length)
+        void queryClient.prefetchQuery(scopedEditOptions(props.edits));
     },
     clearSelection() {
       selectionEvents.dispatchEvent(new Event("clear"));
     },
     clear() {
       flushSync(() => root.render(null));
+      void queryClient.cancelQueries();
+      queryClient.clear();
     },
   };
 }

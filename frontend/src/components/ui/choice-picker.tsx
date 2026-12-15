@@ -92,7 +92,7 @@ export function ChoicePicker({
               .includes(word),
           )
       }
-      onInputValueChange={setSearch}
+      onInputValueChange={newNameLimit ? setSearch : undefined}
       onValueChange={(item) => {
         if (item) choose(item.value);
       }}

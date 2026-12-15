@@ -130,7 +130,21 @@ const legacyIconOptions = {
   Transfer: ArrowLeftRight,
 };
 
+const iconKey = (name: string) =>
+  name
+    .trim()
+    .replace(/^lucide[-:]\s*/i, "")
+    .replace(/[-_\s]/g, "")
+    .replace(/icon$/i, "")
+    .toLowerCase();
+const categoryIcons = new Map(
+  Object.entries({ ...legacyIconOptions, ...categoryIconOptions }).map(
+    ([name, Icon]) => [iconKey(name), Icon],
+  ),
+);
+
 export type CategoryIdentity = {
+  id?: string;
   name: string;
   group?: string;
   customIcon?: string;
@@ -139,12 +153,13 @@ export type CategoryIdentity = {
   iconName?: string;
   defaultIconName?: string;
   groupIcon?: string;
+  defaultGroupIcon?: string;
 };
 
 const hex = /^#[0-9a-f]{6}$/i;
-function identityStyle(color?: string) {
+function identityStyle(color?: string, readableText = false) {
   return color && (hex.test(color) || /^var\(--finance-[a-z]+\)$/.test(color))
-    ? identityTint(color)
+    ? identityTint(color, readableText)
     : undefined;
 }
 
@@ -171,27 +186,27 @@ function CategoryIcon({
   iconName,
   defaultIconName,
   groupIcon,
+  defaultGroupIcon,
 }: Omit<CategoryIdentity, "name">) {
-  if (customIcon && !customIcon.startsWith("lucide:")) return customIcon;
+  if (
+    customIcon &&
+    !/^lucide[-:]/i.test(customIcon.trim()) &&
+    /\P{ASCII}/u.test(customIcon)
+  ) {
+    return customIcon;
+  }
   for (const name of [
-    customIcon?.slice(7),
+    customIcon,
     iconName,
     defaultIconName,
     groupIcon,
+    defaultGroupIcon,
   ]) {
     if (!name) continue;
-    const chosen = name.trim();
-    if (Object.hasOwn(categoryIconOptions, chosen)) {
-      const Icon =
-        categoryIconOptions[chosen as keyof typeof categoryIconOptions];
-      return <Icon size={15} strokeWidth={1.75} />;
-    }
-    if (Object.hasOwn(legacyIconOptions, chosen)) {
-      const Icon = legacyIconOptions[chosen as keyof typeof legacyIconOptions];
-      return <Icon size={15} strokeWidth={1.75} />;
-    }
+    const Icon = categoryIcons.get(iconKey(name));
+    if (Icon) return <Icon size={15} strokeWidth={2} />;
   }
-  return <Tag size={15} strokeWidth={1.75} />;
+  return <Tag size={15} strokeWidth={2} />;
 }
 
 export function CategoryGlyph(identity: Omit<CategoryIdentity, "name">) {
@@ -205,12 +220,7 @@ export function CategoryGlyph(identity: Omit<CategoryIdentity, "name">) {
 export function CategoryLabel({ name, ...identity }: CategoryIdentity) {
   const colour = identity.identityColor || identity.color;
   return (
-    <Badge
-      appearance="category"
-      style={
-        colour && hex.test(colour) ? identityTint(colour, true) : undefined
-      }
-    >
+    <Badge appearance="category" style={identityStyle(colour, true)}>
       <span aria-hidden className="tw:flex tw:shrink-0 tw:items-center">
         <CategoryIcon {...identity} />
       </span>

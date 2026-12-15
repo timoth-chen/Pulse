@@ -86,12 +86,16 @@ test('bill urgency follows the outstanding obligation and sorts by deadline with
     row('partial', '2026-12-12', { settlementStatus: 'partial', amount: 1 }),
     row('skipped', '2026-12-09', { status: 'skipped' }),
     row('statement', '2026-12-21', { statement: { needsReview: true } }),
-    row('asserted', '2026-12-08', { status: 'unconfirmed', type: 'paid' }),
-    row('overdue', '2026-12-11'),
+    row('asserted', '2026-12-08', { manualConfirmation: true, type: 'paid' }),
+    row('overdue', '2026-12-11', { outstandingVerified: true }),
+    row('unknown', '2026-12-10', { settlementStatus: 'unpaid' }),
     row('next week', '2026-12-20'),
   ];
   assert.deepEqual(rows.sort(comparePriority).map(bill => bill.id),
-    ['overdue', 'partial', 'due', 'statement', 'asserted', 'next week', 'expensive', 'skipped', 'posted']);
+    ['overdue', 'asserted', 'unknown', 'partial', 'statement', 'due', 'next week', 'expensive', 'skipped', 'posted']);
+  assert.equal(rows.find(bill => bill.id === 'unknown').priority.label, 'Needs confirmation');
+  assert.equal(rows.find(bill => bill.id === 'overdue').priority.label, 'Overdue');
+  assert.equal(rows.find(bill => bill.id === 'next week').priority.label, 'Due soon');
   assert.notEqual(row('incoming', '2026-12-10', { direction: 'incoming' }).priority.state, 'overdue');
   assert.notEqual(row('settled to zero', '2026-12-10', { amount: 0 }).priority.state, 'overdue');
 });
@@ -119,4 +123,25 @@ test('linked transfer views and the cash plan reserve only the outstanding share
   db.scheduledTransfers[1].cancelledOn = today;
   assert.equal(plan().extra.some(row=>row.id===`linked:${first}`), false);
   assert.equal(plan().unscheduledReserve, 75);
+});
+
+test('a past card payment requires post-due statement evidence to show as overdue', () => {
+  const db = emptyDb();
+  const card = {
+    id: 'card', name: 'Synthetic Card', type: 'credit', person: 'Avery',
+    balance: 80, balanceAsOf: today, statementBalance: 80,
+    statementCloseDate: '2026-12-01', paymentDueDate: '2026-12-10',
+    statementBalanceAsOf: '2026-12-01',
+  };
+  db.accounts = [card];
+  const cardRow = () => agenda(db, today).prioritized.find(row => row.id === card.id);
+  assert.equal(cardRow().priority.state, 'confirmation');
+  assert.equal(cardRow().amount, 80);
+  card.statementBalanceAsOf = '2026-12-12';
+  assert.equal(cardRow().priority.state, 'overdue');
+  assert.equal(cardRow().amount, 80);
+  const response = routeContext(db)('get /api/cash-calendar', {}, {
+    month: '2026-12', today, scopeOwner: 'Avery',
+  });
+  assert.deepEqual(response.payload.events.find(row => row.label === card.name).priority, cardRow().priority);
 });

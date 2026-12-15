@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Phase 4 category identity, payment lifecycle and controller review · Dec 15, 2026
+
+Category pills and glyphs now use stronger theme-adapted colours. The same identity renders across Transactions, Budget and the supporting financial views. Budget links to Categories for configuration, including confirmed parent moves. Bills distinguishes unverified past payments, bank matches pending, verified overdue obligations and amount review. The React Transaction Sheet and typed ledger and import controllers took ownership of additional paths. See the [synthetic review and open gates](DASHBOARD_ACCEPTANCE.md#december-15-category-identity-and-workflow-review).
+
 ## Phase 4 financial attribution and colour · Dec 14, 2026
 
 Expressive financial colour is a permanent standard. Shared pills preserve category identities and verified financial flow. Net Worth shows missing evidence by account and security, and active bills share urgency across Dashboard, Bills, Calendar and Action Centre. The direct transaction form, transaction history tracking and post-commit import navigation moved into the feature code. See the [current evidence and open gates](DASHBOARD_ACCEPTANCE.md#december-14-financial-attribution-and-colour-review).

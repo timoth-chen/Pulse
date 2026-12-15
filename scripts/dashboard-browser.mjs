@@ -129,6 +129,11 @@ async function checkOwnerTransitions(page, cash, ownCash) {
     await dashboardAccount.getAttribute("data-selected-value"),
     cash.id,
   );
+  const householdIncome = page
+    .locator('[data-widget="overview"] .pulse-summary dd')
+    .first();
+  await householdIncome.waitFor();
+  const expectedHouseholdIncome = await householdIncome.textContent();
 
   const forecast = /\/api\/funds-setup\/check(?:\?|$)/;
   const held = Promise.withResolvers();
@@ -176,10 +181,8 @@ async function checkOwnerTransitions(page, cash, ownCash) {
       .getByText("$5,300.00", { exact: true })
       .first()
       .waitFor();
-    await page
-      .locator('[data-widget="overview"]')
-      .getByText("$5,800.00", { exact: true })
-      .waitFor();
+    await householdIncome.waitFor();
+    assert.equal(await householdIncome.textContent(), expectedHouseholdIncome);
   } finally {
     release.resolve();
     await page.unrouteAll({ behavior: "wait" });
@@ -501,12 +504,15 @@ try {
     )
       forecastPosts++;
   });
-  await dates.focus();
-  await page.keyboard.press("Enter");
-  await page.getByLabel("Period", { exact: true }).selectOption("custom");
-  await page.getByLabel("From", { exact: true }).fill("2026-10-01");
-  await page.getByLabel("To", { exact: true }).fill("2026-10-31");
-  await page.getByRole("button", { name: "Apply dates" }).click();
+  const selectOctober = async () => {
+    await dates.focus();
+    await page.keyboard.press("Enter");
+    await page.getByLabel("Period", { exact: true }).selectOption("custom");
+    await page.getByLabel("From", { exact: true }).fill("2026-10-01");
+    await page.getByLabel("To", { exact: true }).fill("2026-10-31");
+    await page.getByRole("button", { name: "Apply dates" }).click();
+  };
+  await selectOctober();
   await page.getByText("$5,800.00", { exact: true }).first().waitFor();
   await page.getByText("$2,665.59", { exact: true }).first().waitFor();
   assert.equal(
@@ -533,6 +539,7 @@ try {
   );
   const scoped = await json(request, "GET", `${historyUrl}&scopeOwner=Timothy`);
   assert.notEqual(scoped.income, baseline.income);
+  await selectOctober();
   await page
     .getByText(
       new Intl.NumberFormat("en-CA", {
@@ -548,6 +555,7 @@ try {
     () =>
       document.querySelector("#appView")?.getAttribute("aria-busy") === "false",
   );
+  await selectOctober();
   await page.getByText("$5,800.00", { exact: true }).first().waitFor();
   await page
     .locator("#dashboardFundsResults .cash-outlook-chart svg")
@@ -806,16 +814,19 @@ try {
     );
   }
   const preferences = await json(request, "GET", "/api/preferences");
+  const dashboard = preferences.dashboardScopes[""];
+  assert.ok(
+    dashboard,
+    "The visible Everyone layout is saved for its owner view",
+  );
   assert.deepEqual(
     await page
       .locator("#dashboard-root [data-widget]:not([hidden])")
       .evaluateAll((nodes) => nodes.map((node) => node.dataset.widget)),
-    preferences.layout.dashboard.order.filter(
-      (id) => !preferences.layout.dashboard.hidden.includes(id),
-    ),
+    dashboard.order.filter((id) => !dashboard.hidden.includes(id)),
   );
-  assert.equal(preferences.layout.dashboard.views.bills, "compact");
-  assert.equal(preferences.layout.dashboard.sizes.investments, "wide");
+  assert.equal(dashboard.views.bills, "compact");
+  assert.equal(dashboard.sizes.investments, "wide");
   await page.locator('[data-widget="networth"] .pulse-chart svg').waitFor();
   await page.getByText("Recorded net worth by date", { exact: true }).click();
   await page.locator('[data-widget="networth"] table').waitFor();
@@ -823,6 +834,7 @@ try {
   await page.getByRole("button", { name: /Spend from Emergency fund/ }).click();
   await page.locator("#goalDialog[open]").waitFor();
   await page.locator("#closeGoal").click();
+  await selectOctober();
   await page.locator('[data-widget="flow"] .pulse-chart svg').waitFor();
   await page.locator('[data-widget="spending"] .pulse-chart svg').waitFor();
   await page.screenshot({

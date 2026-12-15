@@ -14,27 +14,79 @@ type UploadSelection = {
 };
 type UploadActions = {
   checkCurrent: () => void;
-  bank: (file: File) => Promise<void>;
+  bank: (file: File) => Promise<boolean>;
   balances: (payload: {
     csvText: string;
     filename: string;
     account: string;
     owner: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   payroll: (payload: {
     name: string;
     data: string;
     owner: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   accountId: (name: string) => Promise<string | undefined>;
   investments: (payload: {
     accountId: string;
     name: string;
     data: string;
     owner: string;
-  }) => Promise<void>;
-  attachment: (file: File, transactionId: string) => Promise<void>;
+  }) => Promise<boolean>;
+  attachment: (file: File, transactionId: string) => Promise<boolean>;
 };
+
+function checkFileSize(file: File, kind: UploadKind) {
+  const maximum = kind === "receipt" || kind === "screenshot" ? 5 : 8;
+  if (file.size > maximum * 1024 * 1024)
+    throw new Error(`Choose a file up to ${maximum} MB.`);
+}
+
+export async function inspectSelectedUpload<
+  Inspection extends { kind: string; sources?: unknown[] },
+>(
+  file: File,
+  kind: UploadKind,
+  {
+    current,
+    readHeader,
+    inspect,
+  }: {
+    current: () => boolean;
+    readHeader: () => boolean;
+    inspect: (text: string, hasHeader: boolean) => Promise<Inspection>;
+  },
+) {
+  checkFileSize(file, kind);
+  if (
+    !/\.csv$/i.test(file.name) ||
+    !["transactions", "investments"].includes(kind)
+  )
+    return { investmentSources: 0 };
+  const text = await file.text();
+  if (!current()) return undefined;
+  const hasHeader = readHeader();
+  const info = await inspect(text, hasHeader);
+  if (!current()) return undefined;
+  return {
+    inspection: { text, info, hasHeader },
+    investmentSources:
+      info.kind === "investment" ? (info.sources?.length ?? 0) : 0,
+  };
+}
+
+export function requireUploadAccount(target: string, names: string[]) {
+  if (!target) return;
+  const normalize = (value: string) => value.trim().toLowerCase();
+  const other = [...new Set(names.filter(Boolean))].filter(
+    (name) => normalize(name) !== normalize(target),
+  );
+  if (other.length) {
+    throw new Error(
+      `This file contains other accounts (${other.slice(0, 3).join(", ")}). Use main Imports for a multi-account file. No financial records were saved.`,
+    );
+  }
+}
 
 export function readUploadDataURL(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -64,9 +116,7 @@ export async function routeSelectedUpload(
   actions: UploadActions,
 ) {
   if (!file) throw new Error("Choose a file first.");
-  const maximum = kind === "receipt" || kind === "screenshot" ? 5 : 8;
-  if (file.size > maximum * 1024 * 1024)
-    throw new Error(`Choose a file up to ${maximum} MB.`);
+  checkFileSize(file, kind);
   if (
     (kind === "transactions" || kind === "balances") &&
     !file.name.toLowerCase().endsWith(".csv") &&

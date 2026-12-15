@@ -20,6 +20,7 @@ export default defineConfig({
         "transaction-summary": "frontend/src/features/transactions/summary.tsx",
         "transaction-ledger": "frontend/src/features/transactions/ledger.tsx",
         "expense-entry": "frontend/src/features/transactions/expense-entry.tsx",
+        "category-glyphs": "frontend/src/components/ui/category-glyph-host.tsx",
       },
       preserveEntrySignatures: "strict",
       output: {

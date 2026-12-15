@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactElement, useId, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type ReactElement, useId, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
 import { type Choice, ChoicePicker } from "../../components/ui/choice-picker";
@@ -48,12 +48,19 @@ export const editOptionsKey = (context: EditContext) => [
   context.profile,
   context.scope,
 ];
+export function scopedEditOptions(context: EditContext) {
+  return {
+    queryKey: editOptionsKey(context),
+    queryFn: context.readOptions,
+    staleTime: 60_000,
+  };
+}
 
 function optionsFor(
   field: Exclude<Field, "amount">,
   value: string,
   data: EditorOptions | undefined,
-  { owners, categories }: EditContext,
+  { owners, categories }: Pick<EditContext, "owners" | "categories">,
 ): Choice[] {
   switch (field) {
     case "category":
@@ -111,14 +118,36 @@ export function InlineEditor({
   context: EditContext;
 }) {
   const [requested, setRequested] = useState(false);
+  const [remote, setRemote] = useState<{
+    data?: EditorOptions;
+    error?: string;
+  }>({});
+  const queryClient = useQueryClient();
+  const request = useRef(0);
   const needsRemoteOptions = field === "account" || field === "displayName";
-  const options = useQuery({
-    queryKey: editOptionsKey(context),
-    queryFn: context.readOptions,
-    enabled: requested && needsRemoteOptions,
-    subscribed: requested && needsRemoteOptions,
-    staleTime: 60_000,
-  });
+  const { categories, owners } = context;
+  async function readOptions() {
+    const version = ++request.current;
+    const query = scopedEditOptions(context);
+    setRemote({ data: queryClient.getQueryData(query.queryKey) });
+    try {
+      const data = await queryClient.fetchQuery(query);
+      if (version === request.current) setRemote({ data });
+    } catch (cause) {
+      if (version === request.current)
+        setRemote({
+          error:
+            cause instanceof Error ? cause.message : "Could not load options.",
+        });
+    }
+  }
+  const choices = useMemo(
+    () =>
+      requested && field !== "amount"
+        ? optionsFor(field, value, remote.data, { categories, owners })
+        : [],
+    [categories, field, remote.data, owners, requested, value],
+  );
   const mutation = useMutation({
     mutationKey: [
       "transaction-edit",
@@ -150,15 +179,19 @@ export function InlineEditor({
       <ChoicePicker
         label={labels[field]}
         value={value}
-        choices={
-          requested ? optionsFor(field, value, options.data, context) : []
-        }
+        choices={choices}
         trigger={trigger(display, pending)}
-        loading={needsRemoteOptions && options.isPending}
-        error={needsRemoteOptions ? options.error?.message : undefined}
-        retry={() => void options.refetch()}
-        onOpen={() => setRequested(true)}
-        onClose={() => setRequested(false)}
+        loading={needsRemoteOptions && !remote.data && !remote.error}
+        error={needsRemoteOptions ? remote.error : undefined}
+        retry={() => void readOptions()}
+        onOpen={() => {
+          setRequested(true);
+          if (needsRemoteOptions) void readOptions();
+        }}
+        onClose={() => {
+          request.current++;
+          setRequested(false);
+        }}
         choose={(next) => {
           if (!pending && next !== value) mutation.mutate(next);
         }}

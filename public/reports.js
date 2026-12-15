@@ -19,8 +19,16 @@ function renderReportChart(d){const visual=$('reportVisual').value;$('reportPeri
  bindReportDrills();
 }
 
-function reportBreakdownMarkup(d){return [['Income',d.income,'income'],['Expenses',d.expense,'spending']].filter(([,rows,type])=>reportMode==='cashflow'||reportMode===type).map(([label,rows,type])=>{const sum=rows.reduce((n,r)=>n+r.total,0),max=Math.max(1,...rows.map(r=>Math.abs(r.total))),color=type==='income'?'#51aa8f':'#d77b8b';return `<section class="report-breakdown-section"><h4>${label}</h4>${rows.length?rows.map(r=>`<button class="flow-category-row" data-report-label="${esc(r.label)}" data-report-kind="${type==='income'?'income':'expense'}"><span class="flow-category-fill" style="width:${Math.abs(r.total)/max*100}%;background:${color}"></span><span>${esc(r.icon||'')} ${d.grouping==='both'?`<small>${esc(r.group)} / </small>`:''}${esc(r.label)}</span><strong>${money(r.total)} <small>${sum>0?'('+Math.round(r.total/sum*1000)/10+'%)':''}</small></strong></button>`).join(''):'<p class="flow-empty">No matching '+label.toLowerCase()+'.</p>'}</section>`;}).join('');}
-function renderReportBreakdown(d){$('reportBreakdown').innerHTML=reportBreakdownMarkup(d);bindReportDrills();}
+function reportBreakdownMarkup(d){return [['Income',d.income,'income'],['Expenses',d.expense,'spending']].filter(([,rows,type])=>reportMode==='cashflow'||reportMode===type).map(([label,rows,type])=>{const sum=rows.reduce((n,r)=>n+r.total,0),max=Math.max(1,...rows.map(r=>Math.abs(r.total))),color=type==='income'?'var(--finance-income)':'var(--finance-expense)';return `<section class="report-breakdown-section"><h4>${label}</h4>${rows.length?rows.map(r=>`<button class="flow-category-row" data-report-label="${esc(r.label)}" data-report-kind="${type==='income'?'income':'expense'}"><span class="flow-category-fill" style="width:${Math.abs(r.total)/max*100}%;background:${/^#[0-9a-f]{6}$/i.test(r.color)?r.color:color}"></span><span>${r.identity?`<span data-category-glyph="${esc(r.identity.name)}" class="tw:me-1.5 tw:inline-flex tw:align-middle" aria-hidden="true"></span>`:''}${d.grouping==='both'?`<small>${esc(r.group)} / </small>`:''}${esc(r.label)}</span><strong>${money(r.total)} <small>${sum>0?'('+Math.round(r.total/sum*1000)/10+'%)':''}</small></strong></button>`).join(''):'<p class="flow-empty">No matching '+label.toLowerCase()+'.</p>'}</section>`;}).join('');}
+function renderReportBreakdown(d){
+ const host=$('reportBreakdown');
+ host.innerHTML=reportBreakdownMarkup(d);
+ const identities=[...d.income,...d.expense].map(row=>row.identity).filter(Boolean);
+ if(identities.length)void loadCategoryGlyphs().then(({renderCategoryGlyphs})=>{
+  if(reportData===d)renderCategoryGlyphs(host,identities);
+ }).catch(()=>{});
+ bindReportDrills();
+}
 function bindReportDrills(){
  document.querySelectorAll('[data-report-label]').forEach(button=>button.onclick=()=>{
    const filters=Object.fromEntries(reportParams());

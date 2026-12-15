@@ -160,16 +160,40 @@ try {
     .waitFor();
   const row = table.locator('[data-transaction-row="volume-1"]');
   const category = row.getByRole("combobox", { name: /^Edit category/ });
+  const metrics = await context.newCDPSession(page);
+  await metrics.send("Performance.enable");
+  const metricNames = [
+    "TaskDuration",
+    "ScriptDuration",
+    "LayoutDuration",
+    "RecalcStyleDuration",
+  ];
+  const sampleBrowser = async () =>
+    Object.fromEntries(
+      (await metrics.send("Performance.getMetrics")).metrics.map(
+        ({ name, value }) => [name, value],
+      ),
+    );
+  const elapsedBrowser = (before, after) =>
+    Object.fromEntries(
+      metricNames.map((name) => [
+        name,
+        Math.round((after[name] - before[name]) * 1000),
+      ]),
+    );
+  const beforeOpen = await sampleBrowser();
   const categoryOpen = performance.now();
   await category.press("Enter");
   const search = page.getByRole("combobox", { name: "Search categories" });
   await search.waitFor();
   const openMilliseconds = Math.round(performance.now() - categoryOpen);
+  const afterOpen = await sampleBrowser();
   const searchStart = performance.now();
   await search.fill("groceries");
   const choice = page.getByRole("option", { name: "Groceries", exact: true });
   await choice.waitFor();
   const searchMilliseconds = Math.round(performance.now() - searchStart);
+  const afterSearch = await sampleBrowser();
   const match = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return url.searchParams.get("matchingId") === "volume-1" && response.ok();
@@ -191,12 +215,18 @@ try {
   await search.press("Enter");
   await category.getByText("Groceries", { exact: true }).waitFor();
   const visibleMilliseconds = Math.round(performance.now() - picked);
+  const afterChoice = await sampleBrowser();
   const inline = {
     openMilliseconds,
     searchMilliseconds,
     visibleMilliseconds,
     persistedMilliseconds: await persistedMilliseconds,
     refreshMilliseconds: await refreshMilliseconds,
+    rendererMilliseconds: {
+      open: elapsedBrowser(beforeOpen, afterOpen),
+      search: elapsedBrowser(afterOpen, afterSearch),
+      choice: elapsedBrowser(afterSearch, afterChoice),
+    },
   };
   const waiting = table
     .locator('[data-transaction-row="volume-2"]')

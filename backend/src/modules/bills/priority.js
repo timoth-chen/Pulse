@@ -8,20 +8,29 @@ function status(rank, deadline, state, label = '') {
 
 function priority(row, today) {
   const due = row.dueDate || row.date || '';
-  if (row.status === 'unconfirmed' || row.settlementStatus === 'asserted') {
-    return status(3, due, 'confirmation', 'Awaiting confirmation');
-  }
-  if (row.type === 'paid' || row.settlementStatus === 'paid' || row.status === 'cancelled' || row.status === 'skipped') {
+  if (row.status === 'cancelled' || row.status === 'skipped' || row.settlementStatus === 'paid') {
     return status(6, due, 'resolved');
   }
-  if (row.amount > 0 && row.direction !== 'incoming' && due) {
-    if (due < today) return status(0, due, 'overdue', 'Overdue');
-    if (due === today) return status(1, due, 'due-today', 'Due today');
+  if (row.manualConfirmation || row.settlementStatus === 'asserted') {
+    return status(1, due, 'confirmation', 'Awaiting bank match');
   }
-  if (row.statement?.needsReview) {
-    return status(2, due, 'statement', 'Check statement amount');
+  if (row.type === 'paid') {
+    return status(6, due, 'resolved');
   }
-  if (due && due <= addDays(today, 7)) return status(4, due, 'soon');
+  if (due && due < today) {
+    if (row.amount > 0 && row.outstandingVerified && row.direction !== 'incoming') {
+      return status(0, due, 'overdue', 'Overdue');
+    }
+    return status(1, due, 'confirmation', 'Needs confirmation');
+  }
+  if (row.statement?.needsReview || row.type === 'bill' && row.estimate && !row.statement?.reviewed &&
+      due && due <= addDays(today, 7)) {
+    return status(2, due, 'statement', 'Check amount');
+  }
+  if (due === today) return status(3, due, 'due-today', 'Due today');
+  if (due && due <= addDays(today, 7)) {
+    return status(4, due, 'soon', 'Due soon');
+  }
   return status(5, due, 'scheduled');
 }
 

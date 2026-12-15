@@ -3,10 +3,12 @@ import { QueryClient } from "@tanstack/react-query";
 type Row = { id: string };
 type Page<T> = { transactions: T[]; offset: number; total: number };
 type Match<T> = { transaction: T | null; position: number };
+type EditField = "displayName" | "category" | "account" | "person" | "amount";
 
-export function createLedgerWorkspace<T extends Row, Result extends Page<T>>(
-  read: (query: string) => Promise<Result>,
-) {
+export function createLedgerWorkspace<
+  T extends Row & Partial<Record<EditField | "merchant", string | number>>,
+  Result extends Page<T>,
+>(read: (query: string) => Promise<Result>) {
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -20,6 +22,7 @@ export function createLedgerWorkspace<T extends Row, Result extends Page<T>>(
   });
   let state = initialState();
   let revision = 0;
+  let writeRevision = 0;
 
   return {
     get state() {
@@ -27,6 +30,7 @@ export function createLedgerWorkspace<T extends Row, Result extends Page<T>>(
     },
     clear() {
       revision++;
+      writeRevision++;
       state = initialState();
       queries.clear();
     },
@@ -82,6 +86,62 @@ export function createLedgerWorkspace<T extends Row, Result extends Page<T>>(
       }
       state.nextOffset = Math.max(0, state.nextOffset - 1);
       return { changed: true, removed: true };
+    },
+    async edit<Response extends Match<T> & { total: number }>(
+      id: string,
+      field: EditField,
+      value: string | number,
+      {
+        authorized,
+        visible,
+        filters,
+        write,
+        match,
+        onRow,
+        onSummary,
+        onReadFailure,
+      }: {
+        authorized: () => boolean;
+        visible: () => boolean;
+        filters: () => URLSearchParams;
+        write: (
+          id: string,
+          update: Partial<Record<EditField, string | number>>,
+        ) => Promise<unknown>;
+        match: (query: URLSearchParams) => Promise<Response>;
+        onRow: (removed: boolean) => void;
+        onSummary: (response: Response, previous: T) => void;
+        onReadFailure: () => void;
+      },
+    ) {
+      if (!authorized()) throw new Error("The owner view changed.");
+      const previous = state.rows.find((row) => row.id === id);
+      if (!previous) throw new Error("The transaction is no longer loaded.");
+      const before =
+        field === "displayName"
+          ? previous.displayName || previous.merchant
+          : (previous[field] ?? "");
+      if (before === value) return;
+      await write(id, { [field]: value });
+      if (!authorized() || !visible()) return;
+      const currentWrite = ++writeRevision;
+      const query = filters();
+      const signature = query.toString();
+      const current = () =>
+        authorized() && visible() && filters().toString() === signature;
+      query.set("matchingId", id);
+      try {
+        const response = await match(query);
+        if (!current()) return;
+        const { changed, removed } = this.reconcile(id, response);
+        if (changed) onRow(removed);
+        if (currentWrite === writeRevision) {
+          state.total = response.total;
+          onSummary(response, previous);
+        }
+      } catch {
+        if (current()) onReadFailure();
+      }
     },
   };
 }

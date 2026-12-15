@@ -28,6 +28,7 @@ export { mountImportMapping } from "./mapping";
 export { mountImportProgress } from "./progress";
 export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
+export { createImportWizard } from "./wizard-state.mjs";
 export const loadUploadRouting = () => import("./upload-routing");
 export {
   mountCleanupGuide,
