@@ -21,8 +21,8 @@ function Summary({
 }: TransactionSummary) {
   const metrics = [
     ["Total spending", money(spending)],
-    ["Largest transaction", money(largestTransaction)],
-    ["Average transaction", money(averageTransaction)],
+    ["Largest absolute amount", money(largestTransaction)],
+    ["Average absolute amount", money(averageTransaction)],
   ];
   return (
     <>
@@ -41,9 +41,6 @@ function Summary({
           {firstDate &&
             lastDate &&
             ` · ${dateText(firstDate)}${lastDate === firstDate ? "" : ` – ${dateText(lastDate)}`}`}
-          <small>
-            Largest and average use transaction amounts without their signs.
-          </small>
         </dd>
       </div>
     </>

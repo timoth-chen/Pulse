@@ -57,6 +57,8 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
+import { Badge } from "./badge";
+import { financialColour, identityTint } from "./financial-colour";
 
 export const categoryIconOptions = {
   Armchair,
@@ -135,16 +137,14 @@ export type CategoryIdentity = {
   color?: string;
   identityColor?: string;
   iconName?: string;
+  defaultIconName?: string;
   groupIcon?: string;
 };
 
 const hex = /^#[0-9a-f]{6}$/i;
 function identityStyle(color?: string) {
-  return color && hex.test(color)
-    ? {
-        color: `color-mix(in srgb, ${color} 68%, var(--dash-ink))`,
-        backgroundColor: `color-mix(in srgb, ${color} 21%, var(--dash-panel))`,
-      }
+  return color && (hex.test(color) || /^var\(--finance-[a-z]+\)$/.test(color))
+    ? identityTint(color)
     : undefined;
 }
 
@@ -166,50 +166,68 @@ export function IdentityGlyph({
   );
 }
 
-export function CategoryGlyph({
+function CategoryIcon({
   customIcon,
-  color,
-  identityColor,
   iconName,
+  defaultIconName,
   groupIcon,
 }: Omit<CategoryIdentity, "name">) {
-  const chosen = customIcon?.startsWith("lucide:")
-    ? customIcon.slice(7)
-    : iconName || groupIcon || "";
-  const Icon = Object.hasOwn(categoryIconOptions, chosen)
-    ? categoryIconOptions[chosen as keyof typeof categoryIconOptions]
-    : Object.hasOwn(legacyIconOptions, chosen)
-      ? legacyIconOptions[chosen as keyof typeof legacyIconOptions]
-      : Tag;
+  if (customIcon && !customIcon.startsWith("lucide:")) return customIcon;
+  for (const name of [
+    customIcon?.slice(7),
+    iconName,
+    defaultIconName,
+    groupIcon,
+  ]) {
+    if (!name) continue;
+    const chosen = name.trim();
+    if (Object.hasOwn(categoryIconOptions, chosen)) {
+      const Icon =
+        categoryIconOptions[chosen as keyof typeof categoryIconOptions];
+      return <Icon size={15} strokeWidth={1.75} />;
+    }
+    if (Object.hasOwn(legacyIconOptions, chosen)) {
+      const Icon = legacyIconOptions[chosen as keyof typeof legacyIconOptions];
+      return <Icon size={15} strokeWidth={1.75} />;
+    }
+  }
+  return <Tag size={15} strokeWidth={1.75} />;
+}
+
+export function CategoryGlyph(identity: Omit<CategoryIdentity, "name">) {
   return (
-    <IdentityGlyph color={identityColor || color}>
-      {customIcon && !customIcon.startsWith("lucide:") ? (
-        customIcon
-      ) : (
-        <Icon size={15} strokeWidth={1.75} />
-      )}
+    <IdentityGlyph color={identity.identityColor || identity.color}>
+      <CategoryIcon {...identity} />
     </IdentityGlyph>
   );
 }
 
 export function CategoryLabel({ name, ...identity }: CategoryIdentity) {
+  const colour = identity.identityColor || identity.color;
   return (
-    <span className="tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center tw:gap-2 tw:text-sm tw:font-normal">
-      <CategoryGlyph {...identity} />
+    <Badge
+      appearance="category"
+      style={
+        colour && hex.test(colour) ? identityTint(colour, true) : undefined
+      }
+    >
+      <span aria-hidden className="tw:flex tw:shrink-0 tw:items-center">
+        <CategoryIcon {...identity} />
+      </span>
       <span className="tw:min-w-0 tw:whitespace-normal tw:wrap-anywhere">
         {name}
       </span>
-    </span>
+    </Badge>
   );
 }
 
 const accountStyles = {
-  checking: [Landmark, "#4878b5"],
-  savings: [PiggyBank, "#31856f"],
-  credit: [CreditCard, "#8457b0"],
-  investment: [ChartNoAxesCombined, "#926a31"],
-  cash: [Banknote, "#5c8348"],
-  loan: [HandCoins, "#986253"],
+  checking: [Landmark, financialColour("realized")],
+  savings: [PiggyBank, financialColour("savings")],
+  credit: [CreditCard, financialColour("card")],
+  investment: [ChartNoAxesCombined, financialColour("investment")],
+  cash: [Banknote, financialColour("income")],
+  loan: [HandCoins, financialColour("yield")],
 } as const;
 
 export function AccountLabel({ name, type }: { name: string; type?: string }) {
@@ -263,8 +281,8 @@ export function FinancialAvatar({
       title={owner ? name : undefined}
       style={
         !multiple
-          ? { ...identityStyle(tone), color: "var(--dash-ink)" }
-          : undefined
+          ? identityTint(tone, true)
+          : identityTint(financialColour("household"), true)
       }
       className="tw:inline-grid tw:size-7 tw:shrink-0 tw:place-items-center tw:overflow-hidden tw:rounded-full tw:bg-quiet tw:text-xs tw:font-medium tw:text-ink"
     >

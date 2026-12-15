@@ -16,6 +16,7 @@ import { createRoot } from "react-dom/client";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { financialColour } from "../../components/ui/financial-colour";
 import {
   AccountLabel,
   CategoryLabel,
@@ -50,6 +51,7 @@ type Transaction = {
   accountLabel: string;
   accountType?: string;
   categoryType?: string;
+  flow?: "income" | "expense" | "transfer";
   owner: string;
   merchantBrand?: string;
   pending?: boolean;
@@ -68,8 +70,25 @@ type Transaction = {
 };
 
 function categoryLabel(name: string, catalog: Map<string, Category>) {
-  const category = catalog.get(name);
+  const category = catalog.get(name.trim().toLowerCase());
   return <CategoryLabel {...category} name={name} />;
+}
+
+function amountColour(row: Transaction) {
+  if (
+    row.pending ||
+    row.hidden ||
+    row.splits?.length ||
+    row.transferLink ||
+    row.sharedContribution ||
+    row.isReimbursement ||
+    row.isTransfer ||
+    row.manualTransfer
+  )
+    return;
+  if (row.flow === "income") return financialColour("income");
+  if (row.flow === "expense")
+    return financialColour(row.amount > 0 ? "savings" : "expense");
 }
 
 function MerchantCell({
@@ -109,7 +128,7 @@ function MerchantCell({
             role="img"
             aria-label="Verified linked payment"
             title="Verified linked payment"
-            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-card)"
           >
             <Link aria-hidden size={14} />
           </span>
@@ -118,7 +137,7 @@ function MerchantCell({
             role="img"
             aria-label="Household settlement"
             title="Household settlement"
-            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-household)"
           >
             <UsersRound aria-hidden size={14} />
           </span>
@@ -127,7 +146,7 @@ function MerchantCell({
             role="img"
             aria-label="Linked transfer"
             title="Linked transfer"
-            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-transfer)"
           >
             <ArrowLeftRight aria-hidden size={14} />
           </span>
@@ -137,7 +156,7 @@ function MerchantCell({
               role="img"
               aria-label="Shared contribution"
               title="Shared contribution"
-              className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-link"
+              className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-contribution)"
             >
               <HandCoins aria-hidden size={14} />
             </span>
@@ -315,7 +334,10 @@ function Ledger({
     );
 
   const catalog = new Map(
-    categories.map((category) => [category.name, category]),
+    categories.map((category) => [
+      category.name.trim().toLowerCase(),
+      category,
+    ]),
   );
   const checked = new Set(selection);
   const eligible = rows.filter((row) => !row.scopePartial).map((row) => row.id);
@@ -602,8 +624,14 @@ function Ledger({
                   </td>
                   <td className="tx-money">
                     <span
-                      className={`transaction-amount-content ${!row.pending && !row.hidden && !row.splits?.length && !row.transferLink && !row.sharedContribution && !row.isReimbursement && !row.isTransfer && !row.manualTransfer && row.categoryType !== "transfer" && row.amount > 0 ? "tw:text-positive" : ""}`}
+                      className="transaction-amount-content"
+                      style={{ color: amountColour(row) }}
                     >
+                      {row.flow === "expense" &&
+                        row.amount > 0 &&
+                        !row.splits?.length && (
+                          <span className="tw:sr-only">Expense refund</span>
+                        )}
                       <Annotations row={row} kind="Note" />
                       {row.locked || row.scopePartial || row.splits?.length ? (
                         <span className="tw:px-1 tw:text-sm tw:font-medium tw:tabular-nums">

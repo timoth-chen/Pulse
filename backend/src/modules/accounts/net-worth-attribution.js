@@ -42,26 +42,42 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
   const realized = [];
   let baseline = !!account.investmentActivityBaseline && !!rows.length;
   const historyIssues = [];
+  const evidenceIssues = [];
+  const note = (message, date, security) => {
+    if (evidenceIssues.length >= 20 || evidenceIssues.some(row => row.message === message && row.date === date && row.security === security)) return;
+    evidenceIssues.push({ message, date, security });
+  };
+  if (!account.investmentActivityBaseline) note('Confirmed opening holdings and cost basis are missing.', opening);
+  if (!rows.length) note('No signed investment activity is available through this period.', closing);
   let usdCash = 0;
   let openingCash = 0;
   let usdFlows = 0;
   let cashKnown = baseline;
   function valuation(date) {
     let total = 0;
+    let missing = false;
     for (const [symbol, { shares, cost }] of holdings) {
       if (!shares) continue;
       const evidence = validatedHistory && (run.holdingHistory?.[symbol] || []).find(point => point.date === date);
       const recorded = evidence && Number.isFinite(evidence.valueCAD) && Math.abs(evidence.shares - shares) <= 0.000001;
-      const value = recorded ? evidence.valueCAD : price(symbol, date).price * shares;
-      if (!Number.isFinite(value)) return null;
+      const cached = recorded ? undefined : price(symbol, date);
+      const value = recorded ? evidence.valueCAD : cached.price * shares;
+      if (!Number.isFinite(value)) {
+        note(cached.error || 'No verified holding price.', date, symbol);
+        missing = true;
+        continue;
+      }
       total += cents(value) - cost;
     }
-    return total;
+    return missing ? null : total;
   }
   function process(row, withinPeriod) {
     const { activityType: type, currency, raw = {} } = row;
     if (unsupportedBasis.has(type) || !knownActivity.has(type) ||
-        /Adjusted Cost Base Entry Only/i.test(raw.description || row.merchant || '')) baseline = false;
+        /Adjusted Cost Base Entry Only/i.test(raw.description || row.merchant || '')) {
+      baseline = false;
+      note(`Cost basis needs review after ${type || 'an unsupported activity'}.`, row.date, raw.symbol);
+    }
     const rate = getRate(series, currency, row.date);
     const amount = Number.isFinite(row.netCashAmount) && rate ? cents(row.netCashAmount * rate) : null;
     if (currency === 'USD') {
@@ -81,6 +97,9 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     const held = holdings.get(symbol) || { shares: 0, cost: 0 };
     if (!symbol || !Number.isFinite(shares) || !shares || amount === null || shares * amount > 0 || held.shares + shares < -0.000001) {
       baseline = false;
+      if (!rate) note(`A historical ${currency || 'source currency'} conversion is missing.`, row.date, symbol);
+      else if (held.shares + shares < -0.000001) note('Sale quantity exceeds the positions supported by the imported activity.', row.date, symbol);
+      else note('A trade is missing a valid signed quantity or cash amount.', row.date, symbol);
       return;
     }
     if (shares > 0) {
@@ -128,6 +147,7 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     lastActivity: rows.at(-1)?.date || null,
     reconstructionThrough: run?.end || null,
     historyIssues,
+    evidenceIssues,
     tradeCount: rows.filter(row => trades.has(row.activityType)).length,
     movementCount: rows.filter(row => contributions.has(row.activityType)).length,
     currencies: [...new Set(rows.map(row => row.currency).filter(Boolean))],

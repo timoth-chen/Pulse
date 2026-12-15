@@ -7,7 +7,15 @@ import {
   Layers3,
   PiggyBank,
 } from "lucide-react";
-import { CategoryLabel } from "../../../components/ui/financial-identity";
+import { Badge } from "../../../components/ui/badge";
+import {
+  type FinancialColour,
+  financialColour,
+} from "../../../components/ui/financial-colour";
+import {
+  CategoryLabel,
+  IdentityGlyph,
+} from "../../../components/ui/financial-identity";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { NetWorthAttribution } from "../types";
 import { Disclosure, Metric } from "./widget-ui";
@@ -35,16 +43,33 @@ export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
   function investmentValue(kind: "realized" | "unrealized", amount: number) {
     if (!coverage?.[kind])
       return kind === "realized" ? "Activity needed" : "Valuations needed";
-    return `${signedMoney(amount / 100)}${coverage[kind] < coverage.accounts ? " · partial" : ""}`;
+    if (
+      kind === "realized" &&
+      coverage[kind] < coverage.accounts &&
+      !result.rows.some((row) => row.kind === kind)
+    ) {
+      return "No verified sales";
+    }
+    return signedMoney(amount / 100);
   }
+  const incomplete = (kind: "realized" | "unrealized") =>
+    coverage && coverage[kind] < coverage.accounts
+      ? `${coverage[kind]} of ${coverage.accounts} accounts verified`
+      : undefined;
   const rows = [
-    { label: "Net savings", Icon: PiggyBank, tone: income + expenses },
+    {
+      label: "Net savings",
+      Icon: PiggyBank,
+      tone: income + expenses,
+      concept: "savings",
+    },
     ...(investmentIncome
       ? [
           {
             label: "Dividends and interest",
             Icon: Coins,
             tone: investmentIncome,
+            concept: "yield",
           },
         ]
       : []),
@@ -55,17 +80,28 @@ export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
             Icon: ArrowUpRight,
             tone: realized,
             value: investmentValue("realized", realized),
+            concept: "realized",
+            coverage: incomplete("realized"),
           },
           {
             label: "Unrealized change",
             Icon: ChartNoAxesCombined,
             tone: unrealized,
             value: investmentValue("unrealized", unrealized),
+            concept: "unrealized",
+            coverage: incomplete("unrealized"),
           },
         ]
       : []),
     ...(other
-      ? [{ label: "Other recorded changes", Icon: Layers3, tone: other }]
+      ? [
+          {
+            label: "Other recorded changes",
+            Icon: Layers3,
+            tone: other,
+            concept: "recorded",
+          },
+        ]
       : []),
     ...(result.unexplained
       ? [
@@ -73,30 +109,48 @@ export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
             label: "Unexplained change",
             Icon: CircleHelp,
             tone: Math.round(result.unexplained * 100),
+            concept: "warning",
+            coverage:
+              "Difference between recorded change and supported attribution",
           },
         ]
       : []),
-  ];
+  ] as {
+    label: string;
+    Icon: typeof PiggyBank;
+    tone: number;
+    concept: FinancialColour;
+    value?: string;
+    coverage?: string;
+  }[];
   return (
     <section className="tw:mt-4 tw:grid tw:gap-2" aria-label="Growth breakdown">
       <h3 className="tw:m-0 tw:text-sm tw:font-semibold">Growth breakdown</h3>
       <dl className="tw:m-0 tw:grid tw:gap-2 tw:text-sm">
-        {rows.map(({ label, Icon, tone, ...row }) => (
+        {rows.map(({ label, Icon, tone, concept, value, coverage }) => (
           <div
             key={label}
             className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-2"
           >
             <dt className="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-subtle">
-              <Icon
-                className="tw:size-4 tw:shrink-0 tw:text-primary"
-                aria-hidden="true"
-              />
+              <IdentityGlyph color={financialColour(concept)}>
+                <Icon size={15} />
+              </IdentityGlyph>
               <span>{label}</span>
             </dt>
             <dd
-              className={`pulse-money tw:m-0 tw:text-end tw:font-medium ${tone < 0 ? "tw:text-negative" : tone > 0 ? "tw:text-positive" : "tw:text-subtle"}`}
+              className={`pulse-money tw:m-0 tw:text-end tw:font-medium ${concept === "warning" ? "tw:text-(--finance-warning)" : tone < 0 ? "tw:text-negative" : tone > 0 ? "tw:text-positive" : "tw:text-subtle"}`}
             >
-              {"value" in row ? row.value : signedMoney(tone / 100)}
+              {value === "Valuations needed" || value === "Activity needed" ? (
+                <Badge tone="warning">{value}</Badge>
+              ) : (
+                (value ?? signedMoney(tone / 100))
+              )}
+              {coverage && (
+                <small className="tw:block tw:max-w-40 tw:text-xs tw:font-normal tw:text-subtle">
+                  {coverage}
+                </small>
+              )}
             </dd>
           </div>
         ))}
@@ -287,6 +341,18 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
                         {!!item.currencies?.length &&
                           ` · ${item.currencies.join(", ")}`}
                       </p>
+                    )}
+                    {!!item.evidenceIssues?.length && (
+                      <ul className="tw:mt-1 tw:grid tw:gap-1 tw:text-xs tw:text-subtle">
+                        {item.evidenceIssues.map(
+                          ({ message, date, security }) => (
+                            <li key={`${date}/${security}/${message}`}>
+                              {dateText(date)} {security && `· ${security} `}·{" "}
+                              {message}
+                            </li>
+                          ),
+                        )}
+                      </ul>
                     )}
                   </li>
                 ))}

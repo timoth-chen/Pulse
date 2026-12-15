@@ -1,10 +1,14 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 const badge = cva(
-  "tw:inline-flex tw:max-w-full tw:items-center tw:gap-1 tw:rounded-full tw:px-2 tw:py-0.5 tw:text-xs tw:leading-4 tw:font-medium",
+  "tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center tw:gap-1.5 tw:rounded-full tw:px-2 tw:py-0.5",
   {
     variants: {
+      appearance: {
+        status: "tw:text-xs tw:leading-4 tw:font-medium",
+        category: "tw:text-sm tw:leading-5 tw:font-medium",
+      },
       tone: {
         success: "tw:bg-positive/10 tw:text-positive",
         warning:
@@ -14,18 +18,25 @@ const badge = cva(
         neutral: "tw:bg-quiet tw:text-subtle",
       },
     },
-    defaultVariants: { tone: "neutral" },
+    defaultVariants: { tone: "neutral", appearance: "status" },
   },
 );
 
 export function Badge({
   tone,
+  appearance,
+  style,
   children,
 }: {
   children: ReactNode;
+  style?: CSSProperties;
 } & VariantProps<typeof badge>) {
   return (
-    <span className={badge({ tone })} data-tone={tone ?? "neutral"}>
+    <span
+      className={badge({ tone, appearance })}
+      data-tone={tone ?? "neutral"}
+      style={style}
+    >
       {children}
     </span>
   );

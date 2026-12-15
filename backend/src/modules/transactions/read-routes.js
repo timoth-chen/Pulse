@@ -25,6 +25,7 @@ module.exports = (
   app.get('/api/transactions', requireAuth, (req, res) => {
     const db = getDb(),
       view = readDb(req);
+    const catalog = categoryCatalog(db);
     const accountIds = new Set(view.accounts.map(account => account.id));
     let list = [...view.transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
@@ -32,6 +33,7 @@ module.exports = (
         ...decorateTransaction(t, accountIds),
         personResolved: resolvedPerson(t),
         isTransfer: isTransferTx(t),
+        flow: flowKind(t, db.categories),
         alreadySeparated: alreadySeparated(t, db.transactions),
       }));
     const { sort = 'date-desc' } = req.query;
@@ -39,7 +41,7 @@ module.exports = (
       list = require('./query').filterTransactions(
         list,
         req.query,
-        categoryCatalog(db),
+        catalog,
       );
     } catch (e) {
       return res.status(400).json({ error: e.message });
@@ -62,7 +64,7 @@ module.exports = (
       (t) =>
         !t.hidden &&
         (req.query.includePending === 'true' || !t.pending) &&
-        flowKind(t, db.categories) !== 'transfer',
+        t.flow !== 'transfer',
     );
     const summary = {
         ...require('./statistics').transactionStatistics(list, totals.spending),
@@ -106,7 +108,7 @@ module.exports = (
           ),
         ),
       ].sort(),
-      categoryCatalog: categoryCatalog(db),
+      categoryCatalog: catalog,
       categories: [
         ...new Set(
           view.transactions.flatMap((t) => [
