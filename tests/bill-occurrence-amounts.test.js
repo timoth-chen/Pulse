@@ -5,6 +5,7 @@ const test = require('node:test');
 const { emptyDb } = require('../lib/storage');
 const { scopedDb } = require('../lib/owner-scope');
 const { agenda } = require('../backend/src/modules/bills/schedule');
+const { priority, comparePriority } = require('../backend/src/modules/bills/priority');
 const { occurrence } = require('../backend/src/modules/bills/settlements');
 const { prepare } = require('../backend/src/modules/forecast/funds-setup');
 const { project } = require('../backend/src/modules/forecast/cash-plan');
@@ -50,6 +51,8 @@ test('one-date and forward bill amounts flow into Bills, Calendar and the same c
   assert.deepEqual(agenda(db, today, 60).upcoming.map(row => [row.amount, row.estimate]), [[102.5, false], [82, true]]);
   const calendarQuery = { month: '2026-12', today, scopeOwner: 'Avery' };
   assert.equal(run('get /api/cash-calendar', {}, calendarQuery).payload.events.find(row=>row.billId==='hydro').amount, 102.5);
+  assert.deepEqual(run('get /api/cash-calendar', {}, calendarQuery).payload.events.find(row=>row.billId==='hydro').priority,
+    agenda(db, today, 60).prioritized[0].priority);
   let forecast = prepare(db, { accountId: 'cash', days: 30, incomeSource: 'none' }, today);
   assert.equal(project(db, forecast.account, forecast.input).timeline.find(row=>row.date===first).events.find(e=>e.kind==='Bill').amount, -102.5);
 
@@ -65,9 +68,32 @@ test('one-date and forward bill amounts flow into Bills, Calendar and the same c
   assert.equal(db.transactions.length, 0);
   assert.equal(db.billPayments.at(-1).amount, 102.5);
   assert.equal(db.billPayments.at(-1).timing, 'early');
+  assert.equal(agenda(db, '2026-12-16', 60).prioritized.find(row => row.dueDate === first)?.priority.state, 'confirmation');
   assert.equal(run('post /api/bills/:id/pay', { dueDate: first }).status, 400);
   forecast = prepare(db, { accountId: 'cash', days: 30, incomeSource: 'none' }, today);
   assert.equal(project(db, forecast.account, forecast.input).timeline.find(row=>row.date===first).events.some(e=>e.kind==='Bill'), false);
+});
+
+test('bill urgency follows the outstanding obligation and sorts by deadline within its priority', () => {
+  const row = (id, dueDate, extra = {}) => {
+    const bill = { id, name: id, date: today, dueDate, amount: 50, ...extra };
+    return { ...bill, priority: priority(bill, today) };
+  };
+  const rows = [
+    row('expensive', '2026-12-27', { amount: 9_000 }),
+    row('due', today),
+    row('posted', '2026-12-10', { settlementStatus: 'paid' }),
+    row('partial', '2026-12-12', { settlementStatus: 'partial', amount: 1 }),
+    row('skipped', '2026-12-09', { status: 'skipped' }),
+    row('statement', '2026-12-21', { statement: { needsReview: true } }),
+    row('asserted', '2026-12-08', { status: 'unconfirmed', type: 'paid' }),
+    row('overdue', '2026-12-11'),
+    row('next week', '2026-12-20'),
+  ];
+  assert.deepEqual(rows.sort(comparePriority).map(bill => bill.id),
+    ['overdue', 'partial', 'due', 'statement', 'asserted', 'next week', 'expensive', 'skipped', 'posted']);
+  assert.notEqual(row('incoming', '2026-12-10', { direction: 'incoming' }).priority.state, 'overdue');
+  assert.notEqual(row('settled to zero', '2026-12-10', { amount: 0 }).priority.state, 'overdue');
 });
 
 test('linked transfer views and the cash plan reserve only the outstanding shared amount', () => {

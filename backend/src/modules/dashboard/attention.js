@@ -55,7 +55,7 @@ function dashboardAttention(view, today, addDays, isTransferTx, states) {
   const bills = agenda(view, today, 30);
   return {
     billsNeedingConfirmation: bills.needsConfirmation.length,
-    statementReviews: bills.upcoming
+    statementReviews: bills.prioritized
       .filter((r) => r.status === "upcoming" && r.statement?.needsReview)
       .map((r) => ({
         id: r.id,

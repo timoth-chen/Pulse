@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { CategoryGlyph } from "../../../components/ui/financial-identity";
+import { BillPriorityBadge } from "../../bills/priority-badge";
 import { dateText, money, signedMoney } from "../reporting/format";
 import type { DashboardHome, WidgetId } from "../types";
 import { InvestmentHistory } from "./investment-history";
@@ -111,6 +112,7 @@ export function HomeWidget({
                         ? bill.amount
                         : -bill.amount,
                     )}
+                    valueDetail={<BillPriorityBadge priority={bill.priority} />}
                   />
                 );
               }}

@@ -16,6 +16,7 @@ import {
 } from "../dashboard/reporting/format";
 import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
 import { type AmountScope, OccurrenceAmount } from "./occurrence-amount";
+import { BillPriorityBadge } from "./priority-badge";
 import type { Account, AgendaRow, Bill } from "./types";
 
 export type RowActions = {
@@ -183,20 +184,24 @@ export function BillList({
                 >
                   <DirectionIcon size={13} aria-hidden />
                 </span>
-                {status && (
-                  <Badge
-                    tone={
-                      row.status === "overdue" ||
-                      row.status === "unconfirmed" ||
-                      row.settlementStatus === "partial"
-                        ? "warning"
-                        : row.type === "paid" && row.transactionId
-                          ? "success"
-                          : "neutral"
-                    }
-                  >
-                    {status}
-                  </Badge>
+                {row.priority && row.priority.rank <= 3 ? (
+                  <BillPriorityBadge priority={row.priority} />
+                ) : (
+                  status && (
+                    <Badge
+                      tone={
+                        row.status === "overdue" ||
+                        row.status === "unconfirmed" ||
+                        row.settlementStatus === "partial"
+                          ? "warning"
+                          : row.type === "paid" && row.transactionId
+                            ? "success"
+                            : "neutral"
+                      }
+                    >
+                      {status}
+                    </Badge>
+                  )
                 )}
               </span>
             }

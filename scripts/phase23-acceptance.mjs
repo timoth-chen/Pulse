@@ -321,10 +321,7 @@ export async function exercisePhaseWorkflows({
     },
   );
   assert.equal(foreign.status(), 404);
-  const paymentSection = page.locator("#view-bills section").filter({
-    has: page.getByRole("heading", { name: "Cash payments", exact: true }),
-  });
-  await paymentSection
+  await page
     .getByRole("button", { name: "Mark paid for Harbour Hydro", exact: true })
     .press("Enter");
   const dialog = page.getByRole("dialog", { name: "Record bill payment" });

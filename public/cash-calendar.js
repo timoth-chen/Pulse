@@ -33,6 +33,7 @@ function renderCalendarEvent(event){
  const transfer=!!event.id,showCategory=transfer||!!event.category;
  const editable=(value,field)=>`<button type="button" class="text-action calendar-edit-cell" data-transfer-inline="${esc(event.id)}" data-edit-field="${field}" aria-label="Edit ${field} for ${esc(event.label)}">${esc(value)}</button>`;
  const route=event.fromPerson?`${esc(event.fromPerson)} → ${esc(event.toPerson)}`:'';
+ const priority=event.priority?.label?event.priority:null;
  const amount=calendarEventAmount(event.partial?{...event,amount:event.remaining}:event);
  const details=[
   event.paymentAccount?(event.direction==='card'?'Card: ':'Paid from: ')+event.paymentAccount:'',
@@ -43,7 +44,7 @@ function renderCalendarEvent(event){
  ].filter(Boolean);
  return `<div class="calendar-event ${transfer?'calendar-transfer-row':showCategory?'calendar-categorized-row':''}" data-direction="${esc(event.direction||'')}">
   <div>${transfer?editable(event.label,'label'):'<strong>'+esc(event.label)+'</strong>'}
-   <small>${[esc(event.kind),route].filter(Boolean).join(' · ')}</small>
+   <small>${[esc(event.kind),route].filter(Boolean).join(' · ')}${priority?` · <span data-bill-priority="${esc(priority.state)}">${esc(priority.label)}</span>`:''}</small>
    ${details.length?`<small class="calendar-event-detail">${details.map(esc).join(' · ')}</small>`:''}</div>
   ${showCategory?`<div class="calendar-row-category"><small>Category</small>${transfer?editable(event.category||'No category','category'):`<span>${esc(event.category)}</span>`}</div>`:''}
   <strong class="calendar-row-amount">${transfer?editable(amount,'amount'):esc(amount)}${event.estimated?'<small>Estimated</small>':event.amountConfirmed?'<small>Confirmed amount</small>':''}</strong>
@@ -61,9 +62,9 @@ function renderCalendarGrid(month,days){
   '<span></span>'.repeat(first.getUTCDay())+
   Array.from({length},(_,i)=>{
    const date=month+'-'+String(i+1).padStart(2,'0'),events=days.get(date)||[];
-   const preview=events.map(e=>e.label+' · '+(e.direction==='in'?'+':e.direction==='out'?'−':'')+money(e.amount)).join('\n');
+   const preview=events.map(e=>[e.label, calendarEventAmount(e), e.priority?.label].filter(Boolean).join(' · ')).join('\n');
    return `<button type="button" data-calendar-date="${date}" ${preview?`title="${esc(preview)}"`:""} aria-pressed="${date===selectedCalendarDate}" aria-label="${esc(txDateLabel(date))}, ${events.length} scheduled events"><span class="calendar-date-number" ${date===localToday()?'aria-current="date"':''}>${i+1}</span>
-    <span class="calendar-event-chips">${events.slice(0,2).map(ev=>`<span data-direction="${esc(ev.direction)}"><span class="calendar-chip-name">${esc(ev.label)}</span><span class="calendar-chip-amount">${esc(calendarEventAmount(ev))}</span></span>`).join('')}${events.length>2?`<small>+${events.length-2}</small>`:''}</span></button>`;
+    <span class="calendar-event-chips">${events.slice(0,2).map(ev=>`<span data-direction="${esc(ev.direction)}" data-bill-priority="${esc(ev.priority?.state||'')}"><span class="calendar-chip-name">${esc(ev.label)}</span><span class="calendar-chip-amount">${esc(calendarEventAmount(ev))}</span></span>`).join('')}${events.length>2?`<small>+${events.length-2}</small>`:''}</span></button>`;
   }).join('');
 }
 calendarGrid.onclick=event=>{

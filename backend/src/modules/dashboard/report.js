@@ -222,8 +222,7 @@ function dashboardHome(view, today) {
     view.bills.map(({ id, category }) => [id, category]),
   );
   const upcoming = agenda(view, today, 30)
-    .upcoming.filter((bill) => bill.status === "upcoming")
-    .slice(0, 8)
+    .prioritized.slice(0, 8)
     .map(
       ({
         id,
@@ -234,6 +233,7 @@ function dashboardHome(view, today) {
         direction,
         paymentMethod,
         estimate,
+        priority,
       }) => ({
         id,
         date,
@@ -248,6 +248,7 @@ function dashboardHome(view, today) {
         ),
         paymentMethod,
         estimate: Boolean(estimate),
+        priority,
       }),
     );
   const accounts = view.accounts.filter((account) => !account.archived);

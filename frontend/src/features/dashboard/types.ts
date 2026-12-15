@@ -244,6 +244,7 @@ export type NetWorthAttribution = {
       lastActivity?: string | null;
       reconstructionThrough?: string | null;
       historyIssues: string[];
+      evidenceIssues?: { message: string; date: string; security?: string }[];
       tradeCount?: number;
       movementCount?: number;
       currencies?: string[];
@@ -270,6 +271,7 @@ export type DashboardHome = {
     categoryIdentity?: CategoryIdentity;
     paymentMethod: string;
     estimate: boolean;
+    priority?: import("../bills/types").BillPriority;
   }[];
   accountCount: number;
   investments: {

@@ -35,5 +35,11 @@ function agenda(db,date,days=30){const {recurring}=require('../forecast/dates'),
    id:item.id, billId:bill.id, name:bill.name, dueDate, date:item.date, amount:Math.abs(item.amount),
    direction:bill.direction || 'outgoing', status:item.kind === 'offset-reversal' ? 'Offset reversed' : 'No-cash offset',
   }))));
- return {date,end,historyFrom,offsets,lastChargeAccounts,unscheduledCards,needsConfirmation:require('./confirmation').needsConfirmation(db,date),upcoming:upcoming.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)),inactive,paid:[...(db.billPayments||[]).filter(p=>p.date>=historyFrom&&p.date<=date),...explicit.filter(p=>p.date>=historyFrom&&db.bills.some(b=>b.id===p.billId)).map(p=>({...p,settlementStatus:paymentState(db.bills.find(b=>b.id===p.billId),p.dueDate).status})),...cardPayments].sort((a,b)=>b.date.localeCompare(a.date)),accounts:db.accounts.map(a=>({id:a.id,name:a.name,type:a.type,archived:!!a.archived}))};}
+ const {priority,comparePriority}=require('./priority');
+ const needsConfirmation=require('./confirmation').needsConfirmation(db,date);
+ for(const row of [...upcoming,...needsConfirmation])row.priority=priority(row,date);
+ const occurrenceKey=row=>`${row.type==='credit-card'?'card':'bill'}:${row.billId||row.id}:${row.dueDate||row.date}`;
+ const activeRows=new Map([...needsConfirmation,...upcoming].map(row=>[occurrenceKey(row),row]));
+ const prioritized=[...activeRows.values()].filter(row=>row.priority.state!=='resolved').sort(comparePriority);
+ return {date,end,historyFrom,offsets,lastChargeAccounts,unscheduledCards,needsConfirmation,prioritized,upcoming:upcoming.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)),inactive,paid:[...(db.billPayments||[]).filter(p=>p.date>=historyFrom&&p.date<=date),...explicit.filter(p=>p.date>=historyFrom&&db.bills.some(b=>b.id===p.billId)).map(p=>({...p,settlementStatus:paymentState(db.bills.find(b=>b.id===p.billId),p.dueDate).status})),...cardPayments].sort((a,b)=>b.date.localeCompare(a.date)),accounts:db.accounts.map(a=>({id:a.id,name:a.name,type:a.type,archived:!!a.archived}))};}
 module.exports={active,agenda,dates,loanIsScheduled};

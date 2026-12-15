@@ -51,6 +51,20 @@ export type Bill = {
   autopay?: boolean;
 };
 
+export type BillPriority = {
+  label: string;
+  rank: number;
+  deadline: string;
+  state:
+    | "overdue"
+    | "due-today"
+    | "statement"
+    | "confirmation"
+    | "soon"
+    | "scheduled"
+    | "resolved";
+};
+
 export type AgendaRow = {
   id: string;
   billId?: string;
@@ -80,6 +94,7 @@ export type AgendaRow = {
   offset?: number;
   timing?: "early" | "on-time" | "late";
   manualConfirmation?: unknown;
+  priority?: BillPriority;
   statement?: {
     date: string;
     needsReview: boolean;
@@ -134,6 +149,7 @@ export type Agenda = {
   end: string;
   accounts: Account[];
   upcoming: AgendaRow[];
+  prioritized?: AgendaRow[];
   paid: AgendaRow[];
   inactive: (Bill & { state: string })[];
   needsConfirmation: AgendaRow[];
