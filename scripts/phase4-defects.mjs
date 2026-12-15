@@ -37,6 +37,17 @@ try {
   const hydro = data.bills.find(({ id }) => id === "hydro");
   hydro.name = provider;
   delete hydro.statementDate;
+  const priorityBill = "Synthetic priority payment";
+  data.bills.push({
+    id: "priority-today",
+    name: priorityBill,
+    amount: 7.19,
+    category: "Utilities",
+    nextDueDate: date,
+    scheduleAnchorDate: date,
+    frequency: "once",
+    person: fixture.avery,
+  });
   const card = data.accounts.find(({ id }) => id === "visa");
   card.name = `Northern Harbour Rewards Visa ${unbroken}`;
   const account = data.accounts.find(({ id }) => id === "cash");
@@ -307,7 +318,20 @@ try {
     seededAgenda.upcoming.some((bill) => bill.name === provider),
     JSON.stringify(seededAgenda.inactive.map((bill) => bill.name)),
   );
+  assert.equal(
+    seededAgenda.prioritized.find(({ id }) => id === "priority-today").priority
+      .state,
+    "due-today",
+  );
   await page.goto("/recurring");
+  const urgent = page.getByRole("heading", { name: "Overdue and due today" });
+  await urgent.waitFor();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Synthetic priority payment" })
+    .getByText("Due today", { exact: true })
+    .waitFor();
+  await capture(page, "bills-priority");
   const editor = page.getByRole("button", {
     name: `Edit amount for ${provider}`,
     exact: true,
@@ -346,6 +370,12 @@ try {
   );
 
   await page.goto("/calendar");
+  await page
+    .locator(".calendar-event")
+    .filter({ hasText: "Synthetic priority payment" })
+    .getByText("Due today", { exact: true })
+    .waitFor();
+  await capture(page, "calendar-priority");
   if (date.slice(0, 7) !== due.slice(0, 7))
     await page.getByRole("button", { name: "Next month" }).click();
   const calendarBill = page
@@ -540,6 +570,19 @@ try {
         );
       }
       assert.equal(new Set(colours).size, 3);
+      const amountColours = [];
+      for (const id of [
+        "long-ordinary",
+        "identity-health",
+        "identity-parking",
+      ]) {
+        amountColours.push(
+          await page
+            .locator(`[data-transaction-row="${id}"] .tx-money button`)
+            .evaluate((element) => getComputedStyle(element).color),
+        );
+      }
+      assert.equal(new Set(amountColours).size, 3);
       if (width === 1440) {
         const audit = await new AxeBuilder({ page })
           .include("#txTable")
@@ -550,7 +593,7 @@ try {
           [],
         );
       }
-      geometries.push({ width, theme, rows, colours });
+      geometries.push({ width, theme, rows, colours, amountColours });
     }
   }
   const axe = await new AxeBuilder({ page })

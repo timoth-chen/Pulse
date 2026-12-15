@@ -1,6 +1,7 @@
 export type FinancialColour =
   | "income"
   | "expense"
+  | "refund"
   | "savings"
   | "investment"
   | "yield"

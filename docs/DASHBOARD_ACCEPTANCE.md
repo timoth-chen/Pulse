@@ -1,5 +1,17 @@
 # Dashboard acceptance review
 
+## December 14 financial attribution and colour review
+
+The [colour and attribution review ZIP](../outputs/Pulse-Phase-4-Colour-and-Attribution-Review.zip) includes synthetic browser evidence, a sanitized valuation investigation, independent arithmetic, test output, before-and-after measurements, a component inventory and per-workspace gate status. The development branch continues from `a26713d` and preserves unrelated Budget and Payroll edits.
+
+In a read-only copy of the household database, the latest rolling month matched the screenshot’s savings and investment income. The current records did not reproduce the full historical breakdown. Cached verified pricing supported two of six comparable investment accounts. The other four need evidence for corporate actions, securities transfers, option expiry, return of capital or unmatched sale quantities and opening basis. Accounts shows dates and securities when the source supplies them. The remaining reconciliation residual stays visible. No household database, statement, account identifiers or private screenshots are in the package.
+
+Transactions uses distinct Healthcare, Credit Card Payment and Parking & Tolls pills. Positive merchant refunds retain their expense category and the transaction row identifies the refund. Card payments remain neutral. The Net Worth breakdown gives each financial concept a separate identity and gives incomplete coverage a text label. Bills uses priority by default, and due-date order remains available. The Dashboard and Calendar read the same urgency state, while the forecast continues to consume the unsettled amount.
+
+Chromium, Firefox and WebKit passed the targeted financial and colour workflows. The Dashboard passed 56 everyday, stress and customized viewport checks across seven widths and both themes. The ledger checked category and amount colour, clipping, wrapping and Axe in both themes. The 611-row staged-import run and signed splits from two through fifteen parts passed. The local production build, 486 Node tests, TypeScript, Biome, Docker compile and runtime-module smoke, synthetic backup restoration and host import tools passed.
+
+The comparable 3,900-row Chromium run recorded 23–41 ms for the first-page API responses. Category open, search and visible choice elapsed times were 236, 126 and 232 ms. The prior run recorded 171, 139 and 156 ms. The high-volume feedback target remains open. See [Technical debt](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage) for classic Transactions, Imports and Calendar responsibility still in use. VoiceOver, connected AI, remaining investment evidence and the independent 95/100 gate remain open. The connected account exposed no Wiki.
+
 ## December 13 defect-closure investigation
 
 Verification now requires private synthetic SQLite fixtures and checks synthetic identities before server startup. The separate read-only household investigation used a private SQLite and WAL copy verified against source hashes. Its temporary copy was removed after analysis. Household records and preferences were excluded from browser fixtures and the review package.

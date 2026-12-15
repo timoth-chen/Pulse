@@ -35,6 +35,7 @@
   --dash-warning: var(--finance-warning);
   --finance-income: #087553;
   --finance-expense: #aa385b;
+  --finance-refund: #086d84;
   --finance-savings: #087f77;
   --finance-investment: #a34b18;
   --finance-yield: #996005;
@@ -83,6 +84,7 @@
   --dash-negative: var(--danger);
   --finance-income: #55d5a6;
   --finance-expense: #f58da9;
+  --finance-refund: #72d7ee;
   --finance-savings: #57e2cd;
   --finance-investment: #ffad76;
   --finance-yield: #f5c761;

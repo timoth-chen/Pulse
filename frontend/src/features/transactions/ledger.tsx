@@ -7,6 +7,7 @@ import {
   Link,
   NotebookText,
   PanelRightOpen,
+  RotateCcw,
   Tags,
   UsersRound,
 } from "lucide-react";
@@ -88,7 +89,7 @@ function amountColour(row: Transaction) {
     return;
   if (row.flow === "income") return financialColour("income");
   if (row.flow === "expense")
-    return financialColour(row.amount > 0 ? "savings" : "expense");
+    return financialColour(row.amount > 0 ? "refund" : "expense");
 }
 
 function MerchantCell({
@@ -630,7 +631,13 @@ function Ledger({
                       {row.flow === "expense" &&
                         row.amount > 0 &&
                         !row.splits?.length && (
-                          <span className="tw:sr-only">Expense refund</span>
+                          <span
+                            role="img"
+                            aria-label="Expense refund"
+                            title="Expense refund"
+                          >
+                            <RotateCcw aria-hidden size={13} />
+                          </span>
                         )}
                       <Annotations row={row} kind="Note" />
                       {row.locked || row.scopePartial || row.splits?.length ? (
@@ -648,7 +655,7 @@ function Ledger({
                               type="button"
                               variant="ghost"
                               size="compact"
-                              className="tw:px-1 tw:font-medium tw:tabular-nums"
+                              className="tw:px-1 tw:font-medium tw:text-inherit tw:tabular-nums"
                               aria-label={`Edit amount for ${row.name}`}
                             >
                               {signedMoney(row.amount)}

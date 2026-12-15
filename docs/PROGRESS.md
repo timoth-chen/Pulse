@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Phase 4 financial attribution and colour · Dec 14, 2026
+
+Expressive financial colour is a permanent standard. Shared pills preserve category identities and verified financial flow. Net Worth shows missing evidence by account and security, and active bills share urgency across Dashboard, Bills, Calendar and Action Centre. The direct transaction form, transaction history tracking and post-commit import navigation moved into the feature code. See the [current evidence and open gates](DASHBOARD_ACCEPTANCE.md#december-14-financial-attribution-and-colour-review).
+
 ## Phase 4 defect-closure increment · Dec 13, 2026
 
 Guarded synthetic storage is enforced before SQLite opens. Bills and Calendar share dated amount corrections and payment confirmation. E-transfer plans can reference existing obligations, and Cash Outlook reserves the remaining amount once. Net Worth can reuse verified cached quotes for its boundary values. The ledger allows long merchant and account labels to wrap in their cells, and staged imports reuse inspection results while protecting the active scope. See the [defect-closure review](DASHBOARD_ACCEPTANCE.md#december-13-defect-closure-investigation).
