@@ -2,9 +2,9 @@
 
 ## December 16 Budget Workspace
 
-The [Budget review ZIP](../outputs/Pulse-Budget-Workspace.zip) covers the planned-month picker, year history, shared category icons and the mobile allocation form. The synthetic allocation changed Avery’s Groceries plan from $560.00 to $600.55. Household planned expenses increased by $40.55 and Morgan’s totals matched their baseline. A negative amount was rejected before the valid write. The amount retained its value when navigating away from the month and back. The year table rendered all 12 months, and Chrome measured the workspace at seven widths in both themes.
+The [Budget review ZIP](../outputs/Pulse-Budget-Workspace.zip) covers the planned-month picker, year history, shared category icons and the mobile allocation form. The synthetic allocation changed Avery’s Groceries plan from $560.00 to $600.55. Household planned expenses increased by $40.55 and Morgan’s totals matched their baseline. A negative amount was rejected before the valid write. The amount retained its value when navigating away from the month and back. The year table rendered all 12 months. Chrome, Firefox and Playwright WebKit completed the guarded Bills, Calendar, Accounts and Budget replay at seven widths in both themes. The clean checkpoint passed 485 Node tests, and the working tree passed 488 including the three pre-existing Budget and Payroll tests. The production build, strict TypeScript, Biome, Docker health, served Budget model and synthetic backup recovery were verified.
 
-The Budget row renderer and specialized dialogs are listed in the [compatibility inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage). Independent acceptance, connected AI and native assistive checks remain open.
+The Budget row renderer and specialized dialogs are listed in the [compatibility inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage). Independent acceptance, connected AI and native assistive checks remain open. The final Chrome ledger sample measured 114 ms for category selector paint and 110 ms for visible edit feedback on the 3,900-record fixture. Earlier baseline samples and the full timings are in the Phase 4 package.
 
 ## December 15 Accounts and Account Detail
 

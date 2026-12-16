@@ -565,6 +565,7 @@ try {
   await capture(page, "bills-review-card-payment");
   await reviewCard.click();
   await page.waitForURL("**/accounts/priority-card");
+  await page.getByLabel("Card payment cycles", { exact: true }).waitFor();
   const cardPayment = await request(context, "POST", "/api/transactions", {
     date,
     amount: 125,

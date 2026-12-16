@@ -4,7 +4,10 @@ let paintShell;
 let shellEditRequest = 0;
 
 async function initApplicationShell() {
-  shellModule ||= import("/dashboard-assets/shell.js");
+  shellModule ||= import("/dashboard-assets/shell.js").catch((error) => {
+    shellModule = undefined;
+    throw error;
+  });
   const { mountApplicationShell } = await shellModule;
   paintShell ||= mountApplicationShell($("shellRoot"));
   renderApplicationShell();

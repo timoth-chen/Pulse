@@ -34,7 +34,7 @@ const del=u=>api(u,{method:'DELETE'});
 function showAuth(){
   if(typeof clearTransactionWorkspace==='function')clearTransactionWorkspace();
   document.body.classList.remove('signed-in'); $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); $('userBar').classList.add('hidden'); $('ownerSwitcher').classList.add('hidden');
-  void initApplicationShell();
+  void initApplicationShell().catch(error=>{$('authMsg').textContent=error.message;});
   loadProfiles();
 }
 async function loadProfiles(){
@@ -162,7 +162,7 @@ $('addHoldingBtn').onclick=async()=>{ await post('/api/holdings',{name:$('hName'
 // ---------- import ----------
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
-(async()=>{ try{ const me=await api('/api/me'); showApp(me.user, me.householdUsers); }catch{ showAuth(); } })();
+(async()=>{ try{ const me=await api('/api/me'); await showApp(me.user, me.householdUsers); }catch{ showAuth(); } })();
 
 // A consistent, local SVG icon family for the sidebar.
 function goView(view, billTarget){ activatePulseView(view, billTarget); window.scrollTo({top:0,behavior:'instant'}); }
