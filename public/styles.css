@@ -330,36 +330,10 @@ body:not(.signed-in) header { background:transparent; }
 .chart-metrics { display:flex; flex-wrap:wrap; gap:14px 36px; padding:20px 0 6px; }
 .chart-metrics span { display:block; color:var(--text-3); font-size:11px; margin-bottom:4px; }
 .chart-metrics strong { font-size:17px; }
-.chart-legend { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:14px; }
-.chart-key { background:transparent; font-size:12px; padding:6px 8px; min-height:36px; border-color:transparent; font-weight:400; }
-.chart-key i,.allocation-row i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:8px; }
-.networth-key { color:var(--text); font-size:12px; }
-.chart-scroll { max-width:100%; overflow-x:auto; scrollbar-width:thin; }
-.chart-zero { stroke:var(--text-3); stroke-width:1; }
-.breakdown-net-line { stroke:var(--text); stroke-width:2; }
-.breakdown-month .month-hit { stroke:transparent; stroke-width:1; }
-.breakdown-month:hover .month-hit,.breakdown-month[aria-pressed="true"] .month-hit { fill:var(--accent); fill-opacity:.05; stroke:var(--border-strong); }
-.breakdown-month { cursor:pointer; }
-.breakdown-details { background:var(--surface-muted); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-top:14px; font-size:12px; }
-.breakdown-detail-values { display:flex; flex-wrap:wrap; gap:12px 24px; margin-top:10px; }
-.breakdown-detail-values b { display:block; font-size:14px; margin-top:3px; }
-.breakdown-group-values { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--text-2); margin-top:12px; font-size:11px; }
-.allocation-grid { display:grid; grid-template-columns:1fr 1fr; gap:30px; margin-top:24px; }
-.allocation-panel h3 { margin:0; }
-.allocation-panel svg { display:block; width:100%; max-width:260px; margin:0 auto; }
-.allocation-track { fill:none; stroke:var(--surface-muted); stroke-width:23; }
-.allocation-caption { fill:var(--text-2); font:12px var(--font-body); }
-.allocation-total { fill:var(--text); font:600 21px var(--font-body); letter-spacing:-.5px; }
-.allocation-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px solid var(--border); border-radius:0; padding:12px 4px; font-size:13px; font-weight:400; }
-.allocation-row > span:last-child { text-align:right; }
-.allocation-row small { display:block; color:var(--text-3); margin-top:3px; }
 @media(max-width:700px) {
  .worth-heading { flex-wrap:wrap; } .chart-controls { width:100%; justify-content:flex-start; }
  .chart-controls select { flex:1; min-width:110px; }
  .chart-metrics { gap:14px 24px; } .chart-metrics strong { font-size:16px; }
- .chart-key { min-height:44px; } .allocation-grid { grid-template-columns:1fr; gap:28px; }
- .allocation-panel + .allocation-panel { padding-top:22px; border-top:1px solid var(--border); }
- .breakdown-details { padding:12px; }
 }
 .balance-review { margin:18px 0; }
 .balance-review > summary { cursor:pointer; padding:12px 0; font-weight:600; }
@@ -388,8 +362,6 @@ body:has(#appView.scope-loading) :is(.header-page-local,.header-page-tools,#quic
  visibility:hidden;pointer-events:none
 }
 .account-filters #accountsMinAmount,.account-filters #accountsMaxAmount { width:120px; }
-.account-tooltip { position:fixed; z-index:50; background:var(--surface-elevated); color:var(--text); border:1px solid var(--border-strong); border-radius:12px; padding:16px; box-shadow:0 12px 35px #0004; pointer-events:none; font-size:12px; }
-.account-tooltip > strong { display:block; margin-bottom:12px; font-size:14px; }
 .tooltip-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:9px 0; border-top:1px solid var(--border); }
 .tooltip-row > span:last-child { text-align:right; }
 .tooltip-row i { display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; }
@@ -405,7 +377,6 @@ body:has(#appView.scope-loading) :is(.header-page-local,.header-page-tools,#quic
  .owner-switcher button { flex:1; min-height:44px; justify-content:center; }
  .owner-switcher button span:last-child { font-size:11px; }
  .account-filters #accountsMinAmount,.account-filters #accountsMaxAmount { width:calc(50% - 4px); flex:1; }
- .account-tooltip { padding:12px; }
 }
 
 /* Pulse palette: neutral surfaces, violet controls, distinct blue/purple/pink series. */
@@ -553,8 +524,6 @@ input[type="file"]::file-selector-button { height:30px; padding:0 10px; margin-r
 .summary-breakdown[data-financial-group="investments"][data-financial-side="assets"] strong { color:var(--money-investment); }
 .summary-breakdown[data-financial-side="liabilities"] strong { color:var(--money-liability); }
 .chart-cursor { pointer-events:none; }
-.graph-cursor-guide { stroke:var(--text-3); stroke-opacity:.45; stroke-width:1; stroke-dasharray:3 4; }
-.graph-cursor-dot { fill:var(--accent); stroke:var(--surface-elevated); stroke-width:2; }
 @media(max-width:700px) {
  .simple-toolbar .search-field { flex-basis:100%; max-width:none; }
  .toolbar-actions { width:100%; margin-left:0; justify-content:flex-end; flex-wrap:wrap; }
@@ -870,11 +839,9 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit{order:1;flex:none;align-self
 .account-icon-select,.account-chart-select{position:relative;display:inline-flex;align-items:center;min-width:0}
 .account-icon-select>.account-control-icon{position:absolute;left:11px;z-index:1}
 .account-icon-select>#accountsSort{padding-left:34px}
-.account-chart-select>#accountsChartModeIcon{position:absolute;left:11px;width:33px;height:22px;pointer-events:none;display:flex;align-items:center}
-#accountsChartModeIcon svg{display:block;width:33px;height:22px}
-.account-chart-select>#accountsChartMode{padding-left:53px;min-width:176px}
+.account-chart-select>#accountsChartMode{min-width:150px}
 .account-icon-select select,.account-chart-select select{margin:0;width:100%}
-@media(max-width:600px){.account-chart-select>#accountsChartMode{min-width:158px}.account-icon-select{max-width:100%}}
+@media(max-width:600px){.account-chart-select>#accountsChartMode{min-width:0}.account-icon-select{max-width:100%}}
 
 .upload-destination{font-weight:600;overflow-wrap:anywhere}.account-import-menu>summary{display:flex;align-items:center;gap:7px}.account-import-menu button{text-align:left;justify-content:flex-start}.filter-popover>summary:has(svg)::after{display:none}.account-icon-select select,.account-chart-select select{appearance:none;background-image:none;padding-right:12px}.upload-center[aria-busy=true]{opacity:.8}
 

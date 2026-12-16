@@ -151,6 +151,7 @@ export function FinancialAvatar({
     ];
   return (
     <Avatar.Root
+      data-financial-avatar={owner ? "owner" : "merchant"}
       role={owner ? "img" : undefined}
       aria-label={owner ? name : undefined}
       aria-hidden={owner ? undefined : true}

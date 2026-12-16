@@ -5,6 +5,8 @@ import Chart from "../dashboard/charts/chart";
 import { valueHistoryChart } from "../dashboard/charts/options";
 import { dateText, money } from "../dashboard/reporting/format";
 
+import { AccountAllocation, AccountBreakdown } from "./overview-charts";
+
 type BalancePoint = {
   date: string;
   value: number;
@@ -118,6 +120,18 @@ export function renderBalanceChart(host: HTMLElement, history: History) {
 }
 export function renderAccountHistory(host: HTMLElement, history: History) {
   rootFor(host).render(<HistoryTable {...history} />);
+}
+export function renderAccountBreakdown(
+  host: HTMLElement,
+  props: React.ComponentProps<typeof AccountBreakdown>,
+) {
+  rootFor(host).render(<AccountBreakdown {...props} />);
+}
+export function renderAccountAllocation(
+  host: HTMLElement,
+  props: React.ComponentProps<typeof AccountAllocation>,
+) {
+  rootFor(host).render(<AccountAllocation {...props} />);
 }
 export function disposeBalanceView(host?: HTMLElement | null) {
   if (!host) return;

@@ -382,8 +382,10 @@ app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
   const chart=accountOverview(db,{account:key,period});
   const debt=kind==='loan'||record.type==='credit';
   const history=chart.history.map(p=>({...p,value:debt?-p.value:p.value,accountLabel:debt?'Amount owed':'Balance'}));
+  const attachments=require('./backend/src/modules/transactions/attachment-routes').attachmentCounts(db.transactionAttachments);
   res.json({record:{...(kind==='account'?require('./lib/account-names').identity(record):record),kind,key},history,historyStart:chart.historyStart,
-    transactions:view.transactions.filter(t=>t.accountId===record.id||require('./lib/account-names').matches(record,t.account)).sort((a,b)=>b.date.localeCompare(a.date)),
+    transactions:view.transactions.filter(t=>t.accountId===record.id||require('./lib/account-names').matches(record,t.account)).sort((a,b)=>b.date.localeCompare(a.date))
+      .map(t=>({...t,attachmentCount:t.scopePartial?0:attachments.get(t.id)||0})),
     holdings:view.holdings.filter(h=>h.account===record.name),
     uploads:accountUploads(db,record,kind),
     statement:record.type==='credit'?require('./lib/card-statement').estimate(db,record):null,

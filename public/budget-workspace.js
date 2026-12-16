@@ -1,12 +1,13 @@
 /* Parent caps contain subcategory allocations. Historical amounts are versioned. */
 let budgetWorkspace=null,budgetRenderVersion=0,budgetShowEmpty=false;
-let budgetModule,budgetSummary,budgetYear,budgetMonthView,budgetCategoryRows,releaseBudgetPlan;
+let budgetModule,budgetSummary,budgetYear,budgetMonthView,budgetCategoryRows,quickBudgetAllocation,releaseBudgetPlan;
 function loadBudgetModule(){
  return budgetModule||=import('/dashboard-assets/budget.js').catch(error=>{budgetModule=null;throw error;});
 }
 function clearBudgetWorkspace(){
  budgetRenderVersion++;
  releaseBudgetPlan?.();releaseBudgetPlan=null;
+ quickBudgetAllocation?.close();quickBudgetAllocation=null;
  budgetWorkspace=null;
  budgetSummary?.(null);
  budgetYear?.(null);
@@ -55,7 +56,7 @@ function budgetRow(rows,row,f,parent=false){
  return '<div class="pulse-dashboard-ui" data-budget-line></div>';
 }
 const collapsedBudgetFamilies=new Set();
-function renderBudgetWorkspace(d){releaseBudgetPlan?.();releaseBudgetPlan=null;budgetWorkspace=d;budgetCategoryRows?.([],[]);const rows=[];const month=$('budgetMonth').value;const families=combinedBudgetFamilies(d.families);if(budgetShowEmpty)for(const c of d.catalog.filter(c=>c.type!=='transfer'))if(!families.some(f=>f.group===c.group&&f.type===c.type&&f.person===(activeOwnerName()||'')))families.push({group:c.group,type:c.type,person:activeOwnerName()||'',color:c.color,children:[],actual:0,planned:0,available:0,kind:'Flexible',unallocated:0});const familyHtml=f=>{const children=f.children||[],active=children.filter(c=>c.planned||c.actual||!c.unplanned).sort((a,b)=>budgetKindRank(a.group)-budgetKindRank(b.group)||a.category.localeCompare(b.category)),empty=f.hideEmpty?[]:d.catalog.filter(c=>c.group===f.group&&c.type===f.type&&!active.some(r=>r.category===c.name)&&!f.allCategories?.includes(c.name));return `<details class="budget-family" data-collapse-key="${encodeURIComponent(JSON.stringify([selectedOwner,f.key]))}" ${(f.planned||f.actual)&&!collapsedBudgetFamilies.has(JSON.stringify([selectedOwner,f.key]))?'open':''}><summary><span><span class="budget-family-chevron" aria-hidden="true">›</span><span data-category-glyph="${esc(f.group)}" data-parent-category class="tw:me-1.5 tw:inline-flex tw:align-middle" aria-hidden="true"></span>${esc(f.group)}${f.person?' · '+esc(f.person):''}</span><span>${f.planSection==='Flexible'&&budgetPoolFor(f.person)&&!f.capMeta?'':money(f.planned)+' planned · '}<span class="${budgetActualClass(f.actual,f.planSection==='Flexible'&&budgetPoolFor(f.person)&&!f.capMeta?0:f.available,f.type)}">${money(f.actual)} ${f.type==='income'?'received':'spent'}</span></span></summary><button type="button" class="text-action tw:mb-1 tw:ms-2 tw:text-xs" data-budget-transactions="${encodeURIComponent(JSON.stringify({category:f.group,targetType:'parent',person:f.person,budgetType:f.type,...(f.planSection?{categories:f.children.map(c=>c.category),planSection:f.planSection}:{})}))}" aria-label="View ${esc(f.group)} transactions">View transactions</button>${f.capMeta?budgetSectionCap(f.capMeta):''}${f.parent?budgetRow(rows,f.parent,f,true):''}${active.map(c=>budgetRow(rows,c,f)).join('')}${f.parent?`<div class="budget-unallocated">${money(f.unallocated)} allocated to other ${esc(f.group.toLowerCase())} · ${money(f.unallocated-children.filter(c=>c.unplanned).reduce((n,c)=>n+Number(c.actual||0),0))} remaining in that pool</div>`:''}${empty.length?`<details class="budget-empty-children"><summary>Set a specific limit for another subcategory (${empty.length})</summary>${empty.map(c=>budgetRow(rows,{category:c.name,planned:0,actual:0,group:f.planSection||f.parent?.group||'Flexible'},f)).join('')}</details>`:''}</details>`;};const heading='<div class="budget-table-row heading tw:text-(--text-2)! tw:max-[700px]:hidden!"><span>Category</span><span>Progress</span><span>Plan type</span><span>Planned</span><span>Spent</span><span>Left to spend</span><span></span></div>';
+function renderBudgetWorkspace(d){releaseBudgetPlan?.();releaseBudgetPlan=null;quickBudgetAllocation?.close();quickBudgetAllocation=null;budgetWorkspace=d;budgetCategoryRows?.([],[]);const rows=[];const month=$('budgetMonth').value;const families=combinedBudgetFamilies(d.families);if(budgetShowEmpty)for(const c of d.catalog.filter(c=>c.type!=='transfer'))if(!families.some(f=>f.group===c.group&&f.type===c.type&&f.person===(activeOwnerName()||'')))families.push({group:c.group,type:c.type,person:activeOwnerName()||'',color:c.color,children:[],actual:0,planned:0,available:0,kind:'Flexible',unallocated:0});const familyHtml=f=>{const children=f.children||[],active=children.filter(c=>c.planned||c.actual||!c.unplanned).sort((a,b)=>budgetKindRank(a.group)-budgetKindRank(b.group)||a.category.localeCompare(b.category)),empty=f.hideEmpty?[]:d.catalog.filter(c=>c.group===f.group&&c.type===f.type&&!active.some(r=>r.category===c.name)&&!f.allCategories?.includes(c.name));return `<details class="budget-family" data-collapse-key="${encodeURIComponent(JSON.stringify([selectedOwner,f.key]))}" ${(f.planned||f.actual)&&!collapsedBudgetFamilies.has(JSON.stringify([selectedOwner,f.key]))?'open':''}><summary><span><span class="budget-family-chevron" aria-hidden="true">›</span><span data-category-glyph="${esc(f.group)}" data-parent-category class="tw:me-1.5 tw:inline-flex tw:align-middle" aria-hidden="true"></span>${esc(f.group)}${f.person?' · '+esc(f.person):''}</span><span>${f.planSection==='Flexible'&&budgetPoolFor(f.person)&&!f.capMeta?'':money(f.planned)+' planned · '}<span class="${budgetActualClass(f.actual,f.planSection==='Flexible'&&budgetPoolFor(f.person)&&!f.capMeta?0:f.available,f.type)}">${money(f.actual)} ${f.type==='income'?'received':'spent'}</span></span></summary><button type="button" class="text-action tw:mb-1 tw:ms-2 tw:text-xs" data-budget-transactions="${encodeURIComponent(JSON.stringify({category:f.group,targetType:'parent',person:f.person,budgetType:f.type,...(f.planSection?{categories:f.children.map(c=>c.category),planSection:f.planSection}:{})}))}" aria-label="View ${esc(f.group)} transactions">View transactions</button>${f.capMeta?budgetSectionCap(f.capMeta):''}${f.parent?budgetRow(rows,f.parent,f,true):''}${active.map(c=>budgetRow(rows,c,f)).join('')}${f.parent?`<div class="budget-unallocated">${money(f.unallocated)} allocated to other ${esc(f.group.toLowerCase())} · ${money(f.unallocated-children.filter(c=>c.unplanned).reduce((n,c)=>n+Number(c.actual||0),0))} remaining in that pool</div>`:''}${empty.length?`<details class="budget-empty-children"><summary>Set a specific limit for another subcategory (${empty.length})</summary>${empty.map(c=>budgetRow(rows,{category:c.name,planned:0,actual:0,group:f.planSection||f.parent?.group||'Flexible'},f)).join('')}</details>`:''}</details>`;};const heading='<div class="budget-table-row heading tw:text-(--text-2)! tw:max-[700px]:hidden!"><span>Category</span><span>Progress</span><span>Plan type</span><span>Planned</span><span>Spent</span><span>Left to spend</span><span></span></div>';
  $('budgetWorkspaceTable').innerHTML=`<section class="budget-section" data-budget-type="income"><h3>Income</h3>${renderBudgetRowRestore('income')}${heading.replace('Left to spend','Still expected').replace('Spent','Received')}${sortBudgetFamilies(families.filter(f=>f.type==='income'),d.order).map(familyHtml).join('')||'<p class="muted">No income plan or recorded income yet.</p>'}${renderBudgetSubtotal('income',d)}</section><section class="budget-section" data-budget-type="expense"><h3>Expenses</h3>${heading}${budgetSections(families).map(section=>renderExpensePlanSection(section,d.order,familyHtml)).join('')}${renderBudgetSubtotal('expense',d)}</section>`;
  const table=$('budgetWorkspaceTable');
  budgetCategoryRows(rows,d.catalog);
@@ -182,7 +183,7 @@ function bindBudgetCategorySearch(select){
      return {name:category?.name||option.textContent,value:option.value,
        group:option.dataset.group||option.parentElement.label||category?.group||(option.value?'Categories':'Filters'),
        label:parent?option.textContent+' · category total':category?.name||option.textContent.replace(/ · (expense|income)$/,''),
-       parent:parent||!option.value,icon:category?.icon,selected:option.selected};
+       parent:parent||!option.value,resolvedEmoji:category?.resolvedEmoji,selected:option.selected};
    });
    renderCategoryPickerOptions(results,entries,search.value,value=>{
      select.value=value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -419,37 +420,31 @@ function openBudgetActionMenu(button,menu){
  menu.onkeydown=e=>{if(e.key==='Escape'){close();button.focus({preventScroll:true});}};
 }
 
-function addBudgetInline(host,section){
- const existing=host.querySelector('.budget-quick-add');
- if(existing){existing.querySelector('summary').focus();return;}
- const form=document.createElement('form');form.className='budget-quick-add';
- form.innerHTML='<select name="category" required aria-label="Category or subcategory"><option value="">Category or subcategory</option></select><input name="amount" type="number" inputmode="decimal" min="0" step=".01" required placeholder="Planned" aria-label="Planned amount"><button type="submit">Add</button><button type="button" aria-label="Cancel allocation">×</button><span role="status"></span>';
- const select=form.elements.category,choices=[];
- const catalog=budgetWorkspace.catalog.filter(c=>section?c.type==='expense':c.type!=='transfer');
- for(const group of new Set(catalog.map(c=>c.group))){
-   const categories=catalog.filter(c=>c.group===group);
-   for(const entry of [{name:group,targetType:'parent',type:categories[0].type},...categories.map(c=>({name:c.name,targetType:'category',type:c.type}))]){
-     const option=new Option(entry.name,entry.name);
-     option.dataset.group=group;option.dataset.targetType=entry.targetType;
-     // Parent and child sometimes have the same name.
-     if(choices.some(c=>c.name===entry.name)){option.value=entry.name+' (subcategory)';}
-     choices.push(entry);option.dataset.index=String(choices.length-1);select.add(option);
-   }
+async function addBudgetInline(host,section){
+ if(!budgetWorkspace)return;
+ if(quickBudgetAllocation?.host.isConnected&&quickBudgetAllocation.host.parentElement===host){
+  quickBudgetAllocation.focus();
+  return;
  }
- host.prepend(form);
- bindBudgetCategorySearch(select);
- form.querySelector('summary').click();
- form.querySelector('[aria-label="Cancel allocation"]').onclick=()=>form.remove();
- select.onchange=()=>requestAnimationFrame(()=>form.elements.amount.focus());
- form.onsubmit=async e=>{
-   e.preventDefault();
-   const entry=choices[Number(select.selectedOptions[0]?.dataset.index)];
-   if(!entry)return;
-   try{
-     await post('/api/budget-workspace/allocate'+budgetScope(),{month:$('budgetMonth').value,apply:'month',category:entry.name,targetType:entry.targetType,budgetType:entry.type,person:selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'',group:section||'Flexible',amount:Number(form.elements.amount.value)});
-     await loadBudgets();
-   }catch(error){form.querySelector('[role=status]').textContent=error.message;}
- };
+ const scope=ownerScopeVersion,month=$('budgetMonth').value,data=budgetWorkspace;
+ const current=()=>scope===ownerScopeVersion&&month===$('budgetMonth').value&&data===budgetWorkspace;
+ try{
+  const {mountQuickAllocation}=await loadBudgetModule();
+  if(!current()||!host.isConnected)return;
+  quickBudgetAllocation?.close();
+  quickBudgetAllocation=mountQuickAllocation(host,{
+   catalog:data.catalog.filter(category=>section?category.type==='expense':category.type!=='transfer'),
+   async save(entry,amount){
+    if(!current())throw Error('The budget month or profile changed. Reopen the allocation.');
+    await post('/api/budget-workspace/allocate'+budgetScope(),{
+     ...entry,month,apply:'month',person:selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'',
+     group:section||'Flexible',amount,
+    });
+    if(current())await loadBudgets();
+   },
+  });
+  quickBudgetAllocation.focus();
+ }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
 }
 
 const nativeCategoryControls='select[name="category"],select[name="replacement"],#feeBaseCategory,#reportCategory,#fCategory';

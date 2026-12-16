@@ -9,6 +9,7 @@ import { FinancialMonth } from "../../components/ui/financial-month";
 import { money, monthText, today } from "../dashboard/reporting/format";
 
 export { mountBudgetCategoryRows } from "./category-rows";
+export { mountQuickAllocation } from "./quick-allocation";
 
 type Totals = {
   projectedLeft: number;

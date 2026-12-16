@@ -4,18 +4,6 @@ function positionDrawerPickerMenu(anchor,menu,preferAbove=false){
  menu.style.top=up?'auto':'calc(100% + 8px)';menu.style.bottom=up?'calc(100% + 8px)':'auto';menu.style.maxHeight=Math.max(120,Math.min(340,up?above:below))+'px';
 }
 // A shared result list for budget and transaction category controls.
-const categoryIconIdeas={
- 'Financial Fees':'💳','Interest':'💸','Other Income':'💰','Lottery':'🎰',
- 'Furniture & Housewares':'🪑','Utilities':'⚡','Uncategorized':'❓',
- 'Biking':'🚲','Insurance':'☂️','Government & Legal':'⚖️','General Shopping':'🛍️',
- 'Financial & Legal Services':'🏦','Cash & ATM':'🏧','Work Expenses':'💼',
- 'Personal Development':'🎒','Projects & Tools':'🧰','Postage & Shipping':'📦',
- 'Clothing & Accessories':'👕'
-};
-function categoryPickerIcon(category){
- const icon=category?.icon;
- return (!icon||['◇','％','%','↗'].includes(icon))?(categoryIconIdeas[category?.name]||icon||'◇'):icon;
-}
 function renderCategoryPickerOptions(results,entries,query,choose){
  const groups=new Map();
  for(const entry of entries){
@@ -30,7 +18,7 @@ function renderCategoryPickerOptions(results,entries,query,choose){
    for(const item of items){
      const option=document.createElement('button');option.type='button';option.role='option';
      option.setAttribute('aria-selected',String(item.selected));
-     if(!item.parent){const icon=document.createElement('span');icon.className='picker-category-icon';icon.setAttribute('aria-hidden','true');icon.textContent=categoryPickerIcon(item);option.append(icon);}
+     if(!item.parent){const icon=document.createElement('span');icon.className="picker-category-icon tw:[font-family:'Apple_Color_Emoji','Segoe_UI_Emoji','Noto_Color_Emoji',emoji]";icon.setAttribute('aria-hidden','true');icon.textContent=item.resolvedEmoji||'🏷️';option.append(icon);}
      option.append(document.createTextNode(item.label||item.name));
      option.onclick=()=>choose(item.value??item.name);
      results.append(option);

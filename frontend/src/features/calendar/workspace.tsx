@@ -172,7 +172,7 @@ function CalendarEvent({
       : "";
   const details = [
     event.paymentAccount
-      ? `${direction === "card" ? "Card" : "Paid from"} ${event.paymentAccount}`
+      ? `${direction === "card" || (event.kind === "Card payment" && transactionId) ? "Card" : "From"} ${event.paymentAccount}`
       : "",
     event.paymentMethod === "chexy" && "Chexy",
     event.providerDueDate &&
@@ -327,6 +327,44 @@ function CalendarEvent({
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+function DayScheduleTotals({
+  date,
+  today,
+  events,
+}: {
+  date: string;
+  today: string;
+  events: ScheduleEvent[];
+}) {
+  if (date < today || events.length < 2) return null;
+  let incoming = 0;
+  let payments = 0;
+  for (const event of events) {
+    if (event.paid || event.transactionId) continue;
+    const cents = Math.round((event.remaining ?? event.amount) * 100);
+    if (event.kind === "Estimated pay") incoming += cents;
+    else if (
+      event.direction === "out" &&
+      ["Bill", "Card payment", "Loan payment"].includes(event.kind)
+    )
+      payments += cents;
+  }
+  return (
+    <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-1 tw:text-xs tw:tabular-nums">
+      {incoming > 0 && (
+        <span className="tw:text-(--finance-income)">
+          Expected pay {money(incoming / 100)}
+        </span>
+      )}
+      {payments > 0 && (
+        <span className="tw:text-(--finance-expense)">
+          Scheduled payments {money(payments / 100)}
+        </span>
+      )}
     </div>
   );
 }
@@ -524,9 +562,16 @@ function CalendarMonth({
                 data-calendar-section={date}
                 className="tw:border-t tw:border-line tw:py-3"
               >
-                <h3 className="tw:m-0 tw:mb-1 tw:text-base tw:font-semibold">
-                  {dateText(date)}
-                </h3>
+                <div className="tw:mb-1 tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-2">
+                  <h3 className="tw:m-0 tw:text-base tw:font-semibold">
+                    {dateText(date)}
+                  </h3>
+                  <DayScheduleTotals
+                    date={date}
+                    today={today}
+                    events={events}
+                  />
+                </div>
                 {events.map(eventRow)}
               </section>
             ))}

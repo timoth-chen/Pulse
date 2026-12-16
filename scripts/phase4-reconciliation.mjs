@@ -614,7 +614,7 @@ try {
   });
   await parentDialog.getByLabel("Parent colour").fill("#576529");
   await parentDialog
-    .getByRole("button", { name: "ShoppingBasket", exact: true })
+    .getByRole("button", { name: "Groceries", exact: true })
     .click();
   await parentDialog
     .getByRole("button", { name: "Save category", exact: true })
@@ -633,10 +633,11 @@ try {
     "Desserts",
   ].map((name) => catalog.find((row) => row.name === name));
   assert.equal(new Set(food.map((row) => row.identityColor)).size, 5);
-  assert.equal(new Set(food.map((row) => row.iconName)).size, 5);
+  assert.equal(new Set(food.map((row) => row.resolvedEmoji)).size, 5);
   assert.equal(food[2].identityColor, "#86543c");
+  assert.equal(food[2].customEmoji, "☕");
   assert.equal(food[2].groupColor, "#576529");
-  assert.equal(food[2].groupIcon, "ShoppingBasket");
+  assert.equal(food[2].groupEmoji, "🛒");
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "light";
   });

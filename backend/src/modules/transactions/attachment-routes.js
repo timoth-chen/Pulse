@@ -57,3 +57,12 @@ module.exports = (app, { requireAuth, getDb, readDb, saveDb, id, directory }) =>
     res.sendFile(path.resolve(folder, row.id));
   });
 };
+
+
+module.exports.attachmentCounts = records => {
+  const counts = new Map();
+  for (const {transactionId} of records || []) {
+    counts.set(transactionId, (counts.get(transactionId) || 0) + 1);
+  }
+  return counts;
+};

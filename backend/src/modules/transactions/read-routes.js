@@ -26,11 +26,13 @@ module.exports = (
     const db = getDb(),
       view = readDb(req);
     const catalog = categoryCatalog(db);
+    const attachments = require("./attachment-routes").attachmentCounts(db.transactionAttachments);
     const accountIds = new Set(view.accounts.map(account => account.id));
     let list = [...view.transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((t) => ({
         ...decorateTransaction(t, accountIds),
+        attachmentCount: t.scopePartial ? 0 : attachments.get(t.id) || 0,
         personResolved: resolvedPerson(t),
         isTransfer: isTransferTx(t),
         flow: flowKind(t, db.categories),
@@ -51,7 +53,7 @@ module.exports = (
         (t) =>
           t.purchaseDetails?.kind === req.query.purchaseKind ||
           (req.query.purchaseKind === 'receipt' &&
-            db.transactionAttachments.some((a) => a.transactionId === t.id)),
+            !t.scopePartial && attachments.has(t.id)),
       );
 
     orderLedger(list, sort);

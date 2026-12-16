@@ -156,3 +156,8 @@ Started from a clean `codex/dashboard-modernization` at `5408954`. The previous 
 - [ ] Retire remaining classic query orchestration, searchable inline transaction edits, editor submissions, attachment and split workflows, rule and entity controls, and the import wizard’s file selection, owner routing, stage, batch cleanup and commit orchestration. The [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) documents ownership and retirement conditions.
 - [ ] Synchronize shared Fieldnotes (LLM Wiki). A local snapshot was readable and still describes older runtime assumptions. The connected Pages account listed no Spaces and returned no Wiki title match. The Pulse repository remains canonical.
 - [ ] Native Safari automation, VoiceOver and other assistive technology, live connected cleanup, and independent acceptance remain open. See the [review](DASHBOARD_ACCEPTANCE.md#phase-4-refinement-and-engineering-review).
+
+
+## Cross-workspace refinement
+
+The branch adds a shared colour emoji registry and aligned ledger rows, compact Bills actions, Calendar day totals, account-type sparklines, typed Accounts charts and Budget category rows and quick allocation. Investments uses the shared chart runtime for history and allocation. Payroll presents next expected and matched pay with a typed gross-to-net trend. The prior Budget and Payroll work remains in the worktree. See the [cross-workspace acceptance record](DASHBOARD_ACCEPTANCE.md#cross-workspace-review-december-16) and [active compatibility inventory](TECHNICAL_DEBT.md).

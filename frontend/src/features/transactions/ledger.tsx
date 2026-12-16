@@ -7,6 +7,7 @@ import {
   Link,
   NotebookText,
   PanelRightOpen,
+  Paperclip,
   RotateCcw,
   Tags,
   UsersRound,
@@ -61,6 +62,7 @@ export type LedgerTransaction = {
   flow?: "income" | "expense" | "transfer";
   owner: string;
   merchantBrand?: string;
+  attachmentCount?: number;
   pending?: boolean;
   hidden?: boolean;
   flagged: boolean;
@@ -746,7 +748,7 @@ function Ledger({
                         )}
                       </div>
                       <div
-                        className="tw:flex tw:min-h-5 tw:items-center tw:justify-end tw:gap-1 tw:empty:hidden"
+                        className="tw:flex tw:min-h-5 tw:w-full tw:flex-wrap tw:items-center tw:justify-end tw:gap-1 tw:empty:hidden"
                         data-slot="ledger-annotations"
                       >
                         <Relationship row={row} />
@@ -762,6 +764,16 @@ function Ledger({
                             </span>
                           )}
                         <Annotations row={row} kind="Note" />
+                        {!!row.attachmentCount && (
+                          <span
+                            role="img"
+                            className="tw:text-subtle"
+                            aria-label={`${row.attachmentCount} ${row.attachmentCount === 1 ? "attachment" : "attachments"}`}
+                            title={`${row.attachmentCount} ${row.attachmentCount === 1 ? "attachment" : "attachments"}`}
+                          >
+                            <Paperclip aria-hidden size={14} />
+                          </span>
+                        )}
                         <Annotations row={row} kind="Tags" />
                       </div>
                     </div>

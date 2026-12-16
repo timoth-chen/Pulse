@@ -234,6 +234,49 @@ export function paceChart(
   };
 }
 
+export function stackedBalanceChart(
+  data: {
+    dates: string[];
+    labelFor: (date: string) => string;
+    series: { label: string; colour: string; values: number[] }[];
+    netWorth: number[];
+  },
+  palette: ChartPalette,
+): ChartOptions {
+  return {
+    grid,
+    xAxis: {
+      type: "category",
+      data: data.dates,
+      axisLabel: {
+        color: palette.muted,
+        formatter: data.labelFor,
+        hideOverlap: true,
+      },
+    },
+    yAxis: amountAxis(palette),
+    tooltip: { ...axisTip, axisPointer: { type: "shadow" } },
+    series: [
+      ...data.series.map(({ label, colour, values }) => ({
+        name: label,
+        type: "bar",
+        stack: "balance",
+        data: values,
+        itemStyle: { color: colour },
+        barMaxWidth: 48,
+      })),
+      {
+        ...seriesLine(
+          "Net worth",
+          palette.ink,
+          data.dates.map((date, index) => [date, data.netWorth[index]]),
+        ),
+        z: 3,
+      },
+    ],
+  };
+}
+
 export function mixChart(
   groups: DashboardReport["spendingGroups"],
   indexFor: (label: string) => number,

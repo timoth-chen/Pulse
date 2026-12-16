@@ -500,3 +500,13 @@ The remaining Transactions query adapter, searchable cell editors, edit submissi
 | **Total** | **89/100** |
 
 This is an implementation self-assessment. Phase 4 and its 95/100 independent acceptance gate remain open. The source and regression checks passed for exercised cases. Full retirement and assistive-technology coverage remain mandatory. [Acceptance framework](ROADMAP.md#independent-acceptance-framework)
+
+## Cross-workspace review December 16
+
+This review compares the clean `ddf1270` checkpoint with the refinement on the same ordinary and stress synthetic fixtures. The working tree started with 488 passing tests after the clean checkpoint’s 485. The new category preference regression brings the working total to 489. The review archive includes both themes, seven-width measurements, the two-width before and after full-page captures, workflow close-ups, source inventories, and raw and compressed asset measurements.
+
+The shared ledger retains its native React table. The measured horizontal anchors cover editable, locked, pending, linked, split, refund and transfer rows. The scoped attachment check verifies that another profile’s partial view receives no attachment metadata and returns 404 when requesting the attachment list. Both ledgers use the same category identity and maintain direct editing and rejection recovery. The synthetic card review treats an outstanding balance as requiring review, then shows the posted payment under Completed payments after the balance is fully covered. Bills and Calendar use the same occurrence and dated amount state.
+
+Accounts allocation and breakdown use shared ECharts over scoped balances. Budget’s quick allocation and category rows use shared controls with the existing allocation models. Investment evidence reconciles $50 realized gain, $10 unrealized loss, $9 dividends, $6 interest, and $55 of net funding separately. The synthetic payroll fixture projects $800 on the same date in Payroll and Cash Outlook. The review identifies the remaining classic hosts for advanced financial forms, investments, payroll import verification and the typed Imports workflow.
+
+Native Safari Remote Automation is disabled on the review Mac. VoiceOver and a live connected cleanup run remain unverified. The two household screenshots listed in the brief were unavailable in the attachment. Independent scoring and the 95/100 gate remain an owner decision. [Framework](ROADMAP.md#independent-acceptance-framework)

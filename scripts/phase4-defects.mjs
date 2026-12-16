@@ -140,7 +140,7 @@ try {
       {
         splits: [
           { category: "Shopping", amount: -3 },
-          { category: "Miscellaneous", amount: -2 },
+          { category: "Miscellaneous", amount: -2, person: fixture.morgan },
         ],
         notes: "Synthetic receipt pending",
         tags: "review",
@@ -408,7 +408,13 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+    console.error(
+      `Browser error at ${new URL(page.url()).pathname}`,
+      error.stack,
+    );
+  });
   const cashPlanForDate = () =>
     request(context, "POST", "/api/funds-setup/check", { date, days: 60 });
   const billEvent = (result) =>
@@ -434,7 +440,16 @@ try {
   const urgent = page.getByRole("heading", {
     name: "Past payments to confirm",
   });
-  await urgent.waitFor();
+  await urgent.waitFor().catch(async (error) => {
+    console.error(
+      "Bills startup",
+      page.url(),
+      ((await page.locator("body").textContent()) ?? "")
+        .replace(/\s+/g, " ")
+        .slice(0, 2000),
+    );
+    throw error;
+  });
   await page
     .getByRole("listitem")
     .filter({ hasText: "Synthetic unverified payment" })
@@ -786,6 +801,37 @@ try {
   await page.waitForURL("**/transactions");
 
   await page.goto("/accounts");
+  await page
+    .getByLabel("Chart view", { exact: true })
+    .selectOption("breakdown");
+  await page
+    .getByRole("img", { name: "Assets, liabilities and net worth by period" })
+    .waitFor();
+  await page
+    .getByRole("combobox", { name: "Inspect account period" })
+    .waitFor();
+  await capture(page, "accounts-breakdown");
+  await page
+    .getByLabel("Chart view", { exact: true })
+    .selectOption("allocation");
+  await page
+    .getByRole("img", { name: "Assets by account type", exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", {
+      name: "Filter accounts to Cash & savings",
+      exact: true,
+    })
+    .first()
+    .click();
+  assert.equal(await page.locator("#accountsGroup").inputValue(), "cash");
+  await capture(page, "accounts-allocation");
+  await page.locator("#accountsFilterPanel > summary").click();
+  await page.locator("#resetAccountFilters").click();
+  assert.equal(await page.locator("#accountsGroup").inputValue(), "");
+  await page
+    .getByLabel("Chart view", { exact: true })
+    .selectOption("performance");
   const overviewEntry = page
     .getByRole("button", { name: /Juniper Chequing/ })
     .first();
@@ -884,6 +930,34 @@ try {
   await page.waitForURL("**/accounts/avery-cash");
   await page.goto("/transactions");
 
+  await page.locator('[data-transaction-row="geometry-split"]').waitFor();
+  await request(
+    context,
+    "POST",
+    "/api/transactions/geometry-split/attachments",
+    {
+      name: "Synthetic attachment.pdf",
+      data: Buffer.from("%PDF-1.4\nSynthetic attachment").toString("base64"),
+    },
+  );
+  const attachmentScope = `scopeOwner=${encodeURIComponent(fixture.morgan)}`;
+  const partialLedger = await request(
+    context,
+    "GET",
+    `/api/transactions?matchingId=geometry-split&${attachmentScope}`,
+  );
+  assert.equal(partialLedger.transaction.scopePartial, true);
+  assert.equal(partialLedger.transaction.attachmentCount, 0);
+  const restrictedAttachment = await context.request.get(
+    `/api/transactions/geometry-split/attachments?${attachmentScope}`,
+  );
+  assert.equal(restrictedAttachment.status(), 404);
+  await page.reload();
+  await page
+    .locator('[data-transaction-row="geometry-split"]')
+    .getByRole("img", { name: "1 attachment" })
+    .waitFor();
+
   const geometries = [];
   for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
@@ -928,6 +1002,7 @@ try {
               details,
               alignment: [
                 box('.tx-merchant [data-slot="ledger-merchant-name"]').left,
+                box('[data-financial-avatar="merchant"]').left,
                 box('.tx-category [data-slot="badge"]').left,
                 box('.tx-account [data-slot="account-label"] > span').left,
                 label.left,
@@ -1166,6 +1241,31 @@ try {
     (await request(context, "GET", budgetUrl(fixture.morgan))).totals,
     partnerPlan.totals,
   );
+  if (!(await page.locator("#budgetAddAllocation").isVisible()))
+    await page.getByLabel("Page actions", { exact: true }).click();
+  await page.locator("#budgetAddAllocation").click();
+  const quickAllocation = page.getByRole("form", { name: "Quick allocation" });
+  await quickAllocation.waitFor();
+  await page
+    .getByRole("option", { name: "Miscellaneous", exact: true })
+    .click();
+  await quickAllocation
+    .getByRole("textbox", { name: "Planned amount" })
+    .fill("23.45");
+  await capture(page, "budget-quick-allocation");
+  await quickAllocation
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await quickAllocation.waitFor({ state: "hidden" });
+  const quickPlan = await request(context, "GET", budgetUrl(""));
+  assert.ok(
+    quickPlan.families
+      .flatMap(({ children }) => children)
+      .some(
+        ({ category, planned }) =>
+          category === "Miscellaneous" && planned === 23.45,
+      ),
+  );
   await page.getByRole("button", { name: "Next month", exact: true }).click();
   const next = new Date(`${currentMonth}-01T12:00:00Z`);
   next.setUTCMonth(next.getUTCMonth() + 1);
@@ -1345,6 +1445,23 @@ try {
   );
   assert.equal(nextRun.nextDate, fixture.day(11));
   assert.equal(nextRun.amount, 800);
+  const payScope = encodeURIComponent(syntheticOwner);
+  await request(personal, "PUT", `/api/funds-setup?scopeOwner=${payScope}`, {
+    accountId: "synthetic-salary-cash",
+    incomeSource: "payroll",
+    payrollOwner: syntheticOwner,
+    payrollEmployer: "Synthetic Payroll Co",
+    days: 30,
+  });
+  const payrollForecast = await request(
+    personal,
+    "POST",
+    `/api/funds-setup/check?scopeOwner=${payScope}`,
+    { date },
+  );
+  assert.equal(payrollForecast.payrollPrediction.amount, nextRun.amount);
+  assert.equal(payrollForecast.payrollPrediction.nextDate, nextRun.nextDate);
+
   await dashboard.getByRole("link", { name: "View posted deposit" }).waitFor();
   assert.match(
     (await expectedPay.count())

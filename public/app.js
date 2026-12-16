@@ -147,7 +147,17 @@ async function loadAccountsLoans(){
 // ---------- import ----------
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
-(async()=>{ try{ const me=await api('/api/me'); await showApp(me.user, me.householdUsers); }catch{ showAuth(); } })();
+// Classic route and shell adapters are loaded by the remaining scripts in index.html.
+const startup = new AbortController();
+window.addEventListener('pagehide', () => startup.abort(), { once: true });
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const me = await api('/api/me', { signal: startup.signal });
+    if (!startup.signal.aborted) await showApp(me.user, me.householdUsers);
+  } catch {
+    if (!startup.signal.aborted) showAuth();
+  }
+}, { once: true });
 
 // A consistent, local SVG icon family for the sidebar.
 function goView(view, billTarget){ activatePulseView(view, billTarget); window.scrollTo({top:0,behavior:'instant'}); }
