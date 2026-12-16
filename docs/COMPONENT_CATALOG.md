@@ -137,6 +137,7 @@ The staged import page still receives the server draft snapshot. Its typed proje
 
 | Surface | Approved implementation |
 | --- | --- |
+| Budget Workspace | Shared financial month picker, semantic year table, native progress, and shared currency inputs. Scoped amounts use the existing allocation endpoints. Multi-owner changes and percentage splits keep explicit confirmation. |
 | Calendar scheduling | React month grid with shared Base UI buttons and financial status badges. The Bills amount and payment forms are shared with Calendar. The transfer editor uses the shared dialog, category, currency, date and selector components. |
 | Accounts | Shared account labels, owner avatars, accessible visibility switches, ECharts balance history and shared semantic Account Detail activity table. Filters use Base UI Popover and the financial category, date and currency controls. |
 | Ledger and import rows | Semantic HTML table, shared Base UI Checkbox, `FinancialAvatar`, `CategoryLabel`, shared anchored editors |

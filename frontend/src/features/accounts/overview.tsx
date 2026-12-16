@@ -94,7 +94,7 @@ function AccountRow({
         type="button"
         variant="ghost"
         data-open-account={account.key}
-        className="tw:grid! tw:h-auto tw:min-h-touch tw:w-0 tw:min-w-0 tw:flex-1! tw:grid-cols-[minmax(0,1fr)_auto] tw:justify-stretch! tw:gap-x-3 tw:whitespace-normal tw:px-2 tw:text-start tw:sm:grid-cols-[minmax(0,1fr)_6rem_minmax(7.5rem,auto)]"
+        className="tw:grid! tw:h-auto! tw:min-h-touch tw:w-0 tw:min-w-0 tw:flex-1! tw:grid-cols-[minmax(0,1fr)_auto] tw:justify-stretch! tw:gap-x-3 tw:whitespace-normal tw:px-2 tw:py-2! tw:text-start tw:sm:grid-cols-[minmax(0,1fr)_6rem_minmax(7.5rem,auto)]"
         onClick={() => open(account.key)}
       >
         <span className="tw:min-w-0">

@@ -22,10 +22,12 @@ export function FinancialMonth({
   label,
   value,
   onChange,
+  allowFuture = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  allowFuture?: boolean;
 }) {
   const [year, setYear] = useState(value.slice(0, 4));
   const [open, setOpen] = useState(false);
@@ -62,7 +64,7 @@ export function FinancialMonth({
                 type="number"
                 className="pulse-field"
                 min={1}
-                max={latest.slice(0, 4)}
+                max={allowFuture ? 9999 : latest.slice(0, 4)}
                 value={year}
                 onChange={(event) => setYear(event.currentTarget.value)}
               />
@@ -78,7 +80,7 @@ export function FinancialMonth({
                     disabled={
                       !/^\d{1,4}$/.test(year) ||
                       Number(year) < 1 ||
-                      key > latest
+                      (!allowFuture && key > latest)
                     }
                     aria-pressed={key === value}
                     onClick={() => {

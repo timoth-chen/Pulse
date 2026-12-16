@@ -125,10 +125,6 @@ function pie(el, items){
 function loadDashboard() {
   return refreshModernDashboard();
 }
-function budgetHtml(list, month){
-  if(!list.length) return '<p class="muted">No budgets yet — add them under Budgets & Buckets.</p>';
-  return `<p class="muted">Month: ${esc(month||'')}</p>`+list.map(b=>{const limit=Number(b.monthlyLimit||0),spent=Number(b.spent||0),remaining=limit-spent,progress=PulseBudgetProgress.describe(spent,limit);return `<div class="item"><div class="row"><strong>${esc(b.category)}</strong><span class="${limit>0&&remaining<0?'bad':limit>0?'ok':'muted'}">${limit>0?(remaining<0?'Over by '+money(-remaining):money(remaining)+' left'):'No allocation set'}</span><span class="muted">${money(spent)}${limit>0?' of '+money(limit):' spent'}</span></div>${limit>0?`<div class="budget-progress" data-state="${progress.state}" aria-label="${esc(progress.label)}"><i style="width:${progress.fill}%;--budget-blend:${progress.blend}%"></i></div>`:''}</div>`;}).join('');
-}
 // Legacy balance, transfer and loan callers can request a refresh of the visible forecast.
 function loadCoverage(){ return refreshFundsForecast(); }
 
@@ -136,20 +132,10 @@ function loadCoverage(){ return refreshFundsForecast(); }
 function loadTransactions(){return loadTransactionWorkspace();}
 
 // ---------- budgets & buckets ----------
-async function loadBudgets(){
-  const d=await api(`/api/dashboard?range=month&date=${new Date().toISOString().slice(0,10)}`);
-  $('budgetList').innerHTML=budgetHtml(d.budgets, d.budgetMonth) + d.budgets.map(b=>`<button class="danger" data-delbudget="${b.id}">Delete ${esc(b.category)} budget</button> `).join('');
-  document.querySelectorAll('[data-delbudget]').forEach(x=>x.onclick=async()=>{ await del('/api/budgets/'+x.dataset.delbudget); loadBudgets(); });
-  const bk=await api('/api/buckets');
-  $('bucketList').innerHTML=bk.items.length? bk.items.map(b=>{ const pct=b.targetAmount>0?Math.round(b.currentAmount/b.targetAmount*100):0;
-    return `<div class="item"><div class="row"><strong>${esc(b.name)}</strong><span>${money(b.currentAmount)} of ${money(b.targetAmount)} (${pct}%) · ${money((b.targetAmount||0)-(b.currentAmount||0))} to go</span>
-    <span><input type="number" step="0.01" value="${b.currentAmount}" data-bucketamt="${b.id}" style="width:110px"/> <button data-spendgoal="${b.id}">Spend from goal</button> <button data-delbucket="${b.id}" class="danger">Delete</button></span></div>
-    <div class="progress"><i class="${pct>=100?'done':''}" style="width:${Math.min(100,pct)}%"></i></div></div>`; }).join('') : '<p class="muted">No buckets yet.</p>';
-  bindGoalButtons(bk.items);
-  document.querySelectorAll('[data-bucketamt]').forEach(inp=>inp.onchange=async()=>{ await put('/api/buckets/'+inp.dataset.bucketamt,{currentAmount:Number(inp.value)}); loadBudgets(); });
-  document.querySelectorAll('[data-delbucket]').forEach(x=>x.onclick=async()=>{ await del('/api/buckets/'+x.dataset.delbucket); loadBudgets(); });
+function loadBudgets(){
+ if(typeof loadBudgetWorkspace==='function')return loadBudgetWorkspace();
+ return new Promise(resolve=>document.addEventListener('DOMContentLoaded',()=>resolve(loadBudgetWorkspace()),{once:true}));
 }
-$('addBudgetBtn').onclick=async()=>{ await post('/api/budgets',{person:$('bPerson').value||activeOwnerName(),category:$('bCategory').value,monthlyLimit:Number($('bLimit').value)}); loadBudgets(); loadDashboard(); };
 $('addBucketBtn').onclick=async()=>{ await post('/api/buckets',{person:$('bkPerson').value||activeOwnerName(),name:$('bkName').value,targetAmount:Number($('bkTarget').value),currentAmount:Number($('bkCurrent').value)}); loadBudgets(); };
 
 // ---------- accounts & loans ----------

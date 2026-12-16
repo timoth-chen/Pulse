@@ -1014,6 +1014,112 @@ try {
     budgetIdentity.push({ theme, icon: "HeartPulse", foreground });
     await capture(page, `budget-identity-${theme}`);
   }
+  const currentMonth = date.slice(0, 7);
+  const budgetUrl = (owner) =>
+    `/api/budget-workspace?month=${currentMonth}&date=${date}&scopeOwner=${encodeURIComponent(owner)}`;
+  const householdPlan = await request(context, "GET", budgetUrl(""));
+  const partnerPlan = await request(context, "GET", budgetUrl(fixture.morgan));
+  const groceryEdit = page
+    .locator("#budgetWorkspaceTable")
+    .getByRole("button", {
+      name: "Edit Groceries planned amount",
+      exact: true,
+    });
+  const flexSection = page.locator('details[data-expense-plan="Flexible"]');
+  if ((await flexSection.getAttribute("open")) === null)
+    await flexSection.locator(":scope > summary").click();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await groceryEdit.click();
+  const plannedAmount = page.getByRole("textbox", {
+    name: `${fixture.avery} planned amount`,
+    exact: true,
+  });
+  assert.match(await plannedAmount.inputValue(), /^560(?:\.00)?$/);
+  await plannedAmount.fill("-0.01");
+  await plannedAmount.press("Enter");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Enter a nonnegative planned amount." })
+    .waitFor();
+  await capture(page, "budget-inline-allocation-invalid");
+  await plannedAmount.fill("600.55");
+  await capture(page, "budget-inline-allocation-mobile");
+  await plannedAmount.press("Enter");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await groceryEdit.getByText("$600.55", { exact: true }).waitFor();
+  const updatedPlan = await request(context, "GET", budgetUrl(""));
+  assert.equal(
+    Math.round(
+      (updatedPlan.totals.plannedExpenses -
+        householdPlan.totals.plannedExpenses) *
+        100,
+    ),
+    4055,
+  );
+  const personalPlan = await request(context, "GET", budgetUrl(fixture.avery));
+  assert.ok(
+    personalPlan.families
+      .flatMap(({ children }) => children)
+      .some((item) => item.category === "Groceries" && item.planned === 600.55),
+  );
+  assert.deepEqual(
+    (await request(context, "GET", budgetUrl(fixture.morgan))).totals,
+    partnerPlan.totals,
+  );
+  await page.getByRole("button", { name: "Next month", exact: true }).click();
+  const next = new Date(`${currentMonth}-01T12:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const nextMonth = next.toISOString().slice(0, 7);
+  await page.waitForFunction(
+    (month) => document.getElementById("budgetMonth")?.value === month,
+    nextMonth,
+  );
+  await page.getByRole("button", { name: "This month", exact: true }).click();
+  await groceryEdit.getByText("$600.55", { exact: true }).waitFor();
+  await page.locator("#budgetYearReview > summary").click();
+  const year = page.getByRole("table", {
+    name: "Planned versus actual budget by month",
+  });
+  await year.waitFor();
+  assert.equal(await year.locator("[data-budget-history]").count(), 12);
+  await capture(page, "budget-year-review");
+  await page.locator("#budgetYearReview > summary").click();
+  for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+        window.scrollTo(0, 0);
+      }, theme);
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      const overflow = await page.evaluate(() => {
+        const excess = document.documentElement.scrollWidth - innerWidth;
+        if (excess <= 1) return null;
+        const offenders = [
+          ...document.querySelectorAll("#view-budgets *, body > header *"),
+        ]
+          .filter(
+            (element) => element.getBoundingClientRect().right > innerWidth + 1,
+          )
+          .slice(0, 15)
+          .map((element) => `${element.tagName}.${element.className}`);
+        return { excess, offenders };
+      });
+      assert.equal(
+        overflow,
+        null,
+        `Budget overflows at ${width} ${theme}: ${JSON.stringify(overflow)}.`,
+      );
+      await capture(page, `budget-${width}-${theme}`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+
   const catalog = await request(context, "GET", "/api/categories");
   const medical = catalog.categories.find(
     ({ id }) => id === "household-style-medical",

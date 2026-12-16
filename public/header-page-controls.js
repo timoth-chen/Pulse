@@ -10,7 +10,7 @@ function headerControl(view,selector,side='left'){
 }
 headerControl('cashflow','#cashflowPeriod');
 headerControl('cashflow','.cashflow-toolbar>.filter-popover','right');
-headerControl('budgets','.budget-workspace-toolbar>.row:first-child');
+headerControl('budgets','#budgetMonthSlot');
 headerControl('budgets','.budget-workspace-toolbar>.row:last-child','right');
 headerControl('reports','.report-mode-tabs');
 headerControl('reports','#reportPeriod');

@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Phase 4 and workspace checkpoints · Dec 16, 2026
+
+The ledger and Imports hosts, Bills action groups and shared category identities advanced through `9d115a2`. Calendar and shared scheduling followed in `aaef7ff`, then Accounts and Account Detail in `67fc9e7`. Budget moved the month, summary, year history and inline allocation controls to React and centralized the expense-partition model. See the [workspace reviews](DASHBOARD_ACCEPTANCE.md) and [remaining controllers and selectors](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage).
+
 ## Phase 4 category identity, payment lifecycle and controller review · Dec 15, 2026
 
 Category pills and glyphs now use stronger theme-adapted colours. The same identity renders across Transactions, Budget and the supporting financial views. Budget links to Categories for configuration, including confirmed parent moves. Bills distinguishes unverified past payments, bank matches pending, verified overdue obligations and amount review. The React Transaction Sheet and typed ledger and import controllers took ownership of additional paths. See the [synthetic review and open gates](DASHBOARD_ACCEPTANCE.md#december-15-category-identity-and-workflow-review).

@@ -1,5 +1,11 @@
 # Dashboard acceptance review
 
+## December 16 Budget Workspace
+
+The [Budget review ZIP](../outputs/Pulse-Budget-Workspace.zip) covers the planned-month picker, year history, shared category icons and the mobile allocation form. The synthetic allocation changed Avery’s Groceries plan from $560.00 to $600.55. Household planned expenses increased by $40.55 and Morgan’s totals matched their baseline. A negative amount was rejected before the valid write. The amount retained its value when navigating away from the month and back. The year table rendered all 12 months, and Chrome measured the workspace at seven widths in both themes.
+
+The Budget row renderer and specialized dialogs are listed in the [compatibility inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage). Independent acceptance, connected AI and native assistive checks remain open.
+
 ## December 15 Accounts and Account Detail
 
 The [Accounts review ZIP](../outputs/Pulse-Accounts-and-Activity.zip) shows the React account groups, balance chart, scoped Account Detail filters and shared transaction editor. The synthetic browser changed overview visibility and restored it. A two-action category edit persisted through the Account Detail activity refresh. A search left one row and recalculated its posted activity. Opening that transaction returned to the same account after closing the Sheet. The Account Detail table kept the amount and row action reachable at all seven widths in both themes. Missing investment evidence and its residual remained visible.

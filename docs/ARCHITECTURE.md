@@ -77,7 +77,7 @@ Express serves `public/index.html`, the common router, sign-in and unmigrated ro
 | Assets, manifest, service worker and Vite outputs | Express static files and installed PWA. Move true static assets to `frontend/public/` and keep generated assets build-owned. | Verify cache upgrades, installed PWA, static URLs, build and Docker paths before removing old static locations. |
 | `lib/` and root `server.js` | Legacy server modules and operational scripts. Move domain by domain into `backend/src/modules/`, followed by composition and persistence when their callers are ready. | Inventory imports and scripts, retain API/SQLite compatibility and run independent financial oracles before removing forwarding paths. |
 
-`public/budget-expense-sections.js` still serves the Budget Workspace and Dashboard server summary. Keep one implementation as the Budget migration establishes the shared module boundary. The Dashboard section of preferences saves independently of sidebar preferences. TanStack Query keys include signed-in profile, owner and report parameters. Action Centre presentation preferences are persisted separately from financial records.
+`lib/budget-expense-sections.js` is the shared expense-partition model for Budget, Dashboard and flexible-pool calculations. The existing browser URL resolves to that file through a compatibility link. The Dashboard section of preferences saves independently of sidebar preferences. TanStack Query keys include signed-in profile, owner and report parameters. Action Centre presentation preferences are persisted separately from financial records.
 
 ## Shared Cash Outlook and Cash Forecast
 
@@ -87,7 +87,7 @@ The feature coordinator shares its typed queries, purchases, comparison metrics 
 
 Bills uses the same agenda and statements for its workspace and Dashboard. It refreshes scoped queries and notifies the forecast and Dashboard after writes. Budget retains the existing authorized shared-bill editor handoff. The root Express composition still owns generic CRUD and authentication. The CommonJS forecast and Bills modules were relocated together with their consumers and independent tests. A runtime TypeScript conversion was deferred to a separately verified increment under the policy above.
 
-Occurrence pricing lives in the Bills domain. Calendar and Cash Outlook consume the dated amount and outstanding payment state emitted there. The Bills e-transfer list consumes the same schedules as Calendar. The Calendar editor adapts the common storage model until its existing account and scope handoffs migrate. Scheduled claims and bills continue to use the existing settlement records.
+Occurrence pricing lives in the Bills domain. Calendar and Cash Outlook consume the dated amount and outstanding payment state emitted there. The Bills e-transfer list consumes the same schedules as Calendar. The shared Calendar and Bills editor uses the common schedule model, with account and owner access validated by the existing server routes. Scheduled claims and bills continue to use the existing settlement records.
 
 ## Dashboard customization boundaries
 
@@ -100,6 +100,10 @@ The Calendar React workspace renders month navigation, dated lists and unschedul
 ## Accounts and Account Detail boundaries
 
 Scoped Accounts, Account Detail and activity options are read through one profile-and-owner TanStack Query client. Accounts renders groups and visibility controls in React. Account Detail shares the semantic transaction table, anchored inline editors, category identities and Sheet with Transactions. Account-specific filters are stored per profile, owner view and account. Balance performance and history render as an ECharts series and an accessible table over existing dated balance records. Group breakdown, allocation charts, specialized investment and credit views, Notes and account editing still use their existing adapters.
+
+## Budget Workspace boundaries
+
+React owns planning month selection, scoped monthly and yearly reads, the summary, year history and the inline allocation and share forms. Inline changes keep the owner and month active at the start of the edit and write through the existing atomic endpoints. Multiple allocations and bill shares use an explicit confirmation. The category family rows, advanced allocation dialog, source review, repayments and reorder controls still use the classic workspace adapter. The budget figures remain authoritative in the existing Express and SQLite contracts.
 
 ## Transactions and Imports boundaries
 
@@ -123,7 +127,7 @@ The runtime TypeScript ledger module is `backend/src/modules/transactions/ledger
 
 History reads derive account coverage and recorded position from dated account snapshots. Net Worth evaluates the existing claim and occurrence engines for independent opening and closing shared balances. Account-filtered reporting uses the selected account boundary. Household totals eliminate reciprocal claims. Money owed and Bills retain the effective dates of both creditor-confirmed adjustments when a no-cash offset is reversed.
 
-The category API resolves independent parent and subcategory identity from stored preferences and deterministic defaults in `lib/category-identity.js`. Finance calculations derive transaction kind from the classification contract. React displays category, account, merchant and owner identity through the shared financial identity components. The lazy glyph entry renders the same category icons in the existing Budget, Calendar, Cash Flow and Reports hosts.
+The category API resolves independent parent and subcategory identity from stored preferences and deterministic defaults in `lib/category-identity.js`. Finance calculations derive transaction kind from the classification contract. React displays category, account, merchant and owner identity through the shared financial identity components. The lazy glyph entry renders the same category icons in the existing Budget, Cash Flow and Reports hosts.
 
 Imports' typed destination controller replaces `public/import-owner.js`. The wizard adapter still provides classic host inputs, shell navigation and access to cross-feature destinations. The typed commit coordinator resolves an ambiguous result by reading the same scoped draft. SQLite owns the atomic commit and prevents a second ledger import.
 

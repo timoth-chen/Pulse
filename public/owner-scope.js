@@ -10,7 +10,7 @@ async function initOwnerScope(){
  $('defaultEveryone').checked=defaultOwnerView==='everyone';
  if(selectedOwner&&!scopeOwners.some(o=>o.value===selectedOwner)){selectedOwner='';try{localStorage.removeItem('pulse-owner');}catch{}}
  renderOwnerSwitcher();
- for(const id of ['txPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
+ for(const id of ['txPerson','lPerson','hPerson','aPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
 }
 function renderOwnerSwitcher(){
  renderApplicationShell();
@@ -47,6 +47,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  clearFundsScope();
  clearBillsWorkspace();
  if(typeof clearAccountsWorkspace==='function')clearAccountsWorkspace();
+ if(typeof clearBudgetWorkspace==='function')clearBudgetWorkspace();
  clearUploadHistory();
  if(typeof clearImportReview==='function')clearImportReview();
  clearTransactionWorkspace();
@@ -56,7 +57,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  renderModernDashboard({immediate:true});
 
  for(const id of ['fPerson','fAccount','fCategory','accountsSpecific','reportAccount','reportCategory'])if($(id))$(id).value='';
- for(const id of ['txPerson','lPerson','hPerson','aPerson','bPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
+ for(const id of ['txPerson','lPerson','hPerson','aPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
  try{
   await refreshAccounts();
   if(version!==ownerScopeVersion)return;
