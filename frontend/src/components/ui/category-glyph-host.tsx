@@ -4,7 +4,7 @@ import { CategoryGlyph, type CategoryIdentity } from "./financial-identity";
 
 type CatalogEntry = CategoryIdentity & {
   groupColor?: string;
-  customGroupIcon?: string;
+  groupEmoji?: string;
 };
 
 const roots = new WeakMap<HTMLElement, Root>();
@@ -36,8 +36,7 @@ export function renderCategoryGlyphs(
           parent ? (
             <CategoryGlyph
               color={identity.groupColor}
-              iconName={identity.groupIcon}
-              defaultGroupIcon={identity.defaultGroupIcon}
+              resolvedEmoji={identity.groupEmoji}
             />
           ) : (
             <CategoryGlyph {...identity} />

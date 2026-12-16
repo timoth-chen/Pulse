@@ -480,25 +480,29 @@ function BillsWorkspace({ context }: { context: Context }) {
                     key={state}
                     {...list}
                     title={title}
+                    sectionState={state}
                     rows={rows}
                     canPay
                   />
                 )
               );
             })}
-          {mode === "upcoming" && agenda.prioritized && order === "date" && (
-            <BillList
-              {...list}
-              title="Bills by due date"
-              rows={[...priorityRows].sort(
-                (a, b) =>
-                  (a.dueDate || a.date || "").localeCompare(
-                    b.dueDate || b.date || "",
-                  ) || a.name.localeCompare(b.name),
-              )}
-              canPay
-            />
-          )}
+          {mode === "upcoming" &&
+            agenda.prioritized &&
+            order === "date" &&
+            !!priorityRows.length && (
+              <BillList
+                {...list}
+                title="Bills by due date"
+                rows={[...priorityRows].sort(
+                  (a, b) =>
+                    (a.dueDate || a.date || "").localeCompare(
+                      b.dueDate || b.date || "",
+                    ) || a.name.localeCompare(b.name),
+                )}
+                canPay
+              />
+            )}
           {mode === "upcoming" && !agenda.prioritized && (
             <>
               <BillList {...list} title="Cash payments" rows={direct} canPay />

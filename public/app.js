@@ -98,7 +98,7 @@ function activatePulseView(v, billTarget){
   if(v==='dashboard') loadDashboard(); if(v==='funds'||v==='accounts') loadCoverage();
   if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadImportOptions();}
   if(v==='transactions') loadTransactions(); if(v==='budgets') loadBudgets();
-  if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(billTarget); if(v==='accounts') loadAccountsLoans(); if(v==='investments') loadInvestments();
+  if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(billTarget); if(v==='accounts') loadAccountsLoans(); if(v==='investments'&&typeof loadInvestments==='function') loadInvestments();
 }
 async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCache=d.items.filter(a=>!a.archived);
   const opts='<option value="">— none —</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
@@ -143,21 +143,6 @@ async function loadAccountsLoans(){
   await refreshAccounts();await loadAccountsOverview();
   if(typeof refreshOpenAccountDetail==='function')await refreshOpenAccountDetail();
 }
-
-// ---------- investments ----------
-async function loadInvestments(){
-  const d=await api('/api/investments-overview');
-  $('invSummary').innerHTML=`<div class="cards"><div class="card stat"><span>Investment accounts</span><strong>${money(d.investmentAccountsTotal)}</strong></div>
-    <div class="card stat"><span>Tracked holdings</span><strong>${money(d.totalValue)}</strong></div>
-    <div class="card stat"><span>You put in</span><strong>${d.costKnown?money(d.totalCost):'Not provided'}</strong></div>
-    <div class="card stat"><span>Gain / loss</span><strong class="${d.gain>=0?'ok':'bad'}">${d.costKnown?money(d.gain):'Not available'}${d.gainPct!==null?' ('+d.gainPct+'%)':''}</strong></div></div>
-    <h4>By account</h4><div>${d.byAccount.map(a=>`<div class="bar-row"><span>${esc(a.label)}</span><span></span><strong>${money(a.total)}</strong></div>`).join('')||'<p class="muted">No holdings yet.</p>'}</div>`;
-  $('invPie').innerHTML='<h4>Allocation by type</h4>'+ (d.byType.length? '<div id="invPieChart"></div><div id="invPieLegend"></div>':'<p class="muted">Add holdings to see allocation.</p>');
-  if(d.byType.length) $('invPieLegend').innerHTML=pie($('invPieChart'), d.byType);
-  $('holdingList').innerHTML=d.holdings.map(h=>`<div class="item"><div class="row"><strong>${esc(h.name)} ${h.symbol?'('+esc(h.symbol)+')':''}</strong><span class="pill">${esc(h.assetType||'')}</span><span>${esc(h.account||'')}</span><span>${esc(h.person||'')}</span><span>${money(h.currentValue)}</span><span class="muted">cost ${money(h.costBasis||0)}</span><button class="danger" data-delhold="${h.id}">Delete</button></div></div>`).join('');
-  document.querySelectorAll('[data-delhold]').forEach(x=>x.onclick=async()=>{ await del('/api/holdings/'+x.dataset.delhold); loadInvestments(); });
-}
-$('addHoldingBtn').onclick=async()=>{ await post('/api/holdings',{name:$('hName').value,symbol:$('hSymbol').value,assetType:$('hType').value,account:$('hAccount').value,person:$('hPerson').value,currentValue:Number($('hValue').value),costBasis:Number($('hCost').value)}); loadInvestments(); };
 
 // ---------- import ----------
 

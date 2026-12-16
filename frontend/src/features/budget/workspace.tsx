@@ -8,6 +8,8 @@ import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FinancialMonth } from "../../components/ui/financial-month";
 import { money, monthText, today } from "../dashboard/reporting/format";
 
+export { mountBudgetCategoryRows } from "./category-rows";
+
 type Totals = {
   projectedLeft: number;
   plannedIncome: number;
@@ -46,22 +48,22 @@ function MonthlySummary({
     () => matchMedia("(min-width: 1251px)").matches,
   );
   const figures = [
-    ["Planned income", totals.plannedIncome],
-    ["Allocated expenses", totals.plannedExpenses],
-    ["Left to allocate", totals.leftToAllocate],
-    ["Actual income", totals.actualIncome],
+    ["Expected income", totals.plannedIncome],
+    ["Income received", totals.actualIncome],
+    ["Planned expenses", totals.plannedExpenses],
     ["Actual spending", totals.actualExpenses],
-    ["Actual left", totals.actualLeft],
+    ["Planned surplus", totals.leftToAllocate],
+    ...(!past ? [["Actual net cash flow", totals.actualLeft] as const] : []),
     ["Spending outside allocations", totals.unplannedSpending],
   ] as const;
   return (
     <section aria-label="Budget summary" className="pulse-panel">
       <div className="tw:grid tw:gap-0.5">
         <span className="tw:text-sm tw:text-subtle">
-          {past ? "Recorded money left" : "Projected budget remainder"}
+          {past ? "Actual net cash flow" : "Projected remaining funds"}
         </span>
         <strong
-          className={`tw:text-3xl tw:tabular-nums ${totals.projectedLeft < 0 ? "tw:text-negative" : "tw:text-ink"}`}
+          className={`tw:text-3xl tw:tabular-nums ${totals.projectedLeft < 0 ? "tw:text-negative" : "tw:text-(--finance-income)"}`}
         >
           {money(totals.projectedLeft)}
         </strong>
@@ -114,7 +116,7 @@ function MonthlySummary({
           );
         })}
         <p className="tw:mt-3 tw:text-xs tw:text-subtle">
-          Actual spending includes applicable repayments and refunds.
+          Spending reflects eligible refunds and repayments.
         </p>
       </details>
     </section>

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import investment from "../lib/investment-history.js";
+import payroll from "../lib/payroll.js";
 import storage from "../lib/storage.js";
 import {
   chooseSelect,
@@ -131,6 +132,39 @@ try {
     });
     labels[id] = merchant;
   }
+  for (const [id, merchant, metadata] of [
+    ["geometry-pending", "Synthetic pending authorization", { pending: true }],
+    [
+      "geometry-split",
+      "Synthetic split transaction",
+      {
+        splits: [
+          { category: "Shopping", amount: -3 },
+          { category: "Miscellaneous", amount: -2 },
+        ],
+        notes: "Synthetic receipt pending",
+        tags: "review",
+      },
+    ],
+    [
+      "geometry-transfer",
+      "Synthetic account transfer",
+      { category: "Transfer", manualTransfer: true },
+    ],
+  ]) {
+    data.transactions.push({
+      id,
+      merchant,
+      ...metadata,
+      date,
+      amount: -5,
+      category: metadata.category || "Shopping",
+      accountId: card.id,
+      account: card.name,
+      person: fixture.avery,
+    });
+    labels[id] = merchant;
+  }
   data.transferLinks.push({
     id: "synthetic-review-link",
     kind: "card-payment",
@@ -181,6 +215,35 @@ try {
       account: personalCash.name,
       accountId: personalCash.id,
       person: syntheticOwner,
+    });
+  }
+  for (const [offset, linked] of [
+    [-17, false],
+    [-3, true],
+  ]) {
+    const payDate = fixture.day(offset);
+    const record = payroll.validatePayroll(
+      {
+        person: syntheticOwner,
+        employer: "Synthetic Payroll Co",
+        payDate,
+        current: {
+          gross: 1000,
+          net: 800,
+          deductionsTotal: 200,
+          tax: 150,
+          pension: 50,
+        },
+        ytd: { gross: linked ? 2000 : 1000, net: linked ? 1600 : 800 },
+        frequency: 26,
+      },
+      data,
+    );
+    data.payrollRecords.push({
+      ...record,
+      id: `synthetic-statement-${offset}`,
+      createdAt: payDate,
+      ...(linked ? { transactionId: "synthetic-salary" } : {}),
     });
   }
   const activity = (offset, activityType, netCashAmount, symbol, quantity) => ({
@@ -375,12 +438,14 @@ try {
   await page
     .getByRole("listitem")
     .filter({ hasText: "Synthetic unverified payment" })
-    .getByText("Needs confirmation", { exact: true })
+    .getByRole("button", {
+      name: "Confirm payment for Synthetic unverified payment",
+    })
     .waitFor();
   await page
     .getByRole("listitem")
     .filter({ hasText: "Synthetic priority payment" })
-    .getByText("Due today", { exact: true })
+    .getByRole("button", { name: "Mark paid for Synthetic priority payment" })
     .waitFor();
   await capture(page, "bills-priority");
   const editor = page.getByRole("button", {
@@ -553,7 +618,7 @@ try {
   const cardName = "Synthetic statement card";
   const cardRow = page.getByRole("listitem").filter({ hasText: cardName });
   await cardRow
-    .getByText("Settled from posted card payments", { exact: false })
+    .getByText("Statement balance remaining", { exact: false })
     .waitFor();
   const reviewCard = cardRow.getByRole("link", {
     name: `Review card payment for ${cardName}`,
@@ -585,6 +650,12 @@ try {
     .getByRole("link", { name: `View matched payment for ${cardName}` })
     .getAttribute("href");
   assert.equal(matched, `/transactions/${cardPayment.transaction.id}`);
+  assert.equal(
+    await cardRow
+      .getByRole("link", { name: `Review card payment for ${cardName}` })
+      .count(),
+    0,
+  );
   await capture(page, "bills-posted-card-payment");
 
   await page.goto("/calendar");
@@ -828,7 +899,14 @@ try {
           await row.evaluate((element) => {
             const box = (sel) =>
               element.querySelector(sel)?.getBoundingClientRect().toJSON();
-            const label = box('[data-slot="account-label"] span:last-child');
+            const textBox = (selector) => {
+              const range = document.createRange();
+              range.selectNodeContents(element.querySelector(selector));
+              return range.getBoundingClientRect().toJSON();
+            };
+            const label = textBox(
+              '[data-slot="account-label"] span:last-child',
+            );
             const account = box(".tx-account");
             const nameNode = element.querySelector(
               '[data-slot="ledger-merchant-name"]',
@@ -848,6 +926,16 @@ try {
               owner,
               amount,
               details,
+              alignment: [
+                box('.tx-merchant [data-slot="ledger-merchant-name"]').left,
+                box('.tx-category [data-slot="badge"]').left,
+                box('.tx-account [data-slot="account-label"] > span').left,
+                label.left,
+                box('.tx-owner [role="img"]').left +
+                  box('.tx-owner [role="img"]').width / 2,
+                textBox('[data-slot="ledger-amount"]').right,
+                box(".tx-open button").left,
+              ],
               table: getComputedStyle(element.closest("table")).tableLayout,
             };
           }),
@@ -888,23 +976,32 @@ try {
           );
         }
       }
+      for (let column = 0; column < rows[0].alignment.length; column++) {
+        const values = rows.map(({ alignment }) => alignment[column]);
+        assert.ok(
+          Math.max(...values) - Math.min(...values) <= 1,
+          `Ledger alignment at ${width} ${theme}, metric ${column}: ${values}`,
+        );
+      }
       const readIcon = (id) =>
         page
-          .locator(`[data-transaction-row="${id}"] .tx-category svg`)
+          .locator(
+            `[data-transaction-row="${id}"] .tx-category [data-slot="category-emoji"]`,
+          )
           .first()
-          .getAttribute("class");
+          .textContent();
       assert.equal(
         await readIcon("long-linked"),
         await readIcon("long-ordinary"),
       );
       const identities = [
-        ["long-linked", "credit-card"],
-        ["identity-health", "heart-pulse"],
-        ["identity-parking", "square-parking"],
+        ["long-linked", "💳"],
+        ["identity-health", "🩺"],
+        ["identity-parking", "🅿️"],
       ];
       const colours = [];
       for (const [id, icon] of identities) {
-        assert.match(await readIcon(id), new RegExp(`lucide-${icon}(?:\\s|$)`));
+        assert.equal(await readIcon(id), icon);
         const tinted = page.locator(
           `[data-transaction-row="${id}"] .tx-category [data-slot="badge"]`,
         );
@@ -987,19 +1084,21 @@ try {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/budget");
   const budgetHealth = page.locator(
-    '#budgetWorkspaceTable [data-category-glyph="Healthcare"] svg',
+    '#budgetWorkspaceTable [data-budget-category="Healthcare"] [data-slot="category-emoji"]',
   );
   await budgetHealth.first().waitFor({ state: "attached" });
   const expenseGroup = page
     .locator("details[data-expense-plan]")
     .filter({
-      has: page.locator('[data-category-glyph="Healthcare"] svg'),
+      has: page.locator(
+        '[data-budget-category="Healthcare"] [data-slot="category-emoji"]',
+      ),
     })
     .first();
   await expenseGroup.locator(":scope > summary").click();
   const healthIcon = budgetHealth.first();
   await healthIcon.waitFor();
-  assert.match(await healthIcon.getAttribute("class"), /lucide-heart-pulse/);
+  assert.equal(await healthIcon.textContent(), "🩺");
   const budgetIdentity = [];
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => {
@@ -1012,7 +1111,7 @@ try {
       (entry) => entry.width === 1440 && entry.theme === theme,
     );
     assert.equal(foreground, ledger.colours[1].color);
-    budgetIdentity.push({ theme, icon: "HeartPulse", foreground });
+    budgetIdentity.push({ theme, icon: "🩺", foreground });
     await capture(page, `budget-identity-${theme}`);
   }
   const currentMonth = date.slice(0, 7);
@@ -1201,6 +1300,62 @@ try {
     .locator('[data-widget="networth"]')
     .getByText("Growth breakdown", { exact: true })
     .waitFor();
+  await dashboard.goto("/investments");
+  await dashboard
+    .getByRole("heading", { name: "Portfolio value", exact: true })
+    .waitFor();
+  await dashboard
+    .getByRole("img", { name: "Portfolio value history", exact: true })
+    .waitFor();
+  await chooseSelect(
+    dashboard,
+    dashboard.getByRole("combobox", { name: "Portfolio value chart type" }),
+    "bars",
+  );
+  await dashboard
+    .getByRole("img", {
+      name: "Portfolio value changes between recorded values",
+    })
+    .waitFor();
+  await chooseSelect(
+    dashboard,
+    dashboard.getByRole("combobox", { name: "Portfolio value chart type" }),
+    "area",
+  );
+  assert.equal(await dashboard.locator("#invMarketStatus").textContent(), "");
+  await capture(dashboard, "investments-history");
+  await dashboard
+    .getByRole("tab", { name: "Allocation", exact: true })
+    .first()
+    .click();
+  await capture(dashboard, "investments-allocation");
+
+  await dashboard.goto("/payroll");
+  const expectedPay = dashboard.getByRole("region").filter({
+    has: dashboard.getByRole("heading", { name: "Next expected pay" }),
+  });
+  await dashboard.getByRole("heading", { name: "Next expected pay" }).waitFor();
+  const payRuns = await request(
+    personal,
+    "GET",
+    `/api/payroll/schedule?date=${date}&scopeOwner=${encodeURIComponent(syntheticOwner)}`,
+  );
+  const nextRun = payRuns.schedules.find(
+    ({ employer }) => employer === "Synthetic Payroll Co",
+  );
+  assert.equal(nextRun.nextDate, fixture.day(11));
+  assert.equal(nextRun.amount, 800);
+  await dashboard.getByRole("link", { name: "View posted deposit" }).waitFor();
+  assert.match(
+    (await expectedPay.count())
+      ? await expectedPay.first().textContent()
+      : await dashboard.locator("#payrollInsights").textContent(),
+    /\$800\.00/,
+  );
+  await dashboard
+    .getByRole("img", { name: "Gross and take-home pay by statement" })
+    .waitFor();
+  await capture(dashboard, "payroll-overview");
   await dashboard.goto("/accounts");
   await dashboard.locator("#accountsRange").selectOption("1m");
   await dashboard.getByText("What changed net worth", { exact: true }).click();

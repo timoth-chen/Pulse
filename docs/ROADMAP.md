@@ -49,7 +49,7 @@ For each approved migration, start from the [feature and domain boundaries](ARCH
 | Financial presentation | 10% |
 | Accessibility | 5% |
 
-The minimum independent score is 95/100 per workspace. Score Dashboard and settings, Cash Outlook, Bills, Transactions, Money owed, Net Worth and Imports separately. Verify mandatory pass/fail gates separately. Review financial correctness, data integrity, owner isolation, import reconciliation, protected provenance, split arithmetic, availability of Cash Outlook, household contribution treatment, critical workflows, meaningful loading and error states, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI and CSS exceptions, and canonical repository architecture. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
+The minimum independent score is 95/100 per workspace. Score Dashboard and settings, Cash Outlook, Bills, Transactions, Money owed, Net Worth, Imports, Calendar, Accounts, Account Detail, Budget, Investments and Payroll separately. Verify mandatory pass/fail gates separately. Review financial correctness, data integrity, owner isolation, import reconciliation, protected provenance, split arithmetic, availability of Cash Outlook, household contribution treatment, critical workflows, meaningful loading and error states, regression tests, critical accessibility, clipping and overlap, a single financial engine, justified UI and CSS exceptions, and canonical repository architecture. A self-assessment documents evidence and limitations. Independent acceptance remains an owner decision.
 
 ## Phase 4 inventory and unresolved decisions
 

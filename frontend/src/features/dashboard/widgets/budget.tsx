@@ -263,8 +263,7 @@ export function BudgetWidget({
                     category.identity && (
                       <CategoryGlyph
                         color={category.identity.groupColor}
-                        iconName={category.identity.groupIcon}
-                        defaultGroupIcon={category.identity.defaultGroupIcon}
+                        resolvedEmoji={category.identity.groupEmoji}
                       />
                     )
                   }

@@ -81,7 +81,7 @@ document.getElementById('retryOwnerScope').onclick=()=>{
  return setOwnerScope(selectedOwner,{retry:true});
 };
 function reloadScopeView(view){
- return ({dashboard:()=>Promise.resolve(),funds:()=>Promise.resolve(),calendar:()=>loadCashCalendar(),accounts:loadAccountsLoans,transactions:loadTransactions,budgets:loadBudgets,goals:loadPlanningGoals,bills:loadBills,investments:loadInvestments,payoff:loadPayoff,import:()=>Promise.all([loadBalanceImports(),loadImportOptions()]),settings:()=>Promise.resolve()}[view]||(()=>Promise.resolve()))();
+ return ({dashboard:()=>Promise.resolve(),funds:()=>Promise.resolve(),calendar:()=>loadCashCalendar(),accounts:loadAccountsLoans,transactions:loadTransactions,budgets:loadBudgets,goals:loadPlanningGoals,bills:loadBills,investments:()=>typeof loadInvestments==='function'?loadInvestments():Promise.resolve(),payoff:loadPayoff,import:()=>Promise.all([loadBalanceImports(),loadImportOptions()]),settings:()=>Promise.resolve()}[view]||(()=>Promise.resolve()))();
 }
 
 document.getElementById('defaultEveryone').onchange=async()=>{

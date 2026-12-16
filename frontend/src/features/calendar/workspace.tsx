@@ -5,7 +5,10 @@ import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
-import { CategoryLabel } from "../../components/ui/financial-identity";
+import {
+  CategoryEmoji,
+  CategoryLabel,
+} from "../../components/ui/financial-identity";
 import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
 import { RecordPayment } from "../bills/payment";
 import { BillPriorityBadge } from "../bills/priority-badge";
@@ -31,6 +34,7 @@ type ScheduleEvent = {
   partial?: boolean;
   direction?: "in" | "out" | "card" | "shared";
   category?: string;
+  categoryIdentity?: FinancialCategory;
   fromPerson?: string;
   toPerson?: string;
   paymentAccount?: string;
@@ -104,12 +108,23 @@ const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const eventKey = (event: ScheduleEvent) =>
   event.key ||
   `${event.id || event.transactionId || event.billId || event.label}/${event.date}`;
-const directionInk = {
-  in: "tw:text-(--finance-income)",
-  out: "tw:text-(--finance-expense)",
-  card: "tw:text-(--finance-card)",
-  shared: "tw:text-(--finance-household)",
+const eventTones = {
+  income: ["Money in", "tw:text-(--finance-income)"],
+  payment: ["Cash payments", "tw:text-(--finance-expense)"],
+  card: ["Card payments", "tw:text-(--finance-card)"],
+  charge: ["Charges to cards", "tw:text-(--finance-investment)"],
+  household: ["Household transfers", "tw:text-(--finance-household)"],
+  transfer: ["Outside transfers", "tw:text-(--finance-external)"],
 } as const;
+
+function toneFor(event: ScheduleEvent) {
+  if (event.kind === "Household e-transfer" || event.direction === "shared")
+    return "household";
+  if (event.kind === "Outside e-transfer") return "transfer";
+  if (event.kind === "Card payment") return "card";
+  if (event.direction === "card") return "charge";
+  return event.direction === "in" ? "income" : "payment";
+}
 const titleFormat = new Intl.DateTimeFormat("en-CA", {
   month: "long",
   year: "numeric",
@@ -185,7 +200,7 @@ function CalendarEvent({
   }
   return (
     <div
-      className="calendar-event tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-4 tw:gap-y-1 tw:py-2 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.55fr)_auto_auto]"
+      className="calendar-event tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-4 tw:gap-y-1 tw:py-2 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.38fr)_minmax(7.5rem,auto)_9rem]"
       data-direction={direction}
     >
       <div className="tw:min-w-0 tw:wrap-anywhere">
@@ -208,7 +223,7 @@ function CalendarEvent({
             )}
       </div>
       <div
-        className={`tw:text-right tw:text-sm tw:font-medium tw:tabular-nums ${direction ? directionInk[direction] : ""}`}
+        className={`tw:text-right tw:text-sm tw:font-medium tw:tabular-nums ${eventTones[toneFor(event)][1]}`}
       >
         {id
           ? edit("amount", eventAmount(event, true))
@@ -353,7 +368,7 @@ function CalendarMonth({
     <CalendarEvent
       key={eventKey(event)}
       event={event}
-      category={categories.get(event.category || "")}
+      category={event.categoryIdentity ?? categories.get(event.category || "")}
       categories={data?.categories ?? []}
       context={context}
     />
@@ -400,21 +415,14 @@ function CalendarMonth({
             aria-label="Calendar colours"
             className="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-4 tw:gap-y-1 tw:p-0 tw:text-xs tw:text-subtle"
           >
-            {(
-              [
-                ["in", "Money in"],
-                ["out", "Money out"],
-                ["card", "Charge to card"],
-                ["shared", "Between profiles"],
-              ] as const
-            ).map(([direction, label]) => (
+            {Object.entries(eventTones).map(([tone, [label, ink]]) => (
               <li
-                key={direction}
+                key={tone}
                 className="tw:inline-flex tw:items-center tw:gap-1.5"
               >
                 <span
                   aria-hidden
-                  className={`tw:size-2 tw:rounded-full tw:bg-current ${directionInk[direction]}`}
+                  className={`tw:size-2 tw:rounded-full tw:bg-current ${ink}`}
                 />
                 {label}
               </li>
@@ -452,7 +460,7 @@ function CalendarMonth({
                       )
                       .join("\n") || undefined
                   }
-                  className="tw:flex tw:h-auto tw:min-h-14 tw:min-w-0 tw:flex-col tw:items-start tw:justify-start tw:gap-1 tw:rounded-none! tw:border-e tw:border-t tw:border-line tw:px-1 tw:py-2 tw:text-start tw:aria-pressed:bg-quiet tw:md:min-h-22 tw:md:px-2"
+                  className="tw:flex tw:h-auto tw:min-h-14 tw:min-w-0 tw:flex-col tw:items-start tw:justify-start tw:gap-1 tw:rounded-none! tw:border-e tw:border-t tw:border-line tw:px-1 tw:py-2 tw:text-start tw:aria-pressed:bg-primary/12! tw:aria-pressed:inset-ring-2 tw:aria-pressed:inset-ring-primary tw:md:min-h-22 tw:md:px-2"
                   onClick={() => onDate(date === selectedDate ? "" : date)}
                 >
                   <span
@@ -461,19 +469,36 @@ function CalendarMonth({
                   >
                     {index + 1}
                   </span>
-                  {events.slice(0, 2).map((event) => (
+                  {!!events.length && (
                     <span
-                      key={eventKey(event)}
-                      className={`tw:block tw:w-full tw:truncate tw:rounded-sm tw:bg-quiet tw:px-0.5 tw:text-[10px] ${event.direction ? directionInk[event.direction] : ""}`}
+                      aria-hidden
+                      className="tw:flex tw:flex-wrap tw:items-center tw:gap-0.5 tw:md:hidden"
                     >
-                      {event.label}{" "}
-                      <span className="tw:tabular-nums">
-                        {eventAmount(event)}
-                      </span>
+                      {[...new Set(events.map(toneFor))].map((tone) => (
+                        <span
+                          key={tone}
+                          className={`tw:size-1.5 tw:rounded-full tw:bg-current ${eventTones[tone][1]}`}
+                        />
+                      ))}
                     </span>
-                  ))}
+                  )}
+                  {events.slice(0, 2).map((event) => {
+                    const emoji = (
+                      event.categoryIdentity ??
+                      categories.get(event.category ?? "")
+                    )?.resolvedEmoji;
+                    return (
+                      <span
+                        key={eventKey(event)}
+                        className={`tw:hidden tw:w-full tw:min-w-0 tw:items-center tw:gap-0.5 tw:rounded-sm tw:bg-quiet tw:px-0.5 tw:text-[10px] tw:md:flex ${eventTones[toneFor(event)][1]}`}
+                      >
+                        {emoji && <CategoryEmoji emoji={emoji} />}
+                        <span className="tw:truncate">{event.label}</span>
+                      </span>
+                    );
+                  })}
                   {events.length > 2 && (
-                    <span className="tw:text-[10px] tw:text-subtle">
+                    <span className="tw:hidden tw:text-[10px] tw:text-subtle tw:md:block">
                       +{events.length - 2}
                     </span>
                   )}

@@ -1,24 +1,14 @@
 const merchantBrands=[[/amazon|amzn/i,'amazon'],[/apple\b|itunes/i,'apple'],[/spotify/i,'spotify'],[/netflix/i,'netflix'],[/youtube/i,'youtube'],[/paypal/i,'paypal'],[/openai|chatgpt/i,'openai'],[/costco/i,'costco']];
 function merchantBrand(t){const name=t.displayName||t.merchant||t.originalName||'?';return merchantBrands.find(([re])=>re.test(name+' '+(t.originalName||t.originalStatement||'')))?.[1];}
-function merchantIcon(t,large=false){const name=t.displayName||t.merchant||t.originalName||'?',brand=merchantBrand(t);return `<span class="company-avatar ${large?'company-avatar-large':''}" aria-hidden="true">${brand?`<img src="/assets/merchants/${brand}.svg" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"/><span hidden>${esc(name.charAt(0).toUpperCase())}</span>`:`<span>${esc(name.charAt(0).toUpperCase())}</span>`}</span>`;}
-function categoryBadge(name){const category=transactionCategories.find(c=>c.name===name)||{icon:'◈',hue:210};return `<span class="category-badge" style="--category-hue:${Number(category.hue)||0};--category-color:${/^#[0-9a-f]{6}$/i.test(category.color)?category.color:'#8fa0d2'}"><span aria-hidden="true">${esc(category.icon||'◈')}</span>${esc(name||'Uncategorized')}</span>`;}
 let categoryGlyphModule;
 function loadCategoryGlyphs(){
  return categoryGlyphModule||=import('/dashboard-assets/category-glyphs.js').catch(error=>{categoryGlyphModule=null;throw error;});
 }
-function ownerAvatar(name){const names=String(name||'').split(',').map(n=>n.trim()).filter(Boolean);return `<span class="transaction-owner" title="${esc(name||'Account owner')}" aria-label="Owner: ${esc(name||'Account owner')}">${esc(names.length>1?'♧':(name||'?').charAt(0).toUpperCase())}</span>`;}
-function shortAccountName(name){return String(name||'No account').replace(/TIMOTHY CHEN -81009/i,'Amex').replace(/QIFAN LUO -41004/i,'Amex');}
 function needsTransactionReview(t){return !t.reviewed&&!!(t.reviewRequired||t.reviewAssignee);}
+
 function parseTransactionAmount(value){return Number(String(value).replace(/[$,\s]/g,''));}
 
-function transactionRowCategories(t){
- if(!t.splits?.length){const category=t.category||'Uncategorized';return `<div class="transaction-cell"><button class="inline-cell-button" data-inline-field="category" data-inline-id="${esc(t.id)}" title="Edit subcategory">${categoryBadge(category)}</button><button class="cell-detail-arrow" data-entity-kind="category" data-entity-name="${esc(category)}" aria-label="Subcategory details">›</button></div>`;}
- const owners=new Set(t.splits.map(p=>p.person||t.personResolved||t.person||''));
- return `<div class="transaction-split-breakdown" role="list" aria-label="Split allocations">${t.splits.map(p=>`<div class="transaction-split-part" role="listitem"><span class="split-category-label">${categoryBadge(p.category)}${owners.size>1?`<small>${esc(p.person||t.personResolved||t.person||'Account owner')}</small>`:''}</span><span class="split-part-amount ${p.amount>0?'amount-pos':p.amount<0?'amount-neg':''}">${p.amount>0?'+':''}${money(p.amount)}</span><button class="cell-detail-arrow" data-entity-kind="category" data-entity-name="${esc(p.category)}" aria-label="${esc(p.category)} details">›</button></div>`).join('')}</div>`;
-}
-
 function transactionAnnotationData(t){const note=String(t.notes||'').trim(),tags=[...new Set(String(t.tags||'').split(/[,;]/).map(v=>v.trim()).filter(Boolean))],chars=Array.from(note);return {note:chars.slice(0,300).join('')+(chars.length>300?'…':''),truncated:chars.length>300,tags};}
-function transactionAnnotations(t,kind='tags'){const d=transactionAnnotationData(t);if(kind==='tags')d.note='';else if(kind==='note')d.tags=[];if(!d.note&&!d.tags.length)return '';const noteIcon='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 2.5h8l4 4v11H4zM12 2.5v4h4M7 10h6M7 13h5"/></svg>',tagIcon='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 3 7 .2 7 7-6.8 6.8-7-7z"/><circle cx="6.5" cy="6.5" r="1"/></svg>';return `<span class="transaction-annotations">${d.note?`<button type="button" class="transaction-annotation" data-annotation-kind="Note" data-annotation-text="${esc(d.note)}" data-annotation-truncated="${d.truncated}" aria-label="Preview transaction note" aria-expanded="false">${noteIcon}</button>`:''}${d.tags.length?`<button type="button" class="transaction-annotation annotation-tags" data-annotation-kind="Tags" data-annotation-text="${esc(d.tags.join(' · '))}" aria-label="Show ${d.tags.length} transaction tag${d.tags.length===1?'':'s'}" aria-expanded="false">${tagIcon}${d.tags.length>1?`<small>${d.tags.length}</small>`:''}</button>`:''}</span>`;}
 if(typeof document!=='undefined'){
  let annotationTrigger=null,annotationTimer;
  const hideAnnotation=()=>{clearTimeout(annotationTimer);if(annotationTrigger){annotationTrigger.removeAttribute('aria-describedby');annotationTrigger.setAttribute('aria-expanded','false');}annotationTrigger=null;document.getElementById('transactionAnnotationTooltip')?.remove();};

@@ -1,10 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
-import { ChevronRight, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import {
   AccountLabel,
+  accountColour,
   FinancialAvatar,
 } from "../../components/ui/financial-identity";
 import { money } from "../dashboard/reporting/format";
@@ -40,7 +41,13 @@ const comparisons: Record<string, (a: Account, b: Account) => number> = {
     (a.institution || "").localeCompare(b.institution || ""),
   "name-desc": (a, b) => b.name.localeCompare(a.name),
 };
-function Trend({ history = [] }: { history?: Account["history"] }) {
+function Trend({
+  history = [],
+  type,
+}: {
+  history?: Account["history"];
+  type?: string;
+}) {
   const points = [
     ...new Map(history.map((point) => [point.date, point])).values(),
   ];
@@ -59,7 +66,8 @@ function Trend({ history = [] }: { history?: Account["history"] }) {
       <svg
         aria-hidden
         viewBox="0 0 100 32"
-        className="tw:h-7! tw:w-22! tw:text-(--finance-investment)"
+        className="tw:h-7! tw:w-22!"
+        style={{ color: accountColour(type) }}
       >
         <polyline
           points={coordinates}
@@ -89,7 +97,7 @@ function AccountRow({
       : [];
   const debt = account.type === "credit" || account.kind === "loan";
   return (
-    <li className="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:border-t tw:border-line tw:py-2">
+    <li className="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:border-t tw:border-line tw:py-0.5">
       <Button
         type="button"
         variant="ghost"
@@ -108,7 +116,10 @@ function AccountRow({
           </span>
         </span>
         <span className="tw:hidden tw:sm:block">
-          <Trend history={account.history} />
+          <Trend
+            history={account.history}
+            type={account.type || account.kind}
+          />
         </span>
         <span className="tw:flex tw:items-center tw:justify-self-end tw:gap-2 tw:text-end">
           <span>
@@ -119,7 +130,6 @@ function AccountRow({
               {debt ? "Amount owed" : "Balance"}
             </small>
           </span>
-          <ChevronRight aria-hidden size={15} />
         </span>
       </Button>
       <Button
@@ -129,6 +139,7 @@ function AccountRow({
         role="switch"
         aria-checked={enabled}
         aria-label={`Include ${account.name} in overview`}
+        title={enabled ? "Hide from overview" : "Include in overview"}
         disabled={busy}
         onClick={async () => {
           setBusy(true);

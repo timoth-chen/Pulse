@@ -8,7 +8,7 @@ Use Inter Variable, tabular amounts, readable body sizes and restrained weights.
 
 Borrow precision and disclosure from Apple, density and keyboard behavior from Linear, account hierarchy from Monarch Money, and table discipline from Stripe. Pulse uses its own layout and assets.
 
-Use Lucide as the target icon set. Use verified licensed institution/network assets only when available. Otherwise use the same neutral card glyph and the full account name. Identify accounts by stable IDs, including separate cards at one institution.
+Use Lucide for interface controls, account types and financial relationship indicators. Use the shared colour emoji registry for financial category identity. Use verified licensed institution/network assets only when available. Otherwise use the same neutral card glyph and the full account name. Identify accounts by stable IDs, including separate cards at one institution.
 
 Apply these standards to every page and control during the future overhaul. Use the [migration coverage checklist](ROADMAP.md#application-wide-modernization-coverage) to review both light and dark themes and every responsive layout.
 
@@ -59,7 +59,7 @@ Use one separator per boundary between summaries, disclosures and financial rows
 
 ## Separators and contextual controls
 
-Use text for recognizable navigation. Use Lucide for action icons with consistent optical size and accessible names. Reserve chevrons for selection and hierarchical movement, ellipses for contextual menus and link arrows for real navigation. Transaction status labels stay with the merchant as supplementary metadata. Use shared avatar fallbacks and meaningful category icons for editable and locked rows. Account cells display the stored row's account and keep linked destinations in related transaction details.
+Use text for recognizable navigation. Use Lucide for action icons with consistent optical size and accessible names. Use chevrons for selection and hierarchy and ellipses for contextual menus. Ordinary links can use concise text. Transaction status labels stay with the merchant as supplementary metadata. Use shared avatar fallbacks and meaningful category icons for editable and locked rows. Account cells display the stored row's account and keep linked destinations in related transaction details.
 
 Input, date, category and currency adornments share one outline and one focus treatment. Dropdowns anchor in an overlay so the page stays stable. Show matching transaction metadata above the sticky control row, and derive its top offset from the rendered navbar height.
 
@@ -73,13 +73,15 @@ A status badge communicates one short condition. Use semantic success, warning a
 
 ## Financial table geometry and split hierarchy
 
-Use a stable column model for shared ledger and import tables. Left-align text, right-align amounts, apply tabular numerals and give repeated selection and status controls fixed widths. Wrap meaningful merchant and account names within their columns. On narrow viewports confine horizontal scrolling to the table and keep the page edge clear. Display a separate relationship icon only for verified links and give it an accessible name. Keep owner and merchant avatars visually distinct through verified images, initials and shared ownership symbols.
+Use a fixed desktop column model for the shared semantic ledger. Equivalent merchant avatar and text starts, category badge starts, account icon and text starts, owner centres, amount text ends and details controls must align horizontally within one CSS pixel across ordinary, pending, linked, split, refund and transfer rows. Align amounts at the end with tabular numerals. Give optional relationship and annotation icons their own space outside the single amounts line. Preserve geometry during hover, focus, selection and anchored editing. Keep keyboard focus visible with a compact outline. Wrap long labels, including unbroken account names, within their columns. At narrow widths use a consistent row grid with explicit tracks for amounts and row actions. Verify actual text and control bounds in Transactions and Account Detail.
 
 Place signed allocation totals before editing fields. Keep the reconciliation summary visible while navigating a long split and preserve the Sheet's explicit Save footer. Use shared choice, currency, button and disclosure controls. Give each part's accessible fields unique names while keeping visible labels shared. Show owner and explicit links on the allocation row. Use a disclosure for secondary fields. Keep compact attribution figures visible with details and source history in a disclosure. Indicate incomplete coverage in the affected measure.
 
 ## Financial identity
 
-Use the parent category identity for group summaries and the subcategory identity for individual classifications. Each has an independently configurable icon and colour managed in Categories. Use strongly tinted shared category badges with medium-weight 14 px labels, 17 px category icons, a minimum 32 px height and moderately rounded corners in transaction tables. Allow text to wrap within its column. Use the shared glyph where an adjacent label identifies the category. Resolve a recognized saved icon first, then the specific category default, parent icon and generic tag. Preserve custom symbols, category IDs, colours and historical classifications.
+Use a category’s full-colour emoji and saved colour in every workspace. Use the parent category identity for group summaries and the subcategory identity for individual classifications. Manage them independently in Categories. Render native Apple Color Emoji first, followed by available Segoe UI Emoji and Noto Color Emoji. Present Unicode glyphs at consistent optical sizes and keep adjacent category text available to assistive technology. The application uses installed fonts. [Noto Color Emoji licence](https://github.com/googlefonts/noto-emoji/blob/main/LICENSE)
+
+Use the shared badge with medium-weight 14 px labels, a 17 px emoji, moderate corner rounding and a 32 px minimum height. Wrap labels within their column. Read configured emoji first, then compatible older saved Lucide identifiers or custom emoji, then the specific default and parent identity. An unavailable identifier falls back through the registry. An explicit default reset uses the registry default. Preserve the saved identifiers, legacy symbols, colours and the classification references. Legacy system-supplied symbols resolve through current defaults.
 
 Use account type and verified institution metadata for account identity, and retain the displayed account name. Use verified merchant assets or stable initials. Use recognizable individual and shared owner avatars with accessible labels. Keep those identities separate from financial status, direction, settlement and selection. Give status pills rounded ends and short labels.
 
@@ -91,4 +93,4 @@ The shared theme defines concept tokens for income, expenses, savings, investmen
 
 Use purposeful colour across Budget progress, Cash Outlook, the Net Worth breakdown, Bills, Calendar, relationships, alerts and important actions. In both light and dark themes verify text contrast, visible focus, selection and the ability to tell adjacent families apart. Use the shared tokens, existing component variants and Tailwind utilities. Keep saved colours intact by adapting the foreground and tint against each theme's surface. Use the same roles across workspaces.
 
-The shared category pill and glyph derive the display hue from the saved identity or the category default. Theme lightness and chroma bounds provide readable foregrounds and recognizable tints. Validate the rendered foreground against its tint using the browser's effective colour in both themes. The resolved icon accepts known legacy Lucide spellings, identifies legacy default symbols and falls back through specific category and parent defaults. Preserve an explicitly saved custom pictograph.
+The shared category pill and glyph derive the display hue from the saved identity or the category default. Theme lightness and chroma bounds provide readable foregrounds and recognizable tints. Validate the rendered foreground against its tint using the browser's effective colour in both themes. The colour emoji is rendered independently from the badge’s foreground colour.

@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { Pencil } from "lucide-react";
 import { type FormEvent, type Ref, useId, useState } from "react";
+import { ActionTooltip } from "../../components/ui/action-tooltip";
 import { Button } from "../../components/ui/button";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FieldSelect } from "../../components/ui/select";
@@ -67,16 +68,21 @@ export function OccurrenceAmount({
         setOpen(next);
       }}
     >
-      <Popover.Trigger
-        ref={focusTarget}
-        data-review-statement={row.statement?.needsReview ? row.id : undefined}
-        data-confirm-statement={row.statement?.needsReview ? row.id : undefined}
-        render={<Button variant={check ? "outline" : "ghost"} size="compact" />}
-        aria-label={`${check ? "Check" : "Edit"} amount for ${row.name}`}
-      >
-        <Pencil aria-hidden />
-        {check ? "Check amount" : "Edit amount"}
-      </Popover.Trigger>
+      <ActionTooltip label={check ? "Check amount" : "Edit amount"}>
+        <Popover.Trigger
+          ref={focusTarget}
+          data-review-statement={
+            row.statement?.needsReview ? row.id : undefined
+          }
+          data-confirm-statement={
+            row.statement?.needsReview ? row.id : undefined
+          }
+          render={<Button variant={check ? "outline" : "ghost"} size="icon" />}
+          aria-label={`${check ? "Check" : "Edit"} amount for ${row.name}`}
+        >
+          <Pencil aria-hidden />
+        </Popover.Trigger>
+      </ActionTooltip>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="end" className="tw:z-[150]">
           <Popover.Popup className="pulse-dashboard-ui pulse-panel tw:w-72 tw:max-w-[calc(100vw-2rem)] tw:shadow-xl">

@@ -66,6 +66,58 @@ const axisTip = {
   valueFormatter: tipMoney,
 };
 
+export function datedMoneyChart(
+  series: {
+    label: string;
+    colour: string;
+    points: [number, number | null][];
+    mode?: "line" | "area" | "bars";
+    reference?: boolean;
+  }[],
+  palette: ChartPalette,
+): ChartOptions {
+  return {
+    grid,
+    xAxis: dateAxis(palette),
+    yAxis: {
+      ...amountAxis(palette),
+      axisLabel: {
+        color: palette.muted,
+        formatter: historyCurrency.format,
+        hideOverlap: true,
+      },
+      scale: series.every(({ mode }) => mode !== "bars"),
+    },
+    tooltip: {
+      ...axisTip,
+      valueFormatter: (value: unknown) =>
+        tipMoney(Array.isArray(value) ? value[1] : value),
+    },
+    series: series.map(({ label, colour, points, mode, reference }) =>
+      mode === "bars"
+        ? {
+            name: label,
+            type: "bar",
+            data: points,
+            itemStyle: { color: colour },
+            barMaxWidth: 18,
+          }
+        : {
+            ...seriesLine(
+              label,
+              colour,
+              points,
+              reference ? "dashed" : "solid",
+            ),
+            showSymbol:
+              points.filter(([, amount]) => amount !== null).length <= 1,
+            areaStyle:
+              mode === "area" ? { color: colour, opacity: 0.12 } : undefined,
+          },
+    ),
+  };
+}
+
 export function valueHistoryChart(
   history: { date: string; value: number }[],
   label: string,
@@ -186,6 +238,7 @@ export function mixChart(
   groups: DashboardReport["spendingGroups"],
   indexFor: (label: string) => number,
   palette: ChartPalette,
+  labelFor: (key: string) => string = (key) => key,
 ): ChartOptions {
   return {
     tooltip: { trigger: "item", valueFormatter: tipMoney },
@@ -199,7 +252,7 @@ export function mixChart(
         data: groups
           .filter((group) => group.total > 0)
           .map(({ label, total, groupColor }) => ({
-            name: label,
+            name: labelFor(label),
             value: total,
             itemStyle: {
               color: groupColor ?? palette.categories[indexFor(label)],

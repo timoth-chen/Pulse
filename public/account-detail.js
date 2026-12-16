@@ -43,7 +43,7 @@ async function loadAccountDetail(key,period){
   $('saveDetailNotes').onclick=async()=>{try{await put(`/api/${kind==='loan'?'loans':'accounts'}/${id}`,{note:$('detailNotes').value});$('detailMsg').textContent='Notes saved.';}catch(e){$('detailMsg').textContent=e.message;}};
   $('detailAddTransaction').onclick=()=>{openNewTransaction({account:a.name,person:a.person||''});};
   if($('detailImportTransactions'))$('detailImportTransactions').onclick=()=>openUploadCenter('transactions',{account:a.name,owner:a.person||'',accountOnly:true});
-  if($('detailAddHolding'))$('detailAddHolding').onclick=()=>{goView('investments');$('hAccount').value=a.name;$('hPerson').value=a.person||'';$('hName').focus();};
+  if($('detailAddHolding'))$('detailAddHolding').onclick=()=>openHoldingFromAccount(a.id);
   if(a.type==='investment'&&typeof enhanceInvestmentDetail==='function'){
    await enhanceInvestmentDetail(a,key,request);
    if(request===detailRequest&&!$('detailBalanceChart')?.dataset.investmentEnhanced&&detailActiveTab!=='history')renderNetWorthChart(d.history,'detailBalanceChart','Balance');

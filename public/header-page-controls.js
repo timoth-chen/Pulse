@@ -19,6 +19,7 @@ headerControl('reports','#reportHeaderControls','right');
 headerControl('payroll','.payroll-toolbar>.toolbar-actions:first-child');
 headerControl('payroll','.payroll-toolbar>.toolbar-actions:last-child','right');
 headerControl('investments','.investment-toolbar','right');
+headerControl('accounts','#downloadAccounts','right');
 headerControl('tools','.financial-tool-nav');
 headerControl('payoff','#newLoanBtn','right');
 const goalEditor=$('savingsGoalEditor');

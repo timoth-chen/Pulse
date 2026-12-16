@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
-import { ArrowDownLeft, ArrowUpRight, Check, Ellipsis } from "lucide-react";
+import { Check, Ellipsis } from "lucide-react";
 import type { ReactNode, Ref } from "react";
+import { ActionTooltip } from "../../components/ui/action-tooltip";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import type { FinancialCategory } from "../../components/ui/category-select";
@@ -18,7 +19,7 @@ import {
 import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
 import { type AmountScope, OccurrenceAmount } from "./occurrence-amount";
 import { BillPriorityBadge } from "./priority-badge";
-import type { Account, AgendaRow, Bill } from "./types";
+import type { Account, AgendaRow, Bill, BillPriority } from "./types";
 
 export type RowActions = {
   edit: (bill: Bill) => void;
@@ -39,6 +40,7 @@ type BillListProps = {
   categories: FinancialCategory[];
   actions: RowActions;
   collapsed?: boolean;
+  sectionState?: BillPriority["state"];
   canPay?: boolean;
   confirmStatement?: (row: AgendaRow) => Promise<void>;
   checking?: string;
@@ -66,7 +68,7 @@ function billIdentity(
   if (row.type === "credit-card" || row.paymentType === "credit-card") {
     return (
       catalogue.get("Credit Card Payment") ?? {
-        iconName: "CreditCard",
+        resolvedEmoji: "💳",
         identityColor: financialColour("card"),
       }
     );
@@ -84,6 +86,7 @@ export function BillList({
   categories,
   actions,
   collapsed,
+  sectionState,
   canPay,
   confirmStatement,
   checking,
@@ -96,34 +99,30 @@ export function BillList({
   const funding = new Map(accounts.map((account) => [account.id, account]));
   const now = today();
   const contents = rows.length ? (
-    <ul>
+    <ul className="tw:[&>.pulse-financial-item]:border-t-line! tw:[&>.pulse-financial-item]:border-t-0 tw:[&>.pulse-financial-item+.pulse-financial-item]:border-t! tw:sm:[&>.pulse-financial-item]:grid! tw:sm:[&>.pulse-financial-item]:grid-cols-[minmax(0,1fr)_9rem]">
       {rows.map((row) => {
         const bill = schedules.get(row.billId || row.id);
         const account = funding.get(
           row.accountId || bill?.payFromAccountId || "",
         );
+        const repeatedStatus =
+          row.priority?.state === sectionState && sectionState !== undefined;
+        const partial = row.settlementStatus === "partial";
         const status =
           row.type === "paid" &&
           !row.transactionId &&
           (row.manualConfirmation || row.billId)
             ? "Awaiting bank match"
-            : row.settlementStatus === "partial"
-              ? "Partially paid"
-              : row.status === "unconfirmed"
-                ? "Needs confirmation"
-                : row.type === "paid"
-                  ? "Paid"
-                  : row.amountConfirmed
-                    ? "Confirmed amount"
-                    : row.estimate
-                      ? "Estimate"
-                      : row.status === "upcoming" || row.status === "active"
-                        ? ""
-                        : row.status;
+            : row.type === "paid" ||
+                repeatedStatus ||
+                row.priority?.label ||
+                row.status === "upcoming" ||
+                row.status === "active"
+              ? ""
+              : row.status;
         const date = row.date || row.dueDate || bill?.nextDueDate;
         const due = row.dueDate || date;
         const incoming = (row.direction || bill?.direction) === "incoming";
-        const DirectionIcon = incoming ? ArrowDownLeft : ArrowUpRight;
         const timing =
           row.timing === "early"
             ? "Paid early"
@@ -134,7 +133,13 @@ export function BillList({
           date && dateText(date),
           timing,
           account?.name || bill?.lastChargeAccount,
-          row.type === "credit-card" && "Settled from posted card payments",
+          row.paymentType === "credit-card" &&
+            row.transactionId &&
+            "Posted card payment",
+          row.type === "credit-card" &&
+            (row.estimate
+              ? "Estimated remaining"
+              : "Statement balance remaining"),
           row.statement?.needsReview &&
             `Statement ${dateText(row.statement.date)}`,
           row.type !== "paid" &&
@@ -180,38 +185,17 @@ export function BillList({
             value={signedMoney(incoming ? row.amount : -row.amount)}
             tone={incoming && row.type === "paid" ? row.amount : 0}
             valueDetail={
-              <span className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1">
-                <span
-                  role="img"
-                  aria-label={incoming ? "Incoming" : "Outgoing"}
-                >
-                  <DirectionIcon size={13} aria-hidden />
-                </span>
-                {row.priority?.label ? (
-                  <>
-                    <BillPriorityBadge priority={row.priority} />
-                    {row.settlementStatus === "partial" && (
-                      <Badge tone="warning">Partially paid</Badge>
-                    )}
-                  </>
-                ) : (
-                  status && (
-                    <Badge
-                      tone={
-                        row.status === "overdue" ||
-                        row.status === "unconfirmed" ||
-                        row.settlementStatus === "partial"
-                          ? "warning"
-                          : row.type === "paid" && row.transactionId
-                            ? "success"
-                            : "neutral"
-                      }
-                    >
-                      {status}
-                    </Badge>
-                  )
+              <>
+                {!repeatedStatus && (
+                  <BillPriorityBadge priority={row.priority} />
                 )}
-              </span>
+                {row.type === "paid" && partial && (
+                  <Badge tone="warning">Partially paid</Badge>
+                )}
+                {status && status !== row.priority?.label && (
+                  <Badge>{status}</Badge>
+                )}
+              </>
             }
             action={
               <div className="tw:ms-auto tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1">
@@ -249,15 +233,16 @@ export function BillList({
                   />
                 )}
                 {payable && (
-                  <Button
-                    variant={past ? "default" : "outline"}
-                    size="compact"
-                    aria-label={`${paymentAction} for ${row.name}`}
-                    onClick={() => actions.pay(bill, row)}
-                  >
-                    <Check aria-hidden />
-                    {paymentAction}
-                  </Button>
+                  <ActionTooltip label={paymentAction}>
+                    <Button
+                      variant={past ? "default" : "outline"}
+                      size="icon"
+                      aria-label={`${paymentAction} for ${row.name}`}
+                      onClick={() => actions.pay(bill, row)}
+                    >
+                      <Check aria-hidden />
+                    </Button>
+                  </ActionTooltip>
                 )}
                 {row.transactionId ? (
                   <a
@@ -288,13 +273,14 @@ export function BillList({
                 )}
                 {bill && (
                   <Popover.Root>
-                    <Popover.Trigger
-                      render={<Button variant="ghost" size="compact" />}
-                      aria-label={`Details for ${row.name}`}
-                      title="Bill details"
-                    >
-                      <Ellipsis aria-hidden />
-                    </Popover.Trigger>
+                    <ActionTooltip label="Bill details">
+                      <Popover.Trigger
+                        render={<Button variant="ghost" size="icon" />}
+                        aria-label={`Details for ${row.name}`}
+                      >
+                        <Ellipsis aria-hidden />
+                      </Popover.Trigger>
+                    </ActionTooltip>
                     <Popover.Portal>
                       <Popover.Positioner
                         sideOffset={6}

@@ -2,6 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown, Ellipsis, Plus } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import emojiOptions from "../../../../lib/category-emoji.json";
 import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
@@ -14,8 +15,8 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import {
+  CategoryEmoji,
   CategoryLabel,
-  categoryIconOptions,
 } from "../../components/ui/financial-identity";
 import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
 import { FieldSelect } from "../../components/ui/select";
@@ -25,29 +26,31 @@ export { mountTransfers } from "./transfers";
 
 type Category = FinancialCategory & {
   type: string;
-  lucideIcon?: string;
-  icon?: string;
   customIdentityColor?: string;
-  customGroupIcon?: string;
+  defaultColor?: string;
+  customEmoji?: string;
+  groupEmoji?: string;
+  customGroupEmoji?: string;
+  defaultGroupEmoji?: string;
 };
 type CategoryDraft = {
   name: string;
   group: string;
   type: string;
-  icon?: string;
-  lucideIcon?: string;
+  emoji?: string;
+  previousEmoji?: string;
   originalName?: string;
   create?: boolean;
   parent?: boolean;
   identityColor?: string;
   defaultColor?: string;
-  defaultIcon?: string;
+  defaultEmoji?: string;
 };
 type CategoryActions = {
   save: (draft: CategoryDraft) => Promise<Category[]>;
   parent: (
     group: string,
-    identity: { color?: string; lucideIcon?: string },
+    identity: { color?: string; emoji?: string },
   ) => Promise<Category[]>;
   usage: (name: string) => Promise<Record<string, number>>;
   moveParent: (from: string, to: string) => Promise<Category[]>;
@@ -163,10 +166,10 @@ function Categories({
             group: category.group,
             type: category.type,
             originalName: category.name,
-            lucideIcon: category.lucideIcon,
+            previousEmoji: category.customEmoji,
             identityColor: category.customIdentityColor,
-            defaultColor: category.identityColor,
-            defaultIcon: category.iconName,
+            defaultColor: category.defaultColor,
+            defaultEmoji: category.defaultEmoji,
           }
         : { name: "", group: group || "", type: "expense", create: true },
     );
@@ -223,8 +226,7 @@ function Categories({
                 <CategoryLabel
                   name={group}
                   color={items[0].groupColor}
-                  iconName={items[0].groupIcon}
-                  defaultGroupIcon={items[0].defaultGroupIcon}
+                  resolvedEmoji={items[0].groupEmoji}
                 />
               </Collapsible.Trigger>
               <Actions label={`Actions for ${group}`}>
@@ -239,8 +241,8 @@ function Categories({
                       type: items[0].type,
                       parent: true,
                       defaultColor: items[0].groupColor,
-                      defaultIcon: items[0].groupIcon,
-                      lucideIcon: items[0].customGroupIcon,
+                      defaultEmoji: items[0].defaultGroupEmoji,
+                      previousEmoji: items[0].customGroupEmoji,
                     });
                   }}
                 >
@@ -329,7 +331,7 @@ function Categories({
                   draft.parent
                     ? actions.parent(draft.group, {
                         color: draft.identityColor,
-                        lucideIcon: draft.lucideIcon,
+                        emoji: draft.emoji,
                       })
                     : actions.save(draft),
                 );
@@ -395,7 +397,9 @@ function Categories({
                 </label>
                 <CategoryLabel
                   name={draft.name || "Preview"}
-                  iconName={draft.lucideIcon || draft.defaultIcon}
+                  resolvedEmoji={
+                    (draft.emoji ?? draft.previousEmoji) || draft.defaultEmoji
+                  }
                   color={draft.identityColor || draft.defaultColor}
                 />
                 {!draft.parent && draft.identityColor && (
@@ -409,7 +413,7 @@ function Categories({
                 )}
               </div>
               <label>
-                Search icons
+                Search emoji
                 <input
                   type="search"
                   value={iconSearch}
@@ -418,23 +422,22 @@ function Categories({
               </label>
               <fieldset
                 className="tw:flex tw:flex-wrap tw:gap-2"
-                aria-label="Category icons"
+                aria-label="Category emoji"
               >
                 <Button
                   type="button"
                   variant="outline"
-                  aria-pressed={draft.lucideIcon === ""}
-                  onClick={() =>
-                    setDraft({ ...draft, icon: "", lucideIcon: "" })
-                  }
+                  aria-pressed={!(draft.emoji ?? draft.previousEmoji)}
+                  onClick={() => setDraft({ ...draft, emoji: "" })}
                 >
                   Default
                 </Button>
-                {Object.entries(categoryIconOptions)
+                {Object.values(emojiOptions)
+
                   .filter(([name]) =>
                     name.toLowerCase().includes(iconSearch.toLowerCase()),
                   )
-                  .map(([name, Icon]) => (
+                  .map(([name, emoji]) => (
                     <Button
                       type="button"
                       key={name}
@@ -442,10 +445,12 @@ function Categories({
                       size="icon"
                       title={name}
                       aria-label={name}
-                      aria-pressed={draft.lucideIcon === name}
-                      onClick={() => setDraft({ ...draft, lucideIcon: name })}
+                      aria-pressed={
+                        (draft.emoji ?? draft.previousEmoji) === emoji
+                      }
+                      onClick={() => setDraft({ ...draft, emoji })}
                     >
-                      <Icon aria-hidden />
+                      <CategoryEmoji emoji={emoji} />
                     </Button>
                   ))}
               </fieldset>
