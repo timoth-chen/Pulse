@@ -1,5 +1,11 @@
 # Dashboard acceptance review
 
+## December 15 Accounts and Account Detail
+
+The [Accounts review ZIP](../outputs/Pulse-Accounts-and-Activity.zip) shows the React account groups, balance chart, scoped Account Detail filters and shared transaction editor. The synthetic browser changed overview visibility and restored it. A two-action category edit persisted through the Account Detail activity refresh. A search left one row and recalculated its posted activity. Opening that transaction returned to the same account after closing the Sheet. The Account Detail table kept the amount and row action reachable at all seven widths in both themes. Missing investment evidence and its residual remained visible.
+
+Group breakdown, allocation charts and specialized account editors retain their existing financial adapters. Independent acceptance remains open.
+
 ## December 15 Calendar and shared scheduling
 
 Calendar and Bills use one React transfer editor. Calendar also opens the shared amount and payment forms directly from a dated occurrence. On the synthetic fixture, changing the bill from $191.24 to $198.76 in Calendar changed the Cash Outlook event to $198.76. Confirming payment moved the bill to its completed history and removed the future estimate. The prior $18.35 occurrence stayed in the opening estimate until matched. The common editor created and cancelled a $35.25 one-time transfer. A $26.50 undated transfer stayed outside the personal forecast. Scheduling it monthly from the 390 px editor produced two $26.50 forecast entries. Calendar rendered at all seven widths in both themes. The remaining shared chrome and iCalendar export use the shell adapter.

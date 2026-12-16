@@ -713,6 +713,105 @@ try {
   await page.getByRole("button", { name: "Close transaction" }).click();
   await page.waitForURL("**/transactions");
 
+  await page.goto("/accounts");
+  const overviewEntry = page
+    .getByRole("button", { name: /Juniper Chequing/ })
+    .first();
+  await overviewEntry.waitFor();
+  const visibility = page.getByRole("switch", {
+    name: "Include Juniper Chequing in overview",
+    exact: true,
+  });
+  assert.equal(await visibility.getAttribute("aria-checked"), "true");
+  await visibility.click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[aria-label="Include Juniper Chequing in overview"]')
+        ?.getAttribute("aria-checked") === "false",
+  );
+  await visibility.click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[aria-label="Include Juniper Chequing in overview"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
+  await capture(page, "accounts-overview");
+  await overviewEntry.click();
+  const accountActivity = page.getByRole("table", {
+    name: "Account transactions",
+    exact: true,
+  });
+  await accountActivity.waitFor();
+  const accountRow = accountActivity
+    .getByRole("row")
+    .filter({ hasText: "Synthetic direct entry" });
+  await accountRow
+    .getByRole("combobox", { name: "Edit category for Synthetic direct entry" })
+    .click();
+  await page.getByRole("option", { name: "Utilities", exact: true }).click();
+  await accountRow.getByText("Utilities", { exact: true }).waitFor();
+  await page
+    .locator("#accountActivityNotice")
+    .getByText("Transaction updated.", { exact: true })
+    .waitFor();
+  assert.equal(
+    (await request(context, "GET", `/api/transactions/${addedId}`)).transaction
+      .category,
+    "Utilities",
+  );
+  await page
+    .getByRole("button", { name: "Account filters", exact: true })
+    .click();
+  await page
+    .getByRole("searchbox", { name: "Search", exact: true })
+    .fill("Synthetic direct entry");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  assert.equal(
+    await accountActivity.locator("[data-transaction-row]").count(),
+    1,
+  );
+  await page.getByRole("heading", { name: "Filtered activity" }).waitFor();
+  await capture(page, "account-detail-filtered-activity");
+  for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      const bounds = await accountRow.evaluate((row) => {
+        const amount = row.querySelector(".tx-money").getBoundingClientRect();
+        const action = row
+          .querySelector(".tx-open button")
+          .getBoundingClientRect();
+        return {
+          width: document.documentElement.scrollWidth,
+          amount: amount.right,
+          actionLeft: action.left,
+          actionRight: action.right,
+        };
+      });
+      assert.ok(
+        bounds.width <= width + 1,
+        `Account activity page overflows at ${width} ${theme}.`,
+      );
+      assert.ok(
+        bounds.actionRight <= width && bounds.amount <= bounds.actionLeft + 1,
+        `Account activity actions overlap at ${width} ${theme}: ${JSON.stringify(bounds)}.`,
+      );
+      await capture(page, `account-detail-${width}-${theme}`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await accountRow
+    .getByRole("button", { name: "Open Synthetic direct entry" })
+    .click();
+  await page.getByRole("dialog", { name: "Transaction details" }).waitFor();
+  await page.getByRole("button", { name: "Close transaction" }).click();
+  await page.waitForURL("**/accounts/avery-cash");
+  await page.goto("/transactions");
+
   const geometries = [];
   for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });

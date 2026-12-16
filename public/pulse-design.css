@@ -612,7 +612,7 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 [data-payment-state=due] .cycle-payment-status{color:var(--money-out)}
 [data-payment-state=paid] .cycle-payment-status,[data-payment-state=paid] .cycle-dashboard-amount{color:var(--text-2)}
 #view-account-detail .account-transaction-card{overflow:visible}
-.account-row-meta{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap}
+
 .account-owner-badge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .account-owner-circle{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:9px;font-weight:700}
 .account-owner-badge[data-profile=rebekah] .account-owner-circle{background:color-mix(in srgb,var(--close) 22%,var(--surface-elevated));color:var(--close)}
@@ -621,16 +621,7 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 #view-account-detail .account-transaction-card>.widget-head{display:flex;align-items:center;justify-content:space-between}
 .account-activity-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .account-activity-actions #detailAddTransaction{white-space:nowrap}
-.account-filter-panel{position:fixed;inset:auto;margin:0;padding:12px;box-sizing:border-box;max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto;border:1px solid var(--border);border-radius:8px;color:var(--text);background:var(--surface-elevated);box-shadow:0 10px 28px #0005}
-.account-filter-panel form{display:grid;gap:8px;margin:0}
-.account-filter-panel label{min-width:0;margin:0}
-.account-filter-panel :is(input,select:not(.sr-only),.drawer-category-picker){width:100%;min-width:0;max-width:none;margin:3px 0 0}
-.account-filter-panel .drawer-category-picker>summary{min-height:36px;padding:0 9px}
-.account-filter-panel .account-category-popover{position:fixed;inset:auto;margin:0;box-sizing:border-box;color:var(--text);background:var(--surface-elevated)}
-.account-filter-heading,.account-filter-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.account-filter-heading{margin-bottom:3px}
-.account-filter-panel p[role=status]:empty,#detailFilterCount:empty{display:none}
-#detailFilterCount{margin-left:3px;color:var(--accent)}
+
 .signed-in>header .topbar>.account-header-controls{display:flex;align-items:center;gap:6px;margin:0;flex:0 0 auto}
 .account-header-controls>button,.account-header-controls>select,.account-header-controls>.account-import-menu>summary{height:36px;min-height:36px;padding:0 9px;white-space:nowrap;font-size:13px}
 .account-header-controls>#detailPeriod{width:auto;min-width:0}
@@ -676,9 +667,7 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  .signed-in>header .topbar .page-heading h2{font-size:16px}
  .signed-in:has(#view-transactions:not(.hidden))>header .topbar .workspace-tabs>button,.signed-in:has(#view-transactions:not(.hidden))>header .topbar .workspace-tabs summary{font-size:12px;height:31px;min-height:31px}
 }
-.account-transactions .tx-merchant .transaction-cell>[data-inline-field=displayName]>span:last-child{
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal;min-width:0;
-}
+
 #transactionListWorkspace .transaction-statistics{
  width:auto;margin:0;padding:12px 0;border:0;border-bottom:1px solid var(--border);
  border-radius:0;background:transparent;

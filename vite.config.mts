@@ -16,6 +16,7 @@ export default defineConfig({
         forecast: "frontend/src/features/cash-forecast/workspace.tsx",
         bills: "frontend/src/features/bills/main.tsx",
         calendar: "frontend/src/features/calendar/workspace.tsx",
+        accounts: "frontend/src/features/accounts/overview.tsx",
         "import-history": "frontend/src/features/imports/history.tsx",
         "import-review": "frontend/src/features/imports/review.tsx",
         "transaction-summary": "frontend/src/features/transactions/summary.tsx",

@@ -1,6 +1,8 @@
-let activeAccountKey=null,accountDetailData=null,detailRequest=0,detailActiveTab='overview';
-function closeDetailContext(){document.querySelector('.account-header-controls')?.remove();activeAccountKey=null;detailActiveTab='overview';hideAccountTooltip();}
+let activeAccountKey=null,accountDetailData=null,detailRequest=0,detailActiveTab='overview',accountActivity;
+function closeDetailContext(){disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));accountActivity?.dispose();accountActivity=null;document.querySelector('.account-header-controls')?.remove();activeAccountKey=null;detailActiveTab='overview';hideAccountTooltip();}
 async function openAccountDetail(key){
+ disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
+ accountActivity?.dispose();accountActivity=null;
  document.querySelector('.account-header-controls')?.remove();
  recordAccountPath(key);activeAccountKey=key;detailActiveTab='overview';
  document.querySelectorAll('#appView > div[id^="view-"]').forEach(el=>el.classList.toggle('hidden',el.id!=='view-account-detail'));
@@ -11,25 +13,28 @@ async function openAccountDetail(key){
 }
 async function refreshOpenAccountDetail(){if(activeAccountKey&&!$('view-account-detail').classList.contains('hidden'))await loadAccountDetail(activeAccountKey);}
 async function loadAccountDetail(key,period){
- const request=++detailRequest;
+ const request=++detailRequest,scope=ownerScopeVersion;
  const [kind,id]=key.split(':');period=period||$('detailPeriod')?.value||'6m';
  try{
-  const d=await api(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey)return;
-  accountDetailData=d;const options=await api('/api/transaction-options');if(request!==detailRequest)return;transactionCategories=options.categories;const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
+  const d=await readAccountWorkspace(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
+  accountDetailData=d;const options=await readAccountWorkspace('/api/transaction-options');if(request!==detailRequest||scope!==ownerScopeVersion)return;transactionCategories=options.categories;const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
   $('accountDetailName').textContent=a.name;
   const date=d.lastRecordedAt?shortAccountDate(d.lastRecordedAt.slice(0,10)):'Not yet recorded';
-  $('accountDetailContent').innerHTML=`<div class="card detail-balance"><div class="worth-heading"><div><div class="eyebrow">${debt?'AMOUNT OWED':'CURRENT BALANCE'}</div><strong class="wealth-number">${money(a.balance)}</strong><div class="detail-balance-change">${delta!==null?`<span class="${favorable?'delta-positive':'delta-negative'}">${delta>0?'↗ +':delta<0?'↘ −':''}${money(Math.abs(delta))}${percent!==null?' ('+percent.toFixed(1)+'%)':''}</span><span>${esc(({'1m':'1 month','3m':'3 months','6m':'6 months',ytd:'Year to date','1y':'1 year',all:'All time'})[period])} change</span>`:''}</div><p class="chart-caption">CAD · ${a.transactionBalanceAnchor?'Calculated from posted transactions':'Recorded '+esc(date)}</p></div><div class="chart-controls"><details class="filter-popover account-import-menu"><summary aria-label="Import into this account"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Import</summary><div class="filter-fields"><button data-account-import="transactions">Import transactions</button><button data-account-import="balances">Import balance history</button>${a.type==='investment'?'<button data-account-import="investments">Import holdings / statement</button>':''}</div></details><button type="button" id="detailFilterButton" popovertarget="detailFilterPanel" aria-haspopup="dialog">Filters <span id="detailFilterCount"></span></button><button id="editDetailAccount">Edit ${kind==='loan'?'loan':'account'}</button><label class="sr-only" for="detailPeriod">Account chart period</label><select id="detailPeriod">${[['1m','1 month'],['3m','3 months'],['6m','6 months'],['ytd','Year to date'],['1y','1 year'],['all','All time']].map(([v,label])=>`<option value="${v}" ${period===v?'selected':''}>${label}</option>`).join('')}</select></div></div><div class="chart-tabs" role="tablist" aria-label="Account overview or history"><button id="detailOverviewTab" role="tab" aria-controls="detailOverviewPanel" aria-selected="true">Overview</button><button id="detailHistoryTab" role="tab" aria-controls="detailHistoryPanel" aria-selected="false">History</button></div><div id="detailOverviewPanel" role="tabpanel" aria-labelledby="detailOverviewTab"><div id="detailBalanceChart" class="account-chart-host"></div></div><div id="detailHistoryPanel" class="hidden history-panel" role="tabpanel" aria-labelledby="detailHistoryTab"></div>${a.type==='credit'?cardDetailsStrip(a):''}</div>${accountFilterPanel(d.transactions)}<div class="detail-columns"><div>${a.type==='investment'?`<section class="card"><div class="widget-head"><h3>Holdings</h3><button id="detailAddHolding">+ Add holding</button></div>${d.holdings.length?d.holdings.map(h=>`<div class="activity-row"><span class="details"><strong>${esc(h.name)}</strong><small>${esc(h.symbol||h.assetType||'Holding')}</small></span><strong>${money(h.currentValue)}</strong></div>`).join(''):'<div class="detail-empty"><strong>No holdings added yet</strong><p class="muted">The balance CSV contains account totals. Add individual holdings to see the investments inside this account.</p></div>'}</section>`:''}<section class="card account-transaction-card"><div class="widget-head"><h3>Transactions</h3><div class="account-activity-actions"><button id="detailAddTransaction">+ Add transaction</button></div></div><div id="detailTransactionTable" class="detail-transaction-scroll"></div><p id="detailTransactionMessage" class="chart-caption" role="status"></p></section></div><aside class="account-detail-aside"><section class="card account-filter-summary hidden" id="detailFilteredSummary"></section>${a.type==='credit'?cardPaymentSummary(a)+cardRewardsSummary(a):''}<section class="card"><h3>Summary</h3><dl class="account-metadata"><dt>Institution</dt><dd>${esc(a.institution||a.lender||'Not set')}</dd><dt>Type</dt><dd>${esc(accountTypeNames[a.type]||(kind==='loan'?'Loan':'Account'))}</dd><dt>Owner</dt><dd>${esc(accountOwnerLabel(a))}</dd><dt>Data source</dt><dd>Manual / CSV</dd>${d.uploads?.length?`<dt>Latest upload</dt><dd>${esc(d.uploads[0].filename)}<small>${esc(d.uploads[0].kind)} · ${esc(new Date(d.uploads[0].uploadedAt).toLocaleString('en-CA'))}${d.uploads[0].through?' · Records through '+esc(d.uploads[0].through):''}</small></dd>`:'<dt>Latest upload</dt><dd>No uploaded file for this account</dd>'}</dl><label class="overview-setting"><input id="detailOverviewToggle" type="checkbox" ${a.includeInOverview!==false?'checked':''}/>Include in overview charts</label><p class="chart-caption">Hiding affects the overview totals and charts. The account and its history stay available here.</p></section>${kind==='loan'?`<section class="card"><h3>Payoff plan</h3><p class="wealth-number">${a.maturityDate?shortAccountDate(a.maturityDate):d.payoff.monthsToPayoff?d.payoff.monthsToPayoff+' months':'—'}</p><p class="muted">${esc(a.maturityDate?'Contract maturity':d.payoff.payoffDate?'Estimated '+shortAccountDate(d.payoff.payoffDate):d.payoff.estimateReason)}</p><button id="detailPayoffPlan">Manage in Payoff</button></section>`:''}<section class="card"><h3>Notes</h3><label class="sr-only" for="detailNotes">Account notes</label><textarea id="detailNotes" placeholder="What would you like to remember about this account?">${esc(a.note||'')}</textarea><button id="saveDetailNotes">Save notes</button><p id="detailMsg" role="status"></p></section></aside></div>`;
+  disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
+  accountActivity?.dispose();accountActivity=null;
+  $('accountDetailContent').innerHTML=`<div class="card detail-balance"><div class="worth-heading"><div><div class="eyebrow">${debt?'AMOUNT OWED':'CURRENT BALANCE'}</div><strong class="wealth-number">${money(a.balance)}</strong><div class="detail-balance-change">${delta!==null?`<span class="${favorable?'delta-positive':'delta-negative'}">${delta>0?'↗ +':delta<0?'↘ −':''}${money(Math.abs(delta))}${percent!==null?' ('+percent.toFixed(1)+'%)':''}</span><span>${esc(({'1m':'1 month','3m':'3 months','6m':'6 months',ytd:'Year to date','1y':'1 year',all:'All time'})[period])} change</span>`:''}</div><p class="chart-caption">CAD · ${a.transactionBalanceAnchor?'Calculated from posted transactions':'Recorded '+esc(date)}</p></div><div class="chart-controls"><details class="filter-popover account-import-menu"><summary aria-label="Import into this account"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Import</summary><div class="filter-fields"><button data-account-import="transactions">Import transactions</button><button data-account-import="balances">Import balance history</button>${a.type==='investment'?'<button data-account-import="investments">Import holdings / statement</button>':''}</div></details><div id="accountActivityFilters" class="pulse-dashboard-ui"></div><button id="editDetailAccount">Edit ${kind==='loan'?'loan':'account'}</button><label class="sr-only" for="detailPeriod">Account chart period</label><select id="detailPeriod">${[['1m','1 month'],['3m','3 months'],['6m','6 months'],['ytd','Year to date'],['1y','1 year'],['all','All time']].map(([v,label])=>`<option value="${v}" ${period===v?'selected':''}>${label}</option>`).join('')}</select></div></div><div class="chart-tabs" role="tablist" aria-label="Account overview or history"><button id="detailOverviewTab" role="tab" aria-controls="detailOverviewPanel" aria-selected="true">Overview</button><button id="detailHistoryTab" role="tab" aria-controls="detailHistoryPanel" aria-selected="false">History</button></div><div id="detailOverviewPanel" role="tabpanel" aria-labelledby="detailOverviewTab"><div id="detailBalanceChart" class="account-chart-host"></div></div><div id="detailHistoryPanel" class="hidden history-panel" role="tabpanel" aria-labelledby="detailHistoryTab"></div>${a.type==='credit'?cardDetailsStrip(a):''}</div><div class="detail-columns"><div>${a.type==='investment'?`<section class="card"><div class="widget-head"><h3>Holdings</h3><button id="detailAddHolding">+ Add holding</button></div>${d.holdings.length?d.holdings.map(h=>`<div class="activity-row"><span class="details"><strong>${esc(h.name)}</strong><small>${esc(h.symbol||h.assetType||'Holding')}</small></span><strong>${money(h.currentValue)}</strong></div>`).join(''):'<div class="detail-empty"><strong>No holdings added yet</strong><p class="muted">The balance CSV contains account totals. Add individual holdings to see the investments inside this account.</p></div>'}</section>`:''}<section class="card account-transaction-card"><div class="widget-head"><h3>Transactions</h3><div class="account-activity-actions"><button id="detailAddTransaction">+ Add transaction</button></div></div><div id="detailTransactionTable" class="detail-transaction-scroll"></div><p id="detailTransactionMessage" class="chart-caption" role="status"></p><p id="accountActivityNotice" class="pulse-dashboard-ui tw:text-sm tw:text-positive tw:empty:hidden" role="status"></p></section></div><aside class="account-detail-aside"><section class="card account-filter-summary hidden" id="detailFilteredSummary"></section>${a.type==='credit'?cardPaymentSummary(a)+cardRewardsSummary(a):''}<section class="card"><h3>Summary</h3><dl class="account-metadata"><dt>Institution</dt><dd>${esc(a.institution||a.lender||'Not set')}</dd><dt>Type</dt><dd>${esc(accountTypeNames[a.type]||(kind==='loan'?'Loan':'Account'))}</dd><dt>Owner</dt><dd>${esc(accountOwnerLabel(a))}</dd><dt>Data source</dt><dd>Manual / CSV</dd>${d.uploads?.length?`<dt>Latest upload</dt><dd>${esc(d.uploads[0].filename)}<small>${esc(d.uploads[0].kind)} · ${esc(new Date(d.uploads[0].uploadedAt).toLocaleString('en-CA'))}${d.uploads[0].through?' · Records through '+esc(d.uploads[0].through):''}</small></dd>`:'<dt>Latest upload</dt><dd>No uploaded file for this account</dd>'}</dl><label class="overview-setting"><input id="detailOverviewToggle" type="checkbox" ${a.includeInOverview!==false?'checked':''}/>Include in overview charts</label><p class="chart-caption">Hiding affects the overview totals and charts. The account and its history stay available here.</p></section>${kind==='loan'?`<section class="card"><h3>Payoff plan</h3><p class="wealth-number">${a.maturityDate?shortAccountDate(a.maturityDate):d.payoff.monthsToPayoff?d.payoff.monthsToPayoff+' months':'—'}</p><p class="muted">${esc(a.maturityDate?'Contract maturity':d.payoff.payoffDate?'Estimated '+shortAccountDate(d.payoff.payoffDate):d.payoff.estimateReason)}</p><button id="detailPayoffPlan">Manage in Payoff</button></section>`:''}<section class="card"><h3>Notes</h3><label class="sr-only" for="detailNotes">Account notes</label><textarea id="detailNotes" placeholder="What would you like to remember about this account?">${esc(a.note||'')}</textarea><button id="saveDetailNotes">Save notes</button><p id="detailMsg" role="status"></p></section></aside></div>`;
   const controls=$('accountDetailContent').querySelector('.detail-balance .chart-controls');
   document.querySelector('.account-header-controls')?.remove();
   controls.classList.add('account-header-controls');
   $('ownerSwitcher').before(controls);
   document.querySelectorAll('[data-account-import]').forEach(b=>b.onclick=()=>openUploadCenter(b.dataset.accountImport,{account:a.name,owner:a.person||'',accountOnly:true}));
   if(typeof renderVehicleValuation==='function')renderVehicleValuation(a,key);
-  bindAccountFilters();renderAccountTransactions();
+  await renderAccountTransactions();
+  if(request!==detailRequest||scope!==ownerScopeVersion)return;
   bindWelcomeOffer(a,key);
   bindRewardHistory(a,key);
   renderBalanceHistory(d.history,'detailHistoryPanel',debt?'Amount owed':'Balance');
-  const setTab=history=>{detailActiveTab=history?'history':'overview';$('detailOverviewTab').setAttribute('aria-selected',String(!history));$('detailHistoryTab').setAttribute('aria-selected',String(history));$('detailOverviewPanel').classList.toggle('hidden',history);$('detailHistoryPanel').classList.toggle('hidden',!history);hideAccountTooltip();if(!history&&!$('detailBalanceChart').dataset.investmentEnhanced)renderNetWorthChart(d.history,'detailBalanceChart');};
+  const setTab=history=>{detailActiveTab=history?'history':'overview';$('detailOverviewTab').setAttribute('aria-selected',String(!history));$('detailHistoryTab').setAttribute('aria-selected',String(history));$('detailOverviewPanel').classList.toggle('hidden',history);$('detailHistoryPanel').classList.toggle('hidden',!history);hideAccountTooltip();if(!history&&a.type!=='investment')renderNetWorthChart(d.history,'detailBalanceChart',debt?'Amount owed':'Balance');};
   $('detailOverviewTab').onclick=()=>setTab(false);$('detailHistoryTab').onclick=()=>setTab(true);setTab(detailActiveTab==='history');
   $('detailPeriod').onchange=()=>loadAccountDetail(key,$('detailPeriod').value);
   document.querySelectorAll('[data-edit-card-payments]').forEach(b=>b.onclick=()=>{openAccountEditor(a);$('creditAccountOptions').open=true;$('aStatementClose').focus();});
@@ -39,15 +44,16 @@ async function loadAccountDetail(key,period){
   $('detailAddTransaction').onclick=()=>{openNewTransaction({account:a.name,person:a.person||''});};
   if($('detailImportTransactions'))$('detailImportTransactions').onclick=()=>openUploadCenter('transactions',{account:a.name,owner:a.person||'',accountOnly:true});
   if($('detailAddHolding'))$('detailAddHolding').onclick=()=>{goView('investments');$('hAccount').value=a.name;$('hPerson').value=a.person||'';$('hName').focus();};
-  if(a.type==='investment'&&typeof enhanceInvestmentDetail==='function')await enhanceInvestmentDetail(a,key,request);
+  if(a.type==='investment'&&typeof enhanceInvestmentDetail==='function'){
+   await enhanceInvestmentDetail(a,key,request);
+   if(request===detailRequest&&!$('detailBalanceChart')?.dataset.investmentEnhanced&&detailActiveTab!=='history')renderNetWorthChart(d.history,'detailBalanceChart','Balance');
+  }
   if($('detailPayoffPlan'))$('detailPayoffPlan').onclick=()=>{goView('payoff');openLoanEditor(a);};
  }catch(e){if(request===detailRequest)$('accountDetailContent').innerHTML=`<div class="card"><p>${esc(e.message)}</p></div>`;}
 }
 $('backToAccounts').onclick=()=>goView('accounts');
-window.addEventListener('resize',()=>{if(activeAccountKey&&accountDetailData&&accountDetailData.record.type!=='investment'&&!$('view-account-detail').classList.contains('hidden')&&!$('detailOverviewPanel').classList.contains('hidden')&&!$('detailBalanceChart').dataset.investmentEnhanced)renderNetWorthChart(accountDetailData.history,'detailBalanceChart');});
 
 function accountTransactionVisible(){return !!activeAccountKey&&!$('view-account-detail').classList.contains('hidden');}
-function editableTransactionById(id){return accountTransactionVisible()?accountDetailData?.transactions.find(t=>t.id===id):ledgerRows().find(t=>t.id===id);}
 async function refreshTransactionAfterEdit(){
  const fields=['searchBox','fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'];
  const snapshot=Object.fromEntries(fields.map(id=>[id,$(id).value]));
@@ -61,81 +67,42 @@ async function refreshTransactionAfterEdit(){
  if(typeof renderActiveTransactionFilters==='function')renderActiveTransactionFilters();
  loadDashboard();
 }
-const accountActivityFilters=new Map();
-const defaultAccountFilters={search:'',category:'',merchant:'',owner:'',tag:'',min:'',max:'',from:'',to:'',sort:'newest'};
-function accountFilterKey(){return JSON.stringify([activeAccountKey,selectedOwner]);}
-function currentAccountFilters(){return accountActivityFilters.get(accountFilterKey())||defaultAccountFilters;}
-function accountTransactionTags(t){return String(t.tags||'').split(/[,;]/).map(tag=>tag.trim()).filter(Boolean);}
-function accountFilterPanel(transactions){
- const options=(items,label)=>`<option value="">${label}</option>`+[...new Set(items.filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(name=>`<option>${esc(name)}</option>`).join('');
- const splitValues=field=>transactions.flatMap(t=>t.splits?.length?t.splits.map(s=>s[field]||t[field]):[t[field]]);
- return `<div id="detailFilterPanel" class="account-filter-panel" role="dialog" aria-label="Account filters" popover>
- <form id="detailFilterForm">
- <div class="account-filter-heading"><button type="button" id="detailResetFilters">Reset</button><button type="submit" class="primary">Apply</button></div>
- <label>Search<input id="detailTransactionSearch" name="search" type="search" placeholder="Find a transaction…" autocomplete="off"></label>
- <div>Category<select id="detailTransactionCategory" name="category" aria-label="Category">${options([...transactionCategories.map(c=>c.name),...splitValues('category')],'All categories')}</select></div>
- <label>Merchant<select id="detailTransactionMerchant" name="merchant">${options(transactions.map(t=>t.displayName||t.merchant),'All merchants')}</select></label>
- <div class="account-filter-pair"><label>Owner<select name="owner">${options(splitValues('person'),'All owners')}</select></label>
- <label>Tag<select name="tag">${options(transactions.flatMap(accountTransactionTags),'All tags')}</select></label></div>
- <div class="account-filter-pair"><label>Min. amount<input name="min" type="number" min="0" step=".01" placeholder="Any"></label><label>Max. amount<input name="max" type="number" min="0" step=".01" placeholder="Any"></label></div>
- <div class="account-filter-pair"><label>From<input name="from" type="date"></label><label>To<input name="to" type="date"></label></div>
- <label>Sort<select id="detailTransactionSort" name="sort"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="amount">Largest amount</option></select></label>
- <p role="status"></p></form></div>`;
+async function renderAccountTransactions(){
+ const host=$('detailTransactionTable'),data=accountDetailData,key=activeAccountKey,scope=ownerScopeVersion;
+ if(!host||!data)return;
+ const current=()=>scope===ownerScopeVersion&&key===activeAccountKey&&host.isConnected&&accountDetailData===data;
+ try{
+  const {mountAccountActivity}=await loadAccountsModule();
+  if(!current())return;
+  host.classList.add('transaction-table-wrap','pulse-dashboard-ui');
+  accountActivity||=mountAccountActivity(host,$('detailTransactionMessage'),$('detailFilteredSummary'),$('accountActivityFilters'));
+  accountActivity.render({
+   key:JSON.stringify([signedInUser?.id,key,selectedOwner]),rows:data.transactions,owner:data.record.person,
+   describe:row=>({merchantBrand:merchantBrand(row),annotations:transactionAnnotationData(row)}),
+   open:async id=>{const {transaction}=await api('/api/transactions/'+encodeURIComponent(id));if(current())await openTransactionDetail(transaction);},
+   onImport:()=>openUploadCenter('transactions',{account:data.record.name,owner:data.record.person||'',accountOnly:true}),
+   edits:{
+    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:transactionCategories,
+    async readOptions(){
+     const [options,{items}]=await Promise.all([readAccountWorkspace('/api/transaction-options'),readAccountWorkspace('/api/accounts')]);
+     if(!current())throw Error('The account view changed. Reopen the transaction.');
+     return {...options,accounts:items.filter(account=>!account.archived)};
+    },
+    async save(id,field,value){
+     if(!current())throw Error('The account view changed. Reopen the transaction.');
+     await put('/api/transactions/'+encodeURIComponent(id),{[field]:value});
+     if(!current())return;
+     await refreshTransactionAfterEdit();
+     if(scope===ownerScopeVersion&&key===activeAccountKey&&$('accountActivityNotice'))$('accountActivityNotice').textContent='Transaction updated.';
+     if(field==='category'||field==='displayName'){
+      const row=data.transactions.find(item=>item.id===id);
+      if(row)void suggestTransactionRule(row,{[field]:value});
+     }
+    },
+   },
+  });
+ }catch(error){if(current())$('detailTransactionMessage').textContent=error.message;}
 }
-function bindAccountFilters(){
- const panel=$('detailFilterPanel'),button=$('detailFilterButton'),form=$('detailFilterForm');
- const refresh=()=>{
-   const state=currentAccountFilters();
-   for(const key of Object.keys(defaultAccountFilters)){const field=form.elements.namedItem(key);field.value=state[key];if(field.tagName==='SELECT'&&field.selectedIndex<0)field.selectedIndex=0;field.budgetSearch?.refresh();}
-   const count=Object.keys(defaultAccountFilters).filter(key=>state[key]!==defaultAccountFilters[key]).length;
-   $('detailFilterCount').textContent=count?String(count):'';
- };
- const position=()=>{
-   const box=button.getBoundingClientRect(),edge=10,width=Math.min(320,innerWidth-edge*2),height=Math.min(panel.scrollHeight,innerHeight-edge*2);
-   panel.style.width=width+'px';
-   panel.style.left=Math.max(edge,Math.min(box.right-width,innerWidth-width-edge))+'px';
-   panel.style.top=Math.max(edge,Math.min(box.bottom+6,innerHeight-height-edge))+'px';
- };
- let listeners;
- refresh();
- panel.addEventListener('beforetoggle',event=>{if(event.newState==='open')refresh();});
- panel.addEventListener('toggle',()=>{
-   listeners?.abort();
-   if(!panel.matches(':popover-open')){panel.querySelectorAll('.drawer-category-picker[open]').forEach(picker=>picker.open=false);return;}
-   position();
-   listeners=new AbortController();const options={signal:listeners.signal};
-   window.addEventListener('resize',position,options);
-   window.addEventListener('scroll',event=>{if(event.target instanceof Node&&panel.contains(event.target))return;position();},{...options,capture:true});
- });
- const apply=state=>{
-   accountActivityFilters.set(accountFilterKey(),state);refresh();renderAccountTransactions();
-   if(panel.matches(':popover-open'))panel.hidePopover();
- };
- $('detailResetFilters').onclick=()=>apply({...defaultAccountFilters});
- form.onsubmit=event=>{
-   event.preventDefault();const data=Object.fromEntries(new FormData(form)),status=form.querySelector('[role=status]');
-   if(data.from&&data.to&&data.from>data.to){status.textContent='Choose an end date after the start date.';return;}
-   if(data.min&&data.max&&Number(data.min)>Number(data.max)){status.textContent='Maximum amount must be at least the minimum.';return;}
-   status.textContent='';apply(data);
- };
-}
-function renderAccountTransactions(){const host=$('detailTransactionTable');if(!host||!accountDetailData)return;
- const {search,sort,category,merchant,owner,tag,min,max,from,to}=currentAccountFilters();
- const q=search.trim().toLowerCase(),a=accountDetailData.record,rows=accountDetailData.transactions.filter(t=>{
-   const parts=t.splits?.length?t.splits:[t];
-   return (!merchant||(t.displayName||t.merchant)===merchant)&&
-     parts.some(part=>(!category||part.category===category)&&(!owner||(part.person||t.personResolved||t.person)===owner))&&
-     (!tag||accountTransactionTags(t).includes(tag))&&(!from||t.date>=from)&&(!to||t.date<=to)&&
-     (!min||Math.abs(t.amount)>=Number(min))&&(!max||Math.abs(t.amount)<=Number(max))&&
-     [t.displayName||t.merchant,t.category,t.originalStatement,...parts.map(part=>part.category)].join(' ').toLowerCase().includes(q);
- }).sort((a,b)=>sort==='amount'?Math.abs(b.amount)-Math.abs(a.amount):sort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));let lastDate='';const daily=new Map();for(const t of rows)daily.set(t.date,(daily.get(t.date)||0)+t.amount);host.innerHTML=rows.length?`<table class="transaction-table account-transactions"><thead><tr><th>Transaction</th><th>Category</th><th>Owner</th><th class="tx-money-heading">Amount</th><th></th></tr></thead><tbody>${rows.map(t=>{let heading='';if(sort!=='amount'&&lastDate!==t.date){lastDate=t.date;heading=`<tr class="transaction-day"><th colspan="5">${esc(txDateLabel(t.date))}<span class="day-total">${money(daily.get(t.date))}</span></th></tr>`;}return heading+`<tr class="transaction-row"><td class="tx-merchant"><div class="transaction-cell"><button data-inline-field="displayName" data-inline-id="${t.id}">${merchantIcon(t)}<span>${esc(t.displayName||t.merchant)}</span></button>${transactionAnnotations(t,'tags')}</div></td><td class="tx-category">${transactionRowCategories(t)}</td><td class="tx-owner"><button data-inline-field="person" data-inline-id="${t.id}" class="inline-cell-button" aria-label="Edit owner">${ownerAvatar(t.personResolved||t.person||a.person)}</button></td><td class="tx-money"><span class="transaction-amount-content">${transactionAnnotations(t,'note')}<button data-inline-field="amount" data-inline-id="${t.id}" class="inline-cell-button ${t.amount>0?'delta-positive':''}" aria-label="Edit amount">${t.amount>0?'+':''}${money(t.amount)}</button></span></td><td class="tx-open"><button data-account-transaction="${t.id}" aria-label="Open transaction details">›</button></td></tr>`;}).join('')}</tbody></table>`:'<div class="detail-empty">No matching transactions.</div>';host.querySelectorAll('[data-account-transaction]').forEach(button=>button.onclick=async()=>{const d=await api('/api/transactions/'+button.dataset.accountTransaction);openTransactionDetail(d.transaction);});const summary=$('detailFilteredSummary');
- const filtered=Object.keys(defaultAccountFilters).some(key=>key!=='sort'&&currentAccountFilters()[key]!==defaultAccountFilters[key]);
- summary.classList.toggle('hidden',!filtered);
- if(filtered){
-   const posted=rows.filter(t=>!t.pending&&!t.hidden),out=posted.reduce((sum,t)=>sum+Math.max(0,-Math.round(t.amount*100)),0),incoming=posted.reduce((sum,t)=>sum+Math.max(0,Math.round(t.amount*100)),0);
-   summary.innerHTML=`<h3>Filtered activity</h3><dl class="account-metadata"><dt>Transactions</dt><dd>${rows.length}</dd><dt>Money out</dt><dd>${money(out/100)}</dd><dt>Money in</dt><dd>${money(incoming/100)}</dd><dt>Net activity</dt><dd>${money((incoming-out)/100)}</dd></dl>`;
- }
- bindInlineTransactions();bindTransactionEntities();$('detailTransactionMessage').textContent=rows.length+' transactions · Click a name, category, owner or amount to edit.';}
 // Explicit save/delete handlers refresh the account; closing without saving makes no request.
 
 function cardLimitLabel(a){return a.creditLimitType==='none'?'No preset limit':a.creditLimitType==='fixed'&&Number(a.creditLimit)>0?money(a.creditLimit):'Not set';}

@@ -1,15 +1,30 @@
 /* Account workspace. Manual balances are recorded by the server, not inferred from expenses. */
 let accountsOverviewData, accountEditorId = null, summaryInPercent = false, accountRequest = 0;
-let accountsAttribution;
+let accountsAttribution,accountsModule,accountsList;
+function loadAccountsModule(){
+ return accountsModule||=import('/dashboard-assets/accounts.js').catch(error=>{accountsModule=null;throw error;});
+}
+function clearAccountsWorkspace(){
+ accountRequest++;
+ disposeAccountBalanceView($('accountsChart'));
+ disposeAccountBalanceView($('accountsHistoryPanel'));
+ accountsOverviewData=null;
+ accountsList?.clear();
+ closeDetailContext();
+}
+async function readAccountWorkspace(url){
+ const {readAccounts}=await loadAccountsModule();
+ return readAccounts({profile:signedInUser?.id||'',owner:selectedOwner,url,get:api});
+}
 const accountTypeNames = { checking:'Chequing', savings:'Savings', cash:'Cash', investment:'Investment', credit:'Credit card', other:'Other asset', loan:'Loan' };
 const accountGroupColors={cash:'#2eae82',investments:'#3e9df5',other:'#e2b15b',credit:'#f05b6c',loans:'#ce3d55'};
 const financialSeriesColor=(id,side)=>side==='liabilities'?(id==='loans'?'#ce3d55':'#f05b6c'):(id==='credit'||id==='loans'?'#2eae82':accountGroupColors[id]);
 async function loadAccountsOverview() {
-  const request = ++accountRequest;
+  const request = ++accountRequest,scope=ownerScopeVersion;
   const params = new URLSearchParams({ period:$('accountsRange').value,frequency:$('accountsFrequency').value,group:$('accountsGroup').value,account:$('accountsSpecific').value,minAmount:$('accountsMinAmount').value,maxAmount:$('accountsMaxAmount').value,q:$('accountsSearch').value });
   try {
-    const data = await api('/api/accounts-overview?' + params);
-    if (request !== accountRequest) return;
+    const data = await readAccountWorkspace('/api/accounts-overview?' + params);
+    if (request !== accountRequest||scope!==ownerScopeVersion) return;
     accountsOverviewData = data;
     const selected=$('accountsSpecific').value;
     $('accountsSpecific').innerHTML='<option value="">All accounts</option>'+data.accountOptions.map(a=>`<option value="${esc(a.value)}">${esc(a.label)}</option>`).join('');
@@ -37,21 +52,21 @@ async function renderAccountsAttribution(result,request) {
   } catch(error) { if(request===accountRequest)$('accountsMsg').textContent=error.message; }
 }
 function shortAccountDate(date) { return new Date(date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}); }
-function renderNetWorthChart(points,hostId='accountsChart') {
-  const host=$(hostId);
-  if(!points.length){host.innerHTML='<div class="account-chart-empty"><p>No visible balances for these filters.</p></div>';return;}
-  const W=Math.max(290,Math.min(1200,host.clientWidth||1000)),H=230,L=65,R=24,T=22,B=38;
-  const min=Math.min(...points.map(p=>p.value)),max=Math.max(...points.map(p=>p.value));
-  const padding=Math.max((max-min)*.2,Math.abs(max)*.025,10),bottom=min-padding,top=max+padding;
-  const first=Date.parse(points[0].date),last=Date.parse(points.at(-1).date);
-  const x=p=>points.length===1?(L+W-R)/2:L+(Date.parse(p.date)-first)/Math.max(1,last-first)*(W-L-R);
-  const y=v=>H-B-(v-bottom)/(top-bottom)*(H-T-B);
-  const path=points.map((p,i)=>`${i?'L':'M'} ${x(p)} ${y(p.value)}`).join(' ');
-  const grid=Array.from({length:4},(_,i)=>{const v=bottom+(top-bottom)*i/3;return `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" class="chart-grid"/><text x="${L-12}" y="${y(v)+4}" text-anchor="end">${esc(new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',notation:'compact',maximumFractionDigits:1}).format(v))}</text>`;}).join('');
-  const labels=points.length===1?[points[0]]:[points[0],points[Math.floor((points.length-1)/2)],points.at(-1)];
-  const fillId=hostId+'-fill';
-  host.innerHTML=`<svg class="networth-chart" role="group" aria-label="${points[0].accountLabel?'Account balance':'Net worth'} line chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3e9df5" stop-opacity=".25"/><stop offset="1" stop-color="#3e9df5" stop-opacity=".02"/></linearGradient></defs>${grid}${points.length>1?`<path d="${path} V ${H-B} H ${x(points[0])} Z" fill="url(#${fillId})" opacity="${hostId==='detailBalanceChart'?1:.15}"/><path d="${path}" class="chart-line"/>`:''}${points.map((p,i)=>`<circle data-performance-point="${i}" tabindex="${i===points.length-1?0:-1}" role="button" aria-label="${esc(shortAccountDate(p.date))}: ${money(p.value)}. Show details." cx="${x(p)}" cy="${y(p.value)}" r="${points.length===1?5:2}" class="chart-point"/>`).join('')}${[...new Map(labels.map(p=>[p.date,p])).values()].map(p=>`<text x="${x(p)}" y="${H-9}" text-anchor="middle">${esc(new Date(p.date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'}))}</text>`).join('')}</svg>`;
-  attachLineInspector(host.querySelector('svg'),points,x,y,T,H-B,false);
+let accountBalanceViews;
+const accountGraphVersions=new WeakMap();
+async function renderNetWorthChart(points,hostId='accountsChart',label=hostId==='accountsChart'?'Net worth':'Balance'){
+ const host=$(hostId),version=(accountGraphVersions.get(host)||0)+1;
+ accountGraphVersions.set(host,version);
+ try{
+  accountBalanceViews||=await (await loadAccountsModule()).loadBalanceViews();
+  if(!host.isConnected||version!==accountGraphVersions.get(host))return;
+  accountBalanceViews.renderBalanceChart(host,{points,label});
+ }catch(error){if(host.isConnected&&version===accountGraphVersions.get(host))host.textContent=error.message;}
+}
+function disposeAccountBalanceView(host){
+ if(!host)return;
+ accountGraphVersions.set(host,(accountGraphVersions.get(host)||0)+1);
+ accountBalanceViews?.disposeBalanceView(host);
 }
 function attachLineInspector(svg,points,x,y,top,bottom,isBreakdown){
  const ns='http://www.w3.org/2000/svg',cursor=document.createElementNS(ns,'g');cursor.classList.add('chart-cursor','hidden');cursor.setAttribute('aria-hidden','true');
@@ -73,31 +88,35 @@ function attachLineInspector(svg,points,x,y,top,bottom,isBreakdown){
   };
  });
 }
-function renderBalanceHistory(points,hostId,label='Net worth'){
- const detailed=label==='Net worth';
- $(hostId).innerHTML=points.length?`<div class="history-table-wrap"><table><thead><tr><th>Date</th>${detailed?'<th>Assets</th><th>Liabilities</th>':''}<th>${esc(label)}</th></tr></thead><tbody>${[...points].reverse().map(p=>`<tr><td>${esc(shortAccountDate(p.date))}</td>${detailed?`<td>${money(p.totalAssets)}</td><td class="money-liability">${money(p.totalLiabilities)}</td>`:''}<td>${money(p.value)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No history for this selection.</p>';
+async function renderBalanceHistory(points,hostId,label='Net worth'){
+ const host=$(hostId),version=(accountGraphVersions.get(host)||0)+1;
+ accountGraphVersions.set(host,version);
+ try{
+  accountBalanceViews||=await (await loadAccountsModule()).loadBalanceViews();
+  if(host.isConnected&&version===accountGraphVersions.get(host))accountBalanceViews.renderAccountHistory(host,{points,label});
+ }catch(error){if(host.isConnected&&version===accountGraphVersions.get(host))host.textContent=error.message;}
 }
-
-function accountSparkline(history) {
-  // A sparkline needs observations on at least two dates.
-  const points=[...new Map(history.map(h=>[h.date,h])).values()];
-  if(points.length<2)return '<span class="sparkline-placeholder">Building history</span>';
-  const lo=Math.min(...points.map(p=>p.balance)),hi=Math.max(...points.map(p=>p.balance));
-  const path=points.map((p,i)=>`${i?'L':'M'} ${3+i/(points.length-1)*94} ${27-(p.balance-lo)/Math.max(1,hi-lo)*22}`).join(' ');
-  return `<svg class="account-sparkline" viewBox="0 0 100 32" role="img" aria-label="Recorded balance trend"><path d="${path}"/></svg>`;
-}
-function renderAccountGroups() {
+async function renderAccountGroups() {
   if(!accountsOverviewData)return;
-  const q=$('accountsSearch').value.trim().toLowerCase(),sort=$('accountsSort').value;
-  const groups=accountsOverviewData.groups.map(g=>({...g,items:g.items.filter(a=>`${a.name} ${a.person||''} ${a.institution||''}`.toLowerCase().includes(q)).sort((a,b)=>sort==='balance'?Math.abs(b.balance)-Math.abs(a.balance):sort==='balance-asc'?Math.abs(a.balance)-Math.abs(b.balance):sort==='institution'?(a.institution||'').localeCompare(b.institution||''):sort==='name-desc'?b.name.localeCompare(a.name):a.name.localeCompare(b.name))})).filter(g=>g.items.length);
-  $('accountList').innerHTML=groups.map(g=>`<details class="card account-group" open><summary><span>${esc(g.label)} <small>${g.items.length}</small></span><strong>${money(g.items.reduce((sum,a)=>sum+Math.round(a.balance*100),0)/100)}</strong></summary><div>${g.items.map(a=>`<div class="account-row ${a.includeInOverview===false?'overview-excluded':''}"><button class="account-open" data-open-account="${a.key}"><span class="institution-mark" aria-hidden="true">${esc((a.institution||a.name).trim().charAt(0).toUpperCase())}</span><span class="account-row-info"><strong>${esc(a.name)}</strong><small class="account-row-meta"><span>${esc(a.institution||accountTypeNames[a.type]||'Account')}</span>${accountOwnerBadges(a)}${a.includeInOverview===false?'<span>Hidden from overview</span>':''}</small></span><span class="account-row-trend">${accountSparkline(a.history)}</span><span class="account-row-money"><strong>${money(a.balance)}</strong><small>${a.type==='credit'||a.kind==='loan'?'Amount owed':'Balance'}</small></span><span aria-hidden="true">›</span></button><button class="visibility-toggle" role="switch" aria-checked="${a.includeInOverview!==false}" data-overview-key="${a.key}" aria-label="Include ${esc(a.name)} in overview" title="${a.includeInOverview===false?'Show in overview':'Hide from overview'}">${overviewEye(a.includeInOverview!==false)}</button></div>`).join('')}</div></details>`).join('');
-  $('accountsEmpty').classList.toggle('hidden',groups.length>0);
-  document.querySelectorAll('[data-open-account]').forEach(b=>b.onclick=()=>openAccountDetail(b.dataset.openAccount));
-  document.querySelectorAll('[data-overview-key]').forEach(b=>b.onclick=async()=>{
-    b.disabled=true;
-    try{await setOverviewVisibility(b.dataset.overviewKey,b.getAttribute('aria-checked')!=='true');await loadAccountsOverview();loadDashboard();}
-    catch(e){$('accountsMsg').textContent=e.message;}finally{b.disabled=false;}
-  });
+  const scope=ownerScopeVersion,request=accountRequest;
+  try{
+    const {mountAccountsOverview}=await loadAccountsModule();
+    if(scope!==ownerScopeVersion||request!==accountRequest)return;
+    const host=$('accountList');
+    host.classList.add('pulse-dashboard-ui');
+    accountsList||=mountAccountsOverview(host);
+    $('accountsEmpty').classList.add('hidden');
+    accountsList.render({
+      scope:JSON.stringify([signedInUser?.id,selectedOwner]),
+      groups:accountsOverviewData.groups,search:$('accountsSearch').value,sort:$('accountsSort').value,
+      open:openAccountDetail,
+      async show(key,include){
+        if(scope!==ownerScopeVersion)return;
+        try{await setOverviewVisibility(key,include);if(scope===ownerScopeVersion){await loadAccountsOverview();loadDashboard();}}
+        catch(error){if(scope===ownerScopeVersion)$('accountsMsg').textContent=error.message;}
+      },
+    });
+  }catch(error){if(scope===ownerScopeVersion)$('accountsMsg').textContent=error.message;}
 }
 function overviewEye(shown){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>${shown?'':'<path d="m3 3 18 18"/>'}</svg>`;}
 async function setOverviewVisibility(key,include){const [kind,id]=key.split(':');await put('/api/'+(kind==='loan'?'loans':'accounts')+'/'+id,{includeInOverview:include});}
@@ -180,6 +199,7 @@ function renderAccountsChart() {
   $('accountsFrequency').classList.toggle('hidden',mode!=='breakdown');
   $('accountsRange').disabled=mode==='allocation';
   $('accountsChartHelp').textContent=mode==='breakdown'?'Assets above zero · liabilities below zero. Hover or tap for details.':mode==='allocation'?'Select an account type to filter your accounts.':'Hover or tap the line for details.';
+  if(mode!=='performance')disposeAccountBalanceView($('accountsChart'));
   if(mode==='breakdown')renderBreakdownChart(d.breakdown||[]);
   else if(mode==='allocation')renderAccountAllocation(d);
   else renderNetWorthChart(d.history);

@@ -46,6 +46,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  accountsCache=[];
  clearFundsScope();
  clearBillsWorkspace();
+ if(typeof clearAccountsWorkspace==='function')clearAccountsWorkspace();
  clearUploadHistory();
  if(typeof clearImportReview==='function')clearImportReview();
  clearTransactionWorkspace();

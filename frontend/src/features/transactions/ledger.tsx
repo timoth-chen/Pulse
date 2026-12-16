@@ -47,7 +47,7 @@ export const loadRulePreview = () => import("./rule-preview");
 type Split = { category: string; person?: string; amount: number };
 type Category =
   import("../../components/ui/financial-identity").CategoryIdentity;
-type Transaction = {
+export type LedgerTransaction = {
   id: string;
   date: string;
   name: string;
@@ -81,7 +81,7 @@ function categoryLabel(name: string, catalog: Map<string, Category>) {
   return <CategoryLabel {...category} name={name} />;
 }
 
-function amountColour(row: Transaction) {
+function amountColour(row: LedgerTransaction) {
   if (
     row.pending ||
     row.hidden ||
@@ -103,7 +103,7 @@ function MerchantCell({
   name,
   groupDates,
 }: {
-  row: Transaction;
+  row: LedgerTransaction;
   name: string;
   groupDates: boolean;
 }) {
@@ -182,7 +182,7 @@ function Categories({
   catalog,
   edits,
 }: {
-  row: Transaction;
+  row: LedgerTransaction;
   catalog: Map<string, Category>;
   edits: EditContext;
 }) {
@@ -242,7 +242,7 @@ function Annotations({
   row,
   kind,
 }: {
-  row: Transaction;
+  row: LedgerTransaction;
   kind: "Note" | "Tags";
 }) {
   const { note, tags, truncated } = row.annotations;
@@ -271,7 +271,7 @@ function Annotations({
 }
 
 type LedgerProps = {
-  rows: Transaction[];
+  rows: LedgerTransaction[];
   categories: Category[];
   selected: string[];
   groupDates: boolean;
@@ -280,7 +280,8 @@ type LedgerProps = {
   onReview: (id: string, flagged: boolean) => Promise<void>;
   onSelection: (ids: string[]) => void;
   selectionEvents: EventTarget;
-  columnsHost: HTMLElement;
+  columnsHost?: HTMLElement;
+  accountActivity?: boolean;
   edits: EditContext;
 };
 
@@ -313,10 +314,14 @@ function Ledger({
   onSelection,
   selectionEvents,
   columnsHost,
+  accountActivity = false,
   edits,
 }: LedgerProps) {
   const [selection, setSelection] = useState(selected);
-  const [hiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
+  const [storedHiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
+  const hiddenColumns: readonly LedgerColumn[] = accountActivity
+    ? ["account"]
+    : storedHiddenColumns;
   useEffect(() => setSelection(selected), [selected]);
   const [reviewing, setReviewing] = useState<string[]>([]);
   const [reviewError, setReviewError] = useState("");
@@ -366,49 +371,57 @@ function Ledger({
   const allSelected = selectedCount > 0 && selectedCount === eligible.length;
   return (
     <>
-      {createPortal(
-        <Menu.Root>
-          <Menu.Trigger render={<Button variant="outline" />}>
-            Columns
-          </Menu.Trigger>
-          <MenuPopup>
-            {columnKeys.map((key) => (
-              <Menu.CheckboxItem
-                className={menuItemClass}
-                key={key}
-                checked={!hiddenColumns.includes(key)}
-                closeOnClick={false}
-                onCheckedChange={(shown) => {
-                  setHiddenColumns((hidden) =>
-                    shown
-                      ? hidden.filter((column) => column !== key)
-                      : [...hidden, key],
-                  );
-                  try {
-                    localStorage.setItem(
-                      `pulse-ledger-column-${key}`,
-                      String(shown),
+      {columnsHost &&
+        createPortal(
+          <Menu.Root>
+            <Menu.Trigger render={<Button variant="outline" />}>
+              Columns
+            </Menu.Trigger>
+            <MenuPopup>
+              {columnKeys.map((key) => (
+                <Menu.CheckboxItem
+                  className={menuItemClass}
+                  key={key}
+                  checked={!hiddenColumns.includes(key)}
+                  closeOnClick={false}
+                  onCheckedChange={(shown) => {
+                    setHiddenColumns((hidden) =>
+                      shown
+                        ? hidden.filter((column) => column !== key)
+                        : [...hidden, key],
                     );
-                  } catch {
-                    // Storage may be disabled. The current view still applies the setting.
-                  }
-                }}
-              >
-                <Menu.CheckboxItemIndicator>
-                  <Check aria-hidden />
-                </Menu.CheckboxItemIndicator>
-                {ledgerColumns[key]}
-              </Menu.CheckboxItem>
-            ))}
-          </MenuPopup>
-        </Menu.Root>,
-        columnsHost,
-      )}
+                    try {
+                      localStorage.setItem(
+                        `pulse-ledger-column-${key}`,
+                        String(shown),
+                      );
+                    } catch {
+                      // Storage may be disabled. The current view still applies the setting.
+                    }
+                  }}
+                >
+                  <Menu.CheckboxItemIndicator>
+                    <Check aria-hidden />
+                  </Menu.CheckboxItemIndicator>
+                  {ledgerColumns[key]}
+                </Menu.CheckboxItem>
+              ))}
+            </MenuPopup>
+          </Menu.Root>,
+          columnsHost,
+        )}
       {reviewError && <p role="alert">{reviewError}</p>}
-      <table className="transaction-table tw:w-full" aria-label="Transactions">
+      <table
+        className="transaction-table tw:w-full"
+        aria-label={accountActivity ? "Account transactions" : "Transactions"}
+      >
         <colgroup className="tw:max-[700px]:hidden">
-          <col className="tw:w-9" />
-          <col className="tw:w-10" />
+          {!accountActivity && (
+            <>
+              <col className="tw:w-9" />
+              <col className="tw:w-10" />
+            </>
+          )}
           <col />
           {!hiddenColumns.includes("category") && (
             <col className="tw:w-[20%]" />
@@ -420,16 +433,26 @@ function Ledger({
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">
-              <Checkbox
-                aria-label="Select all loaded editable transactions"
-                checked={allSelected}
-                indeterminate={selectedCount > 0 && !allSelected}
-                disabled={!eligible.length}
-                onCheckedChange={(checked) => select(checked ? eligible : [])}
-              />
-            </th>
-            <th scope="col" className="tx-review-heading" aria-label="Review" />
+            {!accountActivity && (
+              <>
+                <th scope="col">
+                  <Checkbox
+                    aria-label="Select all loaded editable transactions"
+                    checked={allSelected}
+                    indeterminate={selectedCount > 0 && !allSelected}
+                    disabled={!eligible.length}
+                    onCheckedChange={(checked) =>
+                      select(checked ? eligible : [])
+                    }
+                  />
+                </th>
+                <th
+                  scope="col"
+                  className="tx-review-heading"
+                  aria-label="Review"
+                />
+              </>
+            )}
             <th scope="col">Transaction</th>
             {columnKeys.map((key) => (
               <th scope="col" key={key} hidden={hiddenColumns.includes(key)}>
@@ -451,7 +474,9 @@ function Ledger({
               <Fragment key={row.id}>
                 {groupDates && rows[index - 1]?.date !== row.date && (
                   <tr className="transaction-day">
-                    <th colSpan={8 - hiddenColumns.length}>
+                    <th
+                      colSpan={(accountActivity ? 6 : 8) - hiddenColumns.length}
+                    >
                       {dateText(row.date)}
                       <span className="day-total">
                         {money((dailyTotals.get(row.date) ?? 0) / 100)}
@@ -460,7 +485,11 @@ function Ledger({
                   </tr>
                 )}
                 <tr
-                  className="transaction-row"
+                  className={
+                    accountActivity
+                      ? "transaction-row tw:max-[700px]:grid-cols-[minmax(0,1fr)_auto_auto]!"
+                      : "transaction-row"
+                  }
                   data-transaction-row={row.id}
                   onPointerUp={(event) => {
                     if (
@@ -474,56 +503,68 @@ function Ledger({
                       onOpen(row.id);
                   }}
                 >
-                  <td className="tx-check">
-                    <Checkbox
-                      data-select-transaction={row.id}
-                      aria-label={`Select ${row.name}`}
-                      disabled={row.scopePartial}
-                      checked={checked.has(row.id)}
-                      onCheckedChange={(selected) =>
-                        select(
-                          selected
-                            ? [...selection, row.id]
-                            : selection.filter((id) => id !== row.id),
-                        )
-                      }
-                    />
-                  </td>
-                  <td className="tx-review-flag">
-                    <button
-                      type="button"
-                      className="row-review-flag"
-                      data-review-transaction={row.id}
-                      aria-pressed={row.flagged}
-                      aria-label={reviewLabel}
-                      title={
-                        row.scopePartial
-                          ? "Choose Everyone to change this review flag"
-                          : reviewLabel
-                      }
-                      disabled={row.scopePartial || reviewing.includes(row.id)}
-                      onClick={async () => {
-                        setReviewing((ids) => [...ids, row.id]);
-                        setReviewError("");
-                        try {
-                          await onReview(row.id, row.flagged);
-                        } catch (cause) {
-                          setReviewError(
-                            cause instanceof Error
-                              ? cause.message
-                              : "The review flag could not be updated.",
-                          );
-                        } finally {
-                          setReviewing((ids) =>
-                            ids.filter((id) => id !== row.id),
-                          );
-                        }
-                      }}
-                    >
-                      <Flag aria-hidden />
-                    </button>
-                  </td>
-                  <td className="tx-merchant">
+                  {!accountActivity && (
+                    <>
+                      <td className="tx-check">
+                        <Checkbox
+                          data-select-transaction={row.id}
+                          aria-label={`Select ${row.name}`}
+                          disabled={row.scopePartial}
+                          checked={checked.has(row.id)}
+                          onCheckedChange={(selected) =>
+                            select(
+                              selected
+                                ? [...selection, row.id]
+                                : selection.filter((id) => id !== row.id),
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="tx-review-flag">
+                        <button
+                          type="button"
+                          className="row-review-flag"
+                          data-review-transaction={row.id}
+                          aria-pressed={row.flagged}
+                          aria-label={reviewLabel}
+                          title={
+                            row.scopePartial
+                              ? "Choose Everyone to change this review flag"
+                              : reviewLabel
+                          }
+                          disabled={
+                            row.scopePartial || reviewing.includes(row.id)
+                          }
+                          onClick={async () => {
+                            setReviewing((ids) => [...ids, row.id]);
+                            setReviewError("");
+                            try {
+                              await onReview(row.id, row.flagged);
+                            } catch (cause) {
+                              setReviewError(
+                                cause instanceof Error
+                                  ? cause.message
+                                  : "The review flag could not be updated.",
+                              );
+                            } finally {
+                              setReviewing((ids) =>
+                                ids.filter((id) => id !== row.id),
+                              );
+                            }
+                          }}
+                        >
+                          <Flag aria-hidden />
+                        </button>
+                      </td>
+                    </>
+                  )}
+                  <td
+                    className={
+                      accountActivity
+                        ? "tx-merchant tw:max-[700px]:col-start-1! tw:max-[700px]:row-start-1!"
+                        : "tx-merchant"
+                    }
+                  >
                     <div className="transaction-cell tw:min-w-0">
                       {row.scopePartial ? (
                         <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:px-1">
@@ -561,7 +602,11 @@ function Ledger({
                     </div>
                   </td>
                   <td
-                    className="tx-category"
+                    className={
+                      accountActivity
+                        ? "tx-category tw:max-[700px]:col-start-1! tw:max-[700px]:row-start-2!"
+                        : "tx-category"
+                    }
                     hidden={hiddenColumns.includes("category")}
                   >
                     <Categories row={row} catalog={catalog} edits={edits} />
@@ -608,7 +653,11 @@ function Ledger({
                     </div>
                   </td>
                   <td
-                    className="tx-owner"
+                    className={
+                      accountActivity
+                        ? "tx-owner tw:max-[700px]:col-start-2! tw:max-[700px]:row-start-2!"
+                        : "tx-owner"
+                    }
                     hidden={hiddenColumns.includes("owner")}
                   >
                     {row.locked || row.scopePartial || row.splits?.length ? (
@@ -636,7 +685,13 @@ function Ledger({
                       />
                     )}
                   </td>
-                  <td className="tx-money">
+                  <td
+                    className={
+                      accountActivity
+                        ? "tx-money tw:max-[700px]:col-start-2! tw:max-[700px]:row-start-1!"
+                        : "tx-money"
+                    }
+                  >
                     <span
                       className="transaction-amount-content"
                       style={{ color: amountColour(row) }}
@@ -678,7 +733,13 @@ function Ledger({
                       )}
                     </span>
                   </td>
-                  <td className="tx-open">
+                  <td
+                    className={
+                      accountActivity
+                        ? "tx-open tw:max-[700px]:block! tw:max-[700px]:col-start-3! tw:max-[700px]:row-start-1!"
+                        : "tx-open"
+                    }
+                  >
                     <button
                       type="button"
                       data-open-transaction={row.id}
@@ -700,7 +761,7 @@ function Ledger({
 
 export function mountTransactionLedger(
   element: HTMLElement,
-  columnsHost: HTMLElement,
+  columnsHost?: HTMLElement,
 ) {
   const root = createRoot(element);
 
@@ -723,6 +784,11 @@ export function mountTransactionLedger(
       );
       if (props.rows.length)
         void queryClient.prefetchQuery(scopedEditOptions(props.edits));
+    },
+    dispose() {
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      root.unmount();
     },
     clearSelection() {
       selectionEvents.dispatchEvent(new Event("clear"));
