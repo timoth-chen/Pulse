@@ -321,7 +321,7 @@ async function request(context, method, path, data) {
 async function capture(page, name) {
   if (!output) return;
   const path = join(output, `${name}.png`);
-  await page.screenshot({ path, animations: "disabled" });
+  await page.screenshot({ path, animations: "disabled", timeout: 30000 });
   screenshots.push(name);
 }
 
@@ -346,6 +346,8 @@ try {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const cashPlanForDate = () =>
+    request(context, "POST", "/api/funds-setup/check", { date, days: 60 });
   const billEvent = (result) =>
     result.timeline
       .find(({ date }) => date === due)
@@ -438,6 +440,16 @@ try {
   await calendarBill.getByText("Confirmed amount").waitFor();
   assert.match(await calendarBill.textContent(), /191\.24/);
   await capture(page, "calendar-confirmed-amount");
+  await calendarBill
+    .getByRole("button", { name: `Edit amount for ${provider}` })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Bill amount", exact: true })
+    .fill("198.76");
+  await page.getByRole("button", { name: "Save amount", exact: true }).click();
+  await calendarBill.getByText(/198\.76/).waitFor();
+  assert.equal(billEvent(await cashPlanForDate()).amount, -198.76);
+
   await calendarBill.getByRole("button", { name: "Mark paid" }).click();
   const payment = page.getByRole("dialog", { name: "Record bill payment" });
   await payment.waitFor();
@@ -503,12 +515,14 @@ try {
   await page.goto("/recurring");
 
   await page.getByRole("button", { name: "Add e-transfer" }).click();
-  const transfer = page
-    .locator("dialog[open]")
-    .filter({ hasText: "Add e-transfer" });
+  const transfer = page.getByRole("dialog", { name: "Add e-transfer" });
   await transfer.getByLabel("For what?").fill("Synthetic one-time transfer");
   await transfer.getByLabel("Amount (CAD)").fill("35.25");
-  await transfer.getByLabel("Recipient’s account").selectOption("morgan-cash");
+  await chooseSelect(
+    page,
+    transfer.getByRole("combobox", { name: "Recipient’s account" }),
+    "morgan-cash",
+  );
   await capture(page, "one-time-transfer-editor");
   await transfer.getByRole("button", { name: "Schedule transfer" }).click();
   await transfer.waitFor({ state: "hidden" });
@@ -520,9 +534,7 @@ try {
   await scheduled
     .getByRole("button", { name: "Edit Synthetic one-time transfer" })
     .click();
-  const cancelTransfer = page
-    .locator("dialog[open]")
-    .filter({ hasText: "Edit transfer" });
+  const cancelTransfer = page.getByRole("dialog", { name: "Edit transfer" });
   await cancelTransfer
     .getByRole("button", { name: "Cancel transfer", exact: true })
     .click();
@@ -573,6 +585,100 @@ try {
     .getAttribute("href");
   assert.equal(matched, `/transactions/${cardPayment.transaction.id}`);
   await capture(page, "bills-posted-card-payment");
+
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Next month" }).waitFor();
+  await page.locator("[data-calendar-date]").first().waitFor();
+  const planned = "Synthetic undated transfer";
+  const personalCashPlan = () =>
+    request(
+      context,
+      "POST",
+      `/api/funds-setup/check?scopeOwner=${encodeURIComponent(fixture.avery)}`,
+      { date, days: 60 },
+    );
+
+  await page.getByRole("button", { name: "Add e-transfer" }).click();
+  const unscheduledEditor = page.getByRole("dialog", {
+    name: "Add e-transfer",
+  });
+  await unscheduledEditor.getByLabel("For what?").fill(planned);
+  await unscheduledEditor.getByLabel("Amount (CAD)").fill("26.50");
+  await chooseSelect(
+    page,
+    unscheduledEditor.getByRole("combobox", { name: "Payer’s account" }),
+    "avery-cash",
+  );
+  await chooseSelect(
+    page,
+    unscheduledEditor.getByRole("combobox", { name: "Recipient’s account" }),
+    "morgan-cash",
+  );
+  await unscheduledEditor.getByLabel("Payment date unknown").check();
+  await unscheduledEditor
+    .getByRole("button", { name: "Save without date" })
+    .click();
+  await unscheduledEditor.waitFor({ state: "hidden" });
+  const undatedRow = page
+    .getByRole("region", { name: "Unscheduled transfers" })
+    .locator(".calendar-event")
+    .filter({ hasText: planned });
+  await undatedRow.waitFor();
+  assert.ok(
+    !(await personalCashPlan()).timeline
+      .flatMap(({ events }) => events)
+      .some(({ label }) => label === planned),
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await undatedRow
+    .getByRole("button", { name: "Set date", exact: true })
+    .click();
+  const scheduledEditor = page.getByRole("dialog", { name: "Edit transfer" });
+  await chooseSelect(
+    page,
+    scheduledEditor.getByRole("combobox", { name: "Repeat", exact: true }),
+    "monthly",
+  );
+  await capture(page, "calendar-recurring-transfer-editor-mobile");
+  await scheduledEditor
+    .getByRole("button", { name: "Schedule transfer" })
+    .click();
+  await scheduledEditor.waitFor({ state: "hidden" });
+  assert.deepEqual(
+    (await personalCashPlan()).timeline
+      .flatMap(({ events }) => events)
+      .filter(({ label }) => label === planned)
+      .map(({ amount }) => amount),
+    [-26.5, -26.5],
+  );
+  await page.locator("[data-calendar-date]").first().waitFor();
+  for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      const calendar = await page
+        .locator("#view-calendar")
+        .evaluate((element) => ({
+          content: element.clientWidth,
+          scroll: element.scrollWidth,
+          cells: [...element.querySelectorAll("[data-calendar-date]")].map(
+            (day) => day.getBoundingClientRect().width,
+          ),
+        }));
+      assert.ok(
+        calendar.scroll <= calendar.content + 1,
+        `Calendar overflows at ${width} ${theme}.`,
+      );
+      assert.ok(
+        calendar.cells.every((width) => width >= 32),
+        `Calendar buttons became too narrow at ${width} ${theme}.`,
+      );
+      await capture(page, `calendar-${width}-${theme}`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
 
   await page.goto("/transactions");
   await page

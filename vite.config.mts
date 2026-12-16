@@ -15,6 +15,7 @@ export default defineConfig({
         shell: "frontend/src/app/shell/application-shell.tsx",
         forecast: "frontend/src/features/cash-forecast/workspace.tsx",
         bills: "frontend/src/features/bills/main.tsx",
+        calendar: "frontend/src/features/calendar/workspace.tsx",
         "import-history": "frontend/src/features/imports/history.tsx",
         "import-review": "frontend/src/features/imports/review.tsx",
         "transaction-summary": "frontend/src/features/transactions/summary.tsx",

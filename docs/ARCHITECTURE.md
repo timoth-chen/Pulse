@@ -93,6 +93,10 @@ Occurrence pricing lives in the Bills domain. Calendar and Cash Outlook consume 
 
 The Dashboard feature uses a named container and CSS Grid for widget placement. Individual panels use their own measured container for internal layout. The preference model shares supported widths with the editor and the server validator. Unsupported saved settings fall back by widget while preserving valid order, visibility and detail preferences. The forecast bridge keeps the same mounted forecast surface when its Dashboard presentation becomes hidden or moves.
 
+## Calendar and scheduling boundaries
+
+The Calendar React workspace renders month navigation, dated lists and unscheduled transfers. Its TanStack Query keys include profile, owner view, month and as-of date. Calendar and Bills share the transfer editor, dated amount form and payment confirmation dialog. Planned transfer dates, recurrence, account eligibility and linked obligations still use the existing Express and SQLite rules. The classic shell adapter supplies shared navigation, invalidation and calendar export. A manually asserted bill payment is distinct from a posted matched payment on both surfaces.
+
 ## Transactions and Imports boundaries
 
 The Imports domain owns source matching, capture reconciliation, staging, cleanup proposals and commit. Transactions owns ledger query and statistics, transaction create, edit, delete and review, split validation, rules and attachment routing. Express keeps authentication and database persistence at the composition root. Explicit owner scope applies to transaction writes, including split and delete. Edits validate before changing the stored record.

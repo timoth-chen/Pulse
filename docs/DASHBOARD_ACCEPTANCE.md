@@ -1,5 +1,11 @@
 # Dashboard acceptance review
 
+## December 15 Calendar and shared scheduling
+
+Calendar and Bills use one React transfer editor. Calendar also opens the shared amount and payment forms directly from a dated occurrence. On the synthetic fixture, changing the bill from $191.24 to $198.76 in Calendar changed the Cash Outlook event to $198.76. Confirming payment moved the bill to its completed history and removed the future estimate. The prior $18.35 occurrence stayed in the opening estimate until matched. The common editor created and cancelled a $35.25 one-time transfer. A $26.50 undated transfer stayed outside the personal forecast. Scheduling it monthly from the 390 px editor produced two $26.50 forecast entries. Calendar rendered at all seven widths in both themes. The remaining shared chrome and iCalendar export use the shell adapter.
+
+The [Calendar review ZIP](../outputs/Pulse-Calendar-and-Scheduling.zip) contains those interactions and the viewport evidence. Independent acceptance and wider recurrence and keyboard replay remain open.
+
 ## December 15 Bills actions and typed workflow hosts
 
 This checkpoint continues from `6911f97`. The [synthetic review ZIP](../outputs/Pulse-Phase-4-Bills-and-Workflow-Hosts.zip) contains both badge treatments inside the ledger, Bills and Calendar interactions, the browser width matrices, and the measurement inputs and results. Independent scores remain open.

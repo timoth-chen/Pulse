@@ -1,0 +1,570 @@
+import { QueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { Button } from "../../components/ui/button";
+import type { FinancialCategory } from "../../components/ui/category-select";
+import { CategoryLabel } from "../../components/ui/financial-identity";
+import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
+import { RecordPayment } from "../bills/payment";
+import { BillPriorityBadge } from "../bills/priority-badge";
+import type { BillPriority } from "../bills/types";
+import { dateText, money } from "../dashboard/reporting/format";
+
+import { InlineTransfer } from "./inline-transfer";
+import type { Transfer, TransferOptions } from "./transfer-editor";
+
+export { mountTransferEditor } from "./transfer-editor";
+
+type ScheduleEvent = {
+  key?: string;
+  id?: string;
+  date: string;
+  label: string;
+  kind: string;
+  amount: number;
+  baseAmount?: number;
+  processingFee?: number;
+  frequency?: string;
+  remaining?: number;
+  partial?: boolean;
+  direction?: "in" | "out" | "card" | "shared";
+  category?: string;
+  fromPerson?: string;
+  toPerson?: string;
+  paymentAccount?: string;
+  paymentMethod?: string;
+  providerDueDate?: string;
+  statementCloseDate?: string;
+  obligation?: string;
+  paid?: boolean;
+  estimated?: boolean;
+  settlementStatus?: string;
+  amountConfirmed?: boolean;
+  transactionId?: string;
+  billId?: string;
+  dueDate?: string;
+  priority?: BillPriority;
+  paymentAccountId?: string;
+};
+type CalendarData = TransferOptions & {
+  events: ScheduleEvent[];
+  transfers: Transfer[];
+  unscheduled: Transfer[];
+  categories: FinancialCategory[];
+};
+type Context = {
+  profile: string;
+  owner: string;
+  month: string;
+  today: string;
+  selectedDate: string;
+  nav: HTMLElement;
+  onMonth: (month: string) => void;
+  onDate: (date: string) => void;
+  onBill: (
+    id: string,
+    dueDate: string,
+    paidDate: string,
+    amount: number,
+  ) => Promise<void>;
+  onBillAmount: (
+    id: string,
+    dueDate: string,
+    amount: number,
+    applyTo: AmountScope,
+  ) => Promise<void>;
+  onTransfer: (id: string, setDate?: boolean) => void;
+  onInline: (
+    id: string,
+    field: string,
+    value: string | number,
+  ) => Promise<void>;
+  onTransferPayment: (id: string, date: string, paid: boolean) => Promise<void>;
+};
+
+function eventAmount(event: ScheduleEvent, remaining = false) {
+  const sign =
+    event.direction === "in"
+      ? "+"
+      : event.direction === "out" || event.direction === "card"
+        ? "−"
+        : "";
+  return (
+    sign +
+    money(
+      remaining && event.partial
+        ? (event.remaining ?? event.amount)
+        : event.amount,
+    )
+  );
+}
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const eventKey = (event: ScheduleEvent) =>
+  event.key ||
+  `${event.id || event.transactionId || event.billId || event.label}/${event.date}`;
+const directionInk = {
+  in: "tw:text-(--finance-income)",
+  out: "tw:text-(--finance-expense)",
+  card: "tw:text-(--finance-card)",
+  shared: "tw:text-(--finance-household)",
+} as const;
+const titleFormat = new Intl.DateTimeFormat("en-CA", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function CalendarEvent({
+  event,
+  category,
+  categories,
+  context,
+}: {
+  event: ScheduleEvent;
+  category?: FinancialCategory;
+  categories: FinancialCategory[];
+  context: Context;
+}) {
+  const {
+    id,
+    date,
+    direction,
+    label,
+    transactionId,
+    billId,
+    dueDate,
+    obligation,
+    paid,
+  } = event;
+  const [paying, setPaying] = useState(false);
+  const [recordPayment, setRecordPayment] = useState(false);
+  const scheduledDate = dueDate || date;
+  const canPay =
+    billId && !paid && !transactionId && event.settlementStatus !== "partial";
+  const billRow = {
+    id: billId || "",
+    name: label,
+    dueDate: scheduledDate,
+    amount: event.amount,
+    baseAmount: event.baseAmount,
+    processingFee: event.processingFee,
+  };
+  const route =
+    event.fromPerson && event.toPerson
+      ? `${event.fromPerson} → ${event.toPerson}`
+      : "";
+  const details = [
+    event.paymentAccount
+      ? `${direction === "card" ? "Card" : "Paid from"} ${event.paymentAccount}`
+      : "",
+    event.paymentMethod === "chexy" && "Chexy",
+    event.providerDueDate &&
+      event.providerDueDate !== event.date &&
+      `Provider due ${dateText(event.providerDueDate)}`,
+    event.statementCloseDate &&
+      `Statement closes ${dateText(event.statementCloseDate)}`,
+    obligation && `Linked to ${obligation}`,
+    (event.partial || event.settlementStatus === "partial") && "Partially paid",
+  ].filter(Boolean);
+  function edit(field: "label" | "amount" | "category", display: string) {
+    if (!id) return display;
+    const value =
+      field === "amount" ? event.amount.toFixed(2) : (event[field] ?? "");
+    return (
+      <InlineTransfer
+        field={field}
+        label={label}
+        value={value}
+        display={display}
+        categories={categories}
+        save={(next) => context.onInline(id, field, next)}
+      />
+    );
+  }
+  return (
+    <div
+      className="calendar-event tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-4 tw:gap-y-1 tw:py-2 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.55fr)_auto_auto]"
+      data-direction={direction}
+    >
+      <div className="tw:min-w-0 tw:wrap-anywhere">
+        {id ? edit("label", label) : <strong>{label}</strong>}
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-xs tw:text-subtle">
+          <span>{[event.kind, route].filter(Boolean).join(" · ")}</span>
+          <BillPriorityBadge priority={event.priority} />
+        </div>
+        {details.length > 0 && (
+          <p className="tw:m-0 tw:text-xs tw:text-subtle">
+            {details.join(" · ")}
+          </p>
+        )}
+      </div>
+      <div className="tw:order-3 tw:md:order-0 tw:min-w-0">
+        {id
+          ? edit("category", event.category || "No category")
+          : event.category && (
+              <CategoryLabel {...category} name={event.category} />
+            )}
+      </div>
+      <div
+        className={`tw:text-right tw:text-sm tw:font-medium tw:tabular-nums ${direction ? directionInk[direction] : ""}`}
+      >
+        {id
+          ? edit("amount", eventAmount(event, true))
+          : eventAmount(event, true)}
+        {(event.estimated || event.amountConfirmed) && (
+          <span className="tw:block tw:text-xs tw:font-normal tw:text-subtle">
+            {event.estimated ? "Estimated" : "Confirmed amount"}
+          </span>
+        )}
+      </div>
+      <div className="tw:order-4 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1 tw:md:order-0">
+        {transactionId && (
+          <a
+            className="pulse-context-link tw:inline-flex tw:min-h-8 tw:items-center"
+            href={`/transactions/${encodeURIComponent(transactionId)}`}
+          >
+            {id ? "Verified · view transaction" : "View payment"}
+          </a>
+        )}
+        {id &&
+          !transactionId &&
+          (obligation ? (
+            <span className="tw:text-xs tw:text-subtle">
+              Settle from the posted transaction
+            </span>
+          ) : date ? (
+            <Button
+              type="button"
+              size="compact"
+              variant="outline"
+              disabled={paying}
+              onClick={async () => {
+                setPaying(true);
+                try {
+                  await context.onTransferPayment(id, date, !paid);
+                } finally {
+                  setPaying(false);
+                }
+              }}
+            >
+              {paid ? "Paid · undo" : "Mark paid"}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="compact"
+              variant="outline"
+              onClick={() => context.onTransfer(id, true)}
+            >
+              Set date
+            </Button>
+          ))}
+        {canPay && scheduledDate >= context.today && (
+          <OccurrenceAmount
+            row={billRow}
+            recurring={event.frequency !== "one-time"}
+            check={event.priority?.state === "statement"}
+            save={(amount, applyTo) =>
+              context.onBillAmount(billId, scheduledDate, amount, applyTo)
+            }
+          />
+        )}
+        {canPay && (
+          <Button
+            type="button"
+            size="compact"
+            variant="outline"
+            onClick={() => setRecordPayment(true)}
+          >
+            {event.priority?.state === "confirmation"
+              ? "Confirm payment"
+              : "Mark paid"}
+          </Button>
+        )}
+        {canPay && recordPayment && (
+          <RecordPayment
+            row={billRow}
+            submit={(paidDate, amount) =>
+              context.onBill(billId, scheduledDate, paidDate, amount)
+            }
+            close={() => setRecordPayment(false)}
+          />
+        )}
+        {event.paymentAccountId && !transactionId && (
+          <a
+            className="pulse-context-link tw:inline-flex tw:min-h-8 tw:items-center"
+            href={`/accounts/${encodeURIComponent(event.paymentAccountId)}`}
+          >
+            Review card payment
+          </a>
+        )}
+        {id && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Edit transfer details"
+            onClick={() => context.onTransfer(id)}
+          >
+            <Ellipsis aria-hidden />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CalendarMonth({
+  context,
+  data,
+}: {
+  context: Context;
+  data?: CalendarData;
+}) {
+  const { month, today, selectedDate, onDate, onMonth } = context;
+  const first = new Date(`${month}-01T12:00:00Z`);
+  const length = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  function step(offset: number) {
+    const target = new Date(first);
+    target.setUTCMonth(target.getUTCMonth() + offset);
+    onMonth(target.toISOString().slice(0, 7));
+  }
+  const days = useMemo(() => {
+    const grouped = new Map<string, ScheduleEvent[]>();
+    for (const event of [...(data?.events ?? [])].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label),
+    )) {
+      const items = grouped.get(event.date) ?? [];
+      items.push(event);
+      grouped.set(event.date, items);
+    }
+    return grouped;
+  }, [data]);
+  const categories = useMemo(
+    () =>
+      new Map(data?.categories.map((category) => [category.name, category])),
+    [data],
+  );
+  const eventRow = (event: ScheduleEvent) => (
+    <CalendarEvent
+      key={eventKey(event)}
+      event={event}
+      category={categories.get(event.category || "")}
+      categories={data?.categories ?? []}
+      context={context}
+    />
+  );
+  return (
+    <>
+      {createPortal(
+        <div className="pulse-dashboard-ui tw:flex tw:items-center tw:gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Previous month"
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft aria-hidden />
+          </Button>
+          <strong className="tw:whitespace-nowrap tw:text-sm">
+            {titleFormat.format(first)}
+          </strong>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Next month"
+            onClick={() => step(1)}
+          >
+            <ChevronRight aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            onClick={() => onMonth(today.slice(0, 7))}
+          >
+            Today
+          </Button>
+        </div>,
+        context.nav,
+      )}
+      {data && (
+        <>
+          <ul
+            aria-label="Calendar colours"
+            className="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-4 tw:gap-y-1 tw:p-0 tw:text-xs tw:text-subtle"
+          >
+            {(
+              [
+                ["in", "Money in"],
+                ["out", "Money out"],
+                ["card", "Charge to card"],
+                ["shared", "Between profiles"],
+              ] as const
+            ).map(([direction, label]) => (
+              <li
+                key={direction}
+                className="tw:inline-flex tw:items-center tw:gap-1.5"
+              >
+                <span
+                  aria-hidden
+                  className={`tw:size-2 tw:rounded-full tw:bg-current ${directionInk[direction]}`}
+                />
+                {label}
+              </li>
+            ))}
+          </ul>
+          <div className="tw:my-5 tw:grid tw:grid-cols-7 tw:overflow-hidden tw:rounded-lg tw:border tw:border-line">
+            {weekdays.map((day) => (
+              <span
+                key={day}
+                className="tw:py-2 tw:text-center tw:text-xs tw:text-subtle"
+              >
+                {day}
+              </span>
+            ))}
+            {weekdays.slice(0, first.getUTCDay()).map((day) => (
+              <span key={`padding-${day}`} aria-hidden />
+            ))}
+            {Array.from({ length }, (_, index) => {
+              const date = `${month}-${String(index + 1).padStart(2, "0")}`;
+              const events = days.get(date) ?? [];
+              return (
+                <Button
+                  key={date}
+                  type="button"
+                  variant="ghost"
+                  data-calendar-date={date}
+                  aria-label={`${dateText(date)}, ${events.length} scheduled events`}
+                  aria-pressed={date === selectedDate}
+                  title={
+                    events
+                      .map((event) =>
+                        [event.label, eventAmount(event), event.priority?.label]
+                          .filter(Boolean)
+                          .join(" · "),
+                      )
+                      .join("\n") || undefined
+                  }
+                  className="tw:flex tw:h-auto tw:min-h-14 tw:min-w-0 tw:flex-col tw:items-start tw:justify-start tw:gap-1 tw:rounded-none! tw:border-e tw:border-t tw:border-line tw:px-1 tw:py-2 tw:text-start tw:aria-pressed:bg-quiet tw:md:min-h-22 tw:md:px-2"
+                  onClick={() => onDate(date === selectedDate ? "" : date)}
+                >
+                  <span
+                    aria-current={date === today ? "date" : undefined}
+                    className="tw:inline-flex tw:size-6 tw:items-center tw:justify-center tw:text-xs tw:aria-[current=date]:rounded-full tw:aria-[current=date]:bg-primary tw:aria-[current=date]:text-primary-foreground"
+                  >
+                    {index + 1}
+                  </span>
+                  {events.slice(0, 2).map((event) => (
+                    <span
+                      key={eventKey(event)}
+                      className={`tw:block tw:w-full tw:truncate tw:rounded-sm tw:bg-quiet tw:px-0.5 tw:text-[10px] ${event.direction ? directionInk[event.direction] : ""}`}
+                    >
+                      {event.label}{" "}
+                      <span className="tw:tabular-nums">
+                        {eventAmount(event)}
+                      </span>
+                    </span>
+                  ))}
+                  {events.length > 2 && (
+                    <span className="tw:text-[10px] tw:text-subtle">
+                      +{events.length - 2}
+                    </span>
+                  )}
+                </Button>
+              );
+            })}
+          </div>
+          {days.size === 0 && !selectedDate && (
+            <p className="tw:text-sm tw:text-subtle">
+              No scheduled cash events for this month.
+            </p>
+          )}
+          {selectedDate && !days.has(selectedDate) && (
+            <p className="tw:text-sm tw:text-subtle">
+              Nothing scheduled for this date.
+            </p>
+          )}
+          {[...days]
+            .filter(([date]) => !selectedDate || date === selectedDate)
+            .map(([date, events]) => (
+              <section
+                key={date}
+                data-calendar-section={date}
+                className="tw:border-t tw:border-line tw:py-3"
+              >
+                <h3 className="tw:m-0 tw:mb-1 tw:text-base tw:font-semibold">
+                  {dateText(date)}
+                </h3>
+                {events.map(eventRow)}
+              </section>
+            ))}
+          {data.unscheduled.length > 0 && (
+            <section
+              aria-label="Unscheduled transfers"
+              className="tw:mt-4 tw:border-t tw:border-line tw:pt-3"
+            >
+              <h3 className="tw:text-base tw:font-semibold">
+                Unscheduled transfers
+              </h3>
+              <p className="tw:text-sm tw:text-subtle">
+                Set a date and link a cash account to include these in Cash
+                Outlook.
+              </p>
+              {data.unscheduled.map((row) =>
+                eventRow({
+                  ...row,
+                  date: "",
+                  fromPerson: row.fromPerson || row.contact,
+                  toPerson: row.toPerson || row.contact,
+                  kind: row.contact
+                    ? "Outside e-transfer"
+                    : "Household e-transfer",
+                }),
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+export function mountCalendarWorkspace(host: HTMLElement) {
+  const root = createRoot(host);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 120_000 } },
+  });
+  return {
+    async read(context: Context, get: (url: string) => Promise<CalendarData>) {
+      return client.fetchQuery({
+        queryKey: [
+          "calendar",
+          context.profile,
+          context.owner,
+          context.month,
+          context.today,
+        ],
+        queryFn: () =>
+          get(
+            `/api/cash-calendar?${new URLSearchParams({ month: context.month, today: context.today })}`,
+          ),
+      });
+    },
+    render(context: Context, data?: CalendarData) {
+      root.render(
+        <CalendarMonth
+          key={`${context.profile}/${context.owner}/${context.month}`}
+          context={context}
+          data={data}
+        />,
+      );
+    },
+  };
+}

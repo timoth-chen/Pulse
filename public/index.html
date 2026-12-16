@@ -24,7 +24,7 @@
 <link rel="manifest" href="/manifest.webmanifest"/>
 <title>Pulse — Household finances</title>
 <link rel="stylesheet" href="/styles.css"/>
-<link rel="stylesheet" href="/pulse-design.css?v=235"/>
+<link rel="stylesheet" href="/pulse-design.css?v=236"/>
 <link rel="stylesheet" href="/dashboard-assets/dashboard.css"/>
 </head>
 <body><div id="sidebarHoverEdge" aria-hidden="true"></div><button id="sidebarBackdrop" aria-label="Close navigation" tabindex="-1"></button>
@@ -118,13 +118,10 @@
       <div class="card">
         <div class="widget-head calendar-toolbar"><input id="cashCalendarMonth" type="month" hidden aria-label="Calendar month"><button id="addCalendarTransfer" class="primary">Add e-transfer</button><button id="exportCashCalendar" type="button" disabled>Export month (.ics)</button></div>
         <p id="cashCalendarStatus" role="status"></p>
-        <div class="calendar-legend" aria-label="Calendar colours"><span data-direction="in">Money in</span><span data-direction="out">Money out</span><span data-direction="card">Charge to card</span><span data-direction="shared">Between profiles</span></div>
-        <div id="cashCalendarDays"></div>
+        <div id="cashCalendarDays" class="pulse-dashboard-ui"></div><div id="cashCalendarNavigation"></div>
       </div>
-      <section id="cashCalendarUnscheduled" class="card" hidden>
-        <h3>Unscheduled transfers</h3><p class="muted">These enter Cash Outlook once you set a payment date and link a cash account.</p><div></div>
-      </section>
     </section>
+    <div id="cashCalendarTransferDialog"></div>
     <!-- BILLS -->
     <div id="view-bills" class="hidden"><p id="billsError" role="alert"></p><div id="bills-root"></div></div>
 
