@@ -222,7 +222,10 @@ function dashboardHome(view, today) {
     view.bills.map(({ id, category }) => [id, category]),
   );
   const upcoming = agenda(view, today, 30)
-    .prioritized.slice(0, 8)
+    .prioritized.filter(
+      ({ priority }) => priority.state !== "awaiting-bank-match",
+    )
+    .slice(0, 8)
     .map(
       ({
         id,

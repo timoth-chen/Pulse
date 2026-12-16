@@ -118,7 +118,7 @@ module.exports = (app, {
 
     bill.lastAmount = amount === undefined ? expected : round(amount);
     bill.lastPaidAt = paidDate;
-    db.billPayments.push({
+    const payment = {
       id: id(),
       billId: bill.id,
       name: bill.name,
@@ -130,7 +130,8 @@ module.exports = (app, {
       timing: paidDate < dueDate ? 'early' : paidDate > dueDate ? 'late' : 'on-time',
       dueDate,
       ...(bill.paymentMethod === 'chexy' ? { providerDueDate: providerDate(bill, dueDate) } : {}),
-    });
+    };
+    db.billPayments.push(payment);
 
     const step = steps[bill.frequency || 'monthly'];
     if (step && dueDate === bill.nextDueDate) {
@@ -143,6 +144,6 @@ module.exports = (app, {
     if (bill.paymentMethod === 'chexy')
       bill.providerDueDate = providerDate(bill, bill.nextDueDate) || bill.providerDueDate;
     saveDb();
-    res.json({ ok: true, bill });
+    res.json({ ok: true, bill, payment });
   });
 };

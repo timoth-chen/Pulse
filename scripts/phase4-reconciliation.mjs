@@ -356,7 +356,7 @@ try {
   await page.getByRole("button", { name: "Bill filters", exact: true }).click();
   await page.locator("#billsView").selectOption("paid");
   await page
-    .getByRole("heading", { name: "Payment history", exact: true })
+    .getByRole("heading", { name: "Completed payments", exact: true })
     .waitFor();
   await page
     .getByText("Synthetic rent", { exact: true })

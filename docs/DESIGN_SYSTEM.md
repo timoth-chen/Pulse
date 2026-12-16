@@ -79,7 +79,7 @@ Place signed allocation totals before editing fields. Keep the reconciliation su
 
 ## Financial identity
 
-Use the parent category identity for group summaries and the subcategory identity for individual classifications. Each has an independently configurable icon and colour managed in Categories. Use shared compact tinted pills for readable category names and shared glyphs when space only permits an icon. Resolve a recognized saved icon first, then the specific category default, parent icon and generic tag. Preserve custom symbols, category IDs, colours and historical classifications.
+Use the parent category identity for group summaries and the subcategory identity for individual classifications. Each has an independently configurable icon and colour managed in Categories. Use strongly tinted shared category badges with medium-weight 14 px labels, 17 px category icons, a minimum 32 px height and moderately rounded corners in transaction tables. Allow text to wrap within its column. Use the shared glyph where an adjacent label identifies the category. Resolve a recognized saved icon first, then the specific category default, parent icon and generic tag. Preserve custom symbols, category IDs, colours and historical classifications.
 
 Use account type and verified institution metadata for account identity, and retain the displayed account name. Use verified merchant assets or stable initials. Use recognizable individual and shared owner avatars with accessible labels. Keep those identities separate from financial status, direction, settlement and selection. Give status pills rounded ends and short labels.
 

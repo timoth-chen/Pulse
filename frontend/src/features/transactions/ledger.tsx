@@ -189,7 +189,7 @@ function Categories({
   if (!row.splits?.length) {
     const category = row.category || "Uncategorized";
     return (
-      <div className="transaction-cell">
+      <div className="transaction-cell tw:min-w-0">
         {row.locked || row.scopePartial ? (
           categoryLabel(category, catalog)
         ) : (
@@ -524,7 +524,7 @@ function Ledger({
                     </button>
                   </td>
                   <td className="tx-merchant">
-                    <div className="transaction-cell">
+                    <div className="transaction-cell tw:min-w-0">
                       {row.scopePartial ? (
                         <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:px-1">
                           <MerchantCell
@@ -570,7 +570,7 @@ function Ledger({
                     className="tx-account"
                     hidden={hiddenColumns.includes("account")}
                   >
-                    <div className="transaction-cell">
+                    <div className="transaction-cell tw:min-w-0">
                       {row.locked || row.scopePartial || row.splits?.length ? (
                         <span className="tw:block tw:w-full tw:min-w-0 tw:px-1 tw:text-sm tw:wrap-anywhere">
                           <AccountLabel

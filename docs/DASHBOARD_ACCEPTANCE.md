@@ -1,5 +1,16 @@
 # Dashboard acceptance review
 
+## December 15 Bills actions and typed workflow hosts
+
+This checkpoint continues from `6911f97`. The [synthetic review ZIP](../outputs/Pulse-Phase-4-Bills-and-Workflow-Hosts.zip) contains both badge treatments inside the ledger, Bills and Calendar interactions, the browser width matrices, and the measurement inputs and results. Independent scores remain open.
+
+- The selected tinted treatment keeps the saved hue, improves category recognition in repeated rows and retains readable foregrounds. Contrast across five representative identities was 5.96:1–7.75:1 for the selected tint and 5.88:1–8.41:1 for the filled comparison. The synthetic cases include historical category IDs, a legacy parking symbol, a retired Lucide identifier, and saved icon and colour overrides. The shared registry resolved matching Transactions and Budget identities.
+- Bills separates overdue obligations, past confirmations, statement reviews and future dates. A manual $18.35 confirmation moved immediately into Completed payments, removed the Dashboard reminder and reduced the Action Centre count by one. Calendar retained the awaiting-bank-match status. Cash Outlook kept a $18.35 opening estimate until posted evidence. A $125 posted credit settled the synthetic card payment and exposed its transaction from Completed payments. The dated $191.24 amount and the signed split and partial-allocation fixture also reconciled.
+- TypeScript now owns ledger mounting, filter binding, pagination, selection and edit reconciliation. The typed Transaction Sheet owns the selected record lifecycle, split state, relationship actions and attachment composition. The React Imports host owns file feedback, wizard actions, approval and recovery. See the [remaining source and CSS inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage).
+- The working tree passed 488 Node tests. The 485 at `6911f97` exclude three pre-existing working-tree Budget and Payroll regressions. Chrome passed the everyday and stress workflows at seven widths in both themes. Firefox and Playwright WebKit passed the full ledger and import workflow. The production build, strict TypeScript, Biome, import tools, local Docker health and synthetic backup recovery passed.
+- In the 3,900-record Chrome fixture, `6911f97` measured 122 ms from the category-open key to paint and 117 ms from choice to visible category. Candidate measurements were 114–128 ms and 114–126 ms respectively. The browser run includes a frame after the visible element is detected. Playwright's end-to-end observations were higher and varied with load. The roughly 100 ms target remains open.
+- The remaining classic route and destination bridges are listed in the inventory. Native Safari, VoiceOver, connected AI and independent 95/100 acceptance remain open for this checkpoint.
+
 ## December 15 category identity and workflow review
 
 The candidate continues from `ed87f36` on `codex/dashboard-modernization`. The synthetic review package is `outputs/Pulse-Phase-4-Expressive-Workflow-Review.zip`. It includes the same-input comparison, workspace evidence, source inventory, measurements, and remaining exit criteria. The independent review remains open.

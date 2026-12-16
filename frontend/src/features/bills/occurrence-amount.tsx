@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { Pencil } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type Ref, useId, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FieldSelect } from "../../components/ui/select";
@@ -12,10 +12,18 @@ export type AmountScope = "occurrence" | "future";
 export function OccurrenceAmount({
   row,
   recurring,
+  check,
+  focusTarget,
+  confirm,
+  checking,
   save,
 }: {
   row: AgendaRow;
   recurring: boolean;
+  check?: boolean;
+  focusTarget?: Ref<HTMLButtonElement>;
+  confirm?: () => Promise<void>;
+  checking?: boolean;
   save: (amount: number, scope: AmountScope) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -60,11 +68,14 @@ export function OccurrenceAmount({
       }}
     >
       <Popover.Trigger
-        render={<Button variant="ghost" size="compact" />}
-        aria-label={`Edit amount for ${row.name}`}
-        title="Edit amount"
+        ref={focusTarget}
+        data-review-statement={row.statement?.needsReview ? row.id : undefined}
+        data-confirm-statement={row.statement?.needsReview ? row.id : undefined}
+        render={<Button variant={check ? "outline" : "ghost"} size="compact" />}
+        aria-label={`${check ? "Check" : "Edit"} amount for ${row.name}`}
       >
         <Pencil aria-hidden />
+        {check ? "Check amount" : "Edit amount"}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="end" className="tw:z-[150]">
@@ -105,7 +116,18 @@ export function OccurrenceAmount({
                   {error}
                 </p>
               )}
-              <div className="tw:flex tw:justify-end">
+              <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+                {confirm && (
+                  <Button
+                    variant="outline"
+                    size="compact"
+                    type="button"
+                    disabled={checking || saving}
+                    onClick={() => void confirm()}
+                  >
+                    Confirm unchanged amount
+                  </Button>
+                )}
                 <Button size="compact" type="submit" disabled={saving}>
                   Save amount
                 </Button>

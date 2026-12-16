@@ -522,6 +522,9 @@ async function reviewActions(page, baseURL, fixture) {
       document.activeElement?.getAttribute("data-review-statement") === "hydro",
   );
   await confirmation.click();
+  await page
+    .getByRole("button", { name: "Confirm unchanged amount", exact: true })
+    .click();
   await confirmation.waitFor({ state: "hidden" });
   await page.goto("/dashboard");
   await card
@@ -555,13 +558,24 @@ async function reviewActions(page, baseURL, fixture) {
     .getByRole("button", { name: "Save observed balance" })
     .click();
   await accountForm.waitFor({ state: "hidden" });
-  await card.getByText("No open actions").waitFor();
   const resolved = await getReport();
+  const remaining = baseline.attention.billsNeedingConfirmation;
+  assert.equal(resolved.attention.billsNeedingConfirmation, remaining);
+  if (remaining) {
+    await card
+      .getByRole("button", { name: /^\d+ bills? needs? confirmation/ })
+      .waitFor();
+  } else {
+    await card.getByText("No open actions").waitFor();
+  }
   assert.equal(resolved.attention.statementReviews.length, 0);
   assert.equal(resolved.attention.reviewTransactions, 0);
   assert.equal(resolved.attention.staleAccounts.length, 0);
   await card.screenshot({
-    path: join(states, "no-open-actions.png"),
+    path: join(
+      states,
+      remaining ? "remaining-bill-confirmations.png" : "no-open-actions.png",
+    ),
     style: cardCaptureStyle,
   });
   await writeFile(

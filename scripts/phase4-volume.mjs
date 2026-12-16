@@ -181,12 +181,63 @@ try {
         Math.round((after[name] - before[name]) * 1000),
       ]),
     );
+  const measurePaint = async (selector, text, key) => {
+    await page.evaluate(
+      ({ selector, text, key }) => {
+        window.pulseLedgerPaint = new Promise((resolve, reject) => {
+          let observed = "waiting for key";
+          const timeout = setTimeout(
+            () =>
+              reject(
+                Error(
+                  `Expected ledger paint did not occur (${observed}; ${document.visibilityState}; ${selector}).`,
+                ),
+              ),
+            5000,
+          );
+          function start(event) {
+            if (event.key !== key) return;
+            document.removeEventListener("keydown", start, true);
+            const started = performance.now();
+            observed = "waiting for visible control";
+            function painted() {
+              const ready = Array.from(
+                document.querySelectorAll(selector),
+              ).some(
+                (element) =>
+                  element.checkVisibility() &&
+                  (!text || element.textContent.includes(text)),
+              );
+              if (ready) {
+                observed = "waiting for second frame";
+                requestAnimationFrame(() => {
+                  clearTimeout(timeout);
+                  resolve(Math.round(performance.now() - started));
+                });
+              } else requestAnimationFrame(painted);
+            }
+            requestAnimationFrame(painted);
+          }
+          document.addEventListener("keydown", start, true);
+        });
+      },
+      { selector, text, key },
+    );
+    return () => page.evaluate(() => window.pulseLedgerPaint);
+  };
+  const openingPaint = await measurePaint(
+    '[aria-label="Search categories"]',
+    null,
+    "Enter",
+  );
+  await page.bringToFront();
   const beforeOpen = await sampleBrowser();
   const categoryOpen = performance.now();
   await category.press("Enter");
   const search = page.getByRole("combobox", { name: "Search categories" });
   await search.waitFor();
   const openMilliseconds = Math.round(performance.now() - categoryOpen);
+  const openPaintMilliseconds = await openingPaint();
   const afterOpen = await sampleBrowser();
   const searchStart = performance.now();
   await search.fill("groceries");
@@ -204,6 +255,12 @@ try {
       response.request().method() === "PUT" &&
       response.ok(),
   );
+  await search.press("ArrowDown");
+  const editingPaint = await measurePaint(
+    '[data-transaction-row="volume-1"] .tx-category',
+    "Groceries",
+    "Enter",
+  );
   const picked = performance.now();
   const persistedMilliseconds = persisted.then(() =>
     Math.round(performance.now() - picked),
@@ -211,13 +268,14 @@ try {
   const refreshMilliseconds = match.then(() =>
     Math.round(performance.now() - picked),
   );
-  await search.press("ArrowDown");
   await search.press("Enter");
   await category.getByText("Groceries", { exact: true }).waitFor();
   const visibleMilliseconds = Math.round(performance.now() - picked);
   const afterChoice = await sampleBrowser();
   const inline = {
     openMilliseconds,
+    openPaintMilliseconds,
+    editPaintMilliseconds: await editingPaint(),
     searchMilliseconds,
     visibleMilliseconds,
     persistedMilliseconds: await persistedMilliseconds,

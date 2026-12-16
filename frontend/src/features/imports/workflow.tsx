@@ -212,7 +212,7 @@ type SubmitActions = {
   submit: () => Promise<void>;
 };
 
-function SubmitImport({ disabled, submit }: SubmitActions) {
+export function SubmitImport({ disabled, submit }: SubmitActions) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -242,15 +242,6 @@ function SubmitImport({ disabled, submit }: SubmitActions) {
       </Button>
     </>
   );
-}
-
-export function mountImportSubmit(host: HTMLElement) {
-  const root = createRoot(host);
-  return (actions: SubmitActions | null) => {
-    root.render(
-      actions ? <SubmitImport key={actions.draftId} {...actions} /> : null,
-    );
-  };
 }
 
 export async function submitReview<T extends { status: string }>({

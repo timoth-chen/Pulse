@@ -117,7 +117,7 @@ Retain the semantic table and consume 200 rows per server response. The typed wo
 
 ### Phase 4 compatibility styling
 
-`public/pulse-design.css` retains toolbar reflow, responsive transaction rows and the scrollable drawer body with a persistent save footer because the legacy host owns their markup. Move layout to feature utilities when the host migrates and verify both themes across all seven widths before deleting selectors. `public/styles.css` still supplies the wizard and upload shell, status and footer layout. Retire those selectors when React owns the complete workflow. Transaction detail uses the Base UI Dialog-backed Sheet. The legacy slot and save footer remain until Sheet submission and relationship actions are absorbed into typed state. [shadcn Sheet](https://ui.shadcn.com/docs/components/base/sheet)
+The transaction table uses Tailwind utilities for its scroll region, merchant name wrapping and busy state. The Sheet uses Base UI Dialog and shared editor components. React owns the import file guidance and action footer. The destination controls and responsive table reflow retain the compatibility selectors listed in the [technical debt inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage). Verify both themes and all seven widths before removing those remaining selectors. [shadcn Sheet](https://ui.shadcn.com/docs/components/base/sheet)
 
 
 ## Phase 4 component compliance

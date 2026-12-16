@@ -11,8 +11,8 @@ function priority(row, today) {
   if (row.status === 'cancelled' || row.status === 'skipped' || row.settlementStatus === 'paid') {
     return status(6, due, 'resolved');
   }
-  if (row.manualConfirmation || row.settlementStatus === 'asserted') {
-    return status(1, due, 'confirmation', 'Awaiting bank match');
+  if (row.manualConfirmation === true || row.settlementStatus === 'asserted') {
+    return status(6, due, 'awaiting-bank-match', 'Awaiting bank match');
   }
   if (row.type === 'paid') {
     return status(6, due, 'resolved');

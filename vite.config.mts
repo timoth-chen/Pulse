@@ -19,6 +19,7 @@ export default defineConfig({
         "import-review": "frontend/src/features/imports/review.tsx",
         "transaction-summary": "frontend/src/features/transactions/summary.tsx",
         "transaction-ledger": "frontend/src/features/transactions/ledger.tsx",
+        "transaction-host": "frontend/src/features/transactions/ledger-host.ts",
         "expense-entry": "frontend/src/features/transactions/expense-entry.tsx",
         "category-glyphs": "frontend/src/components/ui/category-glyph-host.tsx",
       },

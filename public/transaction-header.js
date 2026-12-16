@@ -11,7 +11,6 @@ async function renderTransactionDateFilter(active){
  try{
   const module=await loadTransactionLedger();
   const {mountTransactionDates,mountTransactionFacets}=module;
-  bindLedgerFilters(module);
   if(transactionHeaderTools.classList.contains('hidden'))return;
   transactionDates||=mountTransactionDates(transactionDateHost,({from,to})=>{
    transactionChartRange=null;

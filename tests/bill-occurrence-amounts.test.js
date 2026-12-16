@@ -68,7 +68,7 @@ test('one-date and forward bill amounts flow into Bills, Calendar and the same c
   assert.equal(db.transactions.length, 0);
   assert.equal(db.billPayments.at(-1).amount, 102.5);
   assert.equal(db.billPayments.at(-1).timing, 'early');
-  assert.equal(agenda(db, '2026-12-16', 60).prioritized.find(row => row.dueDate === first)?.priority.state, 'confirmation');
+  assert.equal(agenda(db, '2026-12-16', 60).prioritized.find(row => row.dueDate === first)?.priority.state, 'awaiting-bank-match');
   assert.equal(run('post /api/bills/:id/pay', { dueDate: first }).status, 400);
   forecast = prepare(db, { accountId: 'cash', days: 30, incomeSource: 'none' }, today);
   assert.equal(project(db, forecast.account, forecast.input).timeline.find(row=>row.date===first).events.some(e=>e.kind==='Bill'), false);
@@ -92,7 +92,7 @@ test('bill urgency follows the outstanding obligation and sorts by deadline with
     row('next week', '2026-12-20'),
   ];
   assert.deepEqual(rows.sort(comparePriority).map(bill => bill.id),
-    ['overdue', 'asserted', 'unknown', 'partial', 'statement', 'due', 'next week', 'expensive', 'skipped', 'posted']);
+    ['overdue', 'unknown', 'partial', 'statement', 'due', 'next week', 'expensive', 'asserted', 'skipped', 'posted']);
   assert.equal(rows.find(bill => bill.id === 'unknown').priority.label, 'Needs confirmation');
   assert.equal(rows.find(bill => bill.id === 'overdue').priority.label, 'Overdue');
   assert.equal(rows.find(bill => bill.id === 'next week').priority.label, 'Due soon');

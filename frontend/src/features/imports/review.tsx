@@ -28,11 +28,15 @@ export { mountImportMapping } from "./mapping";
 export { mountImportProgress } from "./progress";
 export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
+export {
+  advanceImportWizard,
+  mountImportActions,
+  mountImportFileSelection,
+} from "./wizard-host";
 export { createImportWizard } from "./wizard-state.mjs";
 export const loadUploadRouting = () => import("./upload-routing");
 export {
   mountCleanupGuide,
-  mountImportSubmit,
   openCommittedDestination,
   submitReview,
 } from "./workflow";

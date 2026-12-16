@@ -122,6 +122,7 @@ export function InlineEditor({
     data?: EditorOptions;
     error?: string;
   }>({});
+  const [optimistic, setOptimistic] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const request = useRef(0);
   const needsRemoteOptions = field === "account" || field === "displayName";
@@ -158,6 +159,7 @@ export function InlineEditor({
     ],
     scope: { id: JSON.stringify([context.profile, context.scope, id]) },
     mutationFn: (next: string | number) => context.save(id, field, next),
+    onSettled: () => setOptimistic(null),
   });
 
   if (field === "amount")
@@ -169,18 +171,18 @@ export function InlineEditor({
       />
     );
 
-  const pending = mutation.isPending;
-  const display =
-    pending && (field === "displayName" || field === "category")
-      ? String(mutation.variables)
-      : value;
+  const pending = mutation.isPending || optimistic !== null;
+  function commit(next: string) {
+    if (field === "displayName" || field === "category") setOptimistic(next);
+    mutation.mutate(next);
+  }
   return (
     <>
       <ChoicePicker
         label={labels[field]}
         value={value}
         choices={choices}
-        trigger={trigger(display, pending)}
+        trigger={trigger(optimistic ?? value, pending)}
         loading={needsRemoteOptions && !remote.data && !remote.error}
         error={needsRemoteOptions ? remote.error : undefined}
         retry={() => void readOptions()}
@@ -193,7 +195,7 @@ export function InlineEditor({
           setRequested(false);
         }}
         choose={(next) => {
-          if (!pending && next !== value) mutation.mutate(next);
+          if (!pending && next !== value) commit(next);
         }}
         newNameLimit={field === "displayName" ? 200 : undefined}
       />

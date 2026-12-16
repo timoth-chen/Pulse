@@ -26,3 +26,10 @@ export function identityTint(colour: string, readableText = false) {
     backgroundColor: `oklch(from ${colour} var(--identity-tint-lightness) clamp(0, calc(c * ${readableText ? 0.48 : 0.6}), 0.085) h)`,
   };
 }
+
+export function categoryPaint(colour: string) {
+  return {
+    color: `oklch(from ${colour} var(--category-ink-lightness) clamp(0, calc(c * var(--category-ink-chroma)), 0.19) h)`,
+    backgroundColor: `oklch(from ${colour} var(--category-surface-lightness) clamp(0, calc(c * var(--category-surface-chroma)), 0.19) h)`,
+  };
+}

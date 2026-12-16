@@ -1,10 +1,2 @@
-export { mountTransactionAttachments } from "./attachments";
-export { mountTransactionContribution } from "./contribution";
-export { mountTransactionDetailLayout } from "./detail-layout";
-export { transactionDetailRequests } from "./detail-requests";
-export { connectTransactionDetail } from "./detail-session";
+export { connectTransactionSheetHost } from "./detail-host";
 export { connectDirectTransactionEntry } from "./direct-entry";
-export { mountTransactionEditor } from "./editor-fields";
-export { mountTransactionRelationship } from "./relationships";
-export { mountTransactionSheetActions } from "./sheet";
-export { mountSplitEditor } from "./split-editor";

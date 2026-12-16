@@ -60,6 +60,7 @@ export type BillPriority = {
     | "due-today"
     | "statement"
     | "confirmation"
+    | "awaiting-bank-match"
     | "soon"
     | "scheduled"
     | "resolved";

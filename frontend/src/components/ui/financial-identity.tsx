@@ -58,7 +58,11 @@ import {
   Zap,
 } from "lucide-react";
 import { Badge } from "./badge";
-import { financialColour, identityTint } from "./financial-colour";
+import {
+  categoryPaint,
+  financialColour,
+  identityTint,
+} from "./financial-colour";
 
 export const categoryIconOptions = {
   Armchair,
@@ -157,24 +161,29 @@ export type CategoryIdentity = {
 };
 
 const hex = /^#[0-9a-f]{6}$/i;
-function identityStyle(color?: string, readableText = false) {
-  return color && (hex.test(color) || /^var\(--finance-[a-z]+\)$/.test(color))
-    ? identityTint(color, readableText)
-    : undefined;
-}
+const isIdentityColour = (colour?: string): colour is string =>
+  !!colour && (hex.test(colour) || /^var\(--finance-[a-z]+\)$/.test(colour));
 
 export function IdentityGlyph({
   color,
   children,
+  category = false,
 }: {
   color?: string;
   children: React.ReactNode;
+  category?: boolean;
 }) {
   return (
     <span
       aria-hidden
-      className="tw:grid tw:size-6 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-quiet tw:text-ink"
-      style={identityStyle(color)}
+      className={`tw:grid tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-quiet tw:text-ink ${category ? "tw:size-7" : "tw:size-6"}`}
+      style={
+        isIdentityColour(color)
+          ? category
+            ? categoryPaint(color)
+            : identityTint(color)
+          : undefined
+      }
     >
       {children}
     </span>
@@ -204,14 +213,14 @@ function CategoryIcon({
   ]) {
     if (!name) continue;
     const Icon = categoryIcons.get(iconKey(name));
-    if (Icon) return <Icon size={15} strokeWidth={2} />;
+    if (Icon) return <Icon size={17} strokeWidth={2} />;
   }
-  return <Tag size={15} strokeWidth={2} />;
+  return <Tag size={17} strokeWidth={2} />;
 }
 
 export function CategoryGlyph(identity: Omit<CategoryIdentity, "name">) {
   return (
-    <IdentityGlyph color={identity.identityColor || identity.color}>
+    <IdentityGlyph category color={identity.identityColor || identity.color}>
       <CategoryIcon {...identity} />
     </IdentityGlyph>
   );
@@ -220,7 +229,10 @@ export function CategoryGlyph(identity: Omit<CategoryIdentity, "name">) {
 export function CategoryLabel({ name, ...identity }: CategoryIdentity) {
   const colour = identity.identityColor || identity.color;
   return (
-    <Badge appearance="category" style={identityStyle(colour, true)}>
+    <Badge
+      appearance="category"
+      style={isIdentityColour(colour) ? categoryPaint(colour) : undefined}
+    >
       <span aria-hidden className="tw:flex tw:shrink-0 tw:items-center">
         <CategoryIcon {...identity} />
       </span>

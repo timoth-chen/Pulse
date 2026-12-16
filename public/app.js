@@ -133,15 +133,7 @@ function budgetHtml(list, month){
 function loadCoverage(){ return refreshFundsForecast(); }
 
 // ---------- transactions ----------
-async function fillTxFilters(d){
- for(const [id,values,label] of [['fCategory',d.categories,'All categories'],['fPerson',d.persons,'All people'],['fAccount',d.accounts,'All accounts']]){
-  const current=$(id).value;const available=current&&!values.includes(current)?[current,...values]:values;$(id).innerHTML=`<option value="">${label}</option>`+available.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');$(id).value=current;
- }
-}
 function loadTransactions(){return loadTransactionWorkspace();}
-
-['searchBox'].forEach(i=>$(i).oninput=loadTransactions);
-['fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount'].forEach(i=>$(i).onchange=loadTransactions);
 
 // ---------- budgets & buckets ----------
 async function loadBudgets(){

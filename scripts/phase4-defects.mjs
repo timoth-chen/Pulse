@@ -57,6 +57,20 @@ try {
     scheduleAnchorDate: fixture.day(-2),
     frequency: "one-time",
     person: fixture.avery,
+    payFromAccountId: "cash",
+  });
+  data.accounts.push({
+    id: "priority-card",
+    name: "Synthetic statement card",
+    type: "credit",
+    person: fixture.avery,
+    balance: 125,
+    balanceAsOf: fixture.day(-2),
+    statementCloseDate: fixture.day(-5),
+    statementBalanceAsOf: fixture.day(-2),
+    statementBalance: 125,
+    paymentDueDate: fixture.day(10),
+    payFromAccountId: "cash",
   });
   data.categories.push(
     {
@@ -352,7 +366,9 @@ try {
     "due-today",
   );
   await page.goto("/recurring");
-  const urgent = page.getByRole("heading", { name: "Needs attention" });
+  const urgent = page.getByRole("heading", {
+    name: "Past payments to confirm",
+  });
   await urgent.waitFor();
   await page
     .getByRole("listitem")
@@ -366,7 +382,7 @@ try {
     .waitFor();
   await capture(page, "bills-priority");
   const editor = page.getByRole("button", {
-    name: `Edit amount for ${provider}`,
+    name: `Check amount for ${provider}`,
     exact: true,
   });
   try {
@@ -438,6 +454,54 @@ try {
     undefined,
   );
 
+  const pastName = "Synthetic unverified payment";
+  const dashboardURL = `/api/dashboard?date=${date}&range=rolling-month`;
+  const cashPlan = () =>
+    request(context, "POST", "/api/funds-setup/check", { date, days: 60 });
+  const expectedPayment = (plan) =>
+    plan.openingEstimates.find(({ label }) => label === pastName);
+  const baseline = await request(context, "GET", dashboardURL);
+  const homeBefore = await request(context, "GET", "/api/dashboard/home");
+  const forecastBefore = await cashPlan();
+  assert.equal(expectedPayment(forecastBefore)?.amount, -18.35);
+  assert.ok(homeBefore.upcoming.some(({ name }) => name === pastName));
+  await page.goto("/recurring");
+  const pendingBill = page.getByRole("listitem").filter({ hasText: pastName });
+  await pendingBill.getByRole("button", { name: /Confirm payment/ }).click();
+  const pastPayment = page.getByRole("dialog", { name: "Record bill payment" });
+  await pastPayment.waitFor();
+  await capture(page, "bill-direct-past-confirmation");
+  await pastPayment.getByRole("button", { name: "Confirm paid" }).click();
+  await page
+    .getByText(
+      `${pastName} marked paid. The recorded confirmation is in Completed payments.`,
+    )
+    .waitFor();
+  await pendingBill.waitFor({ state: "hidden" });
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Completed payments/ })
+    .click();
+  await pendingBill.getByText("Awaiting bank match", { exact: true }).waitFor();
+  await capture(page, "bill-past-confirmation-completed");
+
+  const homeAfter = await request(context, "GET", "/api/dashboard/home");
+  assert.ok(!homeAfter.upcoming.some(({ name }) => name === pastName));
+  const after = await request(context, "GET", dashboardURL);
+  assert.equal(
+    after.attention.billsNeedingConfirmation,
+    baseline.attention.billsNeedingConfirmation - 1,
+  );
+  assert.equal(expectedPayment(await cashPlan())?.amount, -18.35);
+  await page.goto("/calendar");
+  await page
+    .locator(".calendar-event")
+    .filter({ hasText: pastName })
+    .getByText("Awaiting bank match", { exact: true })
+    .waitFor();
+  await capture(page, "calendar-awaiting-bank-match");
+  await page.goto("/recurring");
+
   await page.getByRole("button", { name: "Add e-transfer" }).click();
   const transfer = page
     .locator("dialog[open]")
@@ -472,6 +536,43 @@ try {
     "history",
   );
   await scheduled.getByText("Cancelled", { exact: true }).waitFor();
+
+  await page.goto("/recurring");
+  const cardName = "Synthetic statement card";
+  const cardRow = page.getByRole("listitem").filter({ hasText: cardName });
+  await cardRow
+    .getByText("Settled from posted card payments", { exact: false })
+    .waitFor();
+  const reviewCard = cardRow.getByRole("link", {
+    name: `Review card payment for ${cardName}`,
+  });
+  assert.equal(
+    await reviewCard.getAttribute("href"),
+    "/accounts/priority-card",
+  );
+  await capture(page, "bills-review-card-payment");
+  await reviewCard.click();
+  await page.waitForURL("**/accounts/priority-card");
+  const cardPayment = await request(context, "POST", "/api/transactions", {
+    date,
+    amount: 125,
+    category: "Credit Card Payment",
+    person: fixture.avery,
+    merchant: "Synthetic posted card credit",
+    account: cardName,
+    accountId: "priority-card",
+  });
+  assert.ok(cardPayment.transaction.id);
+  await page.goto("/recurring");
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Completed payments/ })
+    .click();
+  const matched = await cardRow
+    .getByRole("link", { name: `View matched payment for ${cardName}` })
+    .getAttribute("href");
+  assert.equal(matched, `/transactions/${cardPayment.transaction.id}`);
+  await capture(page, "bills-posted-card-payment");
 
   await page.goto("/transactions");
   await page

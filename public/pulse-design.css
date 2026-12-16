@@ -679,14 +679,6 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 .account-transactions .tx-merchant .transaction-cell>[data-inline-field=displayName]>span:last-child{
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal;min-width:0;
 }
-#txTable .tx-merchant .transaction-cell>[data-inline-field=displayName]>span:last-child{
- white-space:normal;overflow-wrap:anywhere;min-width:0;
-}
-#txTable .tx-merchant .transaction-cell{min-width:0}
-#txTable .tx-merchant .transaction-cell>[data-inline-field=displayName]{min-width:0;flex:1}
-@media(max-width:1100px){
- #txTable .tx-merchant [data-inline-field=displayName]>.company-avatar{display:none}
-}
 #transactionListWorkspace .transaction-statistics{
  width:auto;margin:0;padding:12px 0;border:0;border-bottom:1px solid var(--border);
  border-radius:0;background:transparent;
@@ -900,8 +892,10 @@ select:not([multiple],[size]) {
 .calendar-event-chips>[data-direction=out]{color:var(--finance-expense, var(--danger))}
 .calendar-event-chips>[data-direction=card]{color:var(--finance-card, var(--accent))}
 [data-bill-priority=overdue]{color:var(--dash-negative, var(--danger))}
-[data-bill-priority=due-today],
-[data-bill-priority=statement],
+[data-bill-priority=due-today]{color:var(--due-ink, var(--close))}
+[data-bill-priority=statement]{color:var(--review-ink, var(--close))}
+[data-bill-priority=soon]{color:var(--upcoming-ink, var(--accent))}
+[data-bill-priority=awaiting-bank-match]{color:var(--dash-muted, var(--text-2))}
 [data-bill-priority=confirmation]{color:var(--finance-warning, var(--close))}
 #view-calendar [hidden]{display:none}
 .payroll-dialog .formgrid label[hidden]{display:none}
@@ -1544,10 +1538,6 @@ fieldset.theme-switch{min-inline-size:0}
  margin:0;
  padding:0;
  list-style:none;
-}
-#txTable {
-  position: relative;
-  overflow-x: auto;
 }
 
 #view-import .provider-match-review .match-bulk {
