@@ -530,7 +530,7 @@ try {
   await calendarBill.getByText(/198\.76/).waitFor();
   assert.equal(billEvent(await cashPlanForDate()).amount, -198.76);
 
-  await calendarBill.getByRole("button", { name: "Mark paid" }).click();
+  await calendarBill.getByRole("button", { name: /^Mark paid for/ }).click();
   const payment = page.getByRole("dialog", { name: "Record bill payment" });
   await payment.waitFor();
   await capture(page, "calendar-record-payment");

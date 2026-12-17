@@ -408,7 +408,7 @@ function Categories({
                     variant="ghost"
                     onClick={() => setDraft({ ...draft, identityColor: "" })}
                   >
-                    Use default colour
+                    Reset to inherited colour
                   </Button>
                 )}
               </div>

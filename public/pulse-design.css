@@ -255,25 +255,16 @@ header,#transactionListControls {--control-height:38px}
 .drawer-picker-menu .drawer-category-search {display:block;margin:0 0 8px;width:100%}
 .drawer-category-results {max-height:240px;overflow:auto;overscroll-behavior:contain}
 .drawer-picker-group {font-size:12px;color:var(--text-2);padding:12px 8px 4px;font-weight:600}
-.drawer-category-results button,.transaction-tag-options button {display:flex;width:100%;justify-content:flex-start;text-align:left;min-height:36px;height:auto;padding:8px;border:0;background:transparent;font-weight:400;font-size:14px;white-space:normal;color:var(--text)}
-.drawer-category-results button:hover,.transaction-tag-options button:hover,.drawer-category-results button:focus-visible,.transaction-tag-options button:focus-visible {background:var(--surface-muted)}
+.drawer-category-results button {display:flex;width:100%;justify-content:flex-start;text-align:left;min-height:36px;height:auto;padding:8px;border:0;background:transparent;font-weight:400;font-size:14px;white-space:normal;color:var(--text)}
+.drawer-category-results button:hover,.drawer-category-results button:focus-visible {background:var(--surface-muted)}
 .drawer-category-results button[aria-selected=true] {background:var(--accent-soft);color:var(--accent)}
-.transaction-tag-picker {display:grid;gap:8px;width:100%;min-width:0}
-.transaction-tag-chips {display:flex;flex-wrap:wrap;gap:8px}
-.transaction-tag-chips:empty {display:none}
-.transaction-tag-chips button {min-height:28px;height:auto;max-width:100%;padding:4px 8px;border:1px solid var(--border);background:var(--surface-muted);font-size:12px;font-weight:400;gap:8px}
-.transaction-tag-chips button span:first-child {overflow-wrap:anywhere;text-align:left;min-width:0}
-.transaction-tag-search {width:100%;min-width:0;margin:0}
-.transaction-tag-options {max-height:200px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:8px;padding:4px;background:var(--surface-elevated)}
-.transaction-tag-options[hidden] {display:none}
-.transaction-tag-options p {font-size:12px;padding:4px 8px}
 .split-category-field {grid-column:1/-1;min-width:0;display:grid;gap:8px}
 .split-category-field>.drawer-category-picker {margin-bottom:0}
 #transactionDetail>#saveTransaction {width:100%;margin-top:16px}
-@media(max-width:700px){.drawer-category-picker>summary,.drawer-category-results button,.transaction-tag-options button{min-height:44px}.transaction-tag-chips button{min-height:36px}}
+@media(max-width:700px){.drawer-category-picker>summary,.drawer-category-results button{min-height:44px}}
 /* Menus overlay their field so dismissing one cannot move Save under the pointer. */
-.drawer-category-picker,.transaction-tag-picker {position:relative}
-.drawer-picker-menu,.transaction-tag-options {position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;margin:0;box-shadow:0 8px 24px #00000020;overflow:auto}
+.drawer-category-picker {position:relative}
+.drawer-picker-menu {position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;margin:0;box-shadow:0 8px 24px #00000020;overflow:auto}
 .drawer-picker-menu {padding:12px}
 .row-review-flag[aria-pressed=false] {background:transparent;color:var(--text-3);opacity:.35}
 .transaction-row:hover .row-review-flag[aria-pressed=false],.row-review-flag[aria-pressed=false]:focus-visible {opacity:1}

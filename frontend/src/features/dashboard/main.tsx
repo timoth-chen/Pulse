@@ -289,7 +289,7 @@ function Dashboard({
         </div>
       )}
       <div className="pulse-dashboard-layout">
-        <div className="pulse-widget-grid">
+        <div className="pulse-widget-grid tw:items-start">
           {widgetSections(layout).map(({ name, widgets }) =>
             name ? (
               <div

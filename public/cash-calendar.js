@@ -17,7 +17,7 @@ function calendarContext(){
  };
  return {
   profile:signedInUser?.id||'',owner:selectedOwner,month:calendarMonth.value,today:localToday(),selectedDate:selectedCalendarDate,nav:calendarNavigation,
-  onMonth(month){calendarMonth.value=month;selectedCalendarDate='';void loadCashCalendar();},
+  onMonth(month,date=''){calendarMonth.value=month;selectedCalendarDate=date;void loadCashCalendar();},
   onDate(date){selectedCalendarDate=date;calendarWorkspace.render(calendarContext(),cashCalendarData);},
   async onBill(id,dueDate,date,amount){
    if(!current())throw Error('The owner view changed. Reopen this bill.');

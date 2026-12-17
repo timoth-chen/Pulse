@@ -7,7 +7,7 @@ const badge = cva("tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center", {
       status:
         "tw:gap-1.5 tw:rounded-full tw:px-2 tw:py-0.5 tw:text-xs tw:leading-4 tw:font-medium",
       category:
-        "tw:min-h-8 tw:gap-2 tw:rounded-md tw:px-2.5 tw:py-1 tw:text-sm tw:leading-5 tw:font-medium",
+        "tw:min-h-8 tw:gap-2 tw:rounded-full tw:px-3 tw:py-1 tw:text-sm tw:leading-5 tw:font-medium",
     },
     tone: {
       success: "tw:bg-positive/15 tw:text-positive",

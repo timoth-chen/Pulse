@@ -1,3 +1,5 @@
+import { Copy } from "lucide-react";
+import { useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
@@ -10,6 +12,8 @@ import { money, signedMoney } from "../dashboard/reporting/format";
 type DetailLayout = {
   name: string;
   account?: string;
+  category: string;
+  activeSplit: boolean;
   amount: number;
   hidden?: boolean;
   pending?: boolean;
@@ -22,12 +26,56 @@ type DetailLayout = {
   categories: CategoryIdentity[];
 };
 
+function OriginalStatement({ value }: { value: string }) {
+  const [message, setMessage] = useState("");
+  return (
+    <div className="tw:mt-1 tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-2">
+      <div>
+        <h3 className="tw:m-0 tw:text-xs tw:font-medium tw:text-subtle">
+          Original statement
+        </h3>
+        <p className="tw:m-0 tw:select-text tw:text-sm tw:whitespace-pre-wrap tw:wrap-anywhere">
+          {value || "No original statement was recorded."}
+        </p>
+      </div>
+      {value && (
+        <Button
+          id="copyOriginalStatement"
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Copy original statement"
+          title="Copy original statement"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(value);
+              setMessage("Original statement copied.");
+            } catch {
+              setMessage("Select the original statement text to copy it.");
+            }
+          }}
+        >
+          <Copy aria-hidden />
+        </Button>
+      )}
+      <p
+        className="tw:col-span-2 tw:m-0 tw:text-xs tw:text-subtle"
+        role="status"
+      >
+        {message}
+      </p>
+    </div>
+  );
+}
+
 export function mountTransactionDetailLayout(
   host: HTMLElement,
   footer: HTMLElement,
   {
     name,
     account,
+    category,
+    activeSplit,
     amount,
     hidden,
     pending,
@@ -47,7 +95,7 @@ export function mountTransactionDetailLayout(
   flushSync(() =>
     root.render(
       <>
-        <section className="tw:grid tw:gap-1 tw:pb-4">
+        <section className="tw:grid tw:gap-1.5 tw:pb-3">
           <div id="transactionSheetActions" />
           <label className="tw:sr-only" htmlFor="editTxMerchant">
             Display name
@@ -58,30 +106,20 @@ export function mountTransactionDetailLayout(
             defaultValue={name}
             readOnly={partial}
           />
-          <p className="tw:text-sm tw:text-subtle">
+          <strong className="tw:text-xl tw:font-semibold tw:tabular-nums">
+            {signedMoney(amount)}
+          </strong>
+          <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:text-subtle">
             {account || "No account"}
             {pending && " · Pending"}
             {hidden && " · Excluded"}
           </p>
-          <div className="tw:flex tw:flex-wrap tw:gap-2">
-            <Button
-              id="createTransactionRule"
-              type="button"
-              variant="link"
-              size="compact"
-              disabled={partial}
-            >
-              Create rule
-            </Button>
-            <Button
-              id="viewMerchantTransactions"
-              type="button"
-              variant="link"
-              size="compact"
-            >
-              View merchant transactions
-            </Button>
-          </div>
+          {!activeSplit && category && (
+            <div>
+              <CategoryLabel {...catalog.get(category)} name={category} />
+            </div>
+          )}
+          <OriginalStatement value={original} />
         </section>
         {partial && (
           <p className="tw:mb-3 tw:text-sm tw:text-subtle">
@@ -112,20 +150,25 @@ export function mountTransactionDetailLayout(
         <div id="moneyMovementPanel" className="hidden" />
         {attachable && <div id="drawerAttachmentHost" />}
         {contribution && <div id="drawerContributionHost" />}
-        <details className="tw:mt-3 tw:text-sm">
-          <summary className="tw:cursor-pointer tw:py-2">
-            Original statement
-          </summary>
-          <p className="tw:wrap-anywhere">{original}</p>
+        <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
           <Button
-            id="copyOriginalStatement"
+            id="createTransactionRule"
+            type="button"
+            variant="link"
+            size="compact"
+            disabled={partial}
+          >
+            Create rule
+          </Button>
+          <Button
+            id="viewMerchantTransactions"
             type="button"
             variant="link"
             size="compact"
           >
-            Copy original statement
+            View merchant transactions
           </Button>
-        </details>
+        </div>
         <div id="txDeleteConfirm" className="hidden">
           <p>Delete this transaction?</p>
           <div className="tw:flex tw:flex-wrap tw:gap-2">

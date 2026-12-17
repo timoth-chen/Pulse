@@ -572,7 +572,7 @@ try {
     personal.getByRole("combobox", { name: "Net worth history", exact: true }),
     "reporting",
   );
-  await personal.getByText("Growth breakdown", { exact: true }).waitFor();
+  await personal.getByText("Growth breakdown", { exact: true }).click();
   if (output)
     await personal.locator('[data-widget="networth"]').screenshot({
       path: join(output, "net-worth-growth-and-comparable-coverage.png"),

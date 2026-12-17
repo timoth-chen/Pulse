@@ -26,6 +26,12 @@ const today = new Intl.DateTimeFormat("en-CA", {
 const workspaces = [
   ["dashboard", "/dashboard", "[data-widget='networth']"],
   ["cash-outlook", "/funds-check", "#fcQuickResults .cash-outlook-chart svg"],
+  ...(!baseline
+    ? [
+        ["cash-flow", "/cash-flow", "#flowBreakdown ul"],
+        ["reports", "/reports", "#reportBreakdown ul"],
+      ]
+    : []),
   ["bills", "/recurring", ".pulse-bills-summary"],
   ["transactions", "/transactions", "[data-transaction-row]"],
   ["imports", "/import", "#uploadFileZone"],

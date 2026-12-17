@@ -12,6 +12,7 @@ import {
 import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
 import { RecordPayment } from "../bills/payment";
 import { BillPriorityBadge } from "../bills/priority-badge";
+import { PaymentAction } from "../bills/rows";
 import type { BillPriority } from "../bills/types";
 import { dateText, money } from "../dashboard/reporting/format";
 
@@ -65,7 +66,7 @@ type Context = {
   today: string;
   selectedDate: string;
   nav: HTMLElement;
-  onMonth: (month: string) => void;
+  onMonth: (month: string, date?: string) => void;
   onDate: (date: string) => void;
   onBill: (
     id: string,
@@ -200,20 +201,17 @@ function CalendarEvent({
   }
   return (
     <div
-      className="calendar-event tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-4 tw:gap-y-1 tw:py-2 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.38fr)_minmax(7.5rem,auto)_9rem]"
+      className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:py-1.5 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.38fr)_max(7.5rem,13%)_10rem]"
       data-direction={direction}
     >
       <div className="tw:min-w-0 tw:wrap-anywhere">
         {id ? edit("label", label) : <strong>{label}</strong>}
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-xs tw:text-subtle">
-          <span>{[event.kind, route].filter(Boolean).join(" · ")}</span>
+          <span>
+            {[event.kind, route, ...details].filter(Boolean).join(" · ")}
+          </span>
           <BillPriorityBadge priority={event.priority} />
         </div>
-        {details.length > 0 && (
-          <p className="tw:m-0 tw:text-xs tw:text-subtle">
-            {details.join(" · ")}
-          </p>
-        )}
       </div>
       <div className="tw:order-3 tw:md:order-0 tw:min-w-0">
         {id
@@ -287,16 +285,16 @@ function CalendarEvent({
           />
         )}
         {canPay && (
-          <Button
-            type="button"
-            size="compact"
-            variant="outline"
+          <PaymentAction
+            label={
+              event.priority?.state === "confirmation"
+                ? "Confirm payment"
+                : "Mark paid"
+            }
+            name={label}
+            confirm={event.priority?.state === "confirmation"}
             onClick={() => setRecordPayment(true)}
-          >
-            {event.priority?.state === "confirmation"
-              ? "Confirm payment"
-              : "Mark paid"}
-          </Button>
+          />
         )}
         {canPay && recordPayment && (
           <RecordPayment
@@ -440,7 +438,7 @@ function CalendarMonth({
             type="button"
             variant="outline"
             size="compact"
-            onClick={() => onMonth(today.slice(0, 7))}
+            onClick={() => onMonth(today.slice(0, 7), today)}
           >
             Today
           </Button>
@@ -481,13 +479,15 @@ function CalendarMonth({
             {Array.from({ length }, (_, index) => {
               const date = `${month}-${String(index + 1).padStart(2, "0")}`;
               const events = days.get(date) ?? [];
+              const preview = events.slice(0, 2);
+              const more =
+                events.length > 2 ? `+${events.length - 2} more` : "";
               return (
                 <Button
                   key={date}
                   type="button"
                   variant="ghost"
                   data-calendar-date={date}
-                  aria-label={`${dateText(date)}, ${events.length} scheduled events`}
                   aria-pressed={date === selectedDate}
                   title={
                     events
@@ -498,12 +498,13 @@ function CalendarMonth({
                       )
                       .join("\n") || undefined
                   }
-                  className="tw:flex tw:h-auto tw:min-h-14 tw:min-w-0 tw:flex-col tw:items-start tw:justify-start tw:gap-1 tw:rounded-none! tw:border-e tw:border-t tw:border-line tw:px-1 tw:py-2 tw:text-start tw:aria-pressed:bg-primary/12! tw:aria-pressed:inset-ring-2 tw:aria-pressed:inset-ring-primary tw:md:min-h-22 tw:md:px-2"
+                  className="tw:flex! tw:h-auto! tw:min-h-14! tw:min-w-0 tw:flex-col tw:items-start! tw:justify-start! tw:gap-1 tw:rounded-none! tw:border-e tw:border-t tw:border-line tw:px-1! tw:py-2! tw:text-start tw:aria-pressed:bg-primary/12! tw:aria-pressed:inset-ring-2 tw:aria-pressed:inset-ring-primary tw:md:min-h-25! tw:md:px-2!"
                   onClick={() => onDate(date === selectedDate ? "" : date)}
                 >
                   <span
                     aria-current={date === today ? "date" : undefined}
-                    className="tw:inline-flex tw:size-6 tw:items-center tw:justify-center tw:text-xs tw:aria-[current=date]:rounded-full tw:aria-[current=date]:bg-primary tw:aria-[current=date]:text-primary-foreground"
+                    data-calendar-day-number
+                    className="tw:inline-flex tw:size-6 tw:shrink-0 tw:items-center tw:justify-center tw:text-xs tw:aria-[current=date]:rounded-full tw:aria-[current=date]:bg-primary tw:aria-[current=date]:text-primary-foreground"
                   >
                     {index + 1}
                   </span>
@@ -520,7 +521,7 @@ function CalendarMonth({
                       ))}
                     </span>
                   )}
-                  {events.slice(0, 2).map((event) => {
+                  {preview.map((event) => {
                     const emoji = (
                       event.categoryIdentity ??
                       categories.get(event.category ?? "")
@@ -528,21 +529,42 @@ function CalendarMonth({
                     return (
                       <span
                         key={eventKey(event)}
-                        className={`tw:hidden tw:w-full tw:min-w-0 tw:items-center tw:gap-0.5 tw:rounded-sm tw:bg-quiet tw:px-0.5 tw:text-[10px] tw:md:flex ${eventTones[toneFor(event)][1]}`}
+                        data-calendar-chip
+                        className={`tw:hidden tw:min-h-5 tw:w-full tw:min-w-0 tw:shrink-0 tw:items-center tw:gap-1 tw:rounded-sm tw:bg-quiet tw:px-1 tw:text-[11px] tw:leading-5 tw:md:flex ${eventTones[toneFor(event)][1]}`}
                       >
                         {emoji && <CategoryEmoji emoji={emoji} />}
                         <span className="tw:truncate">{event.label}</span>
                       </span>
                     );
                   })}
-                  {events.length > 2 && (
+                  {more && (
                     <span className="tw:hidden tw:text-[10px] tw:text-subtle tw:md:block">
-                      +{events.length - 2}
+                      {more}
                     </span>
                   )}
+                  <span className="tw:sr-only">
+                    {dateText(date)} · {events.length} scheduled events
+                  </span>
                 </Button>
               );
             })}
+          </div>
+          <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+            <h2 className="tw:m-0 tw:text-base tw:font-semibold">
+              {selectedDate
+                ? `Agenda for ${dateText(selectedDate)}`
+                : "Month agenda"}
+            </h2>
+            {selectedDate && (
+              <Button
+                type="button"
+                size="compact"
+                variant="outline"
+                onClick={() => onDate("")}
+              >
+                Show month
+              </Button>
+            )}
           </div>
           {days.size === 0 && !selectedDate && (
             <p className="tw:text-sm tw:text-subtle">

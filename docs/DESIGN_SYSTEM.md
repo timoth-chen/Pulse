@@ -29,7 +29,7 @@ Review wide desktop, laptop, tablet landscape and portrait, and narrow phone lay
 
 ## Equal-height card rows
 
-Grid items in the same visual row stretch to the natural height of the tallest card. Use CSS Grid stretching and let the card fill its grid item. Align headers, padding and contextual links using shared tokens. Keep chart sizes responsive and independent of the surrounding card height. Give wide, single-column and separately spanned cards their own natural sizing. Allow disclosures and errors to expand the row. Clamp the amount of initial detail with a usable disclosure when a long list would dominate neighboring cards. Preserve saved order, visibility and widths, and verify the actual row composition at each breakpoint.
+Align the top edges of cards and let each card size to its contents when density differs. Cards with comparable content may share a height. Keep chart dimensions independent from adjacent cards and let disclosures and errors expand naturally. Preserve saved order, visibility and widths, and verify the actual composition at each breakpoint.
 
 Compact widget navigation links can use the catalogued 32px desktop link variant where space is bounded. The mobile variant provides a 44px target. Keep header actions, forecast controls and primary actions on the standard control baseline.
 
@@ -53,7 +53,7 @@ Use `--surface` (`#17181b`) for the dark canvas and header, `--shell-sidebar` (`
 
 The dashboard's available inline size determines how many columns fit. A standard widget can share a row when at least 46 rem is available. Supported narrow widgets can share a three-column row when at least 66 rem is available. Narrow preferences use a standard span at intermediate widths, and all cards use the available row at the smallest widths. Apply container queries to internal layout changes, use intrinsic sizing for financial amounts and preserve semantic order in the grid. Fonts, chart legends, metric groupings and buttons must fit the widget's own width. Keep labels wrap-capable and amounts intact. Charts resize through their shared ECharts integration.
 
-Keep row stretching from the shared grid. Let disclosures grow a row and use equivalent text or tabular data alongside charts. The supported minimum for an inline card is approximately 21 rem, provided by the grid thresholds. Test the existing 390 px baseline even when the sidebar or surrounding content changes available width.
+Keep top alignment in the shared grid. Let disclosures grow their card and use equivalent text or tabular data alongside charts. The supported minimum for an inline card is approximately 21 rem, provided by the grid thresholds. Test the existing 390 px baseline even when the sidebar or surrounding content changes available width.
 
 Use one separator per boundary between summaries, disclosures and financial rows. Keep adjacent disclosures in one shared composition. Put concise period labels and a widget’s independent selector beside its heading or supporting text. [Dashboard reporting periods](DASHBOARD_REPORTING.md)
 
@@ -79,7 +79,7 @@ Place signed allocation totals before editing fields. Keep the reconciliation su
 
 ## Financial identity
 
-Use a category’s full-colour emoji and saved colour in every workspace. Use the parent category identity for group summaries and the subcategory identity for individual classifications. Manage them independently in Categories. Render native Apple Color Emoji first, followed by available Segoe UI Emoji and Noto Color Emoji. Present Unicode glyphs at consistent optical sizes and keep adjacent category text available to assistive technology. The application uses installed fonts. [Noto Color Emoji licence](https://github.com/googlefonts/noto-emoji/blob/main/LICENSE)
+Use a category’s full-colour emoji and saved colour in every workspace. Use the parent category identity for group summaries and the subcategory identity for individual classifications. Manage the family colour, the emoji and optional subcategory colour overrides in Categories. The central registry derives a shade from the parent hue and the category’s original identity using bounded lightness and saturation variants. Moving within a list or adding a sibling leaves existing shades intact. A parent colour edit updates inheriting children. A saved override remains until reset. Render native Apple Color Emoji first, followed by available Segoe UI Emoji and Noto Color Emoji. Present Unicode glyphs at consistent optical sizes and keep adjacent category text available to assistive technology. The application uses installed fonts. [Noto Color Emoji licence](https://github.com/googlefonts/noto-emoji/blob/main/LICENSE)
 
 Use the shared badge with medium-weight 14 px labels, a 17 px emoji, moderate corner rounding and a 32 px minimum height. Wrap labels within their column. Read configured emoji first, then compatible older saved Lucide identifiers or custom emoji, then the specific default and parent identity. An unavailable identifier falls back through the registry. An explicit default reset uses the registry default. Preserve the saved identifiers, legacy symbols, colours and the classification references. Legacy system-supplied symbols resolve through current defaults.
 
@@ -93,4 +93,6 @@ The shared theme defines concept tokens for income, expenses, savings, investmen
 
 Use purposeful colour across Budget progress, Cash Outlook, the Net Worth breakdown, Bills, Calendar, relationships, alerts and important actions. In both light and dark themes verify text contrast, visible focus, selection and the ability to tell adjacent families apart. Use the shared tokens, existing component variants and Tailwind utilities. Keep saved colours intact by adapting the foreground and tint against each theme's surface. Use the same roles across workspaces.
 
-The shared category pill and glyph derive the display hue from the saved identity or the category default. Theme lightness and chroma bounds provide readable foregrounds and recognizable tints. Validate the rendered foreground against its tint using the browser's effective colour in both themes. The colour emoji is rendered independently from the badge’s foreground colour.
+Use the shared Badge category variant for fully rounded pills with medium-weight text and wrapping within the available width. The pill and glyph keep category hue and vary the tint in OKLCH within theme-specific lightness and chroma bounds. Validate the rendered foreground against its tint using the browser's effective colour in both themes. The colour emoji is rendered independently from the badge’s foreground colour.
+
+Keep chart labels and values outside the bars. Align chart rows and use a shared scale for gross amounts and credits, with credits extending left of zero. Use the category registry for the plotted identity and financial tokens for uncategorized series.

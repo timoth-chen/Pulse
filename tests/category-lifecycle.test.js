@@ -6,7 +6,7 @@ test('facet filters project only selected split portions and combine with dates 
 test('owner facets select the assigned portion rather than the whole shared charge',()=>{const d=fixture(),rows=filterTransactions(d.transactions,{facets:JSON.stringify({owners:['Rebekah']})});assert.equal(rows.length,1);assert.equal(rows[0].amount,-4);assert.equal(rows[0].personResolved,'Rebekah');assert.equal(rows[0].scopePartial,true);});
 test('detail timelines preserve empty months and exclude transfers while netting refunds',()=>{const {transactionTimeline}=require('../backend/src/modules/transactions/insight');const rows=[{date:'2026-01-10',category:'Shopping',amount:-20},{date:'2026-01-11',category:'Shopping',amount:5},{date:'2026-03-05',category:'Transfer',amount:100}];const months=transactionTimeline(rows,'monthly');assert.deepEqual(months.map(m=>m.key),['2026-01','2026-02','2026-03']);assert.equal(months[0].spending,15);assert.equal(months[1].spending,0);assert.equal(months[2].income,0);assert.throws(()=>transactionTimeline(rows,'bad'));});
 
-test('subcategory colours and icons are independent and preserve existing taxonomy', () => {
+test('subcategory colours inherit parent shades and preserve saved overrides and taxonomy', () => {
   const { saveParentIdentity } = require('../lib/category-settings');
   const db = fixture();
   const before = structuredClone(db.transactions);
@@ -21,10 +21,19 @@ test('subcategory colours and icons are independent and preserve existing taxono
   assert.equal(get('Coffee Shops').identityColor, '#925532');
   assert.equal(get('Coffee Shops').groupColor, '#123456');
   assert.equal(get('Coffee Shops').groupIcon, 'ShoppingBasket');
-  assert.equal(get('Groceries').identityColor, grocery.identityColor);
+  assert.notEqual(get('Groceries').identityColor, grocery.identityColor);
+  const inherited = get('Groceries').identityColor;
+  db.categories.reverse();
+  assert.equal(get('Groceries').identityColor, inherited);
+  saveCategory(db, {name: 'Food stand', group: 'Food & drink', type: 'expense', create: true}, () => 'new-category');
+  assert.equal(get('Groceries').identityColor, inherited);
   assert.deepEqual(db.transactions, before);
   assert.throws(() => saveCategory(db, {name: 'Coffee Shops', group: 'Food & drink', type: 'expense', identityColor: 'invalid'}, () => 'id'));
   saveCategory(db, {name: 'Coffee Shops', group: 'Food & drink', type: 'expense', identityColor: ''}, () => 'new-id');
   assert.equal(get('Coffee Shops').id, 'coffee-id');
+  assert.equal(get('Coffee Shops').identityColor, get('Coffee Shops').defaultColor);
   assert.notEqual(get('Coffee Shops').identityColor, '#925532');
+  const coffee = get('Coffee Shops').identityColor;
+  saveCategory(db, {originalName: 'Coffee Shops', name: 'Cafés', group: 'Food & drink', type: 'expense'}, () => 'unused');
+  assert.equal(get('Cafés').identityColor, coffee);
 });

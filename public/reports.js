@@ -6,35 +6,43 @@ async function loadReports(){const revision=++reportRevision;try{$('reportMsg').
  const s=data.summary;$('reportTotals').innerHTML=[['Total income',money(s.income),'income'],['Total expenses',money(s.spending),'spending'],['Net cash flow',money(s.net),'net'],['Savings rate',s.savingsRate===null?'—':s.savingsRate+'%','rate']].map(([label,value,kind])=>`<div><strong class="report-${kind}">${value}</strong><span>${label}</span></div>`).join('');$('reportRangeLabel').textContent=reportDatesLabel();$('reportStats').innerHTML=[['Range',reportDatesLabel()],['Total income',money(s.income)],['Total spending',money(s.spending)],['Net cash flow',money(s.net)],['Savings rate',s.savingsRate===null?'—':s.savingsRate+'%'],['Transactions',s.count.toLocaleString()]].map(([label,value])=>`<div><span>${label}</span><strong>${esc(value)}</strong></div>`).join('');$('reportComparison').innerHTML='';renderReportChart(data);renderReportBreakdown(data);renderReportFilters();document.querySelectorAll('[data-report-mode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.reportMode===reportMode)));}catch(error){if(revision===reportRevision)$('reportMsg').textContent=error.message;}}
 function renderReportFilters(){const fields=[['reportAccount','Account'],['reportCategory','Category']],selected=fields.filter(([id])=>$(id).value);$('reportFilterCount').textContent=selected.length||'';$('reportActiveFilters').innerHTML=selected.map(([id,label])=>`<button class="filter-chip" data-clear-report="${id}">${label}: ${esc($(id).value)} ×</button>`).join('');document.querySelectorAll('[data-clear-report]').forEach(b=>b.onclick=()=>{$(b.dataset.clearReport).value='';loadReports();});}
 function renderReportTrend(d){const rows=d.timeline;if(!rows.length)return '<p class="flow-empty">No transactions match this report.</p>';const w=Math.max(950,rows.length*30),h=290,pad=58,values=rows.flatMap(r=>reportMode==='income'?[r.income]:reportMode==='spending'?[-r.spending]:[r.income,-r.spending,r.net]),top=Math.max(1,...values),bottom=Math.min(-1,...values),y=v=>22+(top-v)/(top-bottom)*210,step=(w-pad-20)/rows.length,x=i=>pad+(i+.5)*step,zero=y(0),labelStep=Math.max(1,Math.ceil(rows.length/12));const bar=(value,i,color)=>`<rect x="${x(i)-step*.34}" y="${Math.min(zero,y(value))}" width="${step*.68}" height="${Math.abs(zero-y(value))}" fill="${color}" opacity=".75"/>`;
- return `<div class="flow-chart-legend"><span class="flow-income-key">● Income</span><span class="flow-spending-key">● Spending</span>${reportMode==='cashflow'?'<span>— Net cash flow</span>':''}</div><div class="report-trend-scroll"><svg viewBox="0 0 ${w} ${h}" style="min-width:${w}px" class="report-trend" role="img" aria-label="Report ${reportMode} by ${d.period}">${[top,(top+bottom)/2,0,bottom].filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<path d="M${pad} ${y(v)}H${w-20}" class="flow-grid"/><text x="0" y="${y(v)+4}" class="flow-axis">${Math.abs(v)>=1000?'$'+(v/1000).toFixed(0)+'k':money(v)}</text>`).join('')}${rows.map((r,i)=>`<g ${r.count?`tabindex="0" role="button" data-report-period="${esc(r.key)}"`:''}>${reportMode!=='spending'?bar(r.income,i,'#51aa8f'):''}${reportMode!=='income'?bar(-r.spending,i,'#d77b8b'):''}${i%labelStep===0||i===rows.length-1&&i%labelStep>=Math.ceil(labelStep*.75)?`<text x="${x(i)}" y="260" text-anchor="middle" class="flow-axis">${esc(d.period==='monthly'?new Date(r.key+'-15T12:00:00Z').toLocaleDateString('en-CA',{month:'short',year:'2-digit',timeZone:'UTC'}):r.key)}</text>`:''}<title>${esc(flowLabel(r.key))} · Income ${money(r.income)} · Spending ${money(r.spending)} · Net ${money(r.net)}</title></g>`).join('')}${reportMode==='cashflow'?`<path d="${rows.map((r,i)=>`${i?'L':'M'}${x(i)},${y(r.net)}`).join(' ')}" class="flow-net-line"/>`:''}</svg></div>`;}
-function renderReportHierarchy(d){const m=ReportSankey.build(d);if(!m)return '<p class="flow-empty">No transactions match this report.</p>';const {x,height,width,total}=m;return `<p class="muted">${money(total)} flowing · category → group → cash flow → group → category. Small categories are combined within their parent group.</p><div class="report-hierarchy-scroll"><svg viewBox="0 0 ${width} ${height}" class="report-hierarchy" role="img" aria-label="Income and spending by category and parent group">${m.links.map(l=>`<path ${chartDetailAttrs(l.detailNode,false)} d="${PulseSankey.ribbon(x[l.from]+10,l.y1,x[l.to],l.y2,l.h)}" fill="${l.color||'#8fa0d2'}" class="sankey-ribbon"/>`).join('')}${m.layers.map((layer,i)=>layer.map(n=>`<g ${chartDetailAttrs(n)}><rect x="${x[i]}" y="${n.y}" width="10" height="${n.h}" fill="${n.color||'#8fa0d2'}"/><text x="${i===4?x[i]+22:x[i]-14}" y="${n.cy-3}" text-anchor="${i===4?'start':'end'}" class="flow-node-label">${esc(n.label.length>25?n.label.slice(0,24)+'…':n.label)}</text><text x="${i===4?x[i]+22:x[i]-14}" y="${n.cy+13}" text-anchor="${i===4?'start':'end'}" class="flow-node-value">${money(n.cents/100)} (${(n.cents/(total*100)*100).toFixed(1)}%)</text><title>${esc(n.label)}: ${money(n.cents/100)}${n.members?' · '+n.members.map(c=>c.label+': '+money(c.cents/100)).join('; '):''}</title></g>`).join('')).join('')}</svg></div>`;}
-function renderReportChart(d){const visual=$('reportVisual').value;$('reportPeriod').hidden=visual!=='trend';if(visual==='trend')$('reportChart').innerHTML=renderReportTrend(d);else if(visual==='sankey'){let chart=d;if(reportMode==='income')chart={...d,expense:d.summary.income>=0?[{label:'Reported income',synthetic:true,group:'Income',total:d.summary.income,color:'#51aa8f'}]:[]};else if(reportMode==='spending')chart={...d,income:d.summary.spending>=0?[{label:'Net spending',synthetic:true,group:'Spending',total:d.summary.spending,color:'#d77b8b'}]:[]};$('reportChart').innerHTML=d.grouping==='both'?renderReportHierarchy(chart):renderFlowSankey(chart);}else $('reportChart').innerHTML=reportBreakdownMarkup(d);const filters={from:d.from,to:d.to,account:$('reportAccount').value,category:$('reportCategory').value};
- bindChartDetails($('reportChart'),filters);
- $('reportChart').querySelectorAll('[data-report-period]').forEach(el=>{
-   bindChartActivation(el,()=>{
-     const range=chartBucketRange(el.dataset.reportPeriod);
-     openChartDetail(flowLabel(el.dataset.reportPeriod),{...filters,from:laterChartDate(range.from,filters.from),to:earlierChartDate(range.to,filters.to),kind:reportMode==='cashflow'?'':reportMode==='spending'?'expense':'income'},[]);
-   });
- });
- bindReportDrills();
+ return `<div class="flow-chart-legend"><span class="flow-income-key">● Income</span><span class="flow-spending-key">● Spending</span>${reportMode==='cashflow'?'<span>— Net cash flow</span>':''}</div><div class="report-trend-scroll"><svg viewBox="0 0 ${w} ${h}" style="min-width:${w}px" class="report-trend" role="group" aria-label="Report ${reportMode} by ${d.period}">${[top,(top+bottom)/2,0,bottom].filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<path d="M${pad} ${y(v)}H${w-20}" class="flow-grid"/><text x="0" y="${y(v)+4}" class="flow-axis">${Math.abs(v)>=1000?'$'+(v/1000).toFixed(0)+'k':money(v)}</text>`).join('')}${rows.map((r,i)=>`<g ${r.count?`tabindex="0" role="button" data-report-period="${esc(r.key)}"`:''}>${reportMode!=='spending'?bar(r.income,i,'var(--finance-income)'):''}${reportMode!=='income'?bar(-r.spending,i,'var(--finance-expense)'):''}${i%labelStep===0||i===rows.length-1&&i%labelStep>=Math.ceil(labelStep*.75)?`<text x="${x(i)}" y="260" text-anchor="middle" class="flow-axis">${esc(d.period==='monthly'?new Date(r.key+'-15T12:00:00Z').toLocaleDateString('en-CA',{month:'short',year:'2-digit',timeZone:'UTC'}):r.key)}</text>`:''}<title>${esc(flowLabel(r.key))} · Income ${money(r.income)} · Spending ${money(r.spending)} · Net ${money(r.net)}</title></g>`).join('')}${reportMode==='cashflow'?`<path d="${rows.map((r,i)=>`${i?'L':'M'}${x(i)},${y(r.net)}`).join(' ')}" class="flow-net-line"/>`:''}</svg></div>`;}
+function renderReportHierarchy(d){const m=ReportSankey.build(d);if(!m)return '<p class="flow-empty">No transactions match this report.</p>';const {x,height,width,total}=m;return `<p class="muted">${money(total)} flowing · category → group → cash flow → group → category. Small categories are combined within their parent group.</p><div class="report-hierarchy-scroll"><svg viewBox="0 0 ${width} ${height}" class="report-hierarchy" role="group" aria-label="Income and spending by category and parent group">${m.links.map(l=>`<path ${chartDetailAttrs(l.detailNode,false)} d="${PulseSankey.ribbon(x[l.from]+10,l.y1,x[l.to],l.y2,l.h)}" fill="${l.color||'#8fa0d2'}" class="sankey-ribbon"/>`).join('')}${m.layers.map((layer,i)=>layer.map(n=>`<g ${chartDetailAttrs(n)}><rect x="${x[i]}" y="${n.y}" width="10" height="${n.h}" fill="${n.color||'#8fa0d2'}"/><text x="${i===4?x[i]+22:x[i]-14}" y="${n.cy-3}" text-anchor="${i===4?'start':'end'}" class="flow-node-label">${esc(n.label.length>25?n.label.slice(0,24)+'…':n.label)}</text><text x="${i===4?x[i]+22:x[i]-14}" y="${n.cy+13}" text-anchor="${i===4?'start':'end'}" class="flow-node-value">${money(n.cents/100)} (${(n.cents/(total*100)*100).toFixed(1)}%)</text><title>${esc(n.label)}: ${money(n.cents/100)}${n.members?' · '+n.members.map(c=>c.label+': '+money(c.cents/100)).join('; '):''}</title></g>`).join('')).join('')}</svg></div>`;}
+function reportDrill(label,kind,d){
+ const filters={from:d.from,to:d.to,account:$('reportAccount').value,category:$('reportCategory').value};
+ openChartDetail(label,filters,[{label,grouping:d.grouping==='both'?'category':d.grouping,kind}]);
 }
-
-function reportBreakdownMarkup(d){return [['Income',d.income,'income'],['Expenses',d.expense,'spending']].filter(([,rows,type])=>reportMode==='cashflow'||reportMode===type).map(([label,rows,type])=>{const sum=rows.reduce((n,r)=>n+r.total,0),max=Math.max(1,...rows.map(r=>Math.abs(r.total))),color=type==='income'?'var(--finance-income)':'var(--finance-expense)';return `<section class="report-breakdown-section"><h4>${label}</h4>${rows.length?rows.map(r=>`<button class="flow-category-row" data-report-label="${esc(r.label)}" data-report-kind="${type==='income'?'income':'expense'}"><span class="flow-category-fill" style="width:${Math.abs(r.total)/max*100}%;background:${/^#[0-9a-f]{6}$/i.test(r.color)?r.color:color}"></span><span>${r.identity?`<span data-category-glyph="${esc(r.identity.name)}" class="tw:me-1.5 tw:inline-flex tw:align-middle" aria-hidden="true"></span>`:''}${d.grouping==='both'?`<small>${esc(r.group)} / </small>`:''}${esc(r.label)}</span><strong>${money(r.total)} <small>${sum>0?'('+Math.round(r.total/sum*1000)/10+'%)':''}</small></strong></button>`).join(''):'<p class="flow-empty">No matching '+label.toLowerCase()+'.</p>'}</section>`;}).join('');}
+async function renderReportChart(d){
+ const visual=$('reportVisual').value, mode=reportMode, host=$('reportChart');
+ $('reportPeriod').hidden=visual!=='trend';
+ try{
+  const charts=await loadCategoryBreakdown();
+  if(reportData!==d||$('reportVisual').value!==visual||reportMode!==mode)return;
+  if(visual!=='trend'&&visual!=='sankey'){
+   charts.renderCategoryBreakdown(host,d,mode,(label,kind)=>reportDrill(label,kind,d));
+   return;
+  }
+  charts.clearCategoryBreakdown(host);
+  if(visual==='trend')host.innerHTML=renderReportTrend(d);
+  else {
+   let chart=d;
+   if(mode==='income')chart={...d,expense:d.summary.income>=0?[{label:'Reported income',synthetic:true,group:'Income',total:d.summary.income,color:'var(--finance-income)'}]:[]};
+   else if(mode==='spending')chart={...d,income:d.summary.spending>=0?[{label:'Net spending',synthetic:true,group:'Spending',total:d.summary.spending,color:'var(--finance-expense)'}]:[]};
+   host.innerHTML=d.grouping==='both'?renderReportHierarchy(chart):renderFlowSankey(chart);
+  }
+  const filters={from:d.from,to:d.to,account:$('reportAccount').value,category:$('reportCategory').value};
+  bindChartDetails(host,filters);
+  host.querySelectorAll('[data-report-period]').forEach(el=>bindChartActivation(el,()=>{
+   const range=chartBucketRange(el.dataset.reportPeriod);
+   openChartDetail(flowLabel(el.dataset.reportPeriod),{...filters,from:laterChartDate(range.from,filters.from),to:earlierChartDate(range.to,filters.to),kind:mode==='cashflow'?'':mode==='spending'?'expense':'income'},[]);
+  }));
+ }catch(error){if(reportData===d)$('reportMsg').textContent=error.message;}
+}
 function renderReportBreakdown(d){
- const host=$('reportBreakdown');
- host.innerHTML=reportBreakdownMarkup(d);
- const identities=[...d.income,...d.expense].map(row=>row.identity).filter(Boolean);
- if(identities.length)void loadCategoryGlyphs().then(({renderCategoryGlyphs})=>{
-  if(reportData===d)renderCategoryGlyphs(host,identities);
- }).catch(()=>{});
- bindReportDrills();
-}
-function bindReportDrills(){
- document.querySelectorAll('[data-report-label]').forEach(button=>button.onclick=()=>{
-   const filters=Object.fromEntries(reportParams());
-   const grouping=filters.grouping==='both'?'category':filters.grouping;
-   openChartDetail(button.dataset.reportLabel,filters,[{label:button.dataset.reportLabel,grouping,kind:button.dataset.reportKind}]);
- });
+ const mode=reportMode;
+ void loadCategoryBreakdown().then(({renderCategoryBreakdown})=>{
+  if(reportData===d&&reportMode===mode)renderCategoryBreakdown($('reportBreakdown'),d,mode,(label,kind)=>reportDrill(label,kind,d));
+ }).catch(error=>{if(reportData===d)$('reportMsg').textContent=error.message;});
 }
 function chartBucketRange(key){
  if(!key)return {from:'',to:''};

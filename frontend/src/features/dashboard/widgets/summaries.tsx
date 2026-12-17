@@ -155,7 +155,17 @@ export function Worth({
           )}
         </>
       )}
-      <WorthGrowth result={attribution} />
+      <Disclosure label="Growth breakdown">
+        <WorthGrowth result={attribution} heading={false} />
+      </Disclosure>
+      {!!attribution.unexplained && (
+        <p className="tw:mt-2 tw:text-sm">
+          Unexplained change{" "}
+          <strong className="tw:text-(--finance-warning)">
+            {signedMoney(attribution.unexplained)}
+          </strong>
+        </p>
+      )}
       {attribution.shared?.adjustedClosing != null &&
         !!(
           attribution.shared.closing.payables ||

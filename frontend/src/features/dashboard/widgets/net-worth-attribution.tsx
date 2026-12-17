@@ -20,7 +20,13 @@ import { dateText, money, signedMoney } from "../reporting/format";
 import type { NetWorthAttribution } from "../types";
 import { Disclosure, Metric } from "./widget-ui";
 
-export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
+export function WorthGrowth({
+  result,
+  heading = true,
+}: {
+  result: NetWorthAttribution;
+  heading?: boolean;
+}) {
   if (result.change === null) return null;
   function total(...kinds: string[]) {
     return result.rows
@@ -125,7 +131,9 @@ export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
   }[];
   return (
     <section className="tw:mt-4 tw:grid tw:gap-2" aria-label="Growth breakdown">
-      <h3 className="tw:m-0 tw:text-sm tw:font-semibold">Growth breakdown</h3>
+      {heading && (
+        <h3 className="tw:m-0 tw:text-sm tw:font-semibold">Growth breakdown</h3>
+      )}
       <dl className="tw:m-0 tw:grid tw:gap-2 tw:text-sm">
         {rows.map(({ label, Icon, tone, concept, value, coverage }) => (
           <div
@@ -179,7 +187,7 @@ export function WorthGrowth({ result }: { result: NetWorthAttribution }) {
 export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
   const shared = result.shared;
   return (
-    <div className="tw:grid tw:gap-2 tw:mt-3">
+    <div className="tw:mt-3 tw:grid tw:max-w-3xl tw:gap-2">
       <WorthGrowth result={result} />
       {shared?.adjustedClosing != null &&
         (shared.closing.payables > 0 ||

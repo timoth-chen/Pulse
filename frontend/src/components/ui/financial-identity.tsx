@@ -109,14 +109,22 @@ function accountIdentity(type?: string) {
 export const accountColour = (type?: string) =>
   financialColour(accountIdentity(type)[1]);
 
-export function AccountLabel({ name, type }: { name: string; type?: string }) {
+export function AccountLabel({
+  name,
+  type,
+  subdued,
+}: {
+  name: string;
+  type?: string;
+  subdued?: boolean;
+}) {
   const [Icon] = accountIdentity(type);
   return (
     <span
       data-slot="account-label"
       className="tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center tw:gap-2"
     >
-      <IdentityGlyph color={accountColour(type)}>
+      <IdentityGlyph color={subdued ? undefined : accountColour(type)}>
         <Icon size={15} strokeWidth={1.75} />
       </IdentityGlyph>
       <span className="tw:min-w-0 tw:whitespace-normal tw:wrap-anywhere">

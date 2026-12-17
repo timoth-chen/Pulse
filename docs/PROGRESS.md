@@ -1,5 +1,11 @@
 # Funds Check and household import readiness
 
+## Cross-workspace consolidation · Dec 16, 2026
+
+The shared registry now derives category shades from parent families and preserves saved overrides. The Transaction Detail Sheet shows the stored statement immediately and owns scoped tag edits. Calendar has measured standalone day and event tracks, an explicit agenda scope and the shared Bills payment control. Dashboard cards size naturally, Accounts has a stable owner column, and Cash Flow and Reports share a signed breakdown with gross denominators. Budget distinguishes the planned and projected surplus. Payroll uses coordinated deduction colours and groups secondary actions.
+
+Independent owner acceptance, the household screenshot comparisons, native Safari and VoiceOver, and connected AI verification remain open. The Pages connector returned no available Spaces or matching Fieldnotes or LLM Wiki title. The Investments and Imports compatibility boundaries are still live. See [technical debt](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage).
+
 ## Phase 4 and workspace checkpoints · Dec 16, 2026
 
 The ledger and Imports hosts, Bills action groups and shared category identities advanced through `9d115a2`. Calendar and shared scheduling followed in `aaef7ff`, then Accounts and Account Detail in `67fc9e7`. Budget moved the month, summary, year history and inline allocation controls to React and centralized the expense-partition model. See the [workspace reviews](DASHBOARD_ACCEPTANCE.md) and [remaining controllers and selectors](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage).

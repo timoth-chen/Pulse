@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
@@ -44,9 +44,11 @@ const comparisons: Record<string, (a: Account, b: Account) => number> = {
 function Trend({
   history = [],
   type,
+  subdued,
 }: {
   history?: Account["history"];
   type?: string;
+  subdued?: boolean;
 }) {
   const points = [
     ...new Map(history.map((point) => [point.date, point])).values(),
@@ -67,7 +69,7 @@ function Trend({
         aria-hidden
         viewBox="0 0 100 32"
         className="tw:h-7! tw:w-22!"
-        style={{ color: accountColour(type) }}
+        style={subdued ? undefined : { color: accountColour(type) }}
       >
         <polyline
           points={coordinates}
@@ -95,42 +97,48 @@ function AccountRow({
     : account.person
       ? [account.person]
       : [];
-  const debt = account.type === "credit" || account.kind === "loan";
   return (
-    <li className="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:border-t tw:border-line tw:py-0.5">
+    <li
+      data-overview-visible={enabled}
+      className="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:border-t tw:border-line tw:py-0.5"
+    >
       <Button
         type="button"
         variant="ghost"
         data-open-account={account.key}
-        className="tw:grid! tw:h-auto! tw:min-h-touch tw:w-0 tw:min-w-0 tw:flex-1! tw:grid-cols-[minmax(0,1fr)_auto] tw:justify-stretch! tw:gap-x-3 tw:whitespace-normal tw:px-2 tw:py-2! tw:text-start tw:sm:grid-cols-[minmax(0,1fr)_6rem_minmax(7.5rem,auto)]"
+        className={`tw:grid! tw:h-auto! tw:min-h-touch tw:w-0 tw:min-w-0 tw:flex-1! tw:grid-cols-[minmax(0,1fr)_2rem_6.25rem] tw:justify-stretch! tw:gap-x-2 tw:whitespace-normal tw:px-2 tw:py-1.5! tw:text-start tw:sm:grid-cols-[minmax(0,1fr)_3rem_6rem_8rem] ${enabled ? "" : "tw:text-subtle!"}`}
         onClick={() => open(account.key)}
       >
         <span className="tw:min-w-0">
-          <AccountLabel name={account.name} type={account.type} />
-          <span className="tw:mt-1 tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-xs tw:font-normal tw:text-subtle">
-            {account.institution}
-            {owners.map((owner) => (
-              <FinancialAvatar key={owner} name={owner} owner />
-            ))}
-            {!enabled && <span>Hidden from overview</span>}
-          </span>
+          <AccountLabel
+            name={account.name}
+            type={account.type || account.kind}
+            subdued={!enabled}
+          />
+          {account.institution && (
+            <span className="tw:block tw:pe-1 tw:text-xs tw:font-normal tw:wrap-anywhere tw:text-subtle">
+              {account.institution}
+            </span>
+          )}
         </span>
-        <span className="tw:hidden tw:sm:block">
+        <span
+          className="tw:flex tw:flex-wrap tw:items-center tw:gap-0.5"
+          data-account-owners
+        >
+          {owners.map((owner) => (
+            <FinancialAvatar key={owner} name={owner} owner />
+          ))}
+        </span>
+        <span className="tw:hidden tw:sm:block tw:text-subtle">
           <Trend
             history={account.history}
             type={account.type || account.kind}
+            subdued={!enabled}
           />
         </span>
-        <span className="tw:flex tw:items-center tw:justify-self-end tw:gap-2 tw:text-end">
-          <span>
-            <strong className="tw:block tw:tabular-nums">
-              {money(account.balance)}
-            </strong>
-            <small className="tw:font-normal tw:text-subtle">
-              {debt ? "Amount owed" : "Balance"}
-            </small>
-          </span>
-        </span>
+        <strong className="tw:text-right tw:font-semibold tw:tabular-nums tw:wrap-anywhere">
+          {money(account.balance)}
+        </strong>
       </Button>
       <Button
         type="button"
@@ -139,7 +147,11 @@ function AccountRow({
         role="switch"
         aria-checked={enabled}
         aria-label={`Include ${account.name} in overview`}
-        title={enabled ? "Hide from overview" : "Include in overview"}
+        title={
+          enabled
+            ? "Exclude from overview and aggregate net worth"
+            : "Include in overview and aggregate net worth"
+        }
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -171,15 +183,20 @@ function Overview({ groups, search, sort, open, show }: Props) {
     .filter(({ items }) => items.length);
   return visible.length ? (
     visible.map(({ label, items }) => (
-      <details key={label} open className="pulse-panel tw:mb-3">
-        <summary className="tw:cursor-pointer tw:py-2 tw:font-semibold">
+      <details key={label} open className="pulse-panel tw:group tw:mb-3">
+        <summary className="tw:flex tw:cursor-pointer tw:list-none tw:items-center tw:gap-1.5 tw:py-2 tw:font-semibold tw:[&::-webkit-details-marker]:hidden">
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className="tw:shrink-0 tw:-rotate-90 tw:group-open:rotate-0"
+          />
           <span>
             {label}{" "}
             <small className="tw:font-normal tw:text-subtle">
               {items.length}
             </small>
           </span>
-          <strong className="tw:float-end tw:tabular-nums">
+          <strong className="tw:ms-auto tw:text-end tw:tabular-nums">
             {money(
               items.reduce(
                 (sum, account) => sum + Math.round(account.balance * 100),
@@ -188,6 +205,12 @@ function Overview({ groups, search, sort, open, show }: Props) {
             )}
           </strong>
         </summary>
+        {items.some(({ includeInOverview }) => includeInOverview === false) && (
+          <p className="tw:mb-2 tw:text-xs tw:text-subtle">
+            Group total includes hidden accounts. Aggregate net worth excludes
+            them.
+          </p>
+        )}
         <ul className="tw:m-0 tw:list-none tw:p-0">
           {items.map((account) => (
             <AccountRow

@@ -21,6 +21,32 @@ import { type AmountScope, OccurrenceAmount } from "./occurrence-amount";
 import { BillPriorityBadge } from "./priority-badge";
 import type { Account, AgendaRow, Bill, BillPriority } from "./types";
 
+export function PaymentAction({
+  label,
+  name,
+  confirm,
+  onClick,
+}: {
+  label: string;
+  name: string;
+  confirm?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <ActionTooltip label={label}>
+      <Button
+        type="button"
+        variant={confirm ? "default" : "outline"}
+        size="icon"
+        aria-label={`${label} for ${name}`}
+        onClick={onClick}
+      >
+        <Check aria-hidden />
+      </Button>
+    </ActionTooltip>
+  );
+}
+
 export type RowActions = {
   edit: (bill: Bill) => void;
   pay: (bill: Bill, row: AgendaRow) => void;
@@ -233,16 +259,12 @@ export function BillList({
                   />
                 )}
                 {payable && (
-                  <ActionTooltip label={paymentAction}>
-                    <Button
-                      variant={past ? "default" : "outline"}
-                      size="icon"
-                      aria-label={`${paymentAction} for ${row.name}`}
-                      onClick={() => actions.pay(bill, row)}
-                    >
-                      <Check aria-hidden />
-                    </Button>
-                  </ActionTooltip>
+                  <PaymentAction
+                    label={paymentAction}
+                    name={row.name}
+                    confirm={past}
+                    onClick={() => actions.pay(bill, row)}
+                  />
                 )}
                 {row.transactionId ? (
                   <a

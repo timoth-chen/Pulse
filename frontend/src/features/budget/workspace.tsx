@@ -53,21 +53,31 @@ function MonthlySummary({
     ["Income received", totals.actualIncome],
     ["Planned expenses", totals.plannedExpenses],
     ["Actual spending", totals.actualExpenses],
-    ["Planned surplus", totals.leftToAllocate],
+    ...(past ? [["Planned surplus", totals.leftToAllocate] as const] : []),
     ...(!past ? [["Actual net cash flow", totals.actualLeft] as const] : []),
     ["Spending outside allocations", totals.unplannedSpending],
   ] as const;
   return (
     <section aria-label="Budget summary" className="pulse-panel">
-      <div className="tw:grid tw:gap-0.5">
-        <span className="tw:text-sm tw:text-subtle">
-          {past ? "Actual net cash flow" : "Projected remaining funds"}
-        </span>
-        <strong
-          className={`tw:text-3xl tw:tabular-nums ${totals.projectedLeft < 0 ? "tw:text-negative" : "tw:text-(--finance-income)"}`}
-        >
-          {money(totals.projectedLeft)}
-        </strong>
+      <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-x-8 tw:gap-y-2">
+        <div className="tw:grid tw:gap-0.5">
+          <span className="tw:text-sm tw:text-subtle">
+            {past ? "Actual net cash flow" : "Projected month-end surplus"}
+          </span>
+          <strong
+            className={`tw:text-3xl tw:tabular-nums ${totals.projectedLeft < 0 ? "tw:text-negative" : "tw:text-(--finance-income)"}`}
+          >
+            {money(totals.projectedLeft)}
+          </strong>
+        </div>
+        {!past && (
+          <div className="tw:grid tw:gap-0.5">
+            <span className="tw:text-sm tw:text-subtle">Planned surplus</span>
+            <strong className="tw:font-semibold tw:tabular-nums">
+              {money(totals.leftToAllocate)}
+            </strong>
+          </div>
+        )}
       </div>
       <details
         className="tw:mt-4"
@@ -117,7 +127,8 @@ function MonthlySummary({
           );
         })}
         <p className="tw:mt-3 tw:text-xs tw:text-subtle">
-          Spending reflects eligible refunds and repayments.
+          Net spending includes eligible credits. Shared advances stay separate
+          from spending until an expense is incurred.
         </p>
       </details>
     </section>

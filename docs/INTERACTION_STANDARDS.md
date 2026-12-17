@@ -72,3 +72,10 @@ Show signed total, allocated amount and remaining amount before split inputs. Ke
 Offer contextual rule creation after relevant edits with one Base UI Toast instance, a concise change description and a clear action. Maintain immediate cell feedback for ordinary edits and a persistent retry for rejected writes. The approved Menu presents category and rule actions and Transactions Manage navigation. Category choices use the shared resolved colour emoji and saved subcategory colour. Group headings use the parent identity. Preserve stored custom symbols until the user chooses a replacement.
 
 Save dashboard card visibility, order, detail, default period and the default Net Worth account separately for each signed-in profile and owner view. Show the recommended Net Worth and Income & Spending cards only for unconfigured Rebekah views or a reset. Preserve the legacy saved layout as a fallback until the owner view is configured. Include attribution details from the same account and period source used in Accounts.
+
+
+### Transaction detail and Calendar
+
+Show the recorded original statement in the transaction summary with read-only wrapping and an accessible Copy action. Show missing source evidence explicitly. Keep the signed amount, account and category in the summary, editable fields in the sheet body and the Save action in the persistent footer. Show an active split before tags and notes. Add, create and remove tags through the shared Combobox. Tag assignments remain in the transaction draft until Save changes, and a rejected save preserves the draft for retry.
+
+Keep Calendar day numbers in their own line. Show at most two named event chips per day at desktop widths and open the selected-day agenda from the remaining event count. Use compact movement indicators at mobile widths. Name the agenda scope and provide a return to the full month. Use the same payment and amount controls as Bills.

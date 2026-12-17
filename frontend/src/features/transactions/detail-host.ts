@@ -70,8 +70,6 @@ type Context = Parameters<typeof transactionDetailRequests>[3] & {
   editRule: (rule: Record<string, unknown>) => void;
   viewMerchant: (name: string) => void;
   openRepayments: () => void;
-  bindTags: (input: HTMLInputElement, available?: string[]) => void;
-  commitTags: (input: HTMLInputElement) => void;
   parseAmount: (value: string) => number;
 };
 
@@ -107,7 +105,7 @@ export function connectTransactionSheetHost(context: Context) {
       "/api/categories",
     );
     let detailCategories = context.catalog();
-    if (t.splits?.length && !detailCategories.length) {
+    if (!detailCategories.length) {
       try {
         detailCategories = (await catalogRequest).categories;
       } catch (error) {
@@ -132,12 +130,7 @@ export function connectTransactionSheetHost(context: Context) {
         !!t.repaymentOriginal ||
         !!t.sharedClaimId;
     const name = t.displayName || t.merchant || "Unknown",
-      original =
-        t.bankOriginalStatement ||
-        t.originalStatement ||
-        t.originalName ||
-        t.merchant ||
-        "",
+      original = t.bankOriginalStatement || t.originalStatement || "",
       flagged = context.flagged(t);
     detail.own("layout", () =>
       mountTransactionDetailLayout(
@@ -149,6 +142,8 @@ export function connectTransactionSheetHost(context: Context) {
           partial,
           amount: t.amount,
           account: t.account,
+          category: t.category,
+          activeSplit: split,
           hidden: t.hidden,
           pending: t.pending,
           scopeReimbursement: t.scopeReimbursement,
@@ -181,7 +176,8 @@ export function connectTransactionSheetHost(context: Context) {
       categories: context.catalog(),
       markChanged,
       readMerchant: () => $("editTxMerchant").value.trim(),
-      commitTags: () => context.commitTags($("editTxTags")),
+      loadTags,
+      openSplit: () => splitOpen(),
       readSplit: () =>
         transactionSplitDraft && {
           splits: transactionSplitDraft.read(),
@@ -213,6 +209,19 @@ export function connectTransactionSheetHost(context: Context) {
       editorProps = { ...editorProps, ...patch };
       editor.render(editorProps);
     };
+    function loadTags() {
+      updateEditor({ tagError: undefined, tagChoices: undefined });
+      void context
+        .read<{ tags: string[] }>("/api/transaction-tags")
+        .then(({ tags }) => {
+          if (detailCurrent()) updateEditor({ tagChoices: tags });
+        })
+        .catch(() => {
+          if (detailCurrent())
+            updateEditor({ tagError: "Could not load tags." });
+        });
+    }
+    if (!partial) loadTags();
     const leave = (action: () => void) => () => {
       if (confirmDiscard()) {
         closeTransactionDetail();
@@ -221,7 +230,7 @@ export function connectTransactionSheetHost(context: Context) {
     };
     $("transactionDetail").oninput = (event) => {
       if (
-        ["editTxMerchant", "editTxMcc", "editTxNotes", "editTxTags"].includes(
+        ["editTxMerchant", "editTxMcc", "editTxNotes"].includes(
           (event.target as HTMLElement | null)?.id ?? "",
         )
       )
@@ -237,7 +246,6 @@ export function connectTransactionSheetHost(context: Context) {
         "Manage the transfer or shared purchase link to change this allocation.";
       $("editTxCategory").after(hint);
     }
-    context.bindTags($("editTxTags"));
 
     const feePreset =
       !t.alreadySeparated &&
@@ -262,7 +270,6 @@ export function connectTransactionSheetHost(context: Context) {
       if (transactionSplitDraft?.removed) updateEditor({ splitRemoved: false });
       openTransactionSplit(splitOptions);
     };
-    $("inlineSplitShortcut").onclick = splitOpen;
     if (feePreset && !split) {
       const feeRate = t.chexyFeePercent ?? 1.75;
       const preset = document.createElement("button");
@@ -296,14 +303,6 @@ export function connectTransactionSheetHost(context: Context) {
         }
       };
     }
-    $("copyOriginalStatement").onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(original);
-        showMsg("Original statement copied.");
-      } catch {
-        showMsg("Select the statement text to copy it.");
-      }
-    };
     $("viewMerchantTransactions").onclick = leave(() =>
       context.viewMerchant(name),
     );
@@ -476,7 +475,6 @@ export function connectTransactionSheetHost(context: Context) {
       context.read<{ total: number }>(
         `/api/transactions?merchant=${encodeURIComponent(name)}&limit=1`,
       ),
-      context.read<{ tags?: string[] }>("/api/transaction-tags"),
       context.read<{
         items: {
           name: string;
@@ -487,7 +485,7 @@ export function connectTransactionSheetHost(context: Context) {
         }[];
       }>("/api/accounts"),
     ])
-      .then(([categories, goals, merchant, tagCatalog, accounts]) => {
+      .then(([categories, goals, merchant, accounts]) => {
         if (!detailCurrent()) return;
         context.setCatalog(categories.categories);
         updateEditor({
@@ -509,7 +507,6 @@ export function connectTransactionSheetHost(context: Context) {
           merchant.total +
           " transaction" +
           (merchant.total === 1 ? "" : "s");
-        context.bindTags($("editTxTags"), tagCatalog.tags || []);
       })
       .catch((e) => {
         if (detailCurrent()) showMsg(messageFor(e));

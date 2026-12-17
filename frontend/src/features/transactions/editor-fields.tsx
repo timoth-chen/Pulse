@@ -11,6 +11,7 @@ import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FinancialDate } from "../../components/ui/financial-date";
 import { FieldSelect, type SelectOption } from "../../components/ui/select";
 import type { SplitPart } from "./split-editor";
+import { TagPicker, uniqueTags } from "./tag-picker";
 
 type EditorRecord = {
   date: string;
@@ -28,7 +29,7 @@ type EditorRecord = {
 type TransactionEdit = {
   displayName: string;
   notes: string;
-  tags: string;
+  tags?: string;
   mcc: string;
   goalId: string;
   amount?: number;
@@ -50,7 +51,10 @@ type EditorProps = {
   goals?: SelectOption[];
   markChanged: () => void;
   readMerchant: () => string;
-  commitTags: () => void;
+  tagChoices?: string[];
+  tagError?: string;
+  loadTags: () => void;
+  openSplit: () => void;
   readSplit: () => null | { splits: SplitPart[]; splitRevision?: string };
   setSaving: (saving: boolean) => void;
   save: (values: TransactionEdit) => Promise<void>;
@@ -67,13 +71,20 @@ function EditorFields({
   goals,
   markChanged,
   readMerchant,
-  commitTags,
+  tagChoices,
+  tagError,
+  loadTags,
+  openSplit,
   readSplit,
   setSaving,
   save,
 }: EditorProps) {
   const [saving, busy] = useState(false);
   const [error, setError] = useState("");
+  const [tags, setTags] = useState(() =>
+    uniqueTags((transaction.tags ?? "").split(/[,;]/)),
+  );
+  const [tagsChanged, setTagsChanged] = useState(false);
   const [date, setDate] = useState(transaction.date);
   const [category, setCategory] = useState(transaction.category);
   const [account, setAccount] = useState(transaction.account || "");
@@ -105,12 +116,11 @@ function EditorFields({
     setSaving(true);
     setError("");
     try {
-      commitTags();
       const fields = new FormData(form);
       const payload: TransactionEdit = {
         displayName: readMerchant(),
         notes: String(fields.get("notes") || ""),
-        tags: String(fields.get("tags") || ""),
+        ...(tagsChanged && { tags: tags.join(", ") }),
         mcc: String(fields.get("mcc") || ""),
         goalId: goal,
       };
@@ -139,45 +149,50 @@ function EditorFields({
       onSubmit={submit}
       className="tw:grid tw:gap-3"
     >
-      <label htmlFor="editTxAmount">
-        Amount
-        <CurrencyInput
-          id="editTxAmount"
-          value={amount}
-          signed
-          disabled={locked}
-          onChange={(next) => {
-            if (next.replaceAll(",", "") !== amount.replaceAll(",", ""))
-              markChanged();
-            setAmount(next);
+      <div className="tw:grid tw:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] tw:items-start tw:gap-2">
+        <label htmlFor="editTxAmount">
+          Amount
+          <CurrencyInput
+            id="editTxAmount"
+            value={amount}
+            signed
+            disabled={locked}
+            onChange={(next) => {
+              if (next.replaceAll(",", "") !== amount.replaceAll(",", ""))
+                markChanged();
+              setAmount(next);
+            }}
+          />
+        </label>
+        <FinancialDate
+          label="Transaction date"
+          value={date}
+          onChange={(value) => {
+            setDate(value);
+            markChanged();
           }}
+          disabled={locked}
+          required
         />
-      </label>
-      <FinancialDate
-        label="Transaction date"
-        value={date}
-        onChange={(value) => {
-          setDate(value);
-          markChanged();
-        }}
-        disabled={locked}
-        required
-      />
+      </div>
       <input id="editTxDate" value={date} type="hidden" />
       <input id="editTxCategory" value={category} type="hidden" />
-      <div className="category-label">
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
         {split && (
           <span>Split across {transaction.splits?.length} categories</span>
         )}
-        <button
+        <Button
           type="button"
           id="inlineSplitShortcut"
-          className="text-action"
+          onClick={openSplit}
+          variant="link"
+          size="compact"
           disabled={locked}
         >
           {split ? "Edit split" : "Split"}
-        </button>
+        </Button>
       </div>
+      <div id="inlineSplitPanel" className="hidden" />
       {!split && (
         <CategorySelect
           label="Category"
@@ -190,7 +205,7 @@ function EditorFields({
           disabled={locked}
         />
       )}
-      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
+      <div className="tw:grid tw:grid-cols-2 tw:items-start tw:gap-2">
         <div>
           <span id="transactionAccountLabel" className="tw:block tw:text-sm">
             Account
@@ -238,7 +253,18 @@ function EditorFields({
           <input id="editTxPerson" type="hidden" value={owner} />
         </div>
       </div>
-      <div id="inlineSplitPanel" className="hidden" />
+      <TagPicker
+        values={tags}
+        choices={tagChoices}
+        error={tagError}
+        retry={loadTags}
+        disabled={partial || saving}
+        onChange={(next) => {
+          markChanged();
+          setTagsChanged(true);
+          setTags(next);
+        }}
+      />
       <label>
         Notes
         <textarea
@@ -249,19 +275,6 @@ function EditorFields({
           disabled={partial}
         />
       </label>
-      <div id="extraTransactionFields">
-        <label>
-          Tags
-          <input
-            id="editTxTags"
-            name="tags"
-            list="transactionTagOptions"
-            defaultValue={transaction.tags}
-            disabled={partial}
-          />
-        </label>
-        <datalist id="transactionTagOptions" />
-      </div>
       <details>
         <summary className="tw:cursor-pointer tw:py-2 tw:text-sm">
           More transaction information

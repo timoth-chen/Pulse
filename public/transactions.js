@@ -102,8 +102,6 @@ async function openTransactionDetail(transaction){
     $('searchBox').value=name;transactionMerchantFilter=name;loadTransactions();
    },
    openRepayments(){transactionToolTab='shared';renderToolTabs();},
-   bindTags:bindTransactionTagPicker,
-   commitTags:input=>input.tagPicker?.commitDraft(),
    parseAmount:parseTransactionAmount,
   });
   await transactionDetail.open(transaction);
