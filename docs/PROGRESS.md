@@ -185,3 +185,11 @@ The branch adds a shared colour emoji registry and aligned ledger rows, compact 
 ### Accounts, Budget reviews and Debt Payoff
 
 The account editor, credit cycles and vehicle valuation use shared form controls. Debt Payoff uses the authoritative loan preview and shares its editor with Account Detail. Budget source approval, group ordering, category drill-down and contribution linking use typed dialogs. The remaining Account Detail and reporting dependencies are listed in the [route inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory). Independent acceptance remains pending.
+
+### Cash Flow, Reports and entity insights
+
+Cash Flow and Reports share typed period and account filters, scoped queries, ECharts, source evidence and gross-to-net breakdowns. Report configurations stay on the signed-in profile. Category, group and merchant insight routes use the existing ledger with an ECharts history, 30-period windows and accessible period selection. The old SVG renderers and selectors were retired. Tax Documents and the standalone Financial Tools forecast still use their existing adapters.
+
+### Specialized investment settings and assets
+
+Investment settings use a typed dialog for dated quotes and IBKR configuration. Silver holdings, valuation and pension statements use shared financial fields. Synthetic checks cover saved credentials, failed sync recovery, explicit disconnect and independent pension and silver evidence. The live provider paths and independent acceptance remain open.

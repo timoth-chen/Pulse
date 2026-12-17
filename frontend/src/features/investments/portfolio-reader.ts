@@ -42,3 +42,6 @@ export const loadHoldingEditor = () => import("./holding-editor");
 export const loadImportReview = () => import("./import-review");
 
 export const loadReconstruction = () => import("./reconstruction");
+
+export const loadOtherAssets = () => import("./other-assets");
+export const loadMarketSettings = () => import("./market-settings");

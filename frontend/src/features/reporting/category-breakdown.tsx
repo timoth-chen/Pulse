@@ -1,4 +1,3 @@
-import { createRoot, type Root } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import {
   categoryBar,
@@ -10,20 +9,21 @@ import {
 } from "../../components/ui/financial-identity";
 import { money, signedMoney } from "../dashboard/reporting/format";
 
-type Row = {
+export type BreakdownRow = {
   label: string;
   group?: string;
+  total: number;
   gross: number;
   adjustments: number;
   identity?: CategoryIdentity;
 };
 
-type Breakdown = {
-  income: Row[];
-  expense: Row[];
+export type Breakdown = {
+  income: BreakdownRow[];
+  expense: BreakdownRow[];
   grouping: string;
 };
-type Kind = "income" | "expense";
+export type Kind = "income" | "expense";
 const percent = new Intl.NumberFormat("en-CA", {
   style: "percent",
   maximumFractionDigits: 1,
@@ -49,7 +49,7 @@ function BreakdownSection({
   showGroup,
   drill,
 }: {
-  rows: Row[];
+  rows: BreakdownRow[];
   kind: Kind;
   showGroup: boolean;
   drill: (label: string, kind: Kind) => void;
@@ -70,7 +70,7 @@ function BreakdownSection({
     .filter(({ adjustments }) => adjustments > 0)
     .sort((a, b) => b.adjustments - a.adjustments);
 
-  function category(row: Row) {
+  function category(row: BreakdownRow) {
     return (
       <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
         {row.identity && (
@@ -92,7 +92,7 @@ function BreakdownSection({
   return (
     <section className="tw:min-w-0">
       <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-4 tw:gap-y-2">
-        <h4 className="tw:m-0 tw:text-base tw:font-semibold">{labels.title}</h4>
+        <h3 className="tw:m-0 tw:text-base tw:font-semibold">{labels.title}</h3>
         {rows.length > 0 && (
           <dl className="tw:m-0 tw:flex tw:flex-wrap tw:gap-x-4 tw:gap-y-1 tw:text-xs tw:tabular-nums">
             {[
@@ -188,15 +188,16 @@ function BreakdownSection({
   );
 }
 
-const roots = new WeakMap<HTMLElement, Root>();
-export function renderCategoryBreakdown(
-  host: HTMLElement,
-  data: Breakdown,
-  mode: "cashflow" | "income" | "spending",
-  drill: (label: string, kind: Kind) => void,
-) {
-  if (!roots.has(host)) roots.set(host, createRoot(host));
-  roots.get(host)?.render(
+export function CategoryBreakdown({
+  data,
+  mode,
+  drill,
+}: {
+  data: Breakdown;
+  mode: "cashflow" | "income" | "spending";
+  drill: (label: string, kind: Kind) => void;
+}) {
+  return (
     <div className="pulse-dashboard-ui tw:grid tw:gap-6">
       {mode !== "spending" && (
         <BreakdownSection
@@ -214,11 +215,6 @@ export function renderCategoryBreakdown(
           drill={drill}
         />
       )}
-    </div>,
+    </div>
   );
-}
-
-export function clearCategoryBreakdown(host: HTMLElement) {
-  roots.get(host)?.unmount();
-  roots.delete(host);
 }

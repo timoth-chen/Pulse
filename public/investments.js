@@ -1,4 +1,5 @@
-let investmentData=null,investmentVersion=0,investmentShownScope='',investmentPortfolioModule;
+let investmentData=null,investmentVersion=0,investmentShownScope='',investmentPortfolioModule,updateOtherAssets,closeInvestmentSettings;
+let investmentSettingsRequest=0;
 const investmentOpenGroups=new Map();
 const loadedInvestmentCharts=new WeakSet();
 function loadInvestmentPortfolioModule(){
@@ -7,7 +8,7 @@ function loadInvestmentPortfolioModule(){
 document.addEventListener('pulse:financial-records-changed',()=>{
  if(investmentPortfolioModule)void investmentPortfolioModule.then(module=>module.invalidateInvestmentPortfolios()).catch(()=>{});
 });
-const investmentRoot=document.createElement('div');investmentRoot.innerHTML=`<div class="investment-toolbar"><button id="invAddPosition" class="primary">Add holding</button><button id="invUpload">Import investments</button><button id="invSettings" class="icon-button" aria-label="Investment settings" title="Investment settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4 1.5 1.7v2.6L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L19.8 9l-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></div><p id="invMarketStatus" role="status"></p><div id="invOverview" class="report-totals"></div><section class="card"><div class="row"><h3>Investments · CAD</h3></div><div id="invAccountHistory"></div></section><div id="invPositions"></div><div id="invConfiguration" class="hidden"><h3>Market data</h3><button id="invRefresh">Refresh prices</button><div id="invIbkrConnections"></div><p id="invQuoteSetup"></p><p class="muted">Daily dated quotes and Bank of Canada exchange rates. Shares and cash require a holdings snapshot or verified account activity.</p></div>`;$('view-investments').prepend(investmentRoot);
+const investmentRoot=document.createElement('div');investmentRoot.innerHTML=`<div class="investment-toolbar"><button id="invAddPosition" class="primary">Add holding</button><button id="invUpload">Import investments</button><button id="invSettings" class="icon-button" aria-label="Investment settings" title="Investment settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4 1.5 1.7v2.6L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L19.8 9l-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></div><p id="invMarketStatus" role="status"></p><div id="invOverview" class="report-totals"></div><section class="card"><div class="row"><h3>Investments · CAD</h3></div><div id="invAccountHistory"></div></section><div id="invPositions"></div><div id="invOtherInvestments" class="pulse-dashboard-ui"></div>`;$('view-investments').prepend(investmentRoot);
 const investmentScope=()=>selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'';
 const investmentChartSettings=new Map(),investmentChartRows=new Map();
 let investmentHistoryModule;
@@ -42,8 +43,10 @@ function clearInvestmentWorkspace(){
  cancelInvestmentHolding();
  closeInvestmentImport?.();closeInvestmentImport=null;
  closeReconstruction?.();closeReconstruction=null;
- for(const id of ['invOverview','invAccountHistory','invPositions','invIbkrConnections'])$(id).replaceChildren();
- if(typeof renderOtherInvestments==='function')renderOtherInvestments({otherInvestments:[]});
+ for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
+ updateOtherAssets?.(null);
+ closeInvestmentSettings?.();
+ investmentSettingsRequest++;
 }
 function writeInvestmentOverview(data){
  const included=PulseInvestmentTotals.included(data);
@@ -65,8 +68,10 @@ async function loadInvestments({fresh=false}={}){
  const current=()=>version===investmentVersion&&scopeVersion===ownerScopeVersion&&signedInUser?.id===profile;
  if(investmentShownScope!==scope){
   investmentShownScope=scope;investmentData=null;investmentChartRows.clear();
-  for(const id of ['invOverview','invAccountHistory','invPositions','invIbkrConnections'])$(id).replaceChildren();
-  if(typeof renderOtherInvestments==='function')renderOtherInvestments({otherInvestments:[]});
+  for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
+  updateOtherAssets?.(null);
+ closeInvestmentSettings?.();
+ investmentSettingsRequest++;
  }
  const status=$('invMarketStatus');
  if(!investmentData)status.textContent='Loading recorded portfolio…';
@@ -78,7 +83,6 @@ async function loadInvestments({fresh=false}={}){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
    if(scopeVersion!==ownerScopeVersion||signedInUser?.id!==profile||data!==investmentData)return;
    const accounts=[...data.accounts].sort((a,b)=>Number(b.balance||0)-Number(a.balance||0)||a.name.localeCompare(b.name));
-   $('invQuoteSetup').textContent=data.quoteKeyConfigured?'Daily quotes configured. Quotes already checked today are reused.':'Set ALPHAVANTAGE_API_KEY for daily quotes. Statements and entered prices work without it.';
    renderInvestmentAccountHistory();
    const openGroups=investmentOpenGroups.get(scope)||new Set(accounts.filter(a=>Math.abs(Number(a.balance)||0)>=.005).slice(0,1).map(a=>a.id));
    investmentOpenGroups.set(scope,openGroups);
@@ -90,8 +94,7 @@ async function loadInvestments({fresh=false}={}){
    bindInvestmentCharts($('invAccountHistory'));
    bindCleanInvestmentAccounts(investmentRoot,data);
    bindInvestmentVisibility(data);
-   renderOtherInvestments(data);
-   if(!$('invConfiguration').classList.contains('hidden'))void renderIbkrConnections(data);
+   if(data.otherInvestments?.length||updateOtherAssets)void renderInvestmentAssets(data);
   }));
  }
  try{
@@ -176,7 +179,7 @@ async function editInvestmentPosition(holding={},accounts=investmentData?.accoun
  }catch(error){if(current()&&status)status.textContent=error.message;}
 }
 
-$('invAddPosition').onclick=event=>editInvestmentPosition(undefined,undefined,undefined,event.currentTarget);$('invUpload').onclick=()=>openUploadCenter('investments');$('invRefresh').onclick=async()=>{const b=$('invRefresh');b.disabled=true;$('invMarketStatus').textContent='Checking dated quotes and CAD exchange rate…';try{const d=await post('/api/investments/refresh');await loadInvestments({fresh:true});$('invMarketStatus').textContent=d.messages?.join(' ')||'Dated prices and exchange rate refreshed.';}catch(e){$('invMarketStatus').textContent=e.message;}finally{b.disabled=false;}};
+$('invAddPosition').onclick=event=>editInvestmentPosition(undefined,undefined,undefined,event.currentTarget);$('invUpload').onclick=()=>openUploadCenter('investments');
 let closeInvestmentImport,investmentImportRequest=0;
 async function openInvestmentImport(stage,scopedUrl=url=>url+investmentScope()){
  const request=++investmentImportRequest,scope=ownerScopeVersion,path=location.pathname,person=uploadPersonValue();
@@ -243,6 +246,67 @@ async function openInvestmentReconstruction(account){
  }catch(error){if(current())$('invMarketStatus').textContent=error.message;}
 }
 
-$('invSettings').onclick=()=>{openInvestmentConfiguration();if(investmentData)void renderIbkrConnections(investmentData);};
+async function renderInvestmentAssets(data){
+ const owner=selectedOwner,profile=signedInUser?.id,version=ownerScopeVersion;
+ const current=()=>version===ownerScopeVersion&&profile===signedInUser?.id&&activePulseView==='investments';
+ const url=id=>'/api/other-investments/'+encodeURIComponent(id);
+ const scoped=path=>path+'?'+new URLSearchParams({scopeOwner:owner});
+ const commit=async(change)=>{
+  if(!current())throw Error('The investment view changed. Reopen this record.');
+  await change();
+  document.dispatchEvent(new Event('pulse:financial-records-changed'));
+  if(current()){await loadInvestments({fresh:true});void loadDashboard();}
+ };
+ try{
+  const {mountOtherAssets}=await (await loadInvestmentPortfolioModule()).loadOtherAssets();
+  if(!current()||data!==investmentData)return;
+  updateOtherAssets||=mountOtherAssets($('invOtherInvestments'));
+  updateOtherAssets({
+   scope:JSON.stringify([profile,owner]),items:data.otherInvestments||[],
+   save:(id,body)=>commit(()=>put(scoped(url(id)),body)),
+   spot:id=>commit(()=>post(scoped(url(id)+'/spot'),{})),
+   payroll:person=>openUploadCenter('payroll',{owner:person}),
+  });
+ }catch(error){if(current())$('invMarketStatus').textContent=error.message;}
+}
+$('invSettings').onclick=async()=>{
+ const request=++investmentSettingsRequest,profile=signedInUser?.id,owner=selectedOwner,version=ownerScopeVersion;
+ const current=()=>request===investmentSettingsRequest&&profile===signedInUser?.id&&version===ownerScopeVersion&&activePulseView==='investments';
+ const check=()=>{if(!current())throw Error('The investment view changed. Reopen settings.');};
+ const endpoint='/api/ibkr/connections';
+ const scoped=url=>url+'?'+new URLSearchParams({scopeOwner:owner});
+ try{
+  const {openMarketSettings}=await (await loadInvestmentPortfolioModule()).loadMarketSettings();
+  if(!current())return;
+  closeInvestmentSettings?.();
+  const data=investmentData;
+  closeInvestmentSettings=openMarketSettings({
+   scope:JSON.stringify([profile,owner]),configured:!!data?.quoteKeyConfigured,
+   accounts:(data?.accounts||[]).filter(a=>a.brokerAccountId&&(/IBKR/i.test(a.institution||'')||/IBKR/i.test(a.name))),
+   async read(signal){check();const result=await api(scoped(endpoint),{signal});check();return result;},
+   async save(id,body){check();return post(scoped(endpoint+'/'+encodeURIComponent(id)),body);},
+   async remove(id){check();await del(scoped(endpoint+'/'+encodeURIComponent(id)));},
+   async sync(id){
+    check();
+    const {result}=await post(scoped(endpoint+'/'+encodeURIComponent(id)+'/sync'),{});
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(current()){await loadInvestments({fresh:true});void loadDashboard();}
+    return 'IBKR updated through '+shortAccountDate(result.date)+'. '+result.holdings+' holdings · '+money(result.valueCAD)+' CAD.';
+   },
+   async quotes(){
+    check();
+    const result=await post('/api/investments/refresh');
+    if(current())await loadInvestments({fresh:true});
+    return result.messages?.join(' ')||'Dated prices and exchange rate refreshed.';
+   },
+  });
+ }catch(error){if(current())$('invMarketStatus').textContent=error.message;}
+};
+new MutationObserver(()=>{
+ if(activePulseView!=='investments'){
+  investmentSettingsRequest++;
+  closeInvestmentSettings?.();
+ }
+}).observe(document.body,{attributes:true,attributeFilter:['data-active-view']});
 
 function bindInvestmentVisibility(data){for(const a of data.accounts){const card=[...investmentRoot.querySelectorAll("[data-investment-account-group]")].find(group=>group.dataset.investmentAccountGroup===a.id),heading=card?.closest("[data-investment-account-shell]")?.querySelector("[data-investment-visibility-slot]");if(!heading||heading.querySelector('[data-investment-visibility]'))continue;const button=document.createElement('button');button.className='visibility-toggle';button.dataset.investmentVisibility=a.id;button.setAttribute('role','switch');button.setAttribute('aria-checked',a.includeInOverview!==false);button.setAttribute('aria-label','Include '+a.name+' in totals');button.title=a.includeInOverview===false?'Include in totals':'Hide from totals';button.innerHTML=overviewEye(a.includeInOverview!==false);heading.append(button);button.onclick=async event=>{event.preventDefault();event.stopPropagation();button.disabled=true;try{await put('/api/accounts/'+a.id,{includeInOverview:a.includeInOverview===false});await loadInvestments({fresh:true});loadDashboard();}catch(e){$('invMarketStatus').textContent=e.message;}finally{button.disabled=false;}};}}

@@ -29,8 +29,8 @@ export default defineConfig({
         "transaction-ledger": "frontend/src/features/transactions/ledger.tsx",
         "transaction-host": "frontend/src/features/transactions/ledger-host.ts",
         "expense-entry": "frontend/src/features/transactions/expense-entry.tsx",
-        "category-breakdown":
-          "frontend/src/features/reporting/category-breakdown.tsx",
+        reporting: "frontend/src/features/reporting/workspace.tsx",
+        "entity-insight": "frontend/src/features/reporting/entity-insight.tsx",
         "category-glyphs": "frontend/src/components/ui/category-glyph-host.tsx",
       },
       preserveEntrySignatures: "strict",

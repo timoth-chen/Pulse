@@ -51,9 +51,7 @@ export async function openLedgerRoute<Transaction>(
       await actions.entity(
         kind,
         decodeURIComponent(entity[2]),
-        kind === "category-group"
-          ? Object.fromEntries(new URLSearchParams(search))
-          : null,
+        search ? Object.fromEntries(new URLSearchParams(search)) : null,
       );
       return;
     }

@@ -83,7 +83,10 @@ $('logoutBtn').onclick=async()=>{ await post('/api/logout'); location.reload(); 
 // ---------- nav ----------
 function activatePulseView(v, billTarget){
   if (!Object.hasOwn(pagePaths, v)) return;
-  if(activePulseView!==v)clearBillsWorkspace();
+  if(activePulseView!==v){
+   clearBillsWorkspace();
+   if(['cashflow','reports'].includes(activePulseView))clearReporting();
+  }
   activePulseView = v;
   document.body.dataset.activeView = v;
   renderApplicationShell();

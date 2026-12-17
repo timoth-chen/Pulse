@@ -74,9 +74,3 @@ function openTaxDocuments(){
  };
  load();
 }
-
-const taxDocumentsButton=document.createElement('button');
-taxDocumentsButton.id='openTaxDocuments';
-taxDocumentsButton.textContent='Tax documents';
-taxDocumentsButton.onclick=openTaxDocuments;
-$('reportHeaderControls').append(taxDocumentsButton);

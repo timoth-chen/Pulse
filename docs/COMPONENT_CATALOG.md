@@ -202,3 +202,7 @@ For compact control and overlay composition, use the [shadcn Base Badge](https:/
 ### Loan plans, account evidence and Budget reviews
 
 Debt Payoff and Account Detail share the loan editor in `frontend/src/features/loans/loan-editor.tsx`. Account creation, statements and vehicle evidence use the shared Financial Date, CAD amount and choice fields. The vehicle section hands off to the observed-balance editor for a manually recorded value. Budget review uses the Base UI dialog and shares Financial Month for explicit allocation months. Group order supports named keyboard-accessible moves. These surfaces use shared controls and Tailwind utilities.
+
+### Reporting views and entity trends
+
+Reports and Cash Flow use shared Financial Date, FieldSelect, the ECharts chart and values table, and Base UI evidence dialogs. Entity insights use the same chart runtime and feed selected periods into the existing ledger. Sankey groups conserve cents. Gross income and gross spending remain the denominators for the category breakdown.

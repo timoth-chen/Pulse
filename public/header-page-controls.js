@@ -8,14 +8,8 @@ function headerControl(view,selector,side='left'){
  const home=document.createComment('Page control home');node.before(home);
  pageHeaderEntries.push({view,node,home,target:side==='left'?pageHeaderLeft:pageHeaderRight});
 }
-headerControl('cashflow','#cashflowPeriod');
-headerControl('cashflow','.cashflow-toolbar>.filter-popover','right');
 headerControl('budgets','#budgetMonthSlot');
 headerControl('budgets','#budgetActions','right');
-headerControl('reports','.report-mode-tabs');
-headerControl('reports','#reportPeriod');
-headerControl('reports','#reportDatePanel');
-headerControl('reports','#reportHeaderControls','right');
 headerControl('payroll','.payroll-toolbar>.toolbar-actions:first-child');
 headerControl('payroll','.payroll-toolbar>.toolbar-actions:last-child','right');
 headerControl('investments','.investment-toolbar','right');

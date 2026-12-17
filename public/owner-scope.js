@@ -46,6 +46,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  accountsCache=[];
  clearFundsScope();
  clearBillsWorkspace();
+ clearReporting();
  if(typeof clearAccountsWorkspace==='function')clearAccountsWorkspace();
  if(typeof clearBudgetWorkspace==='function')clearBudgetWorkspace();
  if(typeof clearInvestmentWorkspace==='function')clearInvestmentWorkspace();
@@ -58,7 +59,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  $('scopeStatus').textContent=`Loading ${label}…`;
  renderModernDashboard({immediate:true});
 
- for(const id of ['fPerson','fAccount','fCategory','accountsSpecific','reportAccount','reportCategory'])if($(id))$(id).value='';
+ for(const id of ['fPerson','fAccount','fCategory','accountsSpecific'])if($(id))$(id).value='';
  for(const id of ['txPerson','hPerson','bkPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
  try{
   await refreshAccounts();
