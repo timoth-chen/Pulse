@@ -6,6 +6,7 @@ function loadImportWorkspace(){
   importWizard||=module.createImportWizard();
   importSetup||=module.createImportSetup();
   renderImportSetup||=module.mountImportSetup($('importDestinationSetup'),$('importFileSettings'));
+  connectReceiptDestination(module);
   renderImportActions||=module.mountImportActions($('uploadActions'),$('uploadCenterMessage'));
   renderImportFileSelection||=module.mountImportFileSelection($('uploadFileSelection'),$('unifiedUploadFile'),message=>{$('uploadCenterMessage').textContent=message;});
   return module;
@@ -35,7 +36,7 @@ function renderUploadWizard(){
  $('uploadFileZone').classList.toggle('hidden',importWizard.state.step!==1);
  $('uploadKindHelp').classList.toggle('hidden',!choosing);
  $('uploadHostStatus').classList.toggle('hidden',!choosing);
- $('uploadReceiptContext').classList.toggle('hidden',kind!=='receipt'||importWizard.state.step!==2);
+ renderReceiptOptions();
  $('uploadScreenshotPanel').classList.toggle('hidden',kind!=='screenshot'||importWizard.state.step!==2);
  renderImportContext();
  renderCleanupStage();
@@ -54,6 +55,7 @@ function renderImportContext(){
  });
 }
 async function changeImportSetup(patch){
+ if(patch.account!==undefined&&uploadSelection().kind==='receipt'){receiptPreset=undefined;patch={...patch,receiptId:''};}
  importSetup.write(patch);
  if(patch.kind!==undefined){
   clearImportReview();
@@ -80,7 +82,7 @@ async function changeImportSetup(patch){
  if(patch.hasHeader!==undefined&&csvImportText){
   try{await inspectProviderCsv();}catch(error){$('importMsg').textContent=error.message;}
  }
- if(patch.account!==undefined&&uploadSelection().kind==='receipt')void loadReceiptTransactions();
+
 }
 const wizardOpenUpload=openUploadCenter;
 openUploadCenter=async function(kind='transactions',context={}){
@@ -152,6 +154,9 @@ function advanceUpload(){
 }
 function clearImportReview(){
  clearReceiptReview();
+ receiptPreset=undefined;
+ importSetup?.write({receiptId:''});
+ renderReceiptDestination?.();
  importReviewView?.unmount();
  importReviewView=null;
  clearImportReviewFeatures();

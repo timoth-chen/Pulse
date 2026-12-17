@@ -23,6 +23,7 @@ type Fields = {
   account: string;
   owner: string;
   explicitOwner: boolean;
+  receiptId: string;
   hasHeader: boolean;
   dateFormat: string;
   amountSign: string;
@@ -36,6 +37,7 @@ const defaults: Fields = {
   account: "",
   owner: "",
   explicitOwner: false,
+  receiptId: "",
   hasHeader: true,
   dateFormat: "auto",
   amountSign: "signed",

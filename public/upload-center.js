@@ -28,17 +28,15 @@ async function refreshImportAccounts(current){
   if(valid()){importSetup.write({pending:false});renderUploadWizard();}
  }
 }
-let uploadCenterContext=null,uploadCenterVersion=0,receiptSearchVersion=0,uploadHostCapabilities=null,uploadCenterScope=null,uploadCenterProfile=null;
+let uploadCenterContext=null,uploadCenterVersion=0,uploadHostCapabilities=null,uploadCenterScope=null,uploadCenterProfile=null;
 const uploadKinds={investments:{accept:'.csv,application/pdf,image/png,image/jpeg',hint:'Holdings CSV, PDF, PNG or JPEG · up to 8 MB',help:'Choose one investment account. Holdings CSV rows and account values are reviewed before saving. PDF/photos are saved as dated, verified account snapshots; no trades or cash transactions are created.',destination:'View investments →'},transactions:{accept:'.csv,text/csv',hint:'CSV · bank export · up to 8 MB',help:'Bank exports and Pulse CSVs welcome. We’ll help match the columns and check for existing transactions.',destination:'View transactions →'},balances:{accept:'.csv,text/csv',hint:'CSV · Date, Balance, and optionally Account · up to 8 MB',help:'Choose an account only if the CSV has no account names. Multi-account files are mapped one account at a time during review. Balances do not create transactions.',destination:'View accounts →'},payroll:{accept:'application/pdf,image/png,image/jpeg',hint:'PDF, PNG or JPEG · up to 8 MB · up to 20 PDF pages',help:'Choose the employee who owns this pay stub. Employer and figures are checked during review. A bank account is not required; match the net-pay deposit afterward.',destination:'View payroll →'},screenshot:{accept:'image/png,image/jpeg,image/webp',hint:'PNG, JPEG or WebP · up to 5 MB',help:'Assign the account for these transaction rows. This optional reader requires separate consent to use external AI. CSV is preferable when available.',destination:'View transactions →'},receipt:{accept:'application/pdf,image/png,image/jpeg,image/webp',hint:'PDF or photo · up to 5 MB',help:'Choose the existing purchase this document belongs to. Its account and owner are retained. This adds an attachment, not a second expense.',destination:'View transaction →'}};
 function updateUploadKind(){
  const {kind,person,owner}=uploadSelection(),config=uploadKinds[kind];
  $('unifiedUploadFile').accept=config.accept;
  $('uploadFileHint').textContent=config.hint;
  $('uploadKindHelp').textContent=config.help;
- $('uploadReceiptContext').classList.toggle('hidden',kind!=='receipt');
  $('uploadScreenshotPanel').classList.toggle('hidden',kind!=='screenshot');
  if(kind==='payroll'&&!owner&&person&&person!=='__everyone__')importSetup?.write({owner:person});
- if(kind==='receipt')void loadReceiptTransactions();
  renderUploadHostStatus();
  renderUploadWizard();
 }
@@ -56,12 +54,12 @@ async function applyUploadDestination(current){
   account:context.account||'',owner:context.owner||'',explicitOwner:!!context.owner,
  });
  if(!context.transactionId){uploadCenterContext=null;return;}
- const {transaction}=await api('/api/transactions/'+encodeURIComponent(context.transactionId));
+ const {transaction}=await api(uploadScopeUrl('/api/transactions/'+encodeURIComponent(context.transactionId)));
  if(!current()||uploadCenterContext!==context)return;
  uploadCenterContext=null;
- $('receiptTransactionSelect').innerHTML=receiptOption(transaction);
- $('receiptTransactionSelect').value=transaction.id;
- $('receiptTransactionSelect').dataset.preset=transaction.id;
+ if(transaction.scopePartial)throw Error('Choose Everyone to attach a document to the complete transaction.');
+ receiptPreset=transaction;
+ importSetup.write({receiptId:transaction.id});
 }
 
 function openUploadCenter(kind='transactions',context={}){
@@ -100,7 +98,7 @@ async function prepareSelectedUpload(){
  try{
   const module=await import('/dashboard-assets/import-review.js');
   const {routeSelectedUpload,requireUploadAccount}=await module.loadUploadRouting();
-  const prepared=await routeSelectedUpload({file,kind,account,owner,receiptTransactionId:$('receiptTransactionSelect').value},{
+  const prepared=await routeSelectedUpload({file,kind,account,owner,receiptTransactionId:uploadSelection().receiptId},{
    checkCurrent,
    async bank(file){
     if(csvImportFile!==file)await readTransactionCsv(file);
@@ -143,7 +141,7 @@ async function prepareSelectedUpload(){
     return current();
    },
    async attachment(file,id){
-    await reviewReceiptUpload(file,id,()=>current()&&$('receiptTransactionSelect').value===id);
+    await reviewReceiptUpload(file,id,()=>current()&&uploadSelection().receiptId===id);
     return false;
    },
   });
@@ -151,14 +149,32 @@ async function prepareSelectedUpload(){
  }catch(error){status(error.message);return false;}
 }
 const baseExtractScreenshot=$('extractScreenshot').onclick;$('extractScreenshot').onclick=async()=>{if(!uploadSelection().account){$('screenshotImportMsg').textContent='Choose the account these transaction rows belong to.';return;}if(!$('unifiedUploadFile').files[0]){$('screenshotImportMsg').textContent='Choose a screenshot in the upload area above.';return;}setInternalFile($('screenshotImportFile'),$('unifiedUploadFile').files[0]);await baseExtractScreenshot();loadUnifiedImportHistory();};
-function receiptOption(t){return `<option value="${esc(t.id)}">${esc(txDateLabel(t.date))} · ${esc(t.displayName||t.merchant)} · ${money(t.amount)} · ${esc(t.account||'No account')}</option>`;}
-async function loadReceiptTransactions(){const version=++receiptSearchVersion;if($('receiptTransactionSelect').dataset.preset){delete $('receiptTransactionSelect').dataset.preset;return;}try{const current=$('receiptTransactionSelect').value,q=new URLSearchParams({account:uploadSelection().account,q:$('receiptTransactionSearch').value,limit:'80',sort:'date-desc'}),d=await api(uploadScopeUrl('/api/transactions?'+q));if(version!==receiptSearchVersion)return;const rows=d.transactions.filter(t=>!t.scopePartial);$('receiptTransactionSelect').innerHTML='<option value="">Choose a transaction</option>'+rows.map(receiptOption).join('');if(rows.some(t=>t.id===current))$('receiptTransactionSelect').value=current;}catch(error){$('uploadCenterMessage').textContent=error.message;}}
-let receiptSearchTimer;$('receiptTransactionSearch').oninput=()=>{++receiptSearchVersion;clearTimeout(receiptSearchTimer);receiptSearchTimer=setTimeout(loadReceiptTransactions,250);};
+let receiptPreset,renderReceiptDestination;
+function connectReceiptDestination(module){
+ renderReceiptDestination||=module.mountReceiptDestination($('uploadReceiptContext'));
+}
+function renderReceiptOptions(){
+ const fields=uploadSelection(),scope=ownerScopeVersion,profile=signedInUser?.id,person=uploadPersonValue();
+ if(fields.kind!=='receipt'||importWizard.state.step!==2){renderReceiptDestination?.();return;}
+ const current=()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&person===uploadPersonValue()&&activePulseView==='import';
+ renderReceiptDestination?.({
+  scope:JSON.stringify([profile,selectedOwner,scope,person]),account:fields.account,preset:receiptPreset,
+  selected:fields.receiptId,disabled:importWizard.state.busy,
+  select(id){if(current()){importSetup.write({receiptId:id});renderReceiptOptions();}},
+  async read({account,query},signal){
+   const filters=new URLSearchParams({account,q:query,limit:'80',sort:'date-desc'});
+   const d=await api(uploadScopeUrl('/api/transactions?'+filters),{signal});
+   if(!current())throw Error('The owner view changed. Open the receipt again.');
+   if(!Array.isArray(d.transactions))throw Error('Could not load transactions.');
+   return d.transactions;
+  },
+ });
+}
 let closeReceiptReview;
 function clearReceiptReview(){closeReceiptReview?.();closeReceiptReview=null;}
 async function reviewReceiptUpload(file,id,current){
  const endpoint='/api/transactions/'+encodeURIComponent(id);
- const [{transaction},workspace]=await Promise.all([api(endpoint),loadImportWorkspace()]);
+ const [{transaction},workspace]=await Promise.all([api(uploadScopeUrl(endpoint)),loadImportWorkspace()]);
  if(!current())return;
  if(transaction.scopePartial)throw Error('Choose Everyone to attach a document to the complete transaction.');
  const {openReceiptReview}=await workspace.loadReceiptReview();
@@ -169,14 +185,14 @@ async function reviewReceiptUpload(file,id,current){
   async save(){
    const data=await uploadBase64(file);
    if(!current())throw Error('The upload changed. Choose the receipt again.');
-   await post(endpoint+'/attachments',{name:file.name,data});
+   await post(uploadScopeUrl(endpoint+'/attachments'),{name:file.name,data});
    if(!current())return;
    completeUploadDestination('receipt','Document attached. Open Transactions to see the receipt.');
    void loadUnifiedImportHistory();
   },
  });
 }
-async function openUploadDestination(){const kind=uploadSelection().kind;if(kind==='investments')goView('investments');else if(kind==='payroll')goView('payroll');else if(kind==='balances')goView('accounts');else{const id=kind==='receipt'?$('receiptTransactionSelect').value:'';goView('transactions');if(id){const d=await api('/api/transactions/'+encodeURIComponent(id));openTransactionDetail(d.transaction);}}}
+async function openUploadDestination(){const kind=uploadSelection().kind;if(kind==='investments')goView('investments');else if(kind==='payroll')goView('payroll');else if(kind==='balances')goView('accounts');else{const id=kind==='receipt'?uploadSelection().receiptId:'';goView('transactions');if(id){const d=await api('/api/transactions/'+encodeURIComponent(id));openTransactionDetail(d.transaction);}}}
 $('uploadPayroll').onclick=()=>openUploadCenter('payroll',{owner:activeOwnerName()||signedInUser?.name||''});
 let uploadHistoryModule;
 let uploadHistory;

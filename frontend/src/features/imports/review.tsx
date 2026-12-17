@@ -490,4 +490,5 @@ export function mountImportReview(
 
 export const loadBalanceReview = () => import("./balance-review");
 
+export { mountReceiptDestination } from "./receipt-destination";
 export const loadReceiptReview = () => import("./receipt-review");
