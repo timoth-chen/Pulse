@@ -221,48 +221,38 @@ async function loadUnifiedImportHistory(){
 }
 
 async function openUploadHistoryItem(item){
- const version=ownerScopeVersion;
- const current=()=>version===ownerScopeVersion;
- const itemId=encodeURIComponent(item.id);
- if(item.kind==='investments'){
-  if(item.status==='Saved')goView('investments');
-  else{
-   const {stage}=await api('/api/investments/imports/'+itemId);
-   if(current())openInvestmentImport(stage);
-  }
- }else if(item.kind==='payroll-draft'){
-  const {stage}=await api('/api/payroll/imports/'+itemId);
-  if(current())openPayrollReview(stage);
- }else if(item.kind==='payroll'){
-  const {record}=await api('/api/payroll/'+itemId);
-  if(!current())return;
-  goView('payroll');
-  payrollSelected=record.id;
-  const year=record.payDate.slice(0,4);
-  if(!Array.from($('payrollYear').options).some(option=>option.value===year))$('payrollYear').add(new Option(year,year));
-  $('payrollYear').value=year;
-  await loadPayroll();
- }else if(item.kind==='balances'){
-  importSetup.write({kind:'balances'});
-  updateUploadKind();
-  importWizard.showDestinationReview();
-  renderUploadWizard();
-  await loadBalanceImports();
-  if(current())$('balanceImportList').scrollIntoView({block:'start'});
- }else if(item.kind==='receipt'){
-  const {transaction}=await api('/api/transactions/'+encodeURIComponent(item.transactionId));
-  if(!current())return;
-  goView('transactions');
-  openTransactionDetail(transaction);
- }else{
-  const {stage}=await api('/api/transaction-imports/'+itemId);
-  if(!current())return;
-  importSetup.write({kind:item.kind==='screenshot'?'screenshot':'transactions'});
-  updateUploadKind();
-  activeImport=stage;
-  renderImport();
-  $('transactionImportReview').scrollIntoView({block:'start'});
- }
+ const scope=ownerScopeVersion,profile=signedInUser?.id,view=activePulseView;
+ const current=()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&view===activePulseView;
+ const {openUploadHistory}=await (await loadImportWorkspace()).loadUploadRouting();
+ if(!current())return;
+ await openUploadHistory(item,{
+  current,read:api,go:goView,
+  investment:openInvestmentImport,payrollDraft:openPayrollReview,
+  async payrollSaved(record){
+   goView('payroll');
+   payrollSelected=record.id;
+   const year=record.payDate.slice(0,4);
+   if(!Array.from($('payrollYear').options).some(option=>option.value===year))$('payrollYear').add(new Option(year,year));
+   $('payrollYear').value=year;
+   await loadPayroll();
+  },
+  async balances(){
+   importSetup.write({kind:'balances'});
+   updateUploadKind();
+   importWizard.showDestinationReview();
+   renderUploadWizard();
+   await loadBalanceImports();
+   if(current())$('balanceImportList').scrollIntoView({block:'start'});
+  },
+  receipt:openTransactionDetail,
+  review(kind,stage){
+   importSetup.write({kind});
+   updateUploadKind();
+   activeImport=stage;
+   renderImport();
+   $('transactionImportReview').scrollIntoView({block:'start'});
+  },
+ });
 }
 
 document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){completeUploadDestination('payroll','Pay statement saved. Open Payroll to see your gross-to-net breakdown.');loadUnifiedImportHistory();}});

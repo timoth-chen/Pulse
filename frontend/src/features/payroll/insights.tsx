@@ -160,3 +160,6 @@ export const loadDepositMatch = () => import("./deposit-match");
 export const loadStatementEditor = () => import("./statement-editor");
 
 export const loadStatementLists = () => import("./statement-lists");
+
+export const loadPayrollOverview = () => import("./overview");
+export const loadManualPayroll = () => import("./manual-intake");

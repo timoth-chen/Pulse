@@ -1,30 +1,37 @@
 const financialNav=document.querySelector('.financial-tool-nav');
-const savingButton=document.createElement('button');savingButton.dataset.financialTool='saving';savingButton.textContent='Save for a purchase';savingButton.setAttribute('aria-selected','false');financialNav.append(savingButton);const panel=document.createElement('section');panel.id='financialTool-saving';panel.className='card financial-tool-panel hidden';panel.innerHTML='<h3>Save for something you want</h3><p class="muted">Calculate how much to set aside each month, then use the result to start a savings goal.</p><div class="financial-tool-grid"><form id="savingTargetForm"><label>Purchase price<input name="price" type="number" min="0" step=".01" placeholder="Passport holder, trip, or another goal" required/></label><label>Tax rate (%)<input name="tax" type="number" min="0" max="100" value="13" step=".01"/></label><label class="import-check"><input name="included" type="checkbox" checked/>Price already includes tax</label><label>Already saved<input name="saved" type="number" min="0" value="0" step=".01"/></label><label>Months to save<input name="months" type="number" min="1" max="120" value="3"/></label><a href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html" target="_blank" rel="noopener">CRA sales-tax rates ↗</a></form><div id="savingTargetResult" class="tool-results" aria-live="polite"></div></div>';$('view-tools').append(panel);$('savingTargetForm').oninput=()=>{const f=$('savingTargetForm').elements,price=Number(f.price.value),saved=Number(f.saved.value),months=Number(f.months.value),tax=Number(f.tax.value);if(!f.price.value||![price,saved,tax,months].every(Number.isFinite)||Math.min(price,saved,tax)<0||tax>100||months<1||months>120){$('savingTargetResult').textContent='Enter a price and a valid savings timeline.';return;}const total=price*(f.included.checked?1:1+tax/100),remaining=Math.max(0,total-saved);$('savingTargetResult').innerHTML=`<div class="tool-hero-result"><span>Save each month</span><strong>${money(remaining/months)}</strong></div>${toolRows([['Total purchase cost',money(total)],['Already saved',money(saved)],['Still needed',money(remaining)],['Each week (average)',money(remaining/(months*52/12))]])}<button type="button" class="primary" id="usePurchaseSavingsGoal">Use this as a savings goal</button>`;
- $('usePurchaseSavingsGoal').onclick=()=>{
-   const dialog=payrollDialog('Track purchase savings');
-   const area=dialog.querySelector('.payroll-dialog-body');
-   area.innerHTML='<form><label>Goal name<input name="name" required maxlength="200"></label><p role="status"></p><button class="primary">Create goal</button></form>';
-   const form=area.querySelector('form');
-   form.elements.name.focus();
-   form.onsubmit=async event=>{
-    event.preventDefault();const button=form.querySelector('button');button.disabled=true;
-    try{
-     const [year,month,day]=localToday().split('-').map(Number);
-     const date=new Date(Date.UTC(year,month-1+months,Math.min(day,new Date(Date.UTC(year,month+months,0)).getUTCDate())));
-     await post('/api/buckets',{name:form.elements.name.value.trim(),person:activeOwnerName()||'Household / Joint',targetAmount:Number(total.toFixed(2)),currentAmount:Number(saved.toFixed(2)),monthlyContribution:Number((remaining/months).toFixed(2)),targetDate:date.toISOString().slice(0,10)});
-     dialog.close();
-     $('savingTargetResult').insertAdjacentHTML('beforeend','<p role="status">Goal added to Savings.</p>');
-    }catch(error){form.querySelector('[role=status]').textContent=error.message;}
-    finally{button.disabled=false;}
-   };
-
- };};$('savingTargetForm').onsubmit=e=>e.preventDefault();$('savingTargetForm').oninput();
-
-const previousFinancialToolRender=renderFinancialTools;renderFinancialTools=function(){previousFinancialToolRender();$('savingTargetForm').oninput();};
+const savingButton=document.createElement('button');
+savingButton.dataset.financialTool='saving';
+savingButton.textContent='Save for a purchase';
+savingButton.setAttribute('aria-selected','false');
+financialNav.append(savingButton);
+const purchasePanel=document.createElement('section');
+purchasePanel.id='financialTool-saving';
+purchasePanel.className='financial-tool-panel pulse-dashboard-ui hidden';
+$('view-tools').append(purchasePanel);
+let purchaseSavingsModule,updatePurchaseSavings;
+async function loadPurchaseSavings(){
+ const profile=signedInUser?.id,owner=selectedOwner,scope=ownerScopeVersion;
+ const current=()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&activePulseView==='tools'&&activeFinancialTool==='saving';
+ try{
+  purchaseSavingsModule||=import('/dashboard-assets/purchase-savings.js').catch(error=>{purchaseSavingsModule=null;throw error;});
+  const {mountPurchaseSavings}=await purchaseSavingsModule;
+  if(!current())return;
+  updatePurchaseSavings||=mountPurchaseSavings(purchasePanel);
+  updatePurchaseSavings({
+   scope:JSON.stringify([profile,owner]),
+   async save(goal){
+    if(!current())throw Error('The owner view changed. Reopen this estimate.');
+    await post('/api/buckets?'+new URLSearchParams({scopeOwner:owner}),{...goal,person:activeOwnerName()||'Household / Joint'});
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(current())void loadDashboard();
+   },
+  });
+ }catch(error){if(current())purchasePanel.textContent=error.message;}
+}
 
 const financialToolsView=$('view-tools');
 const inlineTools={
- forecast:{label:'Savings forecast',node:()=>$('view-forecast').querySelector('.card'),load:async()=>{renderForecast();await loadSavedScenarios();}}
+ forecast:{label:'Savings forecast',node:()=>$('savingsForecastContainer'),load:loadSavingsForecast}
 };
 const inlineToolHomes=new Map();
 let activeFinancialTool='salary';
@@ -52,7 +59,7 @@ async function showFinancialTool(key){
  for(const section of financialToolsView.querySelectorAll(':scope>.financial-tool-panel'))section.classList.toggle('hidden',section!==panel);
  renderFinancialTools();
  const tool=inlineTools[key];
- if(!tool){if(key==='room')await loadRegisteredHistory();return;}
+ if(!tool){if(key==='room')await loadRegisteredHistory();if(key==='saving')await loadPurchaseSavings();return;}
  const node=tool.node();
  if(!inlineToolHomes.has(node)){
   const home=document.createComment('Tool panel home');
@@ -73,33 +80,6 @@ new MutationObserver(()=>{
  if(financialToolsView.classList.contains('hidden'))restoreInlineTools();
  else showFinancialTool(activeFinancialTool);
 }).observe(financialToolsView,{attributes:true,attributeFilter:['class']});
-
-const forecastStartAccount=document.createElement('label');
-forecastStartAccount.innerHTML='Starting balance source<select id="forecastAccountSource"><option value="">Enter manually</option></select>';
-$('forecastStart').closest('label').before(forecastStartAccount);
-function applyForecastAccount(){
- const selection=$('forecastAccountSource').selectedOptions[0];
- if(selection?.dataset.balance!==undefined)$('forecastStart').value=selection.dataset.balance;
- renderForecast();
-}
-$('forecastAccountSource').onchange=applyForecastAccount;
-$('forecastStart').addEventListener('input',()=>{$('forecastAccountSource').value='';});
-$('savedScenario').addEventListener('change',()=>{$('forecastAccountSource').value='';});
-async function loadForecastInputs(){
- const {items}=await api('/api/accounts');
- const select=$('forecastAccountSource'),previous=select.value;
- const options=items.filter(a=>!a.archived&&['checking','savings','investment','cash'].includes(a.type)&&Number(a.balance)>=0).map(a=>{
-  const option=new Option(a.name,a.id);option.dataset.balance=a.balance;return option;
- });
- select.replaceChildren(new Option('Enter manually',''),...options);
- if(options.some(option=>option.value===previous)){
-  select.value=previous;applyForecastAccount();
- }
-}
-$('view-forecast').querySelector('h3').textContent='How could my savings grow?';
-$('view-forecast').querySelector('p.muted').textContent='Choose a starting account or enter an amount. Then set a monthly contribution, growth assumption, and number of years.';
-const loadForecastTool=inlineTools.forecast.load;
-inlineTools.forecast.load=async()=>{await Promise.all([loadForecastTool(),loadForecastInputs()]);};
 
 const toolHelp={
  salary:'Use this to compare a salary change. Adjust the annual gross or deductions and choose how often you want to view take-home pay.',
@@ -164,24 +144,18 @@ async function loadPayrollToolInputs(){
 }
 const renderToolsWithInstructions=renderFinancialTools;
 let mountedToolOwner=null;
-const forecastDrafts=new Map(),forecastFields=['forecastStart','forecastMonthly','forecastRate','forecastYears','scenarioName'];
-const forecastDefaults=Object.fromEntries(forecastFields.map(id=>[id,$(id).value]));
 renderFinancialTools=function(){
  renderToolsWithInstructions();
  updateFinancialToolInstructions();
  loadPayrollToolInputs();
  const scope=(signedInUser?.id||'')+':'+selectedOwner;
  if(scope!==mountedToolOwner){
-  if(mountedToolOwner!==null)forecastDrafts.set(mountedToolOwner,{...Object.fromEntries(forecastFields.map(id=>[id,$(id).value])),account:$('forecastAccountSource').value});
-  const draft=forecastDrafts.get(scope);
-  for(const id of forecastFields)$(id).value=(draft||forecastDefaults)[id];
-  $('forecastAccountSource').replaceChildren(new Option('Enter manually',''),...(draft?.account?[new Option('Loading account…',draft.account)]:[]));
-  $('forecastAccountSource').value=draft?.account||'';
   mountedToolOwner=scope;
+  if(activeFinancialTool==='saving'&&!financialToolsView.classList.contains('hidden'))void loadPurchaseSavings();
   if(activeFinancialTool==='room'&&!financialToolsView.classList.contains('hidden'))loadRegisteredHistory();
   if(!financialToolsView.classList.contains('hidden')&&inlineTools[activeFinancialTool]){
    const tool=inlineTools[activeFinancialTool];
-   if($('financialTool-'+activeFinancialTool).querySelector('.card')){
+   if($('financialTool-'+activeFinancialTool).contains(tool.node())){
     tool.load().catch(()=>{});
    }
   }

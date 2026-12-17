@@ -70,7 +70,7 @@ try {
     const account = page.locator("[data-investment-account-group]").first();
     await account.waitFor();
     if (!(await account.evaluate((element) => element.open))) await account.locator("summary").first().click();
-    await account.locator("[data-clean-holdings] tbody tr").first().waitFor();
+    await account.locator("[data-evidence-holdings] tbody tr").first().waitFor();
     const holdings = performance.now() - started;
     await page.locator("#invAccountHistory [data-investment-panel='history'] .pulse-chart svg").first().waitFor();
     const chart = performance.now() - started;
@@ -97,11 +97,12 @@ try {
   if (await group.evaluate((element) => element.open)) await group.locator("summary").first().click();
   const accountStart = performance.now();
   await group.locator("summary").first().click();
-  await group.locator("[data-clean-holdings] tbody tr").first().waitFor();
+  await group.locator("[data-evidence-holdings] tbody tr").first().waitFor();
   const accountOpen = Math.round(performance.now() - accountStart);
   const sort = group.getByRole("combobox", { name: /Sort holdings for/ });
   const sortStart = performance.now();
-  await sort.selectOption("name-asc");
+  await sort.click();
+  await page.getByRole("option", { name: "Holding: A–Z" }).click();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const sortFeedback = Math.round(performance.now() - sortStart);
   const overview = page.locator("#invOverview strong").first();
@@ -118,13 +119,13 @@ try {
   assert.ok(await overview.isVisible());
   await refreshed;
   const mockQuoteResponse = Math.round(performance.now() - quoteStart);
-  await page.getByRole("button", { name: "Close investment settings" }).click();
+  await page.getByRole("dialog", { name: "Investment settings" }).getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector("#view-investments").getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
   await page.screenshot({ path: join(output, "portfolio.png"), animations: "disabled" });
   let cashEdited = false;
   if (process.argv.includes("--verify-cash")) {
     await group.getByLabel(/Manage Synthetic account/).click();
-    await group.getByRole("button", { name: "Adjust cash" }).click();
+    await page.getByRole("menuitem", { name: "Adjust cash" }).click();
     const dialog = page.getByRole("dialog", { name: /Cash inside Synthetic account/ });
     await dialog.getByRole("textbox", { name: /Cash balance/ }).fill("44.21");
     await dialog.getByRole("button", { name: "Save cash balance" }).click();

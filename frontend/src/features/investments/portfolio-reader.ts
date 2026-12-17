@@ -45,3 +45,7 @@ export const loadReconstruction = () => import("./reconstruction");
 
 export const loadOtherAssets = () => import("./other-assets");
 export const loadMarketSettings = () => import("./market-settings");
+
+export const loadAccountEvidence = () => import("./account-evidence");
+
+export const loadPriceHistory = () => import("./history-settings");

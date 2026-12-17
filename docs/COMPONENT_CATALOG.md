@@ -206,3 +206,7 @@ Debt Payoff and Account Detail share the loan editor in `frontend/src/features/l
 ### Reporting views and entity trends
 
 Reports and Cash Flow use shared Financial Date, FieldSelect, the ECharts chart and values table, and Base UI evidence dialogs. Entity insights use the same chart runtime and feed selected periods into the existing ledger. Sankey groups conserve cents. Gross income and gross spending remain the denominators for the category breakdown.
+
+### Holdings, Payroll and Savings evidence
+
+Investment evidence uses the shared menu, financial fields, values tables and chart runtime. Payroll contribution review distinguishes reported year-to-date amounts from reconstructed statement totals. Savings Goals and the purchase planner use the same goal endpoints and shared CAD controls. The Financial Tools forecast preserves the existing end-of-month contribution model and uses the shared ECharts renderer.

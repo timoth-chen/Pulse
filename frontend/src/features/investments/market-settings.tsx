@@ -120,12 +120,12 @@ function Settings({
       }}
     >
       <DialogContent>
-        <header className="tw:pr-8">
+        <div className="tw:pr-8">
           <DialogTitle>Investment settings</DialogTitle>
           <DialogDescription>
             Manage market quotes and imported IBKR evidence.
           </DialogDescription>
-        </header>
+        </div>
         <div className="tw:grid tw:min-h-0 tw:content-start tw:gap-4 tw:overflow-y-auto tw:pr-1">
           {!selection ? (
             <>

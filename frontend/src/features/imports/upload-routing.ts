@@ -156,3 +156,80 @@ export async function routeSelectedUpload(
       );
   }
 }
+
+type HistoryItem = {
+  id: string;
+  kind: string;
+  status: string;
+  transactionId?: string;
+};
+
+export async function openUploadHistory<Stage, Pay, Transaction>(
+  item: HistoryItem,
+  actions: {
+    current: () => boolean;
+    read: <T>(path: string) => Promise<T>;
+    go: (page: "investments" | "transactions") => void;
+    investment: (stage: Stage) => void;
+    payrollDraft: (stage: Stage) => void;
+    payrollSaved: (record: Pay) => Promise<void>;
+    balances: () => Promise<void>;
+    receipt: (transaction: Transaction) => void;
+    review: (kind: "screenshot" | "transactions", stage: Stage) => void;
+  },
+) {
+  const id = encodeURIComponent(item.id);
+  switch (item.kind) {
+    case "investments": {
+      if (item.status === "Saved") {
+        if (actions.current()) actions.go("investments");
+        return;
+      }
+      const { stage } = await actions.read<{ stage: Stage }>(
+        `/api/investments/imports/${id}`,
+      );
+      if (actions.current()) actions.investment(stage);
+      return;
+    }
+    case "payroll-draft": {
+      const { stage } = await actions.read<{ stage: Stage }>(
+        `/api/payroll/imports/${id}`,
+      );
+      if (actions.current()) actions.payrollDraft(stage);
+      return;
+    }
+    case "payroll": {
+      const { record } = await actions.read<{ record: Pay }>(
+        `/api/payroll/${id}`,
+      );
+      if (actions.current()) await actions.payrollSaved(record);
+      return;
+    }
+    case "balances": {
+      if (actions.current()) await actions.balances();
+      return;
+    }
+    case "receipt": {
+      if (!item.transactionId)
+        throw Error("This receipt has no linked transaction.");
+      const { transaction } = await actions.read<{ transaction: Transaction }>(
+        `/api/transactions/${encodeURIComponent(item.transactionId)}`,
+      );
+      if (actions.current()) {
+        actions.go("transactions");
+        actions.receipt(transaction);
+      }
+      return;
+    }
+    default: {
+      const { stage } = await actions.read<{ stage: Stage }>(
+        `/api/transaction-imports/${id}`,
+      );
+      if (actions.current())
+        actions.review(
+          item.kind === "screenshot" ? "screenshot" : "transactions",
+          stage,
+        );
+    }
+  }
+}

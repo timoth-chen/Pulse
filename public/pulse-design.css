@@ -93,9 +93,7 @@ th,td {border-color:var(--border)}
 .investment-view-tabs {background:var(--surface-muted);border:0;border-radius:8px;padding:4px}
 .investment-view-tabs button {border-radius:4px;font-size:13px;padding:8px 16px}
 .investment-view-tabs button[aria-selected=true] {background:var(--surface-elevated);color:var(--text);box-shadow:0 1px 2px #0000000d}
-.clean-account-chart {margin-bottom:24px}
-.clean-account-header {gap:16px}
-.clean-account-chart .chart-caption,.chart-caption {font-size:12px;line-height:1.5}
+.chart-caption {font-size:12px;line-height:1.5}
 .chart-grid {opacity:.6}
 .filter-fields,.column-options,.bulk-edit-fields,.transaction-annotation-tooltip {border-color:var(--border);box-shadow:0 8px 24px #00000014;border-radius:12px}
 dialog {border:1px solid var(--border);border-radius:16px;box-shadow:0 16px 48px #00000024;background:var(--surface-elevated);color:var(--text)}
@@ -500,9 +498,6 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 
 [data-chart-detail]{cursor:pointer}
 [data-chart-detail]:focus-visible{outline:2px solid var(--accent)}
-#optionalSavingsGoals{margin-bottom:16px}
-#savingsGoalEditor>summary{cursor:pointer;color:var(--accent);font-weight:600;margin:6px 0}
-#savingsGoalEditor[open]>summary{margin-bottom:12px}
 .cushion-review-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-block:10px}
 .cushion-review-grid h4{margin:0 0 6px}
 #cushionCategories{max-height:240px;overflow:auto}
@@ -662,7 +657,6 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
 .card-imported-cashback{display:grid;gap:4px;padding:10px 0}
 .card-imported-cashback strong{color:var(--accent);font-size:20px}
 .card-imported-cashback small{color:var(--text-2)}
-.goal-tile:focus{outline:2px solid var(--accent);outline-offset:3px}
 .fund-cycle-note{display:block;color:var(--text-2);margin:5px 0;font-size:12px}
 .fund-advanced{margin:12px 0}
 .cash-outlook-chart{height:244px;min-width:0;width:100%;-webkit-tap-highlight-color:transparent;--cash-outlook-amber:#ce7000;--cash-outlook-amber-text:#954d00}
@@ -700,8 +694,6 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
 @media(max-width:700px){
  .signed-in:has(#view-reports:not(.hidden))>header .topbar .header-page-local{flex-wrap:wrap}
 }
-#savingsGoalEditor:not([open]){display:none}
-#savingsGoalEditor{margin:14px 0;padding:12px 0}
 #newAccountBtn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 #newAccountBtn>span:first-child{font-weight:600;font-size:16px}
 #accountHeaderTools #accountsSort{max-width:165px}

@@ -275,11 +275,8 @@ function renderCleanupStage(){
    showImportRowUpdate(changed,decision==='accept'?`${result.count} suggestions accepted. Draft rows updated.`:`${result.count} suggestions rejected. Draft values kept.`);
   }
  });
- const details=[...extras.children].filter(e=>e.tagName==='DETAILS'),chat=details.find(e=>e.querySelector('[data-chat-copy]')),rules=details.find(e=>e.classList.contains('merchant-rules-review'));
- const editing=importWizard.state.step===4;extras.classList.toggle('hidden',!editing);
- for(const d of details){const show=editing&&(d===chat&&importWizard.state.method==='chat'||d===rules&&rows.some(r=>r.proposals.some(p=>p.status==='accepted'&&p.changes.merchant)));d.classList.toggle('hidden',!show);if(d!==rules)d.open=!!show;}
-
- sourceReviewView?.render(editing&&importWizard.state.method==='api');
+ const editing=importWizard.state.step===4;
+ cleanupIntegrations?.render(editing,importWizard.state.method);
  $('importDuplicateReview')?.classList.toggle('hidden',importWizard.state.step!==3);
  const table=root.querySelector('.import-preview-scroll');if(table)table.classList.toggle('hidden',![4,5].includes(importWizard.state.step));
  $('pendingProposals')?.classList.toggle('hidden',!editing);

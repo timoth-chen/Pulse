@@ -63,3 +63,5 @@ Keep Imports setup and review separate from posting. Preserve the selected impor
 Reuse the shared loan editor and authoritative payoff preview in Account Detail and Debt Payoff. Keep payment comparisons read-only until the user applies the new amount. Distinguish missing APR from confirmed zero interest. Require an explicit bill month and sender for shared contribution links, and preserve the source transaction.
 
 Use the shared reporting workspace and category identities for Cash Flow, Reports and entity insights. Preserve gross proportions, expense credits, net totals and explicit reporting dates in evidence drill-downs. Keep saved report configurations profile-scoped and all financial reads owner-scoped.
+
+In Savings Goals, allocating or withdrawing earmarked money changes the goal only. An explicit purchase records one posted expense with its funding account and changes the allocation by the same amount. Treat a calculated savings forecast as a scenario, and preserve exact source dates and evidence for payroll and investment history.

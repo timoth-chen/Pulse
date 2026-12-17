@@ -1,15 +1,77 @@
-async function loadPlanningGoals(){try{const [d,activity]=await Promise.all([api('/api/buckets'),api('/api/goal-events')]);$('bucketList').innerHTML=d.items.map(g=>{const pct=g.targetAmount>0?Math.round(g.currentAmount/g.targetAmount*100):0,remaining=Math.max(0,g.targetAmount-g.currentAmount),months=g.targetDate?Math.max(1,Math.ceil((Date.parse(g.targetDate)-Date.now())/(86400000*30.44))):0,needed=months?remaining/months:null;return `<article class="goal-tile" id="goal-${esc(g.id)}" tabindex="-1"><div class="widget-head"><h3>${esc(g.name)}</h3><span class="goal-percentage">${pct}%</span></div><strong>${money(g.currentAmount)} <span class="muted">of ${money(g.targetAmount)}</span></strong><div class="progress"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></div><p>${money(remaining)} to go${g.targetDate?' · Target '+esc(g.targetDate):''}</p>${needed!==null?`<p class="muted">About ${money(needed)} / month to reach this target.</p>`:''}<div class="row"><button data-fund-goal="${g.id}">Contribute / withdraw</button><button data-spendgoal="${g.id}">Spend from goal</button></div><details><summary>Activity & settings</summary><p class="muted">${esc(g.person||'Everyone')} · Planned contribution ${money(g.monthlyContribution||0)} / month</p>${activity.events.filter(e=>e.goalId===g.id).map(e=>`<div class="goal-event"><span>${esc(e.date)} · ${esc(e.kind)}</span><strong>${e.amount>0?'+':''}${money(e.amount)}</strong><small>${esc(e.note)}</small></div>`).join('')||'<p>No recorded movements yet. The opening balance is included above.</p>'}<button data-edit-goal="${g.id}">Edit goal</button> <button data-delete-goal="${g.id}">Delete</button></details></article>`;}).join('')||'<p class="muted">No savings goals yet.</p>';bindGoalButtons(d.items);
- document.querySelectorAll('[data-fund-goal]').forEach(b=>b.onclick=()=>openGoalContribution(d.items.find(g=>g.id===b.dataset.fundGoal)));
- document.querySelectorAll('[data-delete-goal]').forEach(b=>b.onclick=async()=>{try{await del('/api/buckets/'+b.dataset.deleteGoal);loadPlanningGoals();}catch(e){$('goalMsg').textContent=e.message;}});
- document.querySelectorAll('[data-edit-goal]').forEach(b=>b.onclick=()=>{const g=d.items.find(g=>g.id===b.dataset.editGoal);$('addBucketBtn').dataset.editId=g.id;$('addBucketBtn').textContent='Save goal';$('bkName').value=g.name;$('bkPerson').value=g.person||'';$('bkTarget').value=g.targetAmount;$('bkCurrent').value=g.currentAmount;$('bkDate').value=g.targetDate||'';$('bkMonthly').value=g.monthlyContribution||'';$('savingsGoalEditor').open=true;$('bkName').focus();});
- }catch(e){$('goalMsg').textContent=e.message;}}
-$('addBucketBtn').onclick=async()=>{try{const body={name:$('bkName').value,person:$('bkPerson').value||activeOwnerName(),targetAmount:Number($('bkTarget').value),currentAmount:Number($('bkCurrent').value||0),targetDate:$('bkDate').value,monthlyContribution:Number($('bkMonthly').value||0)},key=$('addBucketBtn').dataset.editId;await(key?put('/api/buckets/'+key,body):post('/api/buckets',body));delete $('addBucketBtn').dataset.editId;$('addBucketBtn').textContent='Create goal';$('goalMsg').textContent='Goal saved.';$('savingsGoalEditor').open=false;loadPlanningGoals();loadDashboard();}catch(e){$('goalMsg').textContent=e.message;}};
-function openGoalContribution(goal){const dialog=document.createElement('dialog');dialog.innerHTML=`<form><div class="widget-head"><h2>${esc(goal.name)}</h2><button type="button" class="icon-button" aria-label="Close contribution" data-close>×</button></div><p class="muted">Record savings allocated to this goal. A negative amount withdraws an allocation. Account balances do not change.</p><label>Amount<input name="amount" type="number" step=".01" required/></label><label>Date<input name="date" type="date" value="${new Date().toLocaleDateString('en-CA')}" required/></label><label>Related account<select name="accountId"><option value="">No account</option>${accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label><label>Note<input name="note"/></label><p role="status"></p><button class="primary">Record contribution</button></form>`;document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();try{const data=Object.fromEntries(new FormData(e.target));await post('/api/buckets/'+goal.id+'/contribute',data);dialog.close();loadPlanningGoals();loadDashboard();}catch(e){dialog.querySelector('[role=status]').textContent=e.message;}};dialog.showModal();}
-async function loadSavedScenarios(){const d=await api('/api/scenarios');$('savedScenario').innerHTML='<option value="">Saved scenarios</option>'+d.items.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');$('savedScenario').onchange=()=>{const s=d.items.find(s=>s.id===$('savedScenario').value);if(!s)return;for(const [input,key]of Object.entries({forecastStart:'start',forecastMonthly:'monthly',forecastRate:'rate',forecastYears:'years',scenarioName:'name'}))$(input).value=s[key];renderForecast();};}
-const originalReportView=loadReportView;loadReportView=async function(view){await originalReportView(view);if(view==='forecast')try{await loadSavedScenarios();}catch(e){$('scenarioMsg').textContent=e.message;}};
-$('saveScenario').onclick=async()=>{try{if(!$('scenarioName').value.trim())throw Error('Name your scenario.');const body={name:$('scenarioName').value,person:activeOwnerName(),start:Number($('forecastStart').value),monthly:Number($('forecastMonthly').value),rate:Number($('forecastRate').value),years:Number($('forecastYears').value)},key=$('savedScenario').value;await(key?put('/api/scenarios/'+key,body):post('/api/scenarios',body));await loadSavedScenarios();$('scenarioMsg').textContent='Scenario saved.';}catch(e){$('scenarioMsg').textContent=e.message;}};
-$('deleteScenario').onclick=async()=>{if(!$('savedScenario').value)return;try{await del('/api/scenarios/'+$('savedScenario').value);loadSavedScenarios();}catch(e){$('scenarioMsg').textContent=e.message;}};
+let savingsModule,updateSavings,savingsVersion=0;
 function resetPlanningEditors(){
- delete $('addBucketBtn').dataset.editId;
- $('addBucketBtn').textContent='Create goal';
+ savingsVersion++;
+ updateSavings?.(null);
+}
+async function loadPlanningGoals(){
+ const revision=++savingsVersion,profile=signedInUser?.id,owner=selectedOwner;
+ if(!profile)return;
+ const current=()=>revision===savingsVersion&&profile===signedInUser?.id&&owner===selectedOwner&&activePulseView==='goals';
+ const checked=()=>{if(!current())throw Error('The owner view changed. Reopen Savings.');};
+ const url=path=>path+'?'+new URLSearchParams({scopeOwner:owner});
+ try{
+  savingsModule||=import('/dashboard-assets/savings.js').catch(error=>{savingsModule=null;throw error;});
+  const {mountSavings}=await savingsModule;
+  if(!current())return;
+  updateSavings||=mountSavings($('savingsWorkspace'));
+  updateSavings({
+   profile,owner,defaultOwner:owner==='__joint__'?'Household / Joint':activeOwnerName()||signedInUser.name,
+   owners:scopeOwners.filter(row=>row.value&&row.value!=='__unassigned__').map(row=>({value:row.value==='__joint__'?'Household / Joint':row.value,label:row.label})),
+   async read(signal){
+    checked();
+    const [goals,events,accounts,categories]=await Promise.all([api(url('/api/buckets'),{signal}),api(url('/api/goal-events'),{signal}),api(url('/api/accounts'),{signal}),api('/api/categories',{signal})]);
+    checked();
+    return {goals:goals.items,events:events.events,accounts:accounts.items,categories:categories.categories.filter(category=>category.type!=='income'&&category.type!=='transfer')};
+   },
+   async save(mode,id,body){
+    checked();
+    const path='/api/buckets'+(id?'/'+encodeURIComponent(id):'');
+    if(mode==='remove')await del(url(path));
+    else if(mode==='spend')await post(url(path+'/spend'),body);
+    else if(mode==='move')await post(url(path+'/contribute'),body);
+    else if(id)await put(url(path),body);
+    else await post(url(path),body);
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(current())void loadDashboard();
+   },
+   async transaction(id){
+    try{checked();const data=await api(url('/api/transactions/'+encodeURIComponent(id)));checked();goView('transactions');void openTransactionDetail(data.transaction);}
+    catch(error){if(current())$('savingsStatus').textContent=error.message;}
+   },
+  });
+  $('savingsStatus').textContent='';
+ }catch(error){if(current())$('savingsStatus').textContent=error.message;}
+}
+let savingsForecastModule,updateSavingsForecast;
+async function loadSavingsForecast(){
+ const version=ownerScopeVersion,profile=signedInUser?.id,owner=selectedOwner;
+ const active=()=>activePulseView==='forecast'||(activePulseView==='tools'&&activeFinancialTool==='forecast');
+ const current=()=>version===ownerScopeVersion&&profile===signedInUser?.id&&owner===selectedOwner&&active();
+ const checked=()=>{if(!current())throw Error('The owner view changed. Reopen the scenario.');};
+ const url=path=>path+'?'+new URLSearchParams({scopeOwner:owner});
+ try{
+  savingsForecastModule||=import('/dashboard-assets/savings-forecast.js').catch(error=>{savingsForecastModule=null;throw error;});
+  const {mountSavingsForecast}=await savingsForecastModule;
+  if(!current())return;
+  updateSavingsForecast||=mountSavingsForecast($('savingsForecastRoot'));
+  updateSavingsForecast({
+   scope:[profile,owner],
+   async read(signal){
+    checked();
+    const [accounts,scenarios]=await Promise.all([api(url('/api/accounts'),{signal}),api(url('/api/scenarios'),{signal})]);
+    checked();
+    return {accounts:accounts.items,scenarios:scenarios.items};
+   },
+   async save(id,body){
+    checked();
+    const input={...body,person:activeOwnerName()};
+    return id?put(url('/api/scenarios/'+encodeURIComponent(id)),input):post(url('/api/scenarios'),input);
+   },
+   async remove(id){
+    checked();
+    await del(url('/api/scenarios/'+encodeURIComponent(id)));
+   },
+  });
+  $('savingsForecastStatus').textContent='';
+ }catch(error){if(current())$('savingsForecastStatus').textContent=error.message;}
 }

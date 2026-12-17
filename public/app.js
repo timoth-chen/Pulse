@@ -86,6 +86,7 @@ function activatePulseView(v, billTarget){
   if(activePulseView!==v){
    clearBillsWorkspace();
    if(['cashflow','reports'].includes(activePulseView))clearReporting();
+   if(activePulseView==='goals')resetPlanningEditors();
   }
   activePulseView = v;
   document.body.dataset.activeView = v;
@@ -141,7 +142,6 @@ function loadBudgets(){
  if(typeof loadBudgetWorkspace==='function')return loadBudgetWorkspace();
  return new Promise(resolve=>document.addEventListener('DOMContentLoaded',()=>resolve(loadBudgetWorkspace()),{once:true}));
 }
-$('addBucketBtn').onclick=async()=>{ await post('/api/buckets',{person:$('bkPerson').value||activeOwnerName(),name:$('bkName').value,targetAmount:Number($('bkTarget').value),currentAmount:Number($('bkCurrent').value)}); loadBudgets(); };
 
 // ---------- accounts & loans ----------
 async function loadAccountsLoans(){
@@ -168,27 +168,3 @@ document.addEventListener('DOMContentLoaded', async () => {
 function goView(view, billTarget){ activatePulseView(view, billTarget); window.scrollTo({top:0,behavior:'instant'}); }
 $('addActivity').onclick=()=>{goView('transactions');openNewTransaction();};
 $('settingsProfile').onclick=()=>$('logoutBtn').click();
-let spendingGoal;
-function openGoalSpend(goal) {
-  spendingGoal=goal;
-  $('goalSpendForm').reset();
-  $('goalSpendName').textContent=`${goal.name} · ${money(goal.currentAmount)} available`;
-  $('goalDate').value=localToday();
-  $('goalSpendMsg').textContent='';
-  $('goalAccount').innerHTML='<option value="">Choose an account</option>'+accountsCache.map(account=>
-    `<option value="${esc(account.id)}">${esc(account.name)}${account.type==='credit'?' · Credit card':''}</option>`).join('');
-  $('goalDialog').showModal();
-}
-function bindGoalButtons(goals) {
-  for (const button of document.querySelectorAll('[data-spendgoal]')) {
-    button.onclick=()=>{
-      const goal=goals.find(item=>item.id===button.dataset.spendgoal);
-      if(goal)openGoalSpend(goal);
-    };
-  }
-}
-$('closeGoal').onclick=()=>$('goalDialog').close();
-$('goalSpendForm').onsubmit=async e=>{e.preventDefault();$('goalSubmit').disabled=true;
-  try {await post(`/api/buckets/${spendingGoal.id}/spend`,{person:activeOwnerName(),amount:Number($('goalAmount').value),accountId:$('goalAccount').value,merchant:$('goalMerchant').value,date:$('goalDate').value,category:$('goalCategory').value});$('goalDialog').close();await Promise.all([loadPlanningGoals(),loadDashboard()]);}
-  catch(err){$('goalSpendMsg').textContent=err.message;}finally{$('goalSubmit').disabled=false;}
-};

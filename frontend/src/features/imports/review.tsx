@@ -21,7 +21,7 @@ import {
 import { dateText, money } from "../dashboard/reporting/format";
 import { fieldLabels, type ImportField, InlineEditor } from "./inline-editor";
 
-export { mountChatgptReview } from "./chatgpt-review";
+export { mountCleanupIntegrations } from "./cleanup-integrations";
 export { projectImportDraft } from "./draft-projection";
 export { mountDuplicateReview } from "./duplicate-review";
 export { mountImportMapping } from "./mapping";
@@ -32,7 +32,6 @@ export {
   mountImportSetup,
   suggestedDestination,
 } from "./setup";
-export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
 export {
   advanceImportWizard,

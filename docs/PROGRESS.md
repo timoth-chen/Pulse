@@ -193,3 +193,7 @@ Cash Flow and Reports share typed period and account filters, scoped queries, EC
 ### Specialized investment settings and assets
 
 Investment settings use a typed dialog for dated quotes and IBKR configuration. Silver holdings, valuation and pension statements use shared financial fields. Synthetic checks cover saved credentials, failed sync recovery, explicit disconnect and independent pension and silver evidence. The live provider paths and independent acceptance remain open.
+
+### Holdings, Payroll, Imports and Savings
+
+Investment holdings, account activity, historical ticker setup and cached-price reconstruction use typed evidence views and shared controls. Payroll review keeps employee deductions distinct from employer contributions and opens the original document and manual intake from the workspace. Imports cleanup and upload-history routing use typed feature modules. Savings Goals covers allocation, spending and source history, and the Financial Tools savings forecast and purchase estimates use shared inputs. See the [route inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory) for open adapters and independent gates.

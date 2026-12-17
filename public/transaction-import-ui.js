@@ -72,104 +72,34 @@ $('extractScreenshot').onclick=async()=>{
  finally{if(current())button.disabled=false;}
 };
 
-let sourceReviewView,unmountChatgptReview;
+let cleanupIntegrations;
 function clearImportReviewFeatures(){
- sourceReviewView?.unmount();
- sourceReviewView=null;
- unmountChatgptReview?.();
- unmountChatgptReview=null;
+ cleanupIntegrations?.unmount();
+ cleanupIntegrations=null;
  unmountImportDuplicates?.();
  unmountImportDuplicates=null;
 }
-function renderImportSourceReview(s){
+function renderImportSourceReview(draft){
  const scope=ownerScopeVersion,profile=signedInUser?.id;
- const root=$('transactionImportReview'),extras=document.createElement('section'),source=document.createElement('div');
- const current=()=>extras.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&activeImport?.id===s.id;
+ const root=$('transactionImportReview'),extras=document.createElement('section');
+ const current=()=>extras.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&activeImport?.id===draft.id;
  extras.className='import-ai-tools pulse-dashboard-ui';
- const id=encodeURIComponent(s.id);
- extras.innerHTML=`<details class="merchant-rules-review"><summary>Merchant rules</summary><p>Accepted merchant-name changes become merchant-only rules when you submit this import. The source statement stays intact.</p><div>${s.rows.filter(r=>r.proposals.some(p=>p.status==='accepted'&&p.changes.merchant)).map(r=>`<div class="merchant-rule-summary"><strong>${esc(r.transaction.merchant)}</strong><small>Rule ready for submission</small></div>`).join('')||'<p>No accepted merchant-name changes yet.</p>'}</div></details>`;
  root.prepend(extras);
- extras.prepend(source);
- const chat=document.createElement('details');
- chat.className='chatgpt-import-review';
- extras.append(chat);
- const batchIds=new Set(s.cleanupBatch?.rowIds||[]), batchRows=s.rows.filter(row=>batchIds.has(row.id));
- const legacy=batchRows.flatMap(row=>row.proposals.filter(proposal=>proposal.source!=='merchant-normalization'));
- const check=()=>{if(!current())throw Error('The import view changed. Reopen the draft to continue.');};
- const endpoint='/api/transaction-imports/'+id;
- const loaded=!!s.cleanupBatch?.responseLoaded||legacy.length>0;
- unmountChatgptReview=importStageFlow.mountChatgptReview(chat,{
-  id:s.id,ready:!!s.cleanupBatch,loaded,batchSize:batchIds.size,
-  eligible:importStageFlow.counts(s).eligible,
-  remaining:s.rows.filter(row=>!batchIds.has(row.id)&&row.include&&!row.cleanupReviewed&&!row.error&&!row.duplicate&&!row.excluded&&!row.recognized&&!row.matchedRules?.length&&!row.proposals.some(proposal=>proposal.source!=='merchant-normalization'||proposal.status==='pending')).length,
-  count:s.cleanupBatch?.responseCount??legacy.length,
-  pending:batchRows.reduce((total,row)=>total+row.proposals.filter(proposal=>proposal.status==='pending').length,0),
-  previous:s.rows.some(row=>row.cleanupReviewed),
-  async prompt(format){
-   check();
-   const result=await api(endpoint+'/chatgpt-prompt?format='+format);
-   check();
-   activeImport.cleanupBatch=result.batch;
-   return result;
-  },
-  preview:text=>{check();return post(endpoint+'/cleanup-response/preview',{text});},
-  async destination(text){check();return (await post('/api/cleanup-response/destination',{text})).destination;},
-  async openDestination(destination,text){
-   check();
-   const {stage}=await api('/api/transaction-imports/'+encodeURIComponent(destination.id));
-   check();
+ cleanupIntegrations=importStageFlow.mountCleanupIntegrations(extras,draft,{
+  read:api,send:post,current,connectedStage:()=>importWizard.state.step===4,
+  rememberBatch:batch=>{activeImport.cleanupBatch=batch;},
+  replace(stage){activeImport=stage;renderImport();},
+  redirect(stage){
    activeImport=stage;
    renderImport();
    importWizard.choose('chat');
    navigateImportStage(4);
    renderUploadWizard();
-   if(importWizard.state.step!==4){$('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';return;}
-   document.querySelector('.chatgpt-import-review [data-chat-response]')?.dispatchEvent(new CustomEvent('pulse-response-paste',{detail:{text}}));
+   if(importWizard.state.step===4)return true;
+   $('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';
+   return false;
   },
-  async apply(text,replace){
-   check();
-   const {stage,count}=await post(endpoint+'/cleanup-response',{text,replace});
-   check();
-   activeImport=stage;
-   renderImport();
-   showImportRowUpdate([],count+' ChatGPT suggestion'+(count===1?'':'s')+' loaded. Review the before-and-after comparison.');
-   document.querySelector(count?'.existing-update-actions':'.chatgpt-import-review [data-chat-loaded-step]')?.scrollIntoView({block:'start',behavior:'smooth'});
-  },
-  async finish(){
-   check();
-   const {stage}=await post(endpoint+'/cleanup-batch/complete',{});
-   check();
-   activeImport=stage;
-   renderImport();
-   document.querySelector('.cleanup-progress')?.scrollIntoView({block:'center',behavior:'smooth'});
-   const remaining=importStageFlow.counts(stage).eligible;
-   const status=document.querySelector('.chatgpt-import-review [data-chat-status]');
-   if(status)status.textContent=remaining?`Batch complete. ${remaining} transactions remain.`:'Cleanup complete. Continue to Review.';
-  },
-  viewChanges:()=>$('pendingProposals')?.scrollIntoView({block:'start',behavior:'smooth'}),
- });
- sourceReviewView=importStageFlow.mountSourceReview(source,{
-  eligible:importStageFlow.counts(s).eligible,
-  sources:s.aiReview?.sources||[],
-  status:()=>api('/api/import-ai/status'),
-  async review(webLookup){
-   if(!current()||importWizard.state.step!==4)throw Error('Open the current draft to review these rows.');
-   const d=await post('/api/transaction-imports/'+id+'/ai-cleanup',{consent:true,webLookup});
-   if(!current())return;
-   activeImport=d.stage;
-   renderImport();
-   showImportRowUpdate([],d.sent+' unrecognized rows reviewed. Accept or reject suggestions below.');
-  },
-  screenshot:s.format==='screenshot'?{
-   url:'/api/transaction-imports/'+id+'/source-image',
-   verified:s.imageVerified,
-   async verify(){
-    if(!current())throw Error('Open the current draft to verify its screenshot.');
-    const d=await post('/api/transaction-imports/'+id+'/verify',{verified:true});
-    if(!current())return;
-    activeImport=d.stage;renderImport();
-   }
-  }:undefined
+  message:text=>showImportRowUpdate([],text),
  });
 }
 

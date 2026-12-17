@@ -185,7 +185,7 @@ function hasBillAllocations(billId) {
 // ---------- generic CRUD helper ----------
 function crud(app, route, key, fields) {
   const available = (item, scope) =>
-    !scope || !['accounts','bills'].includes(key) || ownerMatches(recordOwners(item, db), scope) ||
+    !scope || !['accounts','bills','buckets','scenarios'].includes(key) || ownerMatches(recordOwners(item, db), scope) ||
     (key === 'bills' && (
       Object.entries(item.budgetShares || {}).some(([person, amount]) => amount > 0 && ownerMatches(person, scope)) ||
       (item.budgetFeePerson && ownerMatches(item.budgetFeePerson, scope))));
@@ -455,8 +455,9 @@ require('./backend/src/modules/transactions/attachment-routes')(app,{requireAuth
 
 // Record the purchase and goal withdrawal in a single persisted change.
 app.post('/api/buckets/:id/spend', requireAuth, (req, res) => {
-  const goal = db.buckets.find(g => g.id === req.params.id);
-  const account = db.accounts.find(a => a.id === req.body.accountId);
+  const view = readDb(req);
+  const goal = view.buckets.some(g => g.id === req.params.id) && db.buckets.find(g => g.id === req.params.id);
+  const account = view.accounts.find(a => a.id === req.body.accountId && !a.archived);
   const amount = round(req.body.amount);
   const { merchant, date, category } = req.body;
   if (!goal) return res.status(404).json({ error: 'Goal not found.' });
@@ -464,7 +465,7 @@ app.post('/api/buckets/:id/spend', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Choose an account and an amount within the goal’s available balance.' });
   if (typeof merchant !== 'string' || !merchant.trim() || typeof category !== 'string' || !category.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date)
     return res.status(400).json({ error: 'Enter a merchant, category and valid date.' });
-  const tx = { id: id(), date, merchant: merchant.trim(), category: category.trim(), account: account.name,
+  const tx = { id: id(), date, merchant: merchant.trim(), category: category.trim(), account: account.name, accountId: account.id,
     person: req.body.person || goal.person || account.person || req.user.name, amount: -amount, notes: 'Spent from goal: ' + goal.name, goalId: goal.id,
     isTransfer: false, source: 'manual', addedBy: req.user.name, createdAt: nowIso() };
   tx.dedupeKey = tx.id;

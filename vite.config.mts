@@ -18,6 +18,11 @@ export default defineConfig({
         calendar: "frontend/src/features/calendar/workspace.tsx",
         accounts: "frontend/src/features/accounts/overview.tsx",
         loans: "frontend/src/features/loans/workspace.tsx",
+        savings: "frontend/src/features/savings/workspace.tsx",
+        "purchase-savings":
+          "frontend/src/features/financial-tools/purchase-savings.tsx",
+        "savings-forecast":
+          "frontend/src/features/financial-tools/savings-forecast.tsx",
         "investments-data":
           "frontend/src/features/investments/portfolio-reader.ts",
         investments: "frontend/src/features/investments/history-chart.tsx",

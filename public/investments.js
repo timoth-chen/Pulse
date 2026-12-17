@@ -43,9 +43,11 @@ function clearInvestmentWorkspace(){
  cancelInvestmentHolding();
  closeInvestmentImport?.();closeInvestmentImport=null;
  closeReconstruction?.();closeReconstruction=null;
+ disposeInvestmentEvidence($('invPositions'));
  for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
  updateOtherAssets?.(null);
  closeInvestmentSettings?.();
+ closePriceHistory?.();
  investmentSettingsRequest++;
 }
 function writeInvestmentOverview(data){
@@ -68,9 +70,11 @@ async function loadInvestments({fresh=false}={}){
  const current=()=>version===investmentVersion&&scopeVersion===ownerScopeVersion&&signedInUser?.id===profile;
  if(investmentShownScope!==scope){
   investmentShownScope=scope;investmentData=null;investmentChartRows.clear();
-  for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
+  disposeInvestmentEvidence($('invPositions'));
+ for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
   updateOtherAssets?.(null);
  closeInvestmentSettings?.();
+ closePriceHistory?.();
  investmentSettingsRequest++;
  }
  const status=$('invMarketStatus');
@@ -86,6 +90,7 @@ async function loadInvestments({fresh=false}={}){
    renderInvestmentAccountHistory();
    const openGroups=investmentOpenGroups.get(scope)||new Set(accounts.filter(a=>Math.abs(Number(a.balance)||0)>=.005).slice(0,1).map(a=>a.id));
    investmentOpenGroups.set(scope,openGroups);
+   disposeInvestmentEvidence($('invPositions'));
    $('invPositions').innerHTML=accounts.length?accounts.map(account=>renderInvestmentAccountGroup(account,openGroups.has(account.id))).join(''):
     '<section class="card"><p class="muted">Create an investment account in Accounts, then add holdings or upload a statement.</p></section>';
    for(const group of $('invPositions').querySelectorAll('[data-investment-account-group]')){
@@ -100,6 +105,7 @@ async function loadInvestments({fresh=false}={}){
  try{
   const module=await loadInvestmentPortfolioModule();
   if(!current())return;
+  void module.loadAccountEvidence().catch(()=>{});
   const cached=module.cachedInvestmentPortfolio(profile,owner);
   if(cached&&!fresh){show(cached);status.textContent='';}
   const data=await module.readInvestmentPortfolio({profile,owner,fresh,fetch:async()=>{
@@ -306,6 +312,7 @@ new MutationObserver(()=>{
  if(activePulseView!=='investments'){
   investmentSettingsRequest++;
   closeInvestmentSettings?.();
+  if(activePulseView!=='accounts')closePriceHistory?.();
  }
 }).observe(document.body,{attributes:true,attributeFilter:['data-active-view']});
 

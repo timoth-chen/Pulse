@@ -147,7 +147,7 @@ function Edit({
       }}
     >
       <DialogContent>
-        <header className="tw:pr-8">
+        <div className="tw:pr-8">
           <DialogTitle>
             {item.kind === "pension"
               ? "Pension statement"
@@ -158,7 +158,7 @@ function Edit({
           <DialogDescription>
             {item.name} · {item.person}
           </DialogDescription>
-        </header>
+        </div>
         <form
           className="pulse-financial-form tw:min-h-0 tw:overflow-y-auto tw:pr-1"
           onSubmit={(event) => void submit(event)}

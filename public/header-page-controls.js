@@ -11,35 +11,10 @@ function headerControl(view,selector,side='left'){
 headerControl('budgets','#budgetMonthSlot');
 headerControl('budgets','#budgetActions','right');
 headerControl('payroll','.payroll-toolbar>.toolbar-actions:first-child');
-headerControl('payroll','.payroll-toolbar>.toolbar-actions:last-child','right');
 headerControl('investments','.investment-toolbar','right');
 headerControl('accounts','#downloadAccounts','right');
 headerControl('tools','.financial-tool-nav');
 headerControl('payoff','#loanHeaderActions','right');
-const goalEditor=$('savingsGoalEditor');
-const addGoalNav=document.createElement('button');
-addGoalNav.id='openSavingsGoalEditor';
-addGoalNav.type='button';
-addGoalNav.className='primary';
-addGoalNav.textContent='Add goal';
-addGoalNav.setAttribute('aria-controls',goalEditor.id);
-addGoalNav.setAttribute('aria-expanded','false');
-goalEditor.before(addGoalNav);
-goalEditor.parentElement.querySelector('h3').after(goalEditor);
-goalEditor.querySelector('summary').classList.add('sr-only');
-goalEditor.addEventListener('toggle',()=>addGoalNav.setAttribute('aria-expanded',String(goalEditor.open)));
-addGoalNav.onclick=()=>{
- if(goalEditor.open&&!$('addBucketBtn').dataset.editId){goalEditor.open=false;return;}
- delete $('addBucketBtn').dataset.editId;
- $('addBucketBtn').textContent='Create goal';
- for(const id of ['bkName','bkTarget','bkCurrent','bkDate','bkMonthly'])$(id).value='';
- $('bkPerson').value=activeOwnerName()||'';
- $('goalMsg').textContent='';
- goalEditor.open=true;
- $('bkName').focus();
-};
-headerControl('goals','#openSavingsGoalEditor','right');
-
 function updatePageHeaderControls(){
  const signed=document.body.classList.contains('signed-in');
  for(const entry of pageHeaderEntries){

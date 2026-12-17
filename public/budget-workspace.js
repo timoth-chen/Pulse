@@ -407,7 +407,7 @@ async function addBudgetInline(host,section){
 }
 
 const nativeCategoryControls='select[name="category"],select[name="replacement"],#feeBaseCategory,#fCategory';
-const categoryValueFields='#blCategory,#bulkTxCategory,#goalCategory,input[name="splitBase"],input[name="splitFee"]';
+const categoryValueFields='#blCategory,#bulkTxCategory,input[name="splitBase"],input[name="splitFee"]';
 
 function bindCategoryValueField(field){
  if(field.categoryValuePicker)return;
