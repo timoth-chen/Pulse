@@ -4,7 +4,7 @@ COPY package*.json ./
 RUN npm ci
 COPY frontend ./frontend
 COPY backend ./backend
-COPY lib/category-emoji.json ./lib/
+COPY lib/category-emoji.json lib/budget-share-cents.mjs lib/budget-share-cents.d.mts ./lib/
 COPY vite.config.mts tsconfig.json ./
 RUN npm run build
 

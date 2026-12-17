@@ -1,0 +1,39 @@
+import { QueryClient } from "@tanstack/react-query";
+
+const client = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: 15_000, gcTime: 120_000 },
+  },
+});
+
+const portfolioKey = (profile: string, owner: string) =>
+  ["investment-portfolio", profile, owner] as const;
+
+export function cachedInvestmentPortfolio<T>(profile: string, owner: string) {
+  return client.getQueryData<T>(portfolioKey(profile, owner));
+}
+
+export async function readInvestmentPortfolio<T>({
+  profile,
+  owner,
+  fresh,
+  fetch,
+}: {
+  profile: string;
+  owner: string;
+  fresh?: boolean;
+  fetch: () => Promise<T>;
+}) {
+  const queryKey = portfolioKey(profile, owner);
+  if (fresh) await client.invalidateQueries({ queryKey, refetchType: "none" });
+  return client.fetchQuery({ queryKey, queryFn: fetch });
+}
+
+export function invalidateInvestmentPortfolios() {
+  void client.invalidateQueries({
+    queryKey: ["investment-portfolio"],
+    refetchType: "none",
+  });
+}
+
+export const loadCashEditor = () => import("./cash-editor");

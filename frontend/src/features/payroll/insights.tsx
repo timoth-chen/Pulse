@@ -154,3 +154,5 @@ export function mountPayrollInsights(
     );
   };
 }
+
+export const loadDepositMatch = () => import("./deposit-match");

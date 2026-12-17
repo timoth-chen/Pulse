@@ -33,6 +33,8 @@ const del=u=>api(u,{method:'DELETE'});
 // ---------- sign-in: profile picker with optional household password setup ----------
 function showAuth(){
   if(typeof clearTransactionWorkspace==='function')clearTransactionWorkspace();
+  if(typeof clearInvestmentWorkspace==='function')clearInvestmentWorkspace();
+  if(typeof clearPayrollMatch==='function')clearPayrollMatch();
   document.body.classList.remove('signed-in'); $('authView').classList.remove('hidden'); $('appView').classList.add('hidden'); $('userBar').classList.add('hidden'); $('ownerSwitcher').classList.add('hidden');
   void initApplicationShell().catch(error=>{$('authMsg').textContent=error.message;});
   loadProfiles();
@@ -87,12 +89,12 @@ function activatePulseView(v, billTarget){
   renderApplicationShell();
   if(v==='transactions')document.querySelector('.transaction-statistics').open=true;recordPagePath(v);
   if(v==='transactions'&&!restoringPage&&typeof renderToolTabs==='function'){if(typeof clearTransactionInsight==='function')clearTransactionInsight();transactionToolTab='all';renderToolTabs();}
-  ['dashboard','funds','calendar','transactions','budgets','bills','accounts','investments','import','settings','payoff','account-detail','cashflow','reports','forecast','tools','payroll','goals'].forEach(x=>$('view-'+x).classList.toggle('hidden', x!==v));
+  [...Object.keys(pagePaths),'account-detail'].forEach(x=>$('view-'+x).classList.toggle('hidden', x!==v));
   document.querySelector('.page-heading').classList.remove('hidden');
   $('downloadTxCsv').classList.toggle('hidden',v!=='transactions');
   $('addActivity').classList.toggle('hidden',['calendar','accounts','payoff','settings','import','cashflow','reports','forecast','tools','payroll','budgets','goals','bills','investments'].includes(v));
   if(typeof closeDetailContext==='function')closeDetailContext();
-  if(['cashflow','reports','forecast','tools','payroll','budgets','goals','bills','investments'].includes(v))loadReportView(v);
+  if(['cashflow','reports','forecast','tools','payroll'].includes(v))loadReportView(v);
   if(v==='goals')loadPlanningGoals();
   if(v==='payoff')loadPayoff();
   if(v==='dashboard') loadDashboard(); if(v==='funds'||v==='accounts') loadCoverage();

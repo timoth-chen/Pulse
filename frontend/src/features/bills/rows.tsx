@@ -289,7 +289,7 @@ export function BillList({
                       }
                       aria-label={`${card ? "Review card payment" : "Review payments"} for ${row.name}`}
                     >
-                      {card ? "Review card payment" : "Review payments"}
+                      {card ? "Review" : "Review payments"}
                     </a>
                   )
                 )}

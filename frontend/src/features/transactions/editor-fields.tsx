@@ -185,7 +185,7 @@ function EditorFields({
           type="button"
           id="inlineSplitShortcut"
           onClick={openSplit}
-          variant="link"
+          variant="outline"
           size="compact"
           disabled={locked}
         >
@@ -269,6 +269,8 @@ function EditorFields({
         Notes
         <textarea
           id="editTxNotes"
+          rows={2}
+          className="tw:min-h-0! tw:resize-y"
           name="notes"
           placeholder="Add a note…"
           defaultValue={transaction.notes}

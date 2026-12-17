@@ -79,3 +79,10 @@ Save dashboard card visibility, order, detail, default period and the default Ne
 Show the recorded original statement in the transaction summary with read-only wrapping and an accessible Copy action. Show missing source evidence explicitly. Keep the signed amount, account and category in the summary, editable fields in the sheet body and the Save action in the persistent footer. Show an active split before tags and notes. Add, create and remove tags through the shared Combobox. Tag assignments remain in the transaction draft until Save changes, and a rejected save preserves the draft for retry.
 
 Keep Calendar day numbers in their own line. Show at most two named event chips per day at desktop widths and open the selected-day agenda from the remaining event count. Use compact movement indicators at mobile widths. Name the agenda scope and provide a return to the full month. Use the same payment and amount controls as Bills.
+
+
+### Inline Budget planning
+
+Activate a planned amount in its row to enter a replacement. Enter commits the selected month and Escape restores the recorded display. Keep the draft and show Retry after a rejected write. Expected income and planned expenses are editable. Received income and actual spending remain derived from financial records. Open the contextual shared editor when the same row contains plans for multiple owners.
+
+Show shared bill percentage controls beside the category. Include the recurring household amount and the personal share preview. Offer common splits for two participants and custom percentages for any supported household. Confirm the full allocation and keep bill amount and schedule edits in their separate workflow. Show a review action when a negative spending row has a single eligible shared bill so the user can confirm whether a recorded credit is an advance.

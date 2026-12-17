@@ -2,6 +2,8 @@ import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { CategoryGlyph, type CategoryIdentity } from "./financial-identity";
 
+export { mountLegacyCategorySelect } from "./legacy-category-select";
+
 type CatalogEntry = CategoryIdentity & {
   groupColor?: string;
   groupEmoji?: string;

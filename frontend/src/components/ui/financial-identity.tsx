@@ -184,8 +184,9 @@ export function FinancialAvatar({
           <Users aria-hidden size={15} />
         ) : (
           name
-            .trim()
             .split(/\s+/)
+            .map((word) => word.replace(/^[^\p{L}\p{N}]+/u, ""))
+            .filter(Boolean)
             .slice(0, owner ? 1 : 2)
             .map((word) => Array.from(word)[0])
             .join("")

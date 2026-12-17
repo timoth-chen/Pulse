@@ -100,7 +100,7 @@ function AccountRow({
   return (
     <li
       data-overview-visible={enabled}
-      className="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:border-t tw:border-line tw:py-0.5"
+      className="tw:flex tw:min-w-0 tw:items-center tw:gap-1 tw:border-t tw:border-line tw:py-0.5 tw:data-[overview-visible=false]:bg-quiet"
     >
       <Button
         type="button"

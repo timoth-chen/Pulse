@@ -29,8 +29,9 @@
   --identity-tint-lightness: 0.91;
   --category-ink-lightness: 0.33;
   --category-ink-chroma: 1.4;
-  --category-surface-lightness: 0.84;
-  --category-surface-chroma: 0.49;
+  --category-bar-lightness: 0.55;
+  --category-surface-lightness: 0.87;
+  --category-surface-chroma: 0.69;
   --review-surface: #e9dcff;
   --review-ink: #5b248d;
   --due-surface: #ffdcc4;
@@ -49,7 +50,7 @@
   --finance-expense: #aa385b;
   --finance-refund: #086d84;
   --finance-savings: #087f77;
-  --finance-investment: #a34b18;
+  --finance-investment: #6b36bb;
   --finance-yield: #996005;
   --finance-realized: #245fbe;
   --finance-unrealized: #7539b3;
@@ -57,6 +58,7 @@
   --finance-household: #166b91;
   --finance-external: #a6405a;
   --finance-card: #6745a7;
+  --finance-card-charge: #a44708;
   --finance-contribution: #17704e;
   --finance-warning: #965406;
   --finance-missing: #8c5912;
@@ -74,7 +76,7 @@
   --dash-series-5: #aa416d;
   --dash-series-6: #19789d;
   --dash-series-7: #6552a4;
-  --dash-series-8: #677636;
+  --dash-series-8: #007b58;
   --dash-series-9: #a6493b;
   --dash-series-10: #566276;
   --dash-control-height: 40px;
@@ -93,8 +95,9 @@
   --identity-tint-lightness: 0.32;
   --category-ink-lightness: 0.93;
   --category-ink-chroma: 0.72;
-  --category-surface-lightness: 0.39;
-  --category-surface-chroma: 0.85;
+  --category-bar-lightness: 0.72;
+  --category-surface-lightness: 0.41;
+  --category-surface-chroma: 1.05;
   --review-surface: #472367;
   --review-ink: #e8caff;
   --due-surface: #572c16;
@@ -110,7 +113,7 @@
   --finance-expense: #f58da9;
   --finance-refund: #72d7ee;
   --finance-savings: #57e2cd;
-  --finance-investment: #ffad76;
+  --finance-investment: #c3a6ff;
   --finance-yield: #f5c761;
   --finance-realized: #82b7ff;
   --finance-unrealized: #c49cff;
@@ -118,6 +121,7 @@
   --finance-household: #74cbf2;
   --finance-external: #ff97aa;
   --finance-card: #c4adff;
+  --finance-card-charge: #ffac62;
   --finance-contribution: #7cdaa0;
   --finance-warning: #ffbd62;
   --finance-missing: #eac372;
@@ -132,7 +136,7 @@
   --dash-series-5: #e494ad;
   --dash-series-6: #67c8df;
   --dash-series-7: #bc9ae8;
-  --dash-series-8: #b4c574;
+  --dash-series-8: #5cdbad;
   --dash-series-9: #ee9e86;
   --dash-series-10: #98a7bc;
 }

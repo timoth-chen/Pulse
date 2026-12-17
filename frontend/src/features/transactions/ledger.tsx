@@ -506,14 +506,20 @@ function Ledger({
             return (
               <Fragment key={row.id}>
                 {groupDates && rows[index - 1]?.date !== row.date && (
-                  <tr className="transaction-day tw:max-[700px]:block">
+                  <tr
+                    data-ledger-day={row.date}
+                    className="tw:max-[700px]:block"
+                  >
                     <th
-                      className="tw:bg-transparent! tw:px-2! tw:pt-4! tw:pb-2! tw:text-xs! tw:text-subtle! tw:max-[700px]:block"
+                      className="tw:bg-transparent! tw:px-2! tw:pt-4! tw:pb-2! tw:text-xs! tw:text-subtle! tw:max-[700px]:block tw:max-[700px]:w-full"
                       colSpan={(accountActivity ? 6 : 8) - hiddenColumns.length}
                     >
-                      {dateText(row.date)}
-                      <span className="day-total">
-                        {money((dailyTotals.get(row.date) ?? 0) / 100)}
+                      <span className="tw:flex tw:w-full tw:items-baseline tw:justify-between tw:gap-2 tw:font-medium">
+                        <span>{dateText(row.date)}</span>
+                        <span className="tw:text-end tw:tabular-nums">
+                          <span className="tw:sr-only">Daily total </span>
+                          {money((dailyTotals.get(row.date) ?? 0) / 100)}
+                        </span>
                       </span>
                     </th>
                   </tr>

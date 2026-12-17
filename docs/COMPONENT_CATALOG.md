@@ -181,7 +181,17 @@ For compact control and overlay composition, use the [shadcn Base Badge](https:/
 | Surface | Implementation | Active consumers and retirement conditions |
 | --- | --- | --- |
 | Category labels | `components/ui/financial-identity.tsx`, the category Badge variant in `components/ui/badge.tsx`, and the identity resolver in `lib/category-identity.js` | React ledger, Account Detail, Schedule, Categories, Imports and financial widgets. The Budget glyph host remains while classic allocation forms are active. |
-| Transaction tags | `features/transactions/tag-picker.tsx` composes Base UI Combobox with Badge and Button, mounted by `editor-fields.tsx` | Transactions and Account Detail write through the same Sheet. The classic tag picker and its styles are retired. `public/transaction-pickers.js` still contains the category result and popup helpers used by classic Budget allocation forms. |
+| Transaction tags | `features/transactions/tag-picker.tsx` composes Base UI Combobox with Badge and Button, mounted by `editor-fields.tsx` | Transactions and Account Detail write through the same Sheet. The classic tag picker and its styles are retired. |
 | Original statement | `features/transactions/detail-layout.tsx` | Shared Sheet summary owns the read-only presentation and copy feedback. The persisted financial metadata remains server-owned. |
 | Calendar and Bills | `features/calendar/workspace.tsx` and `features/bills/{rows,occurrence-amount,payment}.tsx` | Calendar uses a semantic day button grid and responsive event markers. The existing Calendar adapter owns scoped loading, transfer integration and calendar export. |
 | Category breakdown | `features/reporting/category-breakdown.tsx` | The React component shares semantic lists, category pills and independent horizontal bars. This compact chart uses CSS tracks to keep whole rows keyboard-actionable. Cash Flow and Reports use existing classic chart navigation, filters and drill-down endpoints. |
+
+
+### Budget planning and shared category controls
+
+| Surface | Approved implementation | Compatibility boundary |
+| --- | --- | --- |
+| Budget sections and rows | `features/budget/category-rows.tsx` uses shared Menu and Button, semantic disclosures, progress and CategoryLabel. | The classic shell supplies scoped data, family order and remaining workflows. |
+| Budget amount and share editing | `features/budget/plan-editor.tsx` uses CurrencyInput, Base UI Popover and Button. `advanced-allocation.tsx` composes the shared Dialog, ChoicePicker and FieldSelect. | `lib/budget-share-cents.mjs` supplies the same rounding for preview and persisted allocation. Server models validate actual scope and plan limits. |
+| Classic category fields | `components/ui/legacy-category-select.tsx` adapts live compatibility fields to the approved ChoicePicker. | Preserve native field submission and change callbacks until each consuming form migrates. The former drawer picker script and styles are retired. |
+| Investments | `features/investments/cash-editor.tsx` uses shared Dialog, FinancialDate, CurrencyInput and FieldSelect. `portfolio-reader.ts` holds scoped Query state. | The account, holding, import, and reconstruction toolbar retain classic orchestration. |

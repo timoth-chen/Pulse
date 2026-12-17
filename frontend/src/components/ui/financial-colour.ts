@@ -33,3 +33,7 @@ export function categoryPaint(colour: string) {
     backgroundColor: `oklch(from ${colour} calc(var(--category-surface-lightness) + clamp(-0.055, calc((l - 0.55) * 0.3), 0.055)) clamp(0, calc(c * var(--category-surface-chroma)), 0.19) h)`,
   };
 }
+
+export function categoryBar(colour: string) {
+  return `oklch(from ${colour} var(--category-bar-lightness) clamp(0, calc(c * 1.1), 0.24) h)`;
+}

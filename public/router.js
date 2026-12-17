@@ -1,17 +1,16 @@
-const pagePaths={dashboard:'/dashboard',accounts:'/accounts',transactions:'/transactions',cashflow:'/cash-flow',reports:'/reports',payroll:'/payroll',tools:'/tools',forecast:'/forecast',funds:'/funds-check',calendar:'/calendar',budgets:'/budget',goals:'/savings',bills:'/recurring',payoff:'/payoff',investments:'/investments',import:'/import',settings:'/settings'};
-let restoringPage=false,pageRouteVersion=0;
+let pagePaths={},pulseRoutes,restoringPage=false,pageRouteVersion=0;
+function configurePulseRoutes(routes){pulseRoutes=routes;pagePaths=routes.pagePaths;}
 function recordPagePath(view,replace=false){if(restoringPage||!pagePaths[view])return;const path=pagePaths[view];if(location.pathname!==path)history[replace?'replaceState':'pushState']({},'',path);}
-function recordAccountPath(key){if(restoringPage)return;const [kind,id]=key.split(':');const path=kind==='loan'?'/accounts/loans/'+encodeURIComponent(id):'/accounts/'+encodeURIComponent(id);if(location.pathname!==path)history.pushState({},'',path);}
-function recordTransactionTab(tab){if(restoringPage||$('view-transactions').classList.contains('hidden'))return;const suffix={all:'',receipt:'/receipts',retail:'/retail-orders',rules:'/rules',categories:'/categories',shared:'/shared',transfers:'/transfers'}[tab];const path='/transactions'+(suffix||'');if(location.pathname!==path)history.pushState({},'',path);}
+function recordAccountPath(key){if(restoringPage||!pulseRoutes)return;const path=pulseRoutes.accountPath(key);if(location.pathname!==path)history.pushState({},'',path);}
+function recordTransactionTab(tab){if(restoringPage||!pulseRoutes||$('view-transactions').classList.contains('hidden'))return;const path=pulseRoutes.transactionPath(tab);if(location.pathname!==path)history.pushState({},'',path);}
 async function openCurrentPath(){
  const version=++pageRouteVersion;if(document.readyState!=='complete')await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}));if(version!==pageRouteVersion)return;
  restoringPage=true;
  try{
   if(isTransactionDetailOpen())closeTransactionDetail();
-  const path=location.pathname.replace(/\/$/,'')||'/';
-  if(path==='/goals')history.replaceState({},'','/savings');
-  const page=path==='/goals'?'goals':Object.keys(pagePaths).find(k=>pagePaths[k]===path);
-  if(path==='/transactions'||/^\/transactions\/(?:(?:categories|groups|merchants)\/.+|[^/]+)$/.test(path)){
+  const route=pulseRoutes.resolveRoute(location.pathname);
+  if(route.kind==='ledger'){
+   const path=route.path;
    const scope=ownerScopeVersion,search=location.search;
    const current=()=>version===pageRouteVersion&&scope===ownerScopeVersion;
    try{
@@ -28,10 +27,9 @@ async function openCurrentPath(){
    }catch(error){if(current())$('transactionMsg').textContent=error.message;}
    return;
   }
-  if(page){goView(page);return;}
-  const account=path.match(/^\/accounts\/(?:loans\/)?([^/]+)$/);
-  if(account){goView('accounts');await openAccountDetail((path.startsWith('/accounts/loans/')?'loan:':'account:')+decodeURIComponent(account[1]));return;}
-  goView('dashboard');history.replaceState({},'','/dashboard');
+  if(route.kind==='account'){goView('accounts');await openAccountDetail(route.key);return;}
+  if(route.canonical)history.replaceState({},'',route.canonical);
+  goView(route.id);
  }finally{if(version===pageRouteVersion)restoringPage=false;}
 }
 window.addEventListener('popstate',()=>{if(document.body.classList.contains('signed-in'))openCurrentPath();});

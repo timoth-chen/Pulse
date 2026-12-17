@@ -223,3 +223,10 @@ export function mountApplicationShell(element: HTMLElement) {
   return (props: ShellProps) =>
     flushSync(() => root.render(<Shell {...props} />));
 }
+
+export {
+  accountPath,
+  pagePaths,
+  resolveRoute,
+  transactionPath,
+} from "./routes";

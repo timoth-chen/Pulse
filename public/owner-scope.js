@@ -48,6 +48,8 @@ async function setOwnerScope(owner,{retry=false}={}){
  clearBillsWorkspace();
  if(typeof clearAccountsWorkspace==='function')clearAccountsWorkspace();
  if(typeof clearBudgetWorkspace==='function')clearBudgetWorkspace();
+ if(typeof clearInvestmentWorkspace==='function')clearInvestmentWorkspace();
+ if(typeof clearPayrollMatch==='function')clearPayrollMatch();
  clearUploadHistory();
  if(typeof clearImportReview==='function')clearImportReview();
  clearTransactionWorkspace();

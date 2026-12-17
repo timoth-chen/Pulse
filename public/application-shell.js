@@ -8,7 +8,9 @@ async function initApplicationShell() {
     shellModule = undefined;
     throw error;
   });
-  const { mountApplicationShell } = await shellModule;
+  const routes = await shellModule;
+  configurePulseRoutes(routes);
+  const { mountApplicationShell } = routes;
   paintShell ||= mountApplicationShell($("shellRoot"));
   renderApplicationShell();
 }

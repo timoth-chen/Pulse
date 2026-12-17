@@ -12,7 +12,7 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
 | `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
 | `frontend/src/features/transactions/` | Ledger table, scoped summary, transaction editor fields and expense capture |
-| `frontend/src/features/budget/` | Monthly controls, summary, category rows and inline allocation UI. The existing Budget model supplies canonical figures. |
+| `frontend/src/features/budget/` | Monthly controls, summary, sections, direct amount and split editing, and the advanced allocation dialog. The existing Budget model supplies canonical figures. |
 | `frontend/src/features/investments/` | ECharts history and allocation, with recorded value and funding series supplied by the existing portfolio models. |
 | `frontend/src/features/payroll/` | Expected and recorded pay overview and pay history chart. Statements and schedules remain owned by the Payroll domain. |
 | `frontend/src/features/imports/` | Upload History, staged file summary, transaction preview and cleanup proposal comparison |
@@ -137,3 +137,10 @@ Imports' typed destination controller replaces `public/import-owner.js`. The wiz
 The Transactions write boundary validates all parts before saving a parent and its audit event. Bills derives paid status and outstanding amounts from authoritative allocations and legacy verified matches. The existing reimbursements collection holds one-off and off-ledger obligations with audited adjustments. Money owed consumes dated shared Bills occurrences and one-off records. A paired transfer keeps one settlement source. Cash Outlook reads posted sums and unsettled schedules. Each relationship retains its source identifiers and date.
 
 `backend/src/modules/accounts/net-worth-attribution.js` consumes the same scoped balance history as the account overview. It reconciles known cash and investment activity, then returns the residual and coverage. Accounts and Dashboard use the same attribution component. Dashboard preferences persist by profile and selected owner view, independently of financial records and the sidebar.
+
+
+### Route dispatch and Investments portfolio
+
+The shell's `frontend/src/app/shell/routes.ts` owns route paths, deep-link classification and URL construction. `public/router.js` retains browser history lifecycle, classic page entry callbacks and transaction context binding. The server still maps deep links to the HTML shell.
+
+The Investments view's portable read projection lives in `backend/src/modules/investments/portfolio.js`. The route reports scope and projection timing. The typed Investments reader uses profile and owner query keys, a 15-second freshness window and explicit invalidation after eligible writes. Navigation paints recorded totals before building account details. Open holdings sections mount their own chart and retain expansion through refresh. Quote refresh and IBKR configuration use separate actions. The existing financial engines serve dated holdings, funding and reconciliation. The typed Investment Cash Editor owns dated cash entry.

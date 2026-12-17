@@ -60,12 +60,16 @@ export function CurrencyInput({
         aria-describedby={describedBy}
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.value)}
-        onFocus={() => onChange(value.replaceAll(",", ""))}
+        onFocus={() => {
+          const editable = value.replaceAll(",", "");
+          if (editable !== value) onChange(editable);
+        }}
         onBlur={() => {
           try {
-            onChange(
-              formatter.format(signed ? cadAmount(value) : positiveCad(value)),
+            const formatted = formatter.format(
+              signed ? cadAmount(value) : positiveCad(value),
             );
+            if (formatted !== value) onChange(formatted);
           } catch {
             /* Keep incomplete or invalid drafts editable. */
           }

@@ -1,5 +1,11 @@
 # Funds Check and household import readiness
 
+## Budget editing, reporting and Investments performance · Dec 16, 2026
+
+Budget sections and routine planning now use typed editors, with confirmed split percentages and separate linked bill evidence. Cash Flow and Reports stack their sections and show gross amounts, proportional bars and separately listed credits. Accounts, Calendar, the transaction headings and sidebar use the updated shared palette and layouts. The Investments projection and scope cache remove a redundant Reports request during navigation, show recorded values first and defer secondary account detail. Payroll matching and investment cash editing use shared dialogs. See the [route and CSS inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory).
+
+The synthetic browser review covered Chrome, Firefox and Playwright WebKit for Budget editing and separate focused financial workflows. Independent acceptance and additional controller retirement remain open. The shared Pages connection returned no available Spaces or matching Fieldnotes or LLM Wiki title.
+
 ## Cross-workspace consolidation · Dec 16, 2026
 
 The shared registry now derives category shades from parent families and preserves saved overrides. The Transaction Detail Sheet shows the stored statement immediately and owns scoped tag edits. Calendar has measured standalone day and event tracks, an explicit agenda scope and the shared Bills payment control. Dashboard cards size naturally, Accounts has a stable owner column, and Cash Flow and Reports share a signed breakdown with gross denominators. Budget distinguishes the planned and projected surplus. Payroll uses coordinated deduction colours and groups secondary actions.

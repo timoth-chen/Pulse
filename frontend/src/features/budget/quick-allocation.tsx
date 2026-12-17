@@ -8,7 +8,10 @@ import { ChoicePicker } from "../../components/ui/choice-picker";
 import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { CategoryLabel } from "../../components/ui/financial-identity";
 
-type BudgetCategory = FinancialCategory & { type: string; groupEmoji?: string };
+export type BudgetCategory = FinancialCategory & {
+  type: string;
+  groupEmoji?: string;
+};
 type Allocation = {
   category: string;
   targetType: "parent" | "category";
@@ -21,7 +24,7 @@ type Props = {
   cancel: () => void;
 };
 
-function choices(catalog: BudgetCategory[]) {
+export function allocationChoices(catalog: BudgetCategory[]) {
   const parents = new Map<string, Option>();
   const children: Option[] = [];
   for (const child of catalog) {
@@ -46,7 +49,7 @@ function choices(catalog: BudgetCategory[]) {
   return [...parents.values(), ...children];
 }
 
-function AllocationLabel({ option }: { option: Option }) {
+export function AllocationLabel({ option }: { option: Option }) {
   const { catalog, category, targetType } = option;
   return (
     <CategoryLabel
@@ -71,7 +74,7 @@ function QuickAllocation({ catalog, save, cancel }: Props) {
   const choosing = useRef(false);
   const amountId = useId();
   const errorId = useId();
-  const options = choices(catalog);
+  const options = allocationChoices(catalog);
   const picked = options.find((option) => option.value === category);
 
   async function submit(event: FormEvent) {

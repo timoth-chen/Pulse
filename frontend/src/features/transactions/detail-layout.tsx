@@ -95,18 +95,18 @@ export function mountTransactionDetailLayout(
   flushSync(() =>
     root.render(
       <>
-        <section className="tw:grid tw:gap-1.5 tw:pb-3">
+        <section className="tw:grid tw:gap-1 tw:pb-2">
           <div id="transactionSheetActions" />
           <label className="tw:sr-only" htmlFor="editTxMerchant">
             Display name
           </label>
           <input
             id="editTxMerchant"
-            className="tw:w-full tw:text-2xl! tw:font-semibold"
+            className="tw:w-full tw:border-transparent! tw:bg-transparent! tw:px-0! tw:text-lg! tw:font-semibold tw:hover:border-control! tw:focus:border-control!"
             defaultValue={name}
             readOnly={partial}
           />
-          <strong className="tw:text-xl tw:font-semibold tw:tabular-nums">
+          <strong className="tw:text-3xl tw:font-semibold tw:tabular-nums">
             {signedMoney(amount)}
           </strong>
           <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:text-subtle">

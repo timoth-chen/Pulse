@@ -113,7 +113,7 @@ const eventTones = {
   income: ["Money in", "tw:text-(--finance-income)"],
   payment: ["Cash payments", "tw:text-(--finance-expense)"],
   card: ["Card payments", "tw:text-(--finance-card)"],
-  charge: ["Charges to cards", "tw:text-(--finance-investment)"],
+  charge: ["Charges to cards", "tw:text-(--finance-card-charge)"],
   household: ["Household transfers", "tw:text-(--finance-household)"],
   transfer: ["Outside transfers", "tw:text-(--finance-external)"],
 } as const;
@@ -309,8 +309,9 @@ function CalendarEvent({
           <a
             className="pulse-context-link tw:inline-flex tw:min-h-8 tw:items-center"
             href={`/accounts/${encodeURIComponent(event.paymentAccountId)}`}
+            aria-label={`Review card payment for ${label}`}
           >
-            Review card payment
+            Review
           </a>
         )}
         {id && (
@@ -530,7 +531,7 @@ function CalendarMonth({
                       <span
                         key={eventKey(event)}
                         data-calendar-chip
-                        className={`tw:hidden tw:min-h-5 tw:w-full tw:min-w-0 tw:shrink-0 tw:items-center tw:gap-1 tw:rounded-sm tw:bg-quiet tw:px-1 tw:text-[11px] tw:leading-5 tw:md:flex ${eventTones[toneFor(event)][1]}`}
+                        className={`tw:hidden tw:min-h-5 tw:w-full tw:min-w-0 tw:shrink-0 tw:items-center tw:gap-1 tw:rounded-md tw:bg-current/10 tw:px-1 tw:text-[11px] tw:leading-5 tw:md:flex ${eventTones[toneFor(event)][1]}`}
                       >
                         {emoji && <CategoryEmoji emoji={emoji} />}
                         <span className="tw:truncate">{event.label}</span>

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import storage from "../lib/storage.js";
+import payroll from "../lib/payroll.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 import {
   createVerificationDirectory,
@@ -40,6 +41,16 @@ try {
     category: "Parking & Tolls",
     originalStatement: "SYNTHETIC PARKING CREDIT",
   });
+  const chartAccount = "Synthetic composition account";
+  db.accounts.push({id: "composition-account", name: chartAccount, type: "checking", person: avery, balance: 1000, balanceAsOf: today});
+  for (const [id, category, amount] of [
+    ["gross-health", "Healthcare", -158.20],
+    ["credit-health", "Healthcare", 140],
+    ["gross-groceries", "Groceries", -205.64],
+    ["credit-parking", "Parking & Tolls", 87.50],
+  ]) {
+    db.transactions.push({id, date: today, person: avery, account: chartAccount, accountId: "composition-account", merchant: id, category, amount});
+  }
   db.accounts.find(({ id }) => id === "morgan-cash").includeInOverview = false;
   for (const index of [1, 2, 3, 4]) {
     db.bills.push({
@@ -54,6 +65,12 @@ try {
       payFromAccountId: "cash",
     });
   }
+  db.payrollRecords.push({
+    ...payroll.validatePayroll({person:avery,employer:"Synthetic match company",payDate:today,frequency:26,
+      current:{gross:1600,net:1234.50,deductionsTotal:365.50},ytd:{gross:1600,net:1234.50}},db),
+    id:"synthetic-payroll-for-link",createdAt:today,
+  });
+  db.transactions.push({id:"synthetic-pay-deposit",date:today,person:avery,account:"Juniper Chequing",accountId:"avery-cash",merchant:"Synthetic matching deposit",category:"Paychecks",amount:1234.50});
   store.save(db);
 } finally {
   store.close();
@@ -160,6 +177,17 @@ try {
       document.documentElement.dataset.theme = theme;
       localStorage.setItem("hf-theme", theme);
     }, theme);
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({width,height:950});
+      await page.goto("/transactions");
+      const day = page.locator("[data-ledger-day]").first();
+      await day.waitFor();
+      assert.ok(await day.evaluate((row) => {
+        const [date,total] = row.querySelector("th").firstElementChild.children;
+        const bounds = row.getBoundingClientRect();
+        return date.getBoundingClientRect().left - bounds.left <= 12 && bounds.right - total.getBoundingClientRect().right <= 12;
+      }));
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     await open();
     assert.equal(await sheet.locator("#saveTransaction").evaluate((button) => {
@@ -209,11 +237,30 @@ try {
     if (await page.locator("#flowView").inputValue() === "sankey") {
       await page.locator("#flowView").selectOption("bars");
     }
-    await flow.getByText("Gross spending", { exact: true }).waitFor();
-    await flow.getByText("Expense credits", { exact: true }).waitFor();
+    async function verifyComposition(host, accountSelect) {
+      const select = page.locator(accountSelect);
+      await select.locator('option[value="Synthetic composition account"], option:text-is("Synthetic composition account")').first().waitFor({state:"attached"});
+      const disclosure = select.locator("xpath=ancestor::details[1]/summary");
+      const openFilter = !(await select.isVisible()) && (await disclosure.count()) === 1;
+      if (openFilter) await disclosure.click();
+      await select.selectOption({ label: "Synthetic composition account" });
+      if (openFilter) await disclosure.click();
+      await host.getByText("$363.84", {exact:true}).waitFor();
+      await host.getByText("$227.50", {exact:true}).waitFor();
+      const row = host.getByRole("button", {name:/Healthcare/});
+      await row.getByText("$158.20",{exact:true}).waitFor();
+      await row.getByText("43.5%",{exact:true}).waitFor();
+      const fill = await row.locator("[data-gross-bar]").evaluate((bar)=>parseFloat(bar.style.width));
+      assert.ok(Math.abs(fill - (158.20 / 363.84 * 100)) < 0.001);
+      assert.equal(await row.getByText("$18.20",{exact:true}).count(),0);
+      await host.getByText("Expense credits by category",{exact:true}).click();
+      const credit = host.getByRole("button",{name:/Healthcare/}).filter({hasText:"$140.00"});
+      await credit.waitFor();
+    }
+    await verifyComposition(flow, "#flowAccount");
     await capture(`cash-flow-${theme}`);
     await page.goto("/reports");
-    await page.locator("#reportBreakdown").getByText("Gross spending", { exact: true }).waitFor();
+    await verifyComposition(page.locator("#reportBreakdown"), "#reportAccount");
     await capture(`reports-${theme}`);
     await page.goto("/accounts");
     const hidden = page.locator('[data-overview-visible="false"]').first();
@@ -221,6 +268,20 @@ try {
     assert.equal(await hidden.getByRole("switch").getAttribute("aria-checked"), "false");
     await capture(`accounts-${theme}`);
   }
+  await page.goto("/payroll");
+  const originalDeposit = await (await context.request.get("/api/transactions/synthetic-pay-deposit")).json();
+  await page.getByRole("button", {name:"Match bank deposit"}).click();
+  const match = page.getByRole("dialog", {name:"Match the bank deposit"});
+  await match.getByRole("button", {name:/Synthetic matching deposit/}).click();
+  await match.waitFor({state:"hidden"});
+  await page.getByRole("button", {name:"View deposit link"}).click();
+  await match.getByRole("link", {name:"View linked transaction"}).waitFor();
+  await capture("payroll-matched-deposit");
+  await match.getByRole("button", {name:"Remove deposit link"}).click();
+  await match.waitFor({state:"hidden"});
+  await page.getByRole("button", {name:"Match bank deposit"}).waitFor();
+  assert.deepEqual(await (await context.request.get("/api/transactions/synthetic-pay-deposit")).json(),originalDeposit);
+  events.push({workflow:"Payroll deposit linked and removed with bank record unchanged"});
   assert.deepEqual(pageErrors, []);
   await writeFile(join(output, "verified.json"), JSON.stringify(events, null, 2));
 } finally {

@@ -1,18 +1,17 @@
 /* Parent caps contain subcategory allocations. Historical amounts are versioned. */
 let budgetWorkspace=null,budgetRenderVersion=0,budgetShowEmpty=false;
-let budgetModule,budgetSummary,budgetYear,budgetMonthView,budgetCategoryRows,quickBudgetAllocation,releaseBudgetPlan;
+let budgetModule,budgetSummary,budgetYear,budgetMonthView,budgetCategoryRows,quickBudgetAllocation,closeAdvancedBudget;
 function loadBudgetModule(){
  return budgetModule||=import('/dashboard-assets/budget.js').catch(error=>{budgetModule=null;throw error;});
 }
 function clearBudgetWorkspace(){
  budgetRenderVersion++;
- releaseBudgetPlan?.();releaseBudgetPlan=null;
+ closeAdvancedBudget?.();closeAdvancedBudget=null;
  quickBudgetAllocation?.close();quickBudgetAllocation=null;
  budgetWorkspace=null;
  budgetSummary?.(null);
  budgetYear?.(null);
- budgetCategoryRows?.([],[]);
- $('budgetWorkspaceTable').replaceChildren();
+ budgetCategoryRows?.(null);
 }
 function chooseBudgetMonth(month){
  const input=$('budgetMonth');
@@ -22,50 +21,97 @@ function chooseBudgetMonth(month){
  void loadBudgets();
 }
 
-const budgetRoot=document.createElement('div');budgetRoot.className='budget-workspace';budgetRoot.innerHTML='<div class="budget-workspace-toolbar"><div id="budgetMonthSlot" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div><div class="row"><button id="budgetFillSources">Review sources</button><button id="budgetCategories">Manage categories</button><button id="budgetAddAllocation" class="primary">＋ Allocation</button></div></div><p id="budgetWorkspaceStatus" role="status"></p><div class="budget-workspace-grid"><div id="budgetWorkspaceTable"></div><aside id="budgetWorkspaceSummary" class="pulse-dashboard-ui"></aside></div><details id="budgetYearReview" class="card"><summary>Year review · planned versus actual</summary><div id="budgetYearTable" class="pulse-dashboard-ui"></div></details><button id="budgetShowEmpty" class="text-action">Show categories with no plan or activity</button><p class="muted">Projected money left is a monthly planning estimate, not your bank balance. Cash Outlook tests card due dates and daily cash. Missing imports can understate actual spending.</p>';$('view-budgets').prepend(budgetRoot);$('budgetMonth').value=localToday().slice(0,7);
+const budgetRoot=document.createElement('div');budgetRoot.className='budget-workspace';budgetRoot.innerHTML='<div class="budget-workspace-toolbar"><div id="budgetMonthSlot" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div><div class="row"><button id="budgetFillSources">Review sources</button><button id="budgetCategories">Manage categories</button><button id="budgetAddAllocation" class="primary">＋ Allocation</button></div></div><p id="budgetWorkspaceStatus" role="status"></p><div id="budgetWorkspaceSummary" class="pulse-dashboard-ui tw:mb-3"></div><div id="budgetWorkspaceTable" class="pulse-dashboard-ui tw:mb-3"></div><details id="budgetYearReview" class="card"><summary>Year review · planned versus actual</summary><div id="budgetYearTable" class="pulse-dashboard-ui"></div></details><button id="budgetShowEmpty" class="text-action">Show categories with no plan or activity</button><p class="muted">Projected money left is a monthly planning estimate, not your bank balance. Cash Outlook tests card due dates and daily cash. Missing imports can understate actual spending.</p>';$('view-budgets').prepend(budgetRoot);$('budgetMonth').value=localToday().slice(0,7);
 const budgetScope=()=>selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'';
 function budgetActualClass(actual,available,type='expense'){
  if(type==='income')return actual>0?'amount-pos':actual<0?'amount-neg':'';
  if(actual<0)return 'amount-pos';
  return available>0&&Math.round(actual*100)>Math.round(available*100)?'amount-neg':'';
 }
-function budgetProgress(actual,available,kind,mode='expense'){
- const p=PulseBudgetProgress.describe(actual,available,mode);
- const tone=mode==='income'?'income':kind==='Fixed'?'fixed':kind==='Flexible'?'flexible':kind==='Non-monthly'?'non-monthly':'overall';
- return `<span class="tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
-  <progress class="pulse-progress tw:min-w-0 tw:flex-1" max="100" value="${p.fill}" data-tone="${tone}" data-over="${p.state==='over'}"
-   title="${esc(p.label)}" aria-label="${esc((kind||mode)+' budget progress')}" aria-valuetext="${esc(p.label)}"></progress>
-  <small aria-hidden="true" class="tw:text-xs tw:text-subtle tw:tabular-nums">${available>0?esc(p.display):'—'}</small></span>`;
-}
 function budgetSections(families=budgetWorkspace.families){const sections=PulseBudgetExpenseSections.sections(combinedBudgetFamilies(families)),flex=sections.find(s=>s.kind==='Flexible');if(budgetWorkspace?.flexPoolSummary)Object.assign(flex,budgetWorkspace.flexPoolSummary);return sections;}
 function budgetPoolFor(person){if(!person&&!activeOwnerName()&&budgetWorkspace.flexPoolSummary)return budgetWorkspace.flexPoolSummary;return budgetWorkspace.flexPools?.find(p=>!p.person)||budgetWorkspace.flexPools?.find(p=>p.person===person);}
 
-function budgetRow(rows,row,f,parent=false){
+function budgetPlanRow(row,f,parent=false){
  const category=parent?f.group:row.category,actual=parent?f.actual:row.actual||0,planned=parent?f.planned:row.planned||0;
  const available=parent?f.available:row.available??planned;
- const remaining=f.type==='income'?(parent?f.remaining:row.remaining??Math.max(0,available-actual)):available-actual;
+ const income=f.type==='income',remaining=income?(parent?f.remaining:row.remaining??Math.max(0,available-actual)):available-actual;
  const kind=parent?(f.parent?.group||(f.kind==='Mixed'?'Flexible':f.kind)):(row.group||f.parent?.group||'Flexible');
- if(isBudgetRowHidden({category,person:f.person,budgetType:f.type,group:kind}))return '';
- const pooled=f.type==='expense'&&kind==='Flexible'&&!!budgetPoolFor(f.person)&&planned===0;
- const key=encodeURIComponent(JSON.stringify({category,planSection:f.planSection,targetType:parent?'parent':'category',budgetType:f.type,
-  person:f.person,amount:planned,group:kind,rollover:parent?f.parent?.rollover:row.rollover,ids:parent?f.parent?.ids||[]:row.ids||[],sharedCap:row.sharedCap}));
- rows.push({category,key,parent,income:f.type==='income',kind,planned,actual,remaining,pooled,usesParent:!parent&&!!row.unplanned&&!!f.parent,
+ const entry={category,planSection:f.planSection,targetType:parent?'parent':'category',budgetType:f.type,
+  person:f.person,amount:planned,group:kind,rollover:parent?f.parent?.rollover:row.rollover,ids:parent?f.parent?.ids||[]:row.ids||[],sharedCap:row.sharedCap};
+ if(isBudgetRowHidden(entry))return null;
+ const pooled=!income&&kind==='Flexible'&&!!budgetPoolFor(f.person)&&planned===0;
+ return {category,key:encodeURIComponent(JSON.stringify(entry)),parent,income,kind,planned,actual,remaining,pooled,
+  usesParent:!parent&&!!row.unplanned&&!!(f.parent||f.capMeta),
   actualTone:budgetActualClass(actual,pooled?0:available,f.type),progress:PulseBudgetProgress.describe(actual,available,f.type),
-  estimate:row.estimated?{label:row.source==='bill-schedule'?'Bill':row.source==='payroll'?'Payroll':'Estimate',detail:row.estimateLabel||'Calculated from scheduled bills or payroll'}:undefined,
-  shares:parent?[]:budgetShareControls(category,f.person,kind)});
- return '<div class="pulse-dashboard-ui" data-budget-line></div>';
+  estimate:row.estimated?(row.estimateLabel||'Estimate from scheduled bills or payroll'):undefined,
+  reviewCredit:parent||income||actual>=0?undefined:uniqueSharedBill(category),
+  funding:parent?[]:budgetFundingNote(category,f.person,kind),shares:parent?[]:budgetShareControls(category,f.person,kind)};
 }
+
 const collapsedBudgetFamilies=new Set();
-function renderBudgetWorkspace(d){releaseBudgetPlan?.();releaseBudgetPlan=null;quickBudgetAllocation?.close();quickBudgetAllocation=null;budgetWorkspace=d;budgetCategoryRows?.([],[]);const rows=[];const month=$('budgetMonth').value;const families=combinedBudgetFamilies(d.families);if(budgetShowEmpty)for(const c of d.catalog.filter(c=>c.type!=='transfer'))if(!families.some(f=>f.group===c.group&&f.type===c.type&&f.person===(activeOwnerName()||'')))families.push({group:c.group,type:c.type,person:activeOwnerName()||'',color:c.color,children:[],actual:0,planned:0,available:0,kind:'Flexible',unallocated:0});const familyHtml=f=>{const children=f.children||[],active=children.filter(c=>c.planned||c.actual||!c.unplanned).sort((a,b)=>budgetKindRank(a.group)-budgetKindRank(b.group)||a.category.localeCompare(b.category)),empty=f.hideEmpty?[]:d.catalog.filter(c=>c.group===f.group&&c.type===f.type&&!active.some(r=>r.category===c.name)&&!f.allCategories?.includes(c.name));return `<details class="budget-family" data-collapse-key="${encodeURIComponent(JSON.stringify([selectedOwner,f.key]))}" ${(f.planned||f.actual)&&!collapsedBudgetFamilies.has(JSON.stringify([selectedOwner,f.key]))?'open':''}><summary><span><span class="budget-family-chevron" aria-hidden="true">›</span><span data-category-glyph="${esc(f.group)}" data-parent-category class="tw:me-1.5 tw:inline-flex tw:align-middle" aria-hidden="true"></span>${esc(f.group)}${f.person?' · '+esc(f.person):''}</span><span>${f.planSection==='Flexible'&&budgetPoolFor(f.person)&&!f.capMeta?'':money(f.planned)+' planned · '}<span class="${budgetActualClass(f.actual,f.planSection==='Flexible'&&budgetPoolFor(f.person)&&!f.capMeta?0:f.available,f.type)}">${money(f.actual)} ${f.type==='income'?'received':'spent'}</span></span></summary><button type="button" class="text-action tw:mb-1 tw:ms-2 tw:text-xs" data-budget-transactions="${encodeURIComponent(JSON.stringify({category:f.group,targetType:'parent',person:f.person,budgetType:f.type,...(f.planSection?{categories:f.children.map(c=>c.category),planSection:f.planSection}:{})}))}" aria-label="View ${esc(f.group)} transactions">View transactions</button>${f.capMeta?budgetSectionCap(f.capMeta):''}${f.parent?budgetRow(rows,f.parent,f,true):''}${active.map(c=>budgetRow(rows,c,f)).join('')}${f.parent?`<div class="budget-unallocated">${money(f.unallocated)} allocated to other ${esc(f.group.toLowerCase())} · ${money(f.unallocated-children.filter(c=>c.unplanned).reduce((n,c)=>n+Number(c.actual||0),0))} remaining in that pool</div>`:''}${empty.length?`<details class="budget-empty-children"><summary>Set a specific limit for another subcategory (${empty.length})</summary>${empty.map(c=>budgetRow(rows,{category:c.name,planned:0,actual:0,group:f.planSection||f.parent?.group||'Flexible'},f)).join('')}</details>`:''}</details>`;};const heading='<div class="budget-table-row heading tw:text-(--text-2)! tw:max-[700px]:hidden!"><span>Category</span><span>Progress</span><span>Plan type</span><span>Planned</span><span>Spent</span><span>Left to spend</span><span></span></div>';
- $('budgetWorkspaceTable').innerHTML=`<section class="budget-section" data-budget-type="income"><h3>Income</h3>${renderBudgetRowRestore('income')}${heading.replace('Left to spend','Still expected').replace('Spent','Received')}${sortBudgetFamilies(families.filter(f=>f.type==='income'),d.order).map(familyHtml).join('')||'<p class="muted">No income plan or recorded income yet.</p>'}${renderBudgetSubtotal('income',d)}</section><section class="budget-section" data-budget-type="expense"><h3>Expenses</h3>${heading}${budgetSections(families).map(section=>renderExpensePlanSection(section,d.order,familyHtml)).join('')}${renderBudgetSubtotal('expense',d)}</section>`;
- const table=$('budgetWorkspaceTable');
- budgetCategoryRows(rows,d.catalog);
- void loadCategoryGlyphs().then(({renderCategoryGlyphs})=>{
-   if(budgetWorkspace===d)renderCategoryGlyphs(table,d.catalog);
- }).catch(()=>{});
- bindExpensePlanSections();
- budgetSummary({data:d,progress:(actual,available)=>PulseBudgetProgress.describe(actual,available)});
- $('budgetWorkspaceTable').querySelectorAll('[data-budget-planned]').forEach(input=>input.onchange=async()=>{try{await post('/api/budget-workspace/allocate'+budgetScope(),{...JSON.parse(decodeURIComponent(input.dataset.budgetPlanned)),amount:input.value,month,apply:'month'});await loadBudgets();}catch(e){$('budgetWorkspaceStatus').textContent=e.message;input.classList.add('invalid');}});$('budgetWorkspaceTable').querySelectorAll('[data-budget-kind]').forEach(select=>select.onchange=async()=>{try{await post('/api/budget-workspace/allocate'+budgetScope(),{...JSON.parse(decodeURIComponent(select.dataset.budgetKind)),group:select.value,month,apply:'month'});loadBudgets();}catch(e){$('budgetWorkspaceStatus').textContent=e.message;}});$('budgetWorkspaceTable').querySelectorAll('[data-budget-edit]').forEach(b=>b.onclick=()=>editBudgetAllocation(JSON.parse(decodeURIComponent(b.dataset.budgetEdit))));$('budgetWorkspaceTable').querySelectorAll('[data-budget-shared-bill]').forEach(b=>b.onclick=async()=>{try{const d=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(b.dataset.budgetSharedBill));editBill(d.bill);}catch(e){$('budgetWorkspaceStatus').textContent=e.message;}});$('budgetWorkspaceTable').querySelectorAll('[data-budget-transactions]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();openBudgetTransactions(JSON.parse(decodeURIComponent(b.dataset.budgetTransactions)));});$('budgetFillSources').disabled=month<localToday().slice(0,7);if($('budgetYearReview').open)loadBudgetYear();}
+function renderBudgetWorkspace(d){
+ quickBudgetAllocation?.close();quickBudgetAllocation=null;
+ budgetWorkspace=d;
+ const month=$('budgetMonth').value;
+ const families=combinedBudgetFamilies(d.families);
+ if(budgetShowEmpty){
+  const person=activeOwnerName()||'';
+  for(const c of d.catalog.filter(c=>c.type!=='transfer')){
+   if(!families.some(f=>f.group===c.group&&f.type===c.type&&f.person===person))
+    families.push({key:JSON.stringify([c.group,c.type,person]),group:c.group,type:c.type,person,children:[],actual:0,planned:0,available:0,kind:'Flexible',unallocated:0});
+  }
+ }
+ const modelFamily=f=>{
+  const children=f.children||[],active=children.filter(c=>c.planned||c.actual||!c.unplanned)
+   .sort((a,b)=>budgetKindRank(a.group)-budgetKindRank(b.group)||a.category.localeCompare(b.category));
+  const original=f.capMeta?d.families.find(row=>row.key===f.originalKey):f;
+  const parent=original?.parent?budgetPlanRow(original.parent,original,true):null;
+  const empty=f.hideEmpty?[]:d.catalog.filter(c=>c.group===f.group&&c.type===f.type&&!active.some(r=>r.category===c.name)&&!f.allCategories?.includes(c.name));
+  const key=JSON.stringify([selectedOwner,f.key]);
+  const unused=parent?original.unallocated-(original.children||[]).filter(child=>child.unplanned).reduce((sum,child)=>sum+Number(child.actual||0),0):0;
+  const context=parent&&original.unallocated?[money(original.unallocated)+' planned for other '+f.group.toLowerCase()+' · '+money(unused)+' remaining']:[];
+  return {key,title:f.group+' group',name:f.group,person:f.person,planned:f.planned,actual:f.actual,
+   transactions:encodeURIComponent(JSON.stringify({category:f.group,targetType:'parent',person:f.person,budgetType:f.type,...(f.planSection?{categories:children.map(c=>c.category),planSection:f.planSection}:{})})),
+   open:!!(f.planned||f.actual)&&!collapsedBudgetFamilies.has(key),rows:[parent,...active.map(c=>budgetPlanRow(c,f))].filter(Boolean),context,
+   empty:empty.map(c=>budgetPlanRow({category:c.name,planned:0,actual:0,group:f.planSection||f.parent?.group||'Flexible'},f)).filter(Boolean)};
+ };
+ const hidden=hiddenBudgetRows();
+ const sections=budgetSections(families).map(section=>({...section,
+  open:expenseSectionOpen(section.kind),progress:PulseBudgetProgress.describe(section.actual,section.available,'expense'),
+  canRestore:hidden.some(row=>row.budgetType==='expense'&&row.group===section.kind),
+  pool:section.kind==='Flexible'?budgetPoolRow():undefined,
+  families:sortBudgetFamilies(section.families,d.order).map(modelFamily),
+ }));
+ const scope=ownerScopeVersion,owner=selectedOwner,view=activePulseView;
+ const checkScope=()=>{if(scope!==ownerScopeVersion||month!==$('budgetMonth').value||view!==activePulseView)throw Error('The budget month or owner view changed. Reopen the plan to continue.');};
+ const refresh=async()=>{document.dispatchEvent(new Event('pulse:financial-records-changed'));if(scope===ownerScopeVersion&&month===$('budgetMonth').value&&view===activePulseView)await loadBudgets();};
+ budgetCategoryRows({
+  key:JSON.stringify([signedInUser?.id,owner,month]),catalogue:d.catalog,sections,
+  income:sortBudgetFamilies(families.filter(f=>f.type==='income'),d.order).map(modelFamily),
+  canRestoreIncome:hidden.some(row=>row.budgetType==='income'),onRestore:restoreBudgetRows,
+  onFamily:(key,open)=>open?collapsedBudgetFamilies.delete(key):collapsedBudgetFamilies.add(key),
+  onSection:(kind,open)=>{
+   try{const key=budgetExpenseSectionKey();localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),[kind]:open}));}catch{}
+  },
+  onTransactions:key=>openBudgetTransactions(JSON.parse(decodeURIComponent(key))),
+  onAdd:(kind,host)=>addBudgetInline(host,kind),actions:budgetRowActions,onReviewCredit:openBudgetRepayments,
+  onAllowance:()=>editBudgetAllocation({targetType:'pool',category:'Flexible',budgetType:'expense',group:'Flexible',amount:0}),
+  fields(row){return budgetPlanEntries(row).map(entry=>({label:entry.householdAmount?'Household planned amount':(entry.person?entry.person+' ':'')+'planned amount',value:Number(entry.amount??0),entry}));},
+  async save(_row,fields,values){
+   checkScope();
+   const allocations=fields.flatMap(({entry,value},index)=>value===values[index]?[]:[{...entry,amount:values[index],month,apply:'month'}]);
+   if(allocations.length){await post('/api/budget-workspace/allocate-inline'+budgetScope(),{allocations});await refresh();}
+  },
+  async saveShare(share,values){
+   checkScope();
+   const budgetShares=Object.fromEntries(share.people.map(({name},index)=>[name,values[index]]));
+   await put('/api/budget-workspace/shared-bills/'+encodeURIComponent(share.id)+'/shares'+budgetScope(),{budgetShares,previous:share.previous});
+   await refresh();
+  },
+ });
+ budgetSummary({data:d});
+ $('budgetFillSources').disabled=month<localToday().slice(0,7);
+}
 async function loadBudgetWorkspace(){
  const version=++budgetRenderVersion,scope=ownerScopeVersion,month=$('budgetMonth').value;
  const current=()=>version===budgetRenderVersion&&scope===ownerScopeVersion&&month===$('budgetMonth').value;
@@ -86,17 +132,29 @@ async function loadBudgetWorkspace(){
  }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
 }
 $('budgetMonth').onchange=loadBudgets;$('budgetShowEmpty').onclick=()=>{budgetShowEmpty=!budgetShowEmpty;$('budgetShowEmpty').textContent=budgetShowEmpty?'Hide empty categories':'Show categories with no plan or activity';if(budgetWorkspace)renderBudgetWorkspace(budgetWorkspace);};
-function editBudgetAllocation(row={}){const dialog=payrollDialog(row.category?(row.targetType==='pool'?'Flexible allowance':row.category+' budget')+(row.person?' · '+row.person:''):'Add allocation'),body=dialog.querySelector('.payroll-dialog-body'),month=$('budgetMonth').value;body.innerHTML=`<form class="budget-allocation-form"><label>Allocation level<select name="targetType"><option value="parent">Parent category total</option><option value="category">Specific subcategory</option><option value="pool">Overall Flexible allowance</option></select></label><label>Category<select name="category"></select></label><label>Owner<select name="person"><option value="">Everyone · budget limit</option><option value="Household / Joint">Joint account spending</option>${scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label><label>Planning group<select name="group">${['Fixed','Flexible','Non-monthly'].map(g=>`<option>${g}</option>`).join('')}</select></label><label>Allocated amount<input name="amount" type="number" min="0" step=".01" required value="${row.amount||0}"/></label><label>Apply change<select name="apply"><option value="month">Only ${month}</option><option value="future">From ${month} onward</option></select></label><label class="import-check"><input name="rollover" type="checkbox" ${row.rollover?'checked':''}/>Carry unused amounts and overspending forward</label><p class="muted">Category limits sit inside the Flexible allowance or their group allowance. Unallocated flexible spending uses the remaining pool.</p><div class="row"><button class="primary">Save allocation</button>${row.ids?.length?'<button type="button" class="danger" id="removeBudgetAllocation">Remove allocation</button>':''}</div><p role="status"></p></form>`;const form=body.querySelector('form'),refresh=()=>{const categories=form.elements.targetType.value==='pool'?[{name:'Flexible',type:'expense'}]:form.elements.targetType.value==='parent'?[...new Map(budgetWorkspace.catalog.filter(c=>c.type!=='transfer').map(c=>[c.type+'\0'+c.group,{name:c.group,type:c.type}])).values()]:budgetWorkspace.catalog.filter(c=>c.type!=='transfer');form.elements.group.closest('label').classList.toggle('hidden',form.elements.targetType.value==='pool');form.elements.category.closest('label').classList.toggle('hidden',form.elements.targetType.value==='pool');if(form.elements.targetType.value==='pool')form.elements.group.value='Flexible';form.elements.category.innerHTML=categories.map(c=>`<option value="${esc(c.name)}" data-type="${c.type}">${esc(c.name)} · ${c.type}</option>`).join('');if(row.category&&Array.from(form.elements.category.options).some(o=>o.value===row.category))form.elements.category.value=row.category;form.elements.category.budgetSearch?.refresh();};form.elements.targetType.value=row.targetType||'parent';form.elements.targetType.closest('label').classList.toggle('hidden',row.targetType==='pool');if(row.targetType==='pool')form.elements.amount.closest('label').firstChild.textContent='Total monthly Flexible allowance';refresh();bindBudgetCategorySearch(form.elements.category);form.elements.targetType.onchange=refresh;form.elements.person.value=row.person??(activeOwnerName()==='Joint'?'Household / Joint':activeOwnerName()||'');form.elements.apply.value=row.ids?.length?'month':'future';form.elements.group.value=row.group||'Flexible';const related=(budgetWorkspace.sharedBills||[]).filter(b=>b.category===row.category);
-if(related.length){
- const links=document.createElement('details');links.innerHTML='<summary>Recurring bills</summary>';
- for(const bill of related){
-   const edit=document.createElement('button');edit.type='button';edit.className='text-action';edit.textContent=bill.name;
-   edit.onclick=async()=>{try{const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));dialog.close();editBill(record);}catch(error){form.querySelector('[role=status]').textContent=error.message;}};
-   links.append(edit);
- }
- form.querySelector('.row').before(links);
+async function editBudgetAllocation(row){
+ const scope=ownerScopeVersion,month=$('budgetMonth').value,view=activePulseView;
+ const current=()=>scope===ownerScopeVersion&&month===$('budgetMonth').value&&view===activePulseView;
+ try{
+  const {mountAdvancedAllocation}=await loadBudgetModule();
+  if(!current())return;
+  closeAdvancedBudget?.();
+  closeAdvancedBudget=mountAdvancedAllocation({
+   row:{...row,person:row.person??(selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'')},
+   month,catalog:budgetWorkspace.catalog.filter(c=>c.type!=='transfer'),
+   owners:[{value:'',label:'Everyone'},{value:'Household / Joint',label:'Joint account spending'},...scopeOwners.filter(o=>o.value&&!o.value.startsWith('__'))],
+   related:budgetWorkspace.sharedBills.filter(bill=>bill.category===row.category),
+   async editBill(id){const {bill}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(id));if(current())editBill(bill);},
+   async save(entry){
+    if(!current())throw Error('The budget month or owner view changed. Reopen the allocation.');
+    await post('/api/budget-workspace/allocate'+budgetScope(),{...entry,ids:row.ids||[],month});
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(current())await loadBudgets();
+   },
+   remove:row.ids?.length?()=>confirmBudgetAllocationRemoval(row):undefined,
+  });
+ }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
 }
-form.onsubmit=async e=>{e.preventDefault();try{const value=Object.fromEntries(new FormData(form));await post('/api/budget-workspace/allocate'+budgetScope(),{...value,ids:row.ids||[],month,budgetType:form.elements.category.selectedOptions[0].dataset.type,rollover:form.elements.rollover.checked});dialog.close();loadBudgets();}catch(error){form.querySelector('[role=status]').textContent=error.message;}};if(body.querySelector('#removeBudgetAllocation'))body.querySelector('#removeBudgetAllocation').onclick=()=>{const status=form.querySelector('[role=status]');status.innerHTML='Remove from this month onward? Earlier plans and all transactions remain. <button type="button" class="danger">Confirm removal</button>';status.querySelector('button').onclick=async()=>{try{await post('/api/budget-workspace/remove'+budgetScope(),{ids:row.ids,month,confirm:true});dialog.close();loadBudgets();}catch(e){status.textContent=e.message;}};};}
 $('budgetAddAllocation').onclick=()=>addBudgetInline($('budgetWorkspaceTable'));
 async function loadBudgetYear(){
  const scope=ownerScopeVersion,year=$('budgetMonth').value.slice(0,4);
@@ -114,8 +172,6 @@ $('budgetFillSources').onclick=()=>{const dialog=payrollDialog('Review automatic
 $('budgetCategories').onclick=()=>{goView('transactions');transactionToolTab='categories';renderToolTabs();};
 if(!$('view-budgets').classList.contains('hidden')&&signedInUser)loadBudgets();
 
-const budgetPlanHelp=document.createElement('p');budgetPlanHelp.className='chart-caption budget-plan-help tw:text-(--text-2)!';budgetPlanHelp.textContent='Bills and paydays update automatically. Flexible amounts are allowances; rollover is optional. Use profiles for individual or combined views.';budgetRoot.querySelector('.budget-workspace-toolbar').after(budgetPlanHelp);
-
 function budgetKindRank(kind){return ({Fixed:0,Mixed:1,Flexible:2,'Non-monthly':3})[kind]??2;}
 function sortBudgetFamilies(families,order=budgetWorkspace?.order||[]){return [...families].sort((a,b)=>budgetKindRank(a.parent?.group||a.kind)-budgetKindRank(b.parent?.group||b.kind)||(order.includes(a.key)?order.indexOf(a.key):order.includes(a.originalKey)?order.indexOf(a.originalKey):10000)-(order.includes(b.key)?order.indexOf(b.key):order.includes(b.originalKey)?order.indexOf(b.originalKey):10000)||a.group.localeCompare(b.group)||a.person.localeCompare(b.person));}
 async function openBudgetTransactions(row){const month=$('budgetMonth').value,modal=payrollDialog(row.category+' · '+month),body=modal.querySelector('.payroll-dialog-body');modal.classList.add('budget-transactions-dialog');body.textContent='Loading transactions…';try{const params=new URLSearchParams({month,category:row.category,level:row.targetType,person:row.person||'',planSection:row.planSection||''}),data=await api('/api/budget-workspace/transactions?'+params+(Array.isArray(row.categories)?'&categories='+encodeURIComponent(JSON.stringify(row.categories)):''));if(!modal.open)return;body.innerHTML=`<p class="chart-caption">${data.rows.length} transaction${data.rows.length===1?'':'s'} · ${esc(row.person||'Everyone')} · ${esc(month)}. Actual amounts follow recorded transaction allocations.</p>${data.rows.length?`<div class="table-scroll"><table><thead><tr><th>Date</th><th>Transaction</th><th>Account</th><th>Amount</th></tr></thead><tbody>${data.rows.map(t=>`<tr><td class="budget-tx-date" title="${esc(txDateLabel(t.date))}">${esc(new Date(t.date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td><button class="text-action" data-budget-open-transaction="${esc(t.id)}">${esc(t.merchant||'Transaction')}</button>${t.budgetRepayment?'<span class="budget-tx-category">Paid by repayment</span>':''}${t.category!==row.category?`<span class="budget-tx-category">${esc(t.category)}</span>`:''}</td><td>${esc(t.account||'')}</td><td class="budget-tx-amount ${t.amount>0?'amount-pos':t.amount<0?'amount-neg':''}">${t.amount>0?'+':''}${money(t.amount)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No recorded transactions for this category and month.</p>'}`;body.querySelectorAll('[data-budget-open-transaction]').forEach(b=>b.onclick=async()=>{try{const d=await api('/api/transactions/'+encodeURIComponent(b.dataset.budgetOpenTransaction));modal.close();goView('transactions');openTransactionDetail(d.transaction);}catch(e){b.title=e.message;}});}catch(e){body.textContent=e.message;}}
@@ -124,76 +180,26 @@ budgetReorderButton.onclick=()=>{const modal=payrollDialog('Reorder budget group
 
 document.addEventListener('pulse-bill-saved',()=>{if(!$('view-budgets').classList.contains('hidden'))loadBudgets();});
 
-function budgetSectionCap(cap){const key=encodeURIComponent(JSON.stringify({category:cap.group,targetType:'parent',budgetType:cap.type,person:cap.person,amount:cap.total,group:cap.parent.group,rollover:cap.parent.rollover,ids:cap.parent.ids||[]}));return `<div class="budget-section-cap">${esc(cap.group)} group allowance <button class="text-action" data-budget-edit="${key}">${money(cap.total)}</button><small>Includes limits across plan types.</small></div>`;}
 function budgetExpenseSectionKey(){return 'pulse-budget-sections:'+(signedInUser?.id||'local')+':'+(selectedOwner||'everyone');}
 function expenseSectionOpen(kind){try{const saved=JSON.parse(localStorage.getItem(budgetExpenseSectionKey())||'{}');if(typeof saved[kind]==='boolean')return saved[kind];}catch{}return false;}
-function renderExpensePlanSection(section,order,familyHtml){return `<div class="tw:relative" data-expense-shell><details class="budget-expense-plan" data-expense-plan="${section.kind}" ${expenseSectionOpen(section.kind)?'open':''}><summary class="budget-table-row expense-type-summary tw:max-[700px]:grid-cols-[repeat(3,minmax(0,1fr))]! tw:max-[700px]:gap-x-2! tw:max-[700px]:gap-y-1!"><span class="expense-type-name tw:max-[700px]:col-span-2! tw:max-[700px]:row-start-1!">${section.kind}</span><div>${budgetProgress(section.actual,section.available,section.kind)}</div><span class="expense-type-spacer" aria-hidden="true"></span><strong class="tw:max-[700px]:col-start-1! tw:max-[700px]:row-start-2! tw:max-[700px]:wrap-anywhere!" data-label="Planned">${money(section.planned)}</strong><strong data-label="Spent" class="tw:max-[700px]:col-start-2! tw:max-[700px]:row-start-2! tw:max-[700px]:wrap-anywhere! ${budgetActualClass(section.actual,section.available)}">${money(section.actual)}</strong><strong data-label="Left" class="tw:max-[700px]:col-start-3! tw:max-[700px]:row-start-2! tw:max-[700px]:wrap-anywhere! ${section.remaining>0?'amount-pos':section.remaining<0?'amount-neg':''}">${money(section.remaining)}</strong><span class="expense-section-controls tw:max-[700px]:col-start-3! tw:max-[700px]:row-start-1! tw:max-[700px]:justify-self-end"><span class="expense-section-chevron tw:me-9" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 5 7 7-7 7"/></svg></span></span></summary><div class="expense-type-content">${section.kind==='Flexible'?renderFlexiblePool()+'<button type="button" class="text-action" data-edit-flex-pool aria-label="Edit overall Flexible allowance">Edit allowance</button>':''}${sortBudgetFamilies(section.families,order).map(familyHtml).join('')||'<p class="muted">No allocations or spending in this section.</p>'}</div></details><button type="button" class="icon-button budget-section-actions tw:absolute! tw:end-1 tw:top-1" data-section-actions aria-label="${esc(section.kind)} section actions">⋯</button></div>`;}
-function bindExpensePlanSections(){
- document.querySelectorAll('[data-budget-restore]').forEach(button=>button.onclick=()=>restoreBudgetRows('income'));
- document.querySelectorAll('[data-section-actions]').forEach(button=>button.onclick=event=>{
-   event.preventDefault();event.stopPropagation();
-   const section=button.closest('[data-expense-shell]').querySelector('[data-expense-plan]');
-   const menu=document.createElement('div');menu.className='budget-row-actions';
-   const add=document.createElement('button');add.type='button';add.textContent='Add category or subcategory';menu.append(add);
-   const kind=section.dataset.expensePlan;
-   if(hiddenBudgetRows().some(row=>row.budgetType==='expense'&&row.group===kind)){
-     const restore=document.createElement('button');restore.type='button';restore.textContent='Restore deleted rows';
-     restore.onclick=()=>{menu.remove();restoreBudgetRows('expense',kind);};menu.append(restore);
-   }
-   openBudgetActionMenu(button,menu);
-   add.onclick=()=>{
-     menu.remove();section.open=true;
-     addBudgetInline(section.querySelector('.expense-type-content'),section.dataset.expensePlan);
-   };
- });
- document.querySelectorAll('[data-budget-actions]').forEach(button=>button.onclick=()=>showBudgetRowActions(button));
- document.querySelectorAll('[data-budget-inline]').forEach(button=>button.onclick=()=>{
-   const row=JSON.parse(decodeURIComponent(button.dataset.budgetInline));
-   if(row.sharedCap)return editBudgetInline(button,sharedCapEditRow(row));
-   const entries=!selectedOwner&&row.targetType==='category'?budgetWorkspace.families.flatMap(f=>
-     f.children.filter(c=>c.category===row.category&&c.group===row.group&&(!c.unplanned||c.actual))
-       .map(c=>({...row,person:f.person,amount:c.planned,ids:c.ids||[]}))):[];
-   const owners=entries.filter((entry,i)=>entries.findIndex(e=>e.person===entry.person)===i);
-   if(owners.length===1&&owners[0].ids.length)return editBudgetInline(button,owners[0]);
-   editBudgetInline(button,row,owners.length>1?owners:null);
- });
- document.querySelectorAll('.budget-family>summary').forEach(summary=>{
-   const family=summary.parentElement,key=decodeURIComponent(family.dataset.collapseKey);
-   family.addEventListener('toggle',()=>{if(family.open)collapsedBudgetFamilies.delete(key);else collapsedBudgetFamilies.add(key);});
-   summary.querySelector('.budget-family-chevron')?.setAttribute('title','Expand or collapse subcategories');
- });
-document.querySelectorAll('[data-inline-bill-share]').forEach(button=>button.onclick=()=>editBillShareInline(button));
-document.querySelectorAll('[data-edit-flex-pool]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();editFlexibleInline(b);});document.querySelectorAll('[data-expense-plan]').forEach(node=>node.addEventListener('toggle',()=>{const state=Object.fromEntries([...document.querySelectorAll('[data-expense-plan]')].map(n=>[n.dataset.expensePlan,n.open]));try{localStorage.setItem(budgetExpenseSectionKey(),JSON.stringify(state));}catch{}}));}
-
-function renderFlexiblePool(){const p=budgetWorkspace.flexPoolSummary;if(!p)return '';const reserved=Math.max(0,p.available-p.allocated),poolSpent=p.unallocatedSpent,left=reserved-poolSpent;return `<div class="budget-flex-pool-line"><strong>Unallocated pool</strong><span>${money(reserved)} planned</span><span class="${poolSpent>0?'amount-neg':poolSpent<0?'amount-pos':''}">${money(poolSpent)} spent</span><strong class="${left>0?'amount-pos':left<0?'amount-neg':''}">${money(left)} left</strong></div>`;}
-function renderBudgetSubtotal(type,d){const income=type==='income',planned=income?d.totals.plannedIncome:d.totals.plannedExpenses,actual=income?d.totals.actualIncome:d.totals.actualExpenses,available=income?d.families.filter(f=>f.type==='income').reduce((n,f)=>n+f.available,0):budgetSections(d.families).reduce((n,s)=>n+s.available,0),left=income?d.families.filter(f=>f.type==='income').reduce((n,f)=>n+f.remaining,0):available-actual;return `<div class="budget-table-row budget-subtotal"><strong class="budget-subtotal-name">Total ${income?'income':'expenses'}</strong><div>${budgetProgress(actual,available,null,type)}</div><span class="budget-plan-kind" aria-hidden="true"></span><strong class="tw:max-[700px]:wrap-anywhere!" data-label="Planned">${money(planned)}</strong><strong data-label="${income?'Received':'Spent'}" class="tw:max-[700px]:wrap-anywhere! ${budgetActualClass(actual,available,type)}">${money(actual)}</strong><strong data-label="${income?'Expected':'Left'}" class="tw:max-[700px]:wrap-anywhere! ${left>0?'amount-pos':left<0?'amount-neg':''}">${money(left)}</strong><span aria-hidden="true"></span></div>`;}
+function budgetPoolRow(){
+ const pool=budgetWorkspace.flexPoolSummary;
+ if(!pool)return undefined;
+ const {planned,actual,remaining}=pool;
+ const row={category:'Flexible allowance',key:encodeURIComponent(JSON.stringify({category:'Flexible',targetType:'pool',budgetType:'expense',person:activeOwnerName()||'',group:'Flexible'})),
+  parent:false,income:false,kind:'Flexible',planned,actual,remaining,actualTone:budgetActualClass(actual,pool.available),pooled:false,usesParent:false,
+  progress:PulseBudgetProgress.describe(actual,pool.available,'expense'),funding:[],shares:[]};
+ const reserved=Math.max(0,pool.available-pool.allocated);
+ return {row,reserved,spent:pool.unallocatedSpent,remaining:reserved-pool.unallocatedSpent};
+}
 
 function bindBudgetCategorySearch(select){
- if(select.budgetSearch)return;select.classList.add('sr-only');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
- const box=document.createElement('details');box.className='drawer-category-picker budget-category-picker';box.innerHTML='<summary><span></span><span aria-hidden="true">⌄</span></summary><div class="drawer-picker-menu"><input type="search" placeholder="Search categories…" aria-label="Search categories" autocomplete="off"><div role="listbox" class="drawer-category-results"></div></div>';select.before(box);
- const search=box.querySelector('input'),results=box.querySelector('[role=listbox]'),summary=box.querySelector('summary');
- const menu=box.querySelector('.drawer-picker-menu');
- const render=()=>{
-   summary.firstElementChild.textContent=select.selectedOptions[0]?.textContent||'Choose category';
-   const entries=[...select.options].map(option=>{
-     const catalog=select.categoryCatalog||budgetWorkspace?.catalog||[];
-     const category=catalog.find(c=>c.name===option.textContent||c.name===option.value)
-       ||(typeof transactionCategories!=='undefined'?transactionCategories.find(c=>c.name===option.value):null);
-     const parent=option.dataset.targetType==='parent';
-     return {name:category?.name||option.textContent,value:option.value,
-       group:option.dataset.group||option.parentElement.label||category?.group||(option.value?'Categories':'Filters'),
-       label:parent?option.textContent+' · category total':category?.name||option.textContent.replace(/ · (expense|income)$/,''),
-       parent:parent||!option.value,resolvedEmoji:category?.resolvedEmoji,selected:option.selected};
-   });
-   renderCategoryPickerOptions(results,entries,search.value,value=>{
-     select.value=value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));
-     box.open=false;render();summary.focus();
-   });
- };
- summary.addEventListener('click',event=>{if(select.disabled){event.preventDefault();return;}if(!box.open)search.value='';});box.addEventListener('toggle',()=>{if(box.open){if(select.disabled){box.open=false;return;}render();positionDrawerPickerMenu(box,menu);search.focus({preventScroll:true});}});search.oninput=render;search.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();box.open=false;summary.focus();}if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Enter'){e.preventDefault();const options=results.querySelectorAll('button');if(options.length===1)options[0].click();else options[0]?.focus();}};results.onkeydown=e=>{const buttons=[...results.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();buttons[(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}};select.budgetSearch={refresh:render};
- select.addEventListener('change',render);
- new MutationObserver(render).observe(select,{childList:true,subtree:true});
- render();
+ if(select.dataset.sharedCategorySelect)return;
+ select.dataset.sharedCategorySelect='true';
+ void loadCategoryGlyphs().then(({mountLegacyCategorySelect})=>{
+   if(!select.isConnected){delete select.dataset.sharedCategorySelect;return;}
+   mountLegacyCategorySelect(select,()=>select.categoryCatalog||budgetWorkspace?.catalog||transactionCategories);
+ }).catch(()=>{delete select.dataset.sharedCategorySelect;});
 }
 // Everyone combines household categories. Individual views retain recorded ownership.
 function combinedBudgetFamilies(families){if(activeOwnerName())return families;const map=new Map(),other=[];for(const f of families){if(f.parent){other.push(f);continue;}const key=f.type+'\0'+f.group;if(!map.has(key))map.set(key,{...f,key:'combined\0'+key,person:'',children:[],actual:0,planned:0,available:0,carry:0,remaining:0,unallocated:0});const out=map.get(key);for(const field of ['actual','planned','available','carry','remaining','unallocated'])out[field]=Math.round((out[field]+Number(f[field]||0))*100)/100;for(const c of f.children){let child=out.children.find(r=>r.category===c.category&&r.group===c.group);if(!child){child={...c,person:'',ids:[],planned:0,actual:0,available:0,carry:0,remaining:0};out.children.push(child);}for(const field of ['actual','planned','available','carry','remaining'])child[field]=Math.round((child[field]+Number(c[field]||0))*100)/100;child.ids.push(...(c.ids||[]));child.unplanned=child.unplanned&&c.unplanned;}}return [...map.values(),...other];}
@@ -232,49 +238,31 @@ function sharedCapEditRow(row){
  return cap?{...row,person:cap.person,amount:cap.amount,rollover:cap.rollover,ids:[cap.id],householdAmount:true}:row;
 }
 
-async function openBudgetPlan(button,fields,save,percent=false){
- const scope=ownerScopeVersion,month=$('budgetMonth').value,view=activePulseView;
- const current=()=>scope===ownerScopeVersion&&month===$('budgetMonth').value&&view===activePulseView;
- try{
-  const {mountBudgetPlan}=await loadBudgetModule();
-  if(!current()||!button.isConnected)return;
-  releaseBudgetPlan?.();
-  releaseBudgetPlan=mountBudgetPlan(button,{fields,percent,async save(values){
-   if(!current())throw Error('The budget month or owner view changed. Reopen the plan to continue.');
-   if(!await save(values,month))return false;
-   if(current()){
-    document.dispatchEvent(new Event('pulse:financial-records-changed'));
-    await loadBudgets();
-   }
-   return true;
-  }});
- }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
+function budgetPlanEntries({key}){
+ const row=JSON.parse(decodeURIComponent(key));
+ if(row.sharedCap)return [sharedCapEditRow(row)];
+ if(row.targetType==='pool'){
+   const entry=person=>{
+     const pool=budgetWorkspace.flexPools?.find(item=>item.person===person);
+     return {...row,person,amount:pool?.planned??0,ids:pool?.ids||[]};
+   };
+   const combined=budgetWorkspace.flexPools?.some(item=>!item.person);
+   const people=scopeOwners.filter(owner=>owner.value&&!owner.value.startsWith('__')).map(owner=>entry(owner.value));
+   return !selectedOwner&&!combined&&people.length?people:[entry(selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'')];
+ }
+ if(selectedOwner||row.person||row.targetType!=='category')return [row];
+ const entries=budgetWorkspace.families.flatMap(f=>
+    f.children.filter(c=>c.category===row.category&&c.group===row.group&&(!c.unplanned||c.actual))
+      .map(c=>({...row,person:f.person,amount:c.planned,ids:c.ids||[],unplanned:c.unplanned})));
+ const planned=entries.filter(entry=>!entry.unplanned);
+ const eligible=planned.length?planned:entries;
+ const owners=eligible.filter((entry,index)=>eligible.findIndex(other=>other.person===entry.person)===index);
+ return owners.length?owners:[row];
 }
 
-function editBudgetInline(button,row,owners){
- const entries=owners||[row];
- const fields=entries.map(entry=>({
-  label:entry.householdAmount?'Total household planned amount':(entry.person?entry.person+' ':'')+'planned amount',
-  value:Number(entry.amount??0),
- }));
- void openBudgetPlan(button,fields,async(values,month)=>{
-  const allocations=entries.flatMap((entry,index)=>values[index]===fields[index].value?[]:[{...entry,amount:values[index],month,apply:'month'}]);
-  if(!allocations.length)return false;
-  await post('/api/budget-workspace/allocate-inline'+budgetScope(),{allocations});
-  return true;
- });
-}
-
-function editFlexibleInline(button){
- const person=selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'';
- const entry=person=>{
-   const pool=budgetWorkspace.flexPools?.find(p=>p.person===person);
-   return {person,category:'Flexible',targetType:'pool',budgetType:'expense',group:'Flexible',
-     amount:pool?.planned??0,ids:pool?.ids||[]};
- };
- const combined=budgetWorkspace.flexPools?.some(p=>!p.person);
- const people=scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>entry(o.value));
- editBudgetInline(button,entry(person),!selectedOwner&&!combined&&people.length?people:null);
+function uniqueSharedBill(category){
+ const matches=budgetWorkspace.sharedBills.filter(bill=>bill.shared&&bill.category===category);
+ return matches.length===1?matches[0].id:undefined;
 }
 
 function budgetBillsForRow(category,person,kind){
@@ -287,79 +275,50 @@ function budgetBillsForRow(category,person,kind){
  });
 }
 
+function budgetFundingNote(category,person,kind){
+ return budgetBillsForRow(category,person,kind).filter(bill=>bill.funding).map(({name,funding})=>
+   name+' · '+money(funding.paid)+' contributed · '+money(funding.charged)+' charged'+(funding.overpaid?' · '+money(funding.overpaid)+' unapplied':''));
+}
 function budgetShareControls(category,person,kind){
- return budgetBillsForRow(category,person,kind).filter(bill=>bill.shared)
-   .map(b=>{
-     const shares=Object.entries(b.shares);
-     const rates=person&&b.shares[person]!=null?b.shares[person]+'%':shares.map(([,percent])=>percent+'%').join(' / ');
-     const card=budgetWorkspace.cardShares?.[b.id];
-     const cardText=card?'Your share '+money(card.own)+(card.unreimbursed?' · '+money(card.unreimbursed)+' awaiting repayment':''):'';
-     const description=b.name+' · '+shares.map(([name,percent])=>name+' '+percent+'%').join(', ')+(cardText?' · '+cardText:'');
-     return {id:b.id,label:'Edit split for '+b.name+': '+rates,description,rate:rates};
-   });
+ return budgetBillsForRow(category,person,kind).filter(bill=>bill.shared).map(b=>{
+   const shares=Object.entries(b.shares);
+   const names=[...new Set([...Object.keys(b.shares),...scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>o.value)])];
+   const people=names.map(name=>({name,value:b.shares[name]??0}));
+   const rates=person&&b.shares[person]!=null?b.shares[person]+'%':shares.map(([,percent])=>percent+'%').join(' / ');
+   const card=budgetWorkspace.cardShares?.[b.id];
+   const evidence=card?'Your card share '+money(card.own)+(card.unreimbursed?' · '+money(card.unreimbursed)+' awaiting repayment':''):'';
+   return {id:b.id,label:'Edit split for '+b.name+': '+rates,description:b.name+' · '+shares.map(([name,percent])=>name+' '+percent+'%').join(', '),rate:rates,amount:b.amount,people,previous:b.shares,evidence};
+ });
 }
 
-function editBillShareInline(button){
- const bill=budgetWorkspace.sharedBills.find(b=>b.id===button.dataset.inlineBillShare);
- if(!bill)return;
- const people=[...new Set([...Object.keys(bill.shares),...scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>o.value)])];
- const fields=people.map(person=>({label:person+' %',value:Number(bill.shares[person]??0)}));
- void openBudgetPlan(button,fields,async values=>{
-  if(values.every((value,index)=>value===fields[index].value))return false;
-  await put('/api/bills/'+encodeURIComponent(bill.id),{budgetShares:Object.fromEntries(people.map((person,index)=>[person,values[index]]))});
-  return true;
- },true);
-}
-
-function showBudgetRowActions(button){
- document.querySelector('.budget-row-actions')?.remove();
- const row=JSON.parse(decodeURIComponent(button.dataset.budgetActions));
- const menu=document.createElement('div');menu.className='budget-row-actions';
- const add=(label,run)=>{
-   const action=document.createElement('button');action.type='button';action.textContent=label;
-   action.onclick=()=>{menu.remove();run();};menu.append(action);return action;
- };
+function budgetRowActions({key}){
+ const row=JSON.parse(decodeURIComponent(key));
+ const actions=[];
+ const add=(label,run,danger=false)=>actions.push({label,run,danger});
  add('Set budget limit or rollover',()=>editBudgetAllocation(sharedCapEditRow(row)));
  const bills=budgetBillsForRow(row.category,row.person,row.group);
  for(const bill of bills){
    const suffix=bills.length>1?' · '+bill.name:'';
    const people=scopeOwners.filter(owner=>owner.value&&!owner.value.startsWith('__'));
-   const label=document.createElement('label');
-   label.className='budget-share-switch';
-   label.textContent='Share bill'+suffix;
-   const toggle=document.createElement('input');
-   toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.checked=bill.shared;
-   toggle.disabled=people.length<2;
-   label.append(toggle);menu.append(label);
-   toggle.onchange=async()=>{
-     toggle.disabled=true;
+   if(people.length>=2)add((bill.shared?'Stop sharing bill':'Share bill equally')+suffix,async()=>{
      const cents=Math.floor(10000/people.length),remainder=10000-cents*people.length;
-     const budgetShares=toggle.checked
-       ?Object.fromEntries(people.map((owner,index)=>[owner.value,(cents+(index<remainder?1:0))/100]))
-       :{};
-     try{
-       await put('/api/bills/'+encodeURIComponent(bill.id),{budgetShares});
-       menu.remove();await loadBudgets();
-     }catch(error){
-       toggle.checked=bill.shared;toggle.disabled=false;
-       $('budgetWorkspaceStatus').textContent=error.message;
-     }
-   };
+     const budgetShares=bill.shared?{}:Object.fromEntries(people.map((owner,index)=>[owner.value,(cents+(index<remainder?1:0))/100]));
+     try{await put('/api/bills/'+encodeURIComponent(bill.id)+budgetScope(),{budgetShares});await loadBudgets();}
+     catch(error){$('budgetWorkspaceStatus').textContent=error.message;}
+   });
    if(bill.shared)add('Manage shared contributions'+suffix,()=>openBudgetRepayments(bill.id));
    add('Edit bill'+suffix,async()=>{
-     try{
-       const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));
-       editBill(record);
-     }catch(error){$('budgetWorkspaceStatus').textContent=error.message;}
+     try{const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));editBill(record);}
+     catch(error){$('budgetWorkspaceStatus').textContent=error.message;}
    });
  }
- add('Delete row',()=>{
+ add('Hide row',()=>{
    saveHiddenBudgetRows([...hiddenBudgetRows(),{category:row.category,person:row.person,budgetType:row.budgetType,group:row.group}]);
    if(budgetWorkspace)renderBudgetWorkspace(budgetWorkspace);
-   $('budgetWorkspaceStatus').textContent='Row deleted from view. Amounts still count in totals.';
- }).classList.add('amount-neg');
- if(row.ids?.length||row.sharedCap&&(!selectedOwner||row.sharedCap.person===activeOwnerName()))add('Remove allocation',()=>confirmBudgetAllocationRemoval(sharedCapEditRow(row))).classList.add('amount-neg');
- openBudgetActionMenu(button,menu);
+   $('budgetWorkspaceStatus').textContent='Row hidden. Amounts still count in totals.';
+ });
+ if(row.ids?.length||row.sharedCap&&(!selectedOwner||row.sharedCap.person===activeOwnerName()))add('Remove allocation',()=>confirmBudgetAllocationRemoval(sharedCapEditRow(row)),true);
+ return actions;
 }
 
 function confirmBudgetAllocationRemoval(row){
@@ -389,35 +348,9 @@ function saveHiddenBudgetRows(rows){localStorage.setItem(budgetHiddenRowsKey(),J
 function isBudgetRowHidden(row){
  return hiddenBudgetRows().some(saved=>saved.category===row.category&&saved.person===row.person&&saved.budgetType===row.budgetType&&saved.group===row.group);
 }
-function renderBudgetRowRestore(type){
- return hiddenBudgetRows().some(row=>row.budgetType===type)?'<button type="button" class="text-action" data-budget-restore>Restore deleted rows</button>':'';
-}
 function restoreBudgetRows(type,group){
  saveHiddenBudgetRows(hiddenBudgetRows().filter(row=>row.budgetType!==type||(group&&row.group!==group)));
  if(budgetWorkspace)renderBudgetWorkspace(budgetWorkspace);
-}
-
-let activeBudgetActionMenu;
-function openBudgetActionMenu(button,menu){
- activeBudgetActionMenu?.();
- document.body.append(menu);
- const anchor=button.getBoundingClientRect(),bounds=menu.getBoundingClientRect();
- const above=anchor.bottom+bounds.height+8>innerHeight;
- const position=()=>{
-   const current=button.getBoundingClientRect();
-   menu.style.left=Math.max(8,current.right-bounds.width)+'px';
-   menu.style.top=(above?current.top-bounds.height-4:current.bottom+4)+'px';
- };
- position();
- const handlers=new AbortController();
- const options={capture:true,signal:handlers.signal};
- const close=()=>{menu.remove();handlers.abort();activeBudgetActionMenu=null;};
- activeBudgetActionMenu=close;
- menu.firstElementChild.focus({preventScroll:true});
- document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close();},options);
- window.addEventListener('scroll',position,options);
- window.addEventListener('resize',close,{signal:handlers.signal});
- menu.onkeydown=e=>{if(e.key==='Escape'){close();button.focus({preventScroll:true});}};
 }
 
 async function addBudgetInline(host,section){
@@ -457,26 +390,20 @@ function bindCategoryValueField(field){
  field.before(select);
  field.classList.add('sr-only');field.tabIndex=-1;field.setAttribute('aria-hidden','true');
  bindBudgetCategorySearch(select);
- const picker=select.previousElementSibling,summary=picker.querySelector('summary');
  const refresh=(catalog=[])=>{
    const current=field.value;
    if(catalog.length)select.categoryCatalog=catalog;
    select.replaceChildren(new Option(current||'Choose category',current));
    for(const category of catalog)if(category.name!==current)select.add(new Option(category.name,category.name));
-   select.value=current;select.budgetSearch.refresh();
+   select.value=current;
  };
  field.categoryValuePicker={refresh};
  select.onchange=()=>{
    field.value=select.value;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
  };
- field.addEventListener('change',()=>refresh());
- summary.addEventListener('click',async()=>{
-   if(picker.open)return;
-   refresh();
-   try{
-     const data=await api('/api/categories');
-     if(picker.open)refresh(data.categories);
-   }catch{ /* Keep the current selection available. */ }
+ field.addEventListener('change',()=>refresh(select.categoryCatalog));
+ select.addEventListener('pulse-category-open',async()=>{
+   try{refresh((await api('/api/categories')).categories);}catch{ /* Keep the current choice available. */ }
  });
  refresh();
 }
