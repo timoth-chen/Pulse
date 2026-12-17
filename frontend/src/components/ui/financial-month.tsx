@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { day, today } from "../../features/dashboard/reporting/format";
 import { Button } from "./button";
 
@@ -23,12 +23,15 @@ export function FinancialMonth({
   value,
   onChange,
   allowFuture = false,
+  disabled,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   allowFuture?: boolean;
+  disabled?: boolean;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [year, setYear] = useState(value.slice(0, 4));
   const [open, setOpen] = useState(false);
   const latest = today().slice(0, 7);
@@ -42,6 +45,8 @@ export function FinancialMonth({
       }}
     >
       <Popover.Trigger
+        ref={trigger}
+        disabled={disabled}
         className="pulse-field-select"
         data-compact
         aria-label={`${label}, ${shown}`}
@@ -49,7 +54,11 @@ export function FinancialMonth({
         {shown}
         <ChevronDown aria-hidden size={16} />
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal
+        container={
+          trigger.current?.closest('dialog, [role="dialog"]') ?? undefined
+        }
+      >
         <Popover.Positioner
           align="end"
           sideOffset={4}

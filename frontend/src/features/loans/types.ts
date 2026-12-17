@@ -1,0 +1,60 @@
+export type Payment = {
+  date: string;
+  amount: number;
+  principal: number;
+  interest: number;
+  balance: number;
+};
+export type Projection = {
+  months: number;
+  schedule: Payment[];
+  payoffDate: string;
+  monthlyPayment: number;
+  apr: number;
+  principal: number;
+  totalInterest: number;
+  totalPaid: number;
+};
+export type Loan = {
+  id: string;
+  name: string;
+  person?: string;
+  lender?: string;
+  balance: number;
+  balanceAsOf?: string;
+  originalAmount?: number | null;
+  monthlyPayment?: number | null;
+  apr?: number | null;
+  nextDueDate?: string;
+  startDate?: string;
+  repaymentStartDate?: string;
+  maturityDate?: string;
+  payFromAccountId?: string;
+  pctPaid: number | null;
+  payoffDate?: string | null;
+  monthsToPayoff?: number | null;
+  estimateReason?: string;
+  paymentsRemaining?: number | null;
+  paymentsRemainingBasis?: "contract" | "estimate";
+  lifetimeInterest?: {
+    amount: number | null;
+    estimated: boolean;
+    basis: string;
+  };
+  paymentBalanceAnchor?: { asOf: string };
+  detectedPayments?: Payment[];
+  interestProjection?: Projection | null;
+};
+export type Terms = { monthlyPayment: number; apr: number };
+export type LoanWrite = {
+  name: string;
+  person: string;
+  lender: string;
+  balance: number;
+  balanceAsOf: string;
+  originalAmount: number | null;
+  monthlyPayment: number | null;
+  apr: number | null;
+  nextDueDate: string;
+  payFromAccountId: string;
+};

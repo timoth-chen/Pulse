@@ -181,3 +181,7 @@ Started from a clean `codex/dashboard-modernization` at `5408954`. The previous 
 ## Cross-workspace refinement
 
 The branch adds a shared colour emoji registry and aligned ledger rows, compact Bills actions, Calendar day totals, account-type sparklines, typed Accounts charts and Budget category rows and quick allocation. Investments uses the shared chart runtime for history and allocation. Payroll presents next expected and matched pay with a typed gross-to-net trend. The prior Budget and Payroll work remains in the worktree. See the [cross-workspace acceptance record](DASHBOARD_ACCEPTANCE.md#cross-workspace-review-december-16) and [active compatibility inventory](TECHNICAL_DEBT.md).
+
+### Accounts, Budget reviews and Debt Payoff
+
+The account editor, credit cycles and vehicle valuation use shared form controls. Debt Payoff uses the authoritative loan preview and shares its editor with Account Detail. Budget source approval, group ordering, category drill-down and contribution linking use typed dialogs. The remaining Account Detail and reporting dependencies are listed in the [route inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory). Independent acceptance remains pending.

@@ -13,6 +13,9 @@ import { money } from "../dashboard/reporting/format";
 export { mountAccountActivity } from "./activity";
 export const loadBalanceViews = () => import("./balance-history");
 export const loadObservedBalance = () => import("./observed-balance");
+export const loadAccountEditor = () => import("./account-editor");
+export const loadCardCycles = () => import("./card-cycles");
+export const loadVehicleValue = () => import("./vehicle-value");
 
 type Account = {
   key: string;

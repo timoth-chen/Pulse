@@ -17,6 +17,7 @@ export default defineConfig({
         bills: "frontend/src/features/bills/main.tsx",
         calendar: "frontend/src/features/calendar/workspace.tsx",
         accounts: "frontend/src/features/accounts/overview.tsx",
+        loans: "frontend/src/features/loans/workspace.tsx",
         "investments-data":
           "frontend/src/features/investments/portfolio-reader.ts",
         investments: "frontend/src/features/investments/history-chart.tsx",

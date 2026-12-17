@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import { FinancialMonth } from "../../components/ui/financial-month";
@@ -8,6 +8,7 @@ import { money, monthText, today } from "../dashboard/reporting/format";
 export { mountAdvancedAllocation } from "./advanced-allocation";
 export { mountBudgetCategoryRows } from "./category-rows";
 export { mountQuickAllocation } from "./quick-allocation";
+export const loadBudgetReviews = () => import("./review-dialogs");
 
 type Totals = {
   projectedLeft: number;
@@ -220,6 +221,50 @@ export function mountBudgetMonth(host: HTMLElement) {
           onClick={() => select(today().slice(0, 7))}
         >
           This month
+        </Button>
+      </>,
+    );
+  };
+}
+
+export function mountBudgetActions(host: HTMLElement) {
+  const root = createRoot(host);
+  return (props: {
+    source: () => void;
+    reorder: () => void;
+    categories: () => void;
+    allocate: () => void;
+    past: boolean;
+    loaded: boolean;
+  }) => {
+    root.render(
+      <>
+        <Button
+          id="budgetFillSources"
+          variant="outline"
+          disabled={props.past}
+          onClick={props.source}
+        >
+          Review sources
+        </Button>
+        <Button
+          id="budgetReorder"
+          variant="outline"
+          disabled={!props.loaded}
+          onClick={props.reorder}
+        >
+          Reorder groups
+        </Button>
+        <Button
+          id="budgetCategories"
+          variant="outline"
+          onClick={props.categories}
+        >
+          Manage categories
+        </Button>
+        <Button id="budgetAddAllocation" onClick={props.allocate}>
+          <Plus aria-hidden />
+          Allocation
         </Button>
       </>,
     );

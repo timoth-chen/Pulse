@@ -22,3 +22,9 @@ test('a monthly payoff uses the next scheduled installment and retains an establ
  const r=loanPlan({balance:43504.87,monthlyPayment:298.01,apr:0,nextDueDate:'2026-11-30',paymentEndOfMonth:true},'2026-11-17');assert.equal(r.paymentsRemaining,146);assert.equal(r.payoffDate,'2038-12-31');
 });
 test('lifetime interest estimate is prominent data with explicit assumptions, not invented confirmed history',()=>{const {interestPaid}=require('../lib/loan-plan');const p=interestPaid({originalAmount:42994.58,balance:11561.52,balanceAsOf:'2026-11-16',startDate:'2022-04-18',monthlyPayment:656.33,apr:3.16},'2026-11-17');assert.equal(p.amount,4008.76);assert.equal(p.estimated,true);assert.match(p.basis,/54 full monthly payments/);assert.equal(interestPaid({apr:0}).amount,0);assert.equal(interestPaid({apr:3.16}).amount,null);});
+
+test('an unknown loan APR does not imply zero lifetime interest',()=>{
+ const {interestPaid}=require('../lib/loan-plan');
+ for(const apr of [null,undefined,''])assert.equal(interestPaid({apr}).amount,null);
+ assert.equal(interestPaid({apr:'0'}).amount,0);
+});

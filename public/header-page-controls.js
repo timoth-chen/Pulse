@@ -11,7 +11,7 @@ function headerControl(view,selector,side='left'){
 headerControl('cashflow','#cashflowPeriod');
 headerControl('cashflow','.cashflow-toolbar>.filter-popover','right');
 headerControl('budgets','#budgetMonthSlot');
-headerControl('budgets','.budget-workspace-toolbar>.row:last-child','right');
+headerControl('budgets','#budgetActions','right');
 headerControl('reports','.report-mode-tabs');
 headerControl('reports','#reportPeriod');
 headerControl('reports','#reportDatePanel');
@@ -21,7 +21,7 @@ headerControl('payroll','.payroll-toolbar>.toolbar-actions:last-child','right');
 headerControl('investments','.investment-toolbar','right');
 headerControl('accounts','#downloadAccounts','right');
 headerControl('tools','.financial-tool-nav');
-headerControl('payoff','#newLoanBtn','right');
+headerControl('payoff','#loanHeaderActions','right');
 const goalEditor=$('savingsGoalEditor');
 const addGoalNav=document.createElement('button');
 addGoalNav.id='openSavingsGoalEditor';
