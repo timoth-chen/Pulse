@@ -31,6 +31,8 @@ Review wide desktop, laptop, tablet landscape and portrait, and narrow phone lay
 
 Align the top edges of cards and let each card size to its contents when density differs. Cards with comparable content may share a height. Keep chart dimensions independent from adjacent cards and let disclosures and errors expand naturally. Preserve saved order, visibility and widths, and verify the actual composition at each breakpoint.
 
+Dashboard grid placement follows the saved widget order. A synthetic layout with Cash Outlook between a narrow Income & spending card and standard Net Worth was evaluated at 390, 768, 1024 and 1440 px. Dense grid placement moved Net Worth above Cash Outlook at both desktop widths and delayed Cash Outlook by about 320 px. Keep ordered placement so the visual and keyboard sequences follow the saved layout.
+
 Compact widget navigation links can use the catalogued 32px desktop link variant where space is bounded. The mobile variant provides a 44px target. Keep header actions, forecast controls and primary actions on the standard control baseline.
 
 ## Financial lists and contextual actions

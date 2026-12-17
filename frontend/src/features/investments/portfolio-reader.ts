@@ -37,3 +37,4 @@ export function invalidateInvestmentPortfolios() {
 }
 
 export const loadCashEditor = () => import("./cash-editor");
+export const loadHoldingEditor = () => import("./holding-editor");

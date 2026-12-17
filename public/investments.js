@@ -39,6 +39,7 @@ function clearInvestmentWorkspace(){
  investmentVersion++;
  investmentShownScope='';investmentData=null;investmentChartRows.clear();
  closeInvestmentCash?.();closeInvestmentCash=null;
+ cancelInvestmentHolding();
  for(const id of ['invOverview','invAccountHistory','invPositions','invIbkrConnections'])$(id).replaceChildren();
  if(typeof renderOtherInvestments==='function')renderOtherInvestments({otherInvestments:[]});
 }
@@ -108,14 +109,14 @@ async function loadInvestments({fresh=false}={}){
 }
 
 async function openHoldingFromAccount(accountId){
- const scope=ownerScopeVersion;
+ const scope=ownerScopeVersion, view=activePulseView;
+ const current=()=>scope===ownerScopeVersion&&view===activePulseView;
  try{
   const data=await api('/api/investments/portfolio');
-  if(scope!==ownerScopeVersion)return;
+  if(!current())return;
   if(!data.accounts.some(account=>account.id===accountId))throw Error('Investment account unavailable in this owner view.');
-  investmentData=data;
-  editInvestmentPosition({accountId});
- }catch(error){if(scope===ownerScopeVersion&&$('detailMsg'))$('detailMsg').textContent=error.message;}
+  await editInvestmentPosition({accountId},data.accounts,$('detailMsg'));
+ }catch(error){if(current()&&$('detailMsg'))$('detailMsg').textContent=error.message;}
 }
 
 let closeInvestmentCash;
@@ -140,8 +141,40 @@ async function editInvestmentCash(account){
   });
  }catch(error){if(current())$('invMarketStatus').textContent=error.message;}
 }
-function editInvestmentPosition(h={}){if(!investmentData?.accounts.length){$('invMarketStatus').textContent='Create an investment account and assign its owner in Accounts first.';return;}const modal=payrollDialog(h.id?'Edit holding':'Add holding'),area=modal.querySelector('.payroll-dialog-body');area.innerHTML=`<form class="investment-form"><div class="formgrid"><label>Account<select name="accountId">${investmentData.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label><label>Broker / provider<select name="broker"><option>Wealthsimple</option><option>IBKR</option><option>Sun Life</option><option>Other</option></select></label><label>Owner<select name="person">${scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>`<option>${esc(o.value)}</option>`).join('')}<option>Household / Joint</option></select></label><label>Name<input name="name" required/></label><label>Valuation<select name="mode"><option value="shares">Shares / units × price</option><option value="snapshot">Manually reported value</option></select></label><label>Type<select name="assetType"><option>Stock</option><option>ETF</option><option>Mutual fund</option><option>Bond / GIC</option><option>Other</option></select></label><label>Quote currency<select name="currency"><option>CAD</option><option>USD</option></select></label><label>Value / price date<input name="asOf" type="date" required/></label><label data-position-shares>Symbol<input name="symbol" placeholder="AAPL or XEQT"/></label><label data-position-shares>Exchange<select name="exchange"><option>NASDAQ</option><option>NYSE</option><option>TSX</option></select></label><label data-position-shares>Quantity<input name="shares" type="number" min="0" step="any"/></label><label data-position-shares>Current share price · optional<input name="lastPrice" type="number" min="0" step="any"/></label><label data-position-shares>Average purchase price · optional<input name="averageCost" type="number" min="0" step="any"/></label><label data-position-shares>Purchase CAD per USD · if known<input name="purchaseFx" type="number" min="0" step="any"/></label><label data-position-snapshot>Reported value · quote currency<input name="nativeValue" type="number" min="0" step=".01"/></label><label>Current CAD per USD · USD only<input name="fxRate" type="number" min="0" step="any" placeholder="Leave blank until FX refresh"/></label><label>Total cost in CAD · optional<input name="costBasis" type="number" min="0" step=".01"/></label></div><details><summary>Quote options</summary><label>Provider symbol override<input name="providerSymbol" placeholder="Optional; TSX symbols use .TRT for this provider"/></label><label class="import-check"><input name="autoQuote" type="checkbox"/>Refresh stock/ETF quotes daily</label></details><p class="muted">One current position per account and symbol. Edit quantity after purchases/sales, or review a holdings CSV. Positions do not create trades, cash balances or HOOPP pension values.</p><button class="primary">Save holding</button><p role="status"></p></form>`;const form=area.querySelector('form');for(const [key,value]of Object.entries({accountId:h.accountId||investmentData.accounts.find(a=>a.name===h.account)?.id||investmentData.accounts[0].id,person:h.person||activeOwnerName()||signedInUser.name,name:h.name||'',mode:h.id&&h.mode!=='shares'?'snapshot':'shares',broker:h.broker||'Wealthsimple',assetType:h.assetType||'Stock',currency:h.currency||'CAD',asOf:h.asOf||localToday(),symbol:h.symbol||'',exchange:h.exchange||'NASDAQ',shares:h.shares??'',lastPrice:h.lastPrice??'',averageCost:h.averageCost??'',purchaseFx:h.purchaseFx??'',nativeValue:h.nativeValue??h.currentValue??'',fxRate:h.fxRate??'',costBasis:h.costBasis??'',providerSymbol:h.providerSymbol||''})){if(form.elements[key])form.elements[key].value=value;}form.elements.autoQuote.checked=h.id?!!h.autoQuote:true;const mode=()=>{area.querySelectorAll('[data-position-shares]').forEach(e=>e.classList.toggle('hidden',form.elements.mode.value!=='shares'));area.querySelectorAll('[data-position-snapshot]').forEach(e=>e.classList.toggle('hidden',form.elements.mode.value!=='snapshot'));};form.elements.mode.onchange=mode;mode();form.onsubmit=async e=>{e.preventDefault();try{await post('/api/investments/positions'+investmentScope(),{...Object.fromEntries(new FormData(form)),autoQuote:form.elements.autoQuote.checked,...(h.id?{id:h.id}:{})});modal.close();await loadInvestments({fresh:true});if(typeof refreshOpenAccountDetail==='function')await refreshOpenAccountDetail();}catch(error){area.querySelector('[role=status]').textContent=error.message;}};}
-$('invAddPosition').onclick=()=>editInvestmentPosition();$('invUpload').onclick=()=>openUploadCenter('investments');$('invRefresh').onclick=async()=>{const b=$('invRefresh');b.disabled=true;$('invMarketStatus').textContent='Checking dated quotes and CAD exchange rate…';try{const d=await post('/api/investments/refresh');await loadInvestments({fresh:true});$('invMarketStatus').textContent=d.messages?.join(' ')||'Dated prices and exchange rate refreshed.';}catch(e){$('invMarketStatus').textContent=e.message;}finally{b.disabled=false;}};
+let closeInvestmentHolding, investmentHoldingRequest=0;
+function cancelInvestmentHolding(){
+ investmentHoldingRequest++;
+ closeInvestmentHolding?.();
+ closeInvestmentHolding=null;
+}
+async function editInvestmentPosition(holding={},accounts=investmentData?.accounts,status=$('invMarketStatus'),trigger=document.activeElement){
+ if(!accounts?.length){
+  if(status)status.textContent='Create an investment account and assign its owner in Accounts first.';
+  return;
+ }
+ cancelInvestmentHolding();
+ const request=investmentHoldingRequest,scope=ownerScopeVersion,view=activePulseView,path=location.pathname;
+ const current=()=>request===investmentHoldingRequest&&scope===ownerScopeVersion&&view===activePulseView&&location.pathname===path;
+ try{
+  const {loadHoldingEditor}=await loadInvestmentPortfolioModule();
+  const {openInvestmentHoldingEditor}=await loadHoldingEditor();
+  if(!current())return;
+  closeInvestmentHolding=openInvestmentHoldingEditor({
+   holding,accounts,trigger,owner:activeOwnerName()||signedInUser.name,
+   owners:scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>o.value),
+   async save(values){
+    if(!current())throw Error('The owner view changed. Reopen the holding.');
+    await post('/api/investments/positions'+investmentScope(),values);
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(!current())return;
+    if(view==='investments')void loadInvestments({fresh:true});
+    else if(typeof refreshOpenAccountDetail==='function')void refreshOpenAccountDetail();
+   },
+  });
+ }catch(error){if(current()&&status)status.textContent=error.message;}
+}
+
+$('invAddPosition').onclick=event=>editInvestmentPosition(undefined,undefined,undefined,event.currentTarget);$('invUpload').onclick=()=>openUploadCenter('investments');$('invRefresh').onclick=async()=>{const b=$('invRefresh');b.disabled=true;$('invMarketStatus').textContent='Checking dated quotes and CAD exchange rate…';try{const d=await post('/api/investments/refresh');await loadInvestments({fresh:true});$('invMarketStatus').textContent=d.messages?.join(' ')||'Dated prices and exchange rate refreshed.';}catch(e){$('invMarketStatus').textContent=e.message;}finally{b.disabled=false;}};
 function openInvestmentImport(stage){const modal=payrollDialog('Review investment '+(stage.kind==='positions'?'positions':'account snapshot')),area=modal.querySelector('.payroll-dialog-body');area.innerHTML=`<p>${esc(stage.name)} · ${esc(stage.owner||'Account owner')} · <a href="/api/investments/imports/${stage.id}/source${investmentScope()}" target="_blank" rel="noopener">View original</a></p>${stage.extractionError?`<p class="payroll-warning">${esc(stage.extractionError)} You can still review the original and enter its total.</p>`:''}<form class="investment-form"><label>Statement / value date<input name="date" type="date" required/></label>${stage.kind==='positions'?`<p class="muted">Current quantities replace matching positions. Unlisted holdings remain unless you confirm a complete snapshot below. Check currency carefully; USD cost is not silently treated as CAD.</p><label>CAD per USD · optional<input name="fxRate" type="number" min="0" step="any"/></label><div class="payroll-table-scroll"><table><thead><tr><th>Symbol</th><th>Quantity</th><th>Price</th><th>Currency</th></tr></thead><tbody>${stage.positions.map((p,i)=>`<tr data-investment-import-row="${i}"><td>${esc(p.symbol)}${p.sourceAccount?'<small>Source '+esc(p.sourceAccount)+'</small>':''}</td><td><input data-field="shares" type="number" min="0" step="any" value="${p.shares}"/></td><td><input data-field="lastPrice" type="number" min="0" step="any" value="${p.lastPrice??''}"/></td><td><select data-field="currency"><option value="">Choose</option><option ${p.currency==='CAD'?'selected':''}>CAD</option><option ${p.currency==='USD'?'selected':''}>USD</option></select></td></tr>`).join('')}</tbody></table></div>`:`<label>Verified total account value · CAD<input name="valueCAD" type="number" min="0" step=".01" required/></label><label>Net contributions since previous snapshot · optional<input name="contributions" type="number" step=".01" placeholder="Positive deposits, negative withdrawals"/></label><p class="muted">Enter the account’s total in CAD after checking the source. This updates its reported balance and preserves earlier dated snapshots. A value change alone does not prove investment growth.</p><details><summary>Locally extracted text</summary><pre class="investment-source-text">${esc(stage.text||'No text extracted; inspect the original document.')}</pre></details>`}${stage.kind==='positions'?'<label class="import-check"><input name="complete" type="checkbox"/>This lists every current holding. Remove positions missing from this snapshot.</label>':''}<label class="import-check"><input name="verified" type="checkbox" required/>I checked the account, date, values and currency against the source.</label><button class="primary">Save reviewed ${stage.kind==='positions'?'positions':'snapshot'}</button><p role="status"></p></form>`;area.querySelector('form').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;try{const payload=Object.fromEntries(new FormData(e.target));payload.verified=e.target.elements.verified.checked;payload.complete=!!e.target.elements.complete?.checked;if(stage.kind==='positions')payload.positions=[...area.querySelectorAll('[data-investment-import-row]')].map(row=>{const p={...stage.positions[Number(row.dataset.investmentImportRow)]};row.querySelectorAll('[data-field]').forEach(f=>p[f.dataset.field]=f.value);p.exchange=p.currency==='CAD'?'TSX':'NASDAQ';return p;});await post('/api/investments/imports/'+stage.id+'/commit'+investmentScope(),payload);modal.close();await loadUnifiedImportHistory();if(!$('view-investments').classList.contains('hidden'))loadInvestments({fresh:true});$('uploadCenterMessage').textContent='Reviewed investment data saved. No trades or cash transactions were created.';}catch(error){area.querySelector('[role=status]').textContent=error.message;button.disabled=false;}};}
 if(!$('view-investments').classList.contains('hidden')&&signedInUser)loadInvestments();
 
