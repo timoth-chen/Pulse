@@ -31,7 +31,7 @@ function ImportActions({
   const done = transaction ? 6 : 4;
   const reviewing = transaction && step === 5;
   const canContinue =
-    step < done && !reviewing && (kind !== "screenshot" || step >= 3);
+    step < done && !reviewing && (kind !== "screenshot" || step !== 2);
   const next = busy
     ? "Reading file…"
     : transaction && step === 3

@@ -1,0 +1,372 @@
+import { type FormEvent, useId, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { FinancialDate } from "../../components/ui/financial-date";
+
+type Position = {
+  symbol: string;
+  name: string;
+  sourceAccount?: string;
+  shares: number;
+  lastPrice: number | null;
+  currency: string;
+};
+type Stage = {
+  name: string;
+  owner?: string;
+  extractionError?: string;
+} & (
+  | { kind: "positions"; positions: Position[] }
+  | { kind: "snapshot"; text?: string }
+);
+type Review =
+  | {
+      date: string;
+      verified: true;
+      valueCAD: number;
+      contributions?: number;
+    }
+  | {
+      date: string;
+      verified: true;
+      complete: boolean;
+      fxRate: string;
+      positions: (Omit<Position, "shares" | "lastPrice"> & {
+        shares: string;
+        lastPrice: string;
+        exchange: string;
+      })[];
+    };
+
+type Props = {
+  stage: Stage;
+  sourceUrl: string;
+  save: (review: Review) => Promise<void>;
+  close: () => void;
+};
+
+function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
+  const id = useId();
+  const [date, setDate] = useState("");
+  const [amount, setAmount] = useState("");
+  const [contributions, setContributions] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [complete, setComplete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(true);
+  const [error, setError] = useState("");
+  const positions = stage.kind === "positions";
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!verified || saving) return;
+    const fields = new FormData(event.currentTarget);
+    setError("");
+    setSaving(true);
+    try {
+      if (stage.kind === "positions") {
+        const next = stage.positions.map((position, index) => {
+          const currency = String(fields.get(`currency-${index}`) ?? "");
+          return {
+            ...position,
+            currency,
+            shares: String(fields.get(`shares-${index}`) ?? ""),
+            lastPrice: String(fields.get(`price-${index}`) ?? ""),
+            exchange: currency === "CAD" ? "TSX" : "NASDAQ",
+          };
+        });
+        await save({
+          date,
+          verified: true,
+          complete,
+          fxRate: String(fields.get("fxRate") ?? ""),
+          positions: next,
+        });
+      } else {
+        const valueCAD = cadAmount(amount);
+        if (valueCAD < 0)
+          throw new Error("Enter a nonnegative CAD account value.");
+        await save({
+          date,
+          verified: true,
+          valueCAD,
+          contributions: contributions.trim()
+            ? cadAmount(contributions)
+            : undefined,
+        });
+      }
+      setOpen(false);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "The investment review could not be saved.",
+      );
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next, details) => {
+        if (saving) details.cancel();
+        else setOpen(next);
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) close();
+      }}
+    >
+      <DialogContent>
+        <div className="tw:min-w-0 tw:pr-8">
+          <DialogTitle>
+            Review investment {positions ? "positions" : "account snapshot"}
+          </DialogTitle>
+          <DialogDescription className="tw:wrap-anywhere">
+            {stage.name} · {stage.owner || "Account owner"}{" "}
+            <a
+              className="pulse-context-link"
+              href={sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View original
+            </a>
+          </DialogDescription>
+        </div>
+        <form
+          className="pulse-financial-form tw:flex! tw:flex-col tw:gap-3 tw:pr-1 tw:[&>*]:shrink-0"
+          id={id}
+          onSubmit={submit}
+        >
+          {stage.extractionError && (
+            <p role="status" className="tw:text-sm tw:text-subtle">
+              {stage.extractionError} Review the original and enter the verified
+              total.
+            </p>
+          )}
+          <div className="pulse-financial-fields">
+            <FinancialDate
+              label="Statement date"
+              value={date}
+              onChange={setDate}
+              required
+              disabled={saving}
+            />
+            {positions ? (
+              <div className="pulse-financial-field">
+                <label htmlFor={`${id}-fx`}>CAD per USD · optional</label>
+                <input
+                  id={`${id}-fx`}
+                  name="fxRate"
+                  type="number"
+                  min="0"
+                  step="any"
+                  disabled={saving}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="pulse-financial-field">
+                  <label htmlFor={`${id}-total`}>Account value · CAD</label>
+                  <CurrencyInput
+                    id={`${id}-total`}
+                    value={amount}
+                    onChange={setAmount}
+                    signed
+                    disabled={saving}
+                  />
+                </div>
+                <div className="pulse-financial-field">
+                  <label htmlFor={`${id}-contributions`}>
+                    Net contributions · CAD, optional
+                  </label>
+                  <CurrencyInput
+                    id={`${id}-contributions`}
+                    value={contributions}
+                    onChange={setContributions}
+                    signed
+                    required={false}
+                    disabled={saving}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          {stage.kind === "positions" ? (
+            <>
+              <p className="tw:text-sm tw:text-subtle">
+                Quantities replace matching positions. Confirm currency and any
+                complete snapshot against the source.
+              </p>
+              <div className="tw:min-w-0 tw:overflow-x-auto">
+                <table
+                  aria-label="Positions to import"
+                  className="tw:w-full tw:min-w-[29rem] tw:border-collapse tw:text-sm"
+                >
+                  <thead>
+                    <tr className="tw:border-b tw:border-line tw:text-start">
+                      <th scope="col" className="tw:p-2 tw:text-start">
+                        Symbol
+                      </th>
+                      <th scope="col" className="tw:p-2 tw:text-start">
+                        Quantity
+                      </th>
+                      <th scope="col" className="tw:p-2 tw:text-start">
+                        Price
+                      </th>
+                      <th scope="col" className="tw:p-2 tw:text-start">
+                        Currency
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stage.positions.map(
+                      (
+                        { symbol, currency, sourceAccount, shares, lastPrice },
+                        index,
+                      ) => (
+                        <tr
+                          key={`${symbol}/${currency}`}
+                          className="tw:border-b tw:border-line"
+                        >
+                          <th
+                            scope="row"
+                            className="tw:p-2 tw:text-start tw:wrap-anywhere"
+                          >
+                            {symbol}
+                            {sourceAccount && (
+                              <small className="tw:block tw:font-normal tw:text-subtle">
+                                {sourceAccount}
+                              </small>
+                            )}
+                          </th>
+                          <td className="tw:p-1">
+                            <input
+                              aria-label={`Quantity for ${symbol}`}
+                              name={`shares-${index}`}
+                              defaultValue={shares}
+                              type="number"
+                              min="0"
+                              step="any"
+                              required
+                              disabled={saving}
+                            />
+                          </td>
+                          <td className="tw:p-1">
+                            <input
+                              aria-label={`Price for ${symbol}`}
+                              name={`price-${index}`}
+                              defaultValue={lastPrice ?? ""}
+                              type="number"
+                              min="0"
+                              step="any"
+                              disabled={saving}
+                            />
+                          </td>
+                          <td className="tw:p-1">
+                            <select
+                              aria-label={`Currency for ${symbol}`}
+                              name={`currency-${index}`}
+                              defaultValue={currency}
+                              disabled={saving}
+                              required
+                            >
+                              <option value="">Choose</option>
+                              <option value="CAD">CAD</option>
+                              <option value="USD">USD</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <label
+                htmlFor={`${id}-complete`}
+                className="tw:flex tw:items-start tw:gap-2 tw:text-sm"
+              >
+                <Checkbox
+                  id={`${id}-complete`}
+                  checked={complete}
+                  disabled={saving}
+                  onCheckedChange={setComplete}
+                />
+                This file lists every current holding. Remove any position
+                missing from it.
+              </label>
+            </>
+          ) : (
+            <>
+              <p className="tw:text-sm tw:text-subtle">
+                Enter signed net contributions since the previous snapshot.
+                Deposits are positive and withdrawals are negative.
+              </p>
+              <details>
+                <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">
+                  Locally extracted text
+                </summary>
+                <pre className="tw:max-h-60 tw:overflow-auto tw:wrap-anywhere tw:whitespace-pre-wrap tw:text-xs">
+                  {stage.text || "No text extracted. Review the original."}
+                </pre>
+              </details>
+            </>
+          )}
+        </form>
+        <div className="tw:grid tw:gap-3">
+          <label
+            htmlFor={`${id}-verified`}
+            className="tw:flex tw:items-start tw:gap-2 tw:text-sm"
+          >
+            <Checkbox
+              id={`${id}-verified`}
+              checked={verified}
+              disabled={saving}
+              onCheckedChange={setVerified}
+            />
+            I checked the account, date, values and currency against the source.
+          </label>
+          {error && (
+            <p role="alert" className="tw:text-negative">
+              {error}
+            </p>
+          )}
+          <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form={id} disabled={!verified || saving}>
+              Save reviewed {positions ? "positions" : "snapshot"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function openInvestmentImportReview(props: Omit<Props, "close">) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  function close() {
+    if (!host.isConnected) return;
+    root.unmount();
+    host.remove();
+  }
+  root.render(<InvestmentImportReview {...props} close={close} />);
+  return close;
+}

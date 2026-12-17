@@ -56,9 +56,15 @@ function showImportRowUpdate(ids,message){
 }
 function renderImport(){importReviewView?.unmount();clearImportReviewFeatures();const s=activeImport;$('transactionImportReview').innerHTML=`<h3>${esc(s.filename)} · ${s.status}</h3><p>${s.rows.filter(r=>r.isExistingUpdate&&r.update&&Object.keys(r.update.changes).length).length} existing updates · ${s.rows.filter(r=>r.isExistingUpdate&&r.update&&!Object.keys(r.update.changes).length).length} unchanged · ${s.rows.length} rows · ${s.rows.filter(r=>r.include&&!r.error).length} selected · ${s.rows.filter(r=>r.duplicate).length} duplicate rows · ${s.rows.filter(r=>r.error).length} invalid rows · ${s.rows.filter(r=>r.excluded).length} excluded rows</p>${s.status==='staged'?'':`<p>Saved ${s.result?.merchantRulesSaved||0} merchant rules · Matched ${s.result?.matchedExisting||0} saved transactions · Saved ${s.result?.investmentActivities||0} investment activities · Updated ${s.result?.updated||0} existing transactions · ${s.result?.unchanged||0} unchanged · Imported ${s.result?.imported||0} new transactions · ${s.result?.validated||0} captured expenses bank-confirmed.</p>`}<div id="importDuplicateReview"></div><div id="pendingProposals"></div><div id="importReviewPreview" class="import-preview-scroll pulse-dashboard-ui"></div><p id="stageMsg" role="status"></p>`;
  const {count,readRows,changes}=importStageFlow.projectImportDraft(s);
- const viewport=$('importReviewPreview'),version=ownerScopeVersion,profile=signedInUser?.id;
- importReviewView=importReviewMount(viewport,$('pendingProposals'),{key:JSON.stringify([profile,version,s.id]),count,readRows},changes,{
-  choices:async()=>{const d=await api(uploadScopeUrl('/api/transaction-options'));return {categories:d.categories,merchants:d.merchants};},
+ const viewport=$('importReviewPreview'),version=ownerScopeVersion,profile=signedInUser?.id,person=uploadPersonValue();
+ importReviewView=importReviewMount(viewport,$('pendingProposals'),{key:JSON.stringify([profile,version,person,s.id]),count,readRows},changes,{
+  async choices(){
+   if(version!==ownerScopeVersion||profile!==signedInUser?.id||person!==uploadPersonValue())throw Error('The import view changed.');
+   const d=await api(uploadScopeUrl('/api/transaction-options'));
+   if(version!==ownerScopeVersion||profile!==signedInUser?.id||person!==uploadPersonValue())throw Error('The import view changed.');
+   if(!Array.isArray(d.categories)||!Array.isArray(d.merchants))throw Error('Could not load categories and merchants. Retry to load the choices.');
+   return {categories:d.categories,merchants:d.merchants};
+  },
   async update(rowId,patch){
    if(!viewport.isConnected||importWizard?.state.step!==4||version!==ownerScopeVersion||signedInUser?.id!==profile)throw Error('The import view changed. Reopen the draft to continue.');
    const {scrollTop,scrollLeft}=viewport;

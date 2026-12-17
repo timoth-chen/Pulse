@@ -1249,15 +1249,6 @@ fieldset.theme-switch{min-inline-size:0}
 .forecast-breakdown>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
 .forecast-breakdown dd{margin:0;font-weight:600}
 .cash-forecast-notes>details{margin-right:8px}
-.balance-update-form > .formgrid > :not(#accountBalanceLabel, :has(#aBalanceDate)),
-.balance-update-form > [data-credit-field],
-.balance-update-form > .widget-head + .muted {
- display:none;
-}
-.balance-update-form #accountBalanceLabel,
-.balance-update-form label:has(#aBalanceDate) {
- display:grid;
-}
 .transaction-row-date,
 .import-source-description {
  display:block;

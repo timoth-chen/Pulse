@@ -1,5 +1,13 @@
 # Funds Check and household import readiness
 
+## Imports, Payroll and Investments review workflows · Dec 17, 2026
+
+Imports now uses typed destination and interpretation controls, explicit balance mapping and receipt confirmation. The old balance controller and related CSS and service-worker entry are removed. Investments uses typed document approval and a cancellable before-and-after reconstruction preview. The server still validates source scope and the preview token. Payroll uses typed statement, draft and extraction-review controls. The Dashboard observed-balance action uses the shared financial form and existing scoped confirmation.
+
+Verification uses isolated fixtures. Chrome, Firefox and Playwright WebKit exercised Imports, Payroll and investment reconstruction. The Chrome matrix covers the seven widths and both themes for the changed setup and Payroll form. The staged-ledger regression checks approval, duplicates, recovery, provenance and amounts. The Firefox import failure was caused by an incomplete category-options response being treated as usable data during navigation. The choices request now validates its response and exposes failure through the existing retry control. The previous Firefox Axe crash in the holding editor was outside these workflow results.
+
+See the [route and CSS inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory) for active legacy consumers and remaining work. Independent acceptance remains pending.
+
 ## Budget editing, reporting and Investments performance · Dec 16, 2026
 
 Budget sections and routine planning now use typed editors, with confirmed split percentages and separate linked bill evidence. Cash Flow and Reports stack their sections and show gross amounts, proportional bars and separately listed credits. Accounts, Calendar, the transaction headings and sidebar use the updated shared palette and layouts. The Investments projection and scope cache remove a redundant Reports request during navigation, show recorded values first and defer secondary account detail. Payroll matching and investment cash editing use shared dialogs. See the [route and CSS inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory).

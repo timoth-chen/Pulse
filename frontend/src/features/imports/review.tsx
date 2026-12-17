@@ -26,6 +26,12 @@ export { projectImportDraft } from "./draft-projection";
 export { mountDuplicateReview } from "./duplicate-review";
 export { mountImportMapping } from "./mapping";
 export { mountImportProgress } from "./progress";
+export {
+  createImportSetup,
+  importAccountRequired,
+  mountImportSetup,
+  suggestedDestination,
+} from "./setup";
 export { mountSourceReview } from "./source-review";
 export { block, cleanupProgress, counts } from "./stage-flow.mjs";
 export {
@@ -481,3 +487,7 @@ export function mountImportReview(
     },
   };
 }
+
+export const loadBalanceReview = () => import("./balance-review");
+
+export const loadReceiptReview = () => import("./receipt-review");

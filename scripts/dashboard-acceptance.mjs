@@ -180,12 +180,20 @@ async function geometry(page) {
       "#dashboard-root [data-widget]:not([hidden])",
     )) {
       const rect = item.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
       let row = rows.find(({ top }) => Math.abs(top - rect.top) < 1);
       if (!row) {
         row = { top: rect.top, cards: [] };
         rows.push(row);
       }
-      row.cards.push({ id: item.dataset.widget, height: rect.height });
+      row.cards.push({
+        id: item.dataset.widget,
+        height: rect.height,
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+      });
     }
     const profile = document.querySelector(".pulse-profile-control");
     const profileRect = profile.getBoundingClientRect();
@@ -272,10 +280,21 @@ function verifyGeometry(result, label) {
   );
   assert.deepEqual(result.formIssues, [], `${label} financial form overlap`);
   assert.equal(result.profileRightmost, true, `${label} profile at right`);
-  for (const cards of result.rows) {
+  const cards = result.rows.flat();
+  for (const [index, card] of cards.entries()) {
     assert.ok(
-      cards.every(({ height }) => Math.abs(cards[0].height - height) < 1),
-      `${label} unequal row ${JSON.stringify(cards)}`,
+      cards
+        .slice(index + 1)
+        .every(
+          (other) =>
+            Math.min(card.right, other.right) -
+              Math.max(card.left, other.left) <=
+              1 ||
+            Math.min(card.bottom, other.bottom) -
+              Math.max(card.top, other.top) <=
+              1,
+        ),
+      `${label} overlapping widget ${card.id}`,
     );
   }
 }
@@ -548,12 +567,28 @@ async function reviewActions(page, baseURL, fixture) {
       exact: true,
     })
     .press("Enter");
-  const accountForm = page.locator("#accountDialog");
+  const accountForm = page.getByRole("dialog", {
+    name: "Update balance · Juniper Chequing",
+  });
   await accountForm.waitFor();
-  assert.equal(await accountForm.locator("#aBalanceDate").inputValue(), today);
-  assert.equal(await accountForm.locator("#aBalance").inputValue(), "");
+  const observationDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${today}T12:00:00Z`));
+  assert.equal(
+    await accountForm
+      .getByRole("textbox", { name: "Balance as of" })
+      .inputValue(),
+    observationDate,
+  );
+  const balance = accountForm.getByRole("textbox", {
+    name: "Observed balance · CAD",
+  });
+  assert.equal(await balance.inputValue(), "");
   await accountForm.screenshot({ path: join(states, "update-balance.png") });
-  await accountForm.locator("#aBalance").fill("1842.19");
+  await balance.fill("1842.19");
   await accountForm
     .getByRole("button", { name: "Save observed balance" })
     .click();

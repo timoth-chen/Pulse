@@ -25,9 +25,11 @@ type Account = {
   name: string;
   owners?: string[];
   person?: string;
+  sourceIdentifiers?: { provider: string; kind: string; source: string }[];
 };
 export type Inspection = {
   kind?: string;
+  suggestedAccountId?: string;
   bank: { headers: string[]; columns: Columns; samples: string[][] };
   preset?: { columns: Columns };
   accounts: Account[];

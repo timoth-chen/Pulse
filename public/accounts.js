@@ -6,6 +6,8 @@ function loadAccountsModule(){
 }
 function clearAccountsWorkspace(){
  accountRequest++;
+ balanceEditorRequest++;
+ closeObservedBalance?.();closeObservedBalance=null;
  disposeAccountBalanceView($('accountsChart'));
  disposeAccountBalanceView($('accountsHistoryPanel'));
  accountsOverviewData=null;
@@ -108,21 +110,40 @@ function renderAccountsSummary() {
   $('accountsSummary').innerHTML=section('Assets',d.totalAssets,d.assets)+section('Liabilities',d.totalLiabilities,d.liabilities)+`<div class="summary-heading summary-net"><strong>Net worth</strong><strong>${money(d.netWorth)}</strong></div>`;
   $('summaryTotals').setAttribute('aria-pressed',String(!summaryInPercent));$('summaryPercent').setAttribute('aria-pressed',String(summaryInPercent));
 }
-let balanceUpdateMode=false;
+let balanceEditorRequest=0,closeObservedBalance;
+async function editObservedBalance(account){
+ const request=++balanceEditorRequest,scope=ownerScopeVersion,profile=signedInUser?.id,path=location.pathname;
+ const current=()=>request===balanceEditorRequest&&scope===ownerScopeVersion&&profile===signedInUser?.id&&path===location.pathname;
+ try{
+  const {loadObservedBalance}=await loadAccountsModule();
+  const {openObservedBalance}=await loadObservedBalance();
+  if(!current())return;
+  closeObservedBalance?.();
+  closeObservedBalance=openObservedBalance({
+   account,
+   async save(values){
+    if(!current())throw Error('The owner view changed. Reopen the balance editor.');
+    const endpoint='/api/accounts/'+encodeURIComponent(account.id)+'?'+new URLSearchParams({scopeOwner:selectedOwner});
+    await put(endpoint,values);
+    if(!current())return;
+    void refreshAccounts().then(async()=>{
+     if(!current())return;
+     if(activePulseView==='accounts')await loadAccountsLoans();
+     await refreshOpenAccountDetail();
+     if(current())loadDashboard();
+    }).catch(error=>{if(current())$('accountsMsg').textContent=error.message;});
+   },
+  });
+ }catch(error){if(current())$('accountsMsg').textContent=error.message;}
+}
 function openAccountEditor(a,{updateBalance=false}={}) {
-  balanceUpdateMode=updateBalance;
+  if(updateBalance)return editObservedBalance(a);
   accountEditorId=a?.id||null;$('accountForm').reset();$('accountFormMsg').textContent='';$('accountDeleteConfirm').classList.add('hidden');
-  $('accountDialogTitle').textContent=updateBalance?'Update balance · '+a.name:a?'Edit account':'Add an account';$('deleteAccountBtn').classList.toggle('hidden',!a||updateBalance);
+  $('accountDialogTitle').textContent=a?'Edit account':'Add an account';$('deleteAccountBtn').classList.toggle('hidden',!a);
   const fields={aName:'name',aType:'type',aInst:'institution',aBalance:'balance',aMin:'minimumPayment',aPayFrom:'payFromAccountId',aBalanceDate:'balanceAsOf',aStatementClose:'statementCloseDate',aStatementIssue:'statementIssueDate',aPaymentDue:'paymentDueDate',aStatementBalance:'statementBalance',aLimitType:'creditLimitType',aLimitAmount:'creditLimit'};
   for(const [id,key] of Object.entries(fields)) $(id).value=a?.[key]??(id==='aType'?'checking':id==='aPerson'?activeOwnerName():'');
   $('aLimitType').value=a?.creditLimitType||(a?.creditLimit>0?'fixed':'unknown');updateCardLimitField();$('aSourceName').value=a?.sourceName||a?.nameHistory?.[0]?.from||a?.nameAliases?.[0]||a?.name||'';renderAccountOwners(a);updateCreditFields();$('creditAccountOptions').open=!!(a?.payFromAccountId||a?.statementCloseDate||a?.paymentDueDate);
-  $('aBalanceDate').required=updateBalance;
-  $('aBalanceDate').max=updateBalance?localToday():'';
-  if(updateBalance){$('aBalance').value='';$('aBalanceDate').value=localToday();}
-  $('addAccountBtn').textContent=updateBalance?'Save observed balance':'Save account';
-  $('accountForm').classList.toggle('balance-update-form',updateBalance);
   $('accountDialog').showModal();
-  if(updateBalance)$('aBalance').focus();
 }
 $('accountForm').onsubmit=async e=>{
   e.preventDefault();const button=$('addAccountBtn');button.disabled=true;
@@ -130,8 +151,7 @@ $('accountForm').onsubmit=async e=>{
     const values={displayName:$('aName').value.trim(),name:$('aName').value.trim(),type:$('aType').value,owners:[...document.querySelectorAll('[data-account-owner]:checked')].map(c=>c.value),institution:$('aInst').value.trim(),balance:Number($('aBalance').value),balanceAsOf:$('aBalanceDate').value,...($('aType').value==='credit'?{creditLimitType:$('aLimitType').value,creditLimit:$('aLimitType').value==='fixed'?Number($('aLimitAmount').value):null,minimumPayment:Number($('aMin').value||0),payFromAccountId:$('aPayFrom').value,balanceAsOf:$('aBalanceDate').value,statementCloseDate:$('aStatementClose').value,statementIssueDate:$('aStatementIssue').value,paymentDueDate:$('aPaymentDue').value,statementBalanceAsOf:$('aStatementBalance').value===''?'':($('aStatementBalance').value===String(accountsCache.find(a=>a.id===accountEditorId)?.statementBalance??'')?accountsCache.find(a=>a.id===accountEditorId)?.statementBalanceAsOf||localToday():localToday()),statementBalance:$('aStatementBalance').value===''?null:Number($('aStatementBalance').value)}:{minimumPayment:0,payFromAccountId:''})};
     const version=ownerScopeVersion;
     const accountPath='/api/accounts/'+encodeURIComponent(accountEditorId);
-    if(balanceUpdateMode)await put(accountPath+'?'+new URLSearchParams({scopeOwner:selectedOwner}),{balance:values.balance,balanceAsOf:values.balanceAsOf,confirmBalance:true});
-    else if(accountEditorId)await put(accountPath,values);else await post('/api/accounts',values);
+    if(accountEditorId)await put(accountPath,values);else await post('/api/accounts',values);
     if(version!==ownerScopeVersion)return;
     $('accountDialog').close();await refreshOwnerChoices();await refreshAccounts();if(activeAccountKey==='account:'+accountEditorId&&!accountsCache.some(a=>a.id===accountEditorId))goView('accounts');await loadAccountsLoans();await refreshOpenAccountDetail();loadDashboard();
   }catch(e){$('accountFormMsg').textContent=e.message;}finally{button.disabled=false;}

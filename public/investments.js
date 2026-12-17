@@ -40,6 +40,8 @@ function clearInvestmentWorkspace(){
  investmentShownScope='';investmentData=null;investmentChartRows.clear();
  closeInvestmentCash?.();closeInvestmentCash=null;
  cancelInvestmentHolding();
+ closeInvestmentImport?.();closeInvestmentImport=null;
+ closeReconstruction?.();closeReconstruction=null;
  for(const id of ['invOverview','invAccountHistory','invPositions','invIbkrConnections'])$(id).replaceChildren();
  if(typeof renderOtherInvestments==='function')renderOtherInvestments({otherInvestments:[]});
 }
@@ -175,26 +177,71 @@ async function editInvestmentPosition(holding={},accounts=investmentData?.accoun
 }
 
 $('invAddPosition').onclick=event=>editInvestmentPosition(undefined,undefined,undefined,event.currentTarget);$('invUpload').onclick=()=>openUploadCenter('investments');$('invRefresh').onclick=async()=>{const b=$('invRefresh');b.disabled=true;$('invMarketStatus').textContent='Checking dated quotes and CAD exchange rate…';try{const d=await post('/api/investments/refresh');await loadInvestments({fresh:true});$('invMarketStatus').textContent=d.messages?.join(' ')||'Dated prices and exchange rate refreshed.';}catch(e){$('invMarketStatus').textContent=e.message;}finally{b.disabled=false;}};
-function openInvestmentImport(stage){const modal=payrollDialog('Review investment '+(stage.kind==='positions'?'positions':'account snapshot')),area=modal.querySelector('.payroll-dialog-body');area.innerHTML=`<p>${esc(stage.name)} · ${esc(stage.owner||'Account owner')} · <a href="/api/investments/imports/${stage.id}/source${investmentScope()}" target="_blank" rel="noopener">View original</a></p>${stage.extractionError?`<p class="payroll-warning">${esc(stage.extractionError)} You can still review the original and enter its total.</p>`:''}<form class="investment-form"><label>Statement / value date<input name="date" type="date" required/></label>${stage.kind==='positions'?`<p class="muted">Current quantities replace matching positions. Unlisted holdings remain unless you confirm a complete snapshot below. Check currency carefully; USD cost is not silently treated as CAD.</p><label>CAD per USD · optional<input name="fxRate" type="number" min="0" step="any"/></label><div class="payroll-table-scroll"><table><thead><tr><th>Symbol</th><th>Quantity</th><th>Price</th><th>Currency</th></tr></thead><tbody>${stage.positions.map((p,i)=>`<tr data-investment-import-row="${i}"><td>${esc(p.symbol)}${p.sourceAccount?'<small>Source '+esc(p.sourceAccount)+'</small>':''}</td><td><input data-field="shares" type="number" min="0" step="any" value="${p.shares}"/></td><td><input data-field="lastPrice" type="number" min="0" step="any" value="${p.lastPrice??''}"/></td><td><select data-field="currency"><option value="">Choose</option><option ${p.currency==='CAD'?'selected':''}>CAD</option><option ${p.currency==='USD'?'selected':''}>USD</option></select></td></tr>`).join('')}</tbody></table></div>`:`<label>Verified total account value · CAD<input name="valueCAD" type="number" min="0" step=".01" required/></label><label>Net contributions since previous snapshot · optional<input name="contributions" type="number" step=".01" placeholder="Positive deposits, negative withdrawals"/></label><p class="muted">Enter the account’s total in CAD after checking the source. This updates its reported balance and preserves earlier dated snapshots. A value change alone does not prove investment growth.</p><details><summary>Locally extracted text</summary><pre class="investment-source-text">${esc(stage.text||'No text extracted; inspect the original document.')}</pre></details>`}${stage.kind==='positions'?'<label class="import-check"><input name="complete" type="checkbox"/>This lists every current holding. Remove positions missing from this snapshot.</label>':''}<label class="import-check"><input name="verified" type="checkbox" required/>I checked the account, date, values and currency against the source.</label><button class="primary">Save reviewed ${stage.kind==='positions'?'positions':'snapshot'}</button><p role="status"></p></form>`;area.querySelector('form').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;try{const payload=Object.fromEntries(new FormData(e.target));payload.verified=e.target.elements.verified.checked;payload.complete=!!e.target.elements.complete?.checked;if(stage.kind==='positions')payload.positions=[...area.querySelectorAll('[data-investment-import-row]')].map(row=>{const p={...stage.positions[Number(row.dataset.investmentImportRow)]};row.querySelectorAll('[data-field]').forEach(f=>p[f.dataset.field]=f.value);p.exchange=p.currency==='CAD'?'TSX':'NASDAQ';return p;});await post('/api/investments/imports/'+stage.id+'/commit'+investmentScope(),payload);modal.close();await loadUnifiedImportHistory();if(!$('view-investments').classList.contains('hidden'))loadInvestments({fresh:true});$('uploadCenterMessage').textContent='Reviewed investment data saved. No trades or cash transactions were created.';}catch(error){area.querySelector('[role=status]').textContent=error.message;button.disabled=false;}};}
+let closeInvestmentImport,investmentImportRequest=0;
+async function openInvestmentImport(stage,scopedUrl=url=>url+investmentScope()){
+ const request=++investmentImportRequest,scope=ownerScopeVersion,path=location.pathname,person=uploadPersonValue();
+ const current=()=>request===investmentImportRequest&&scope===ownerScopeVersion&&path===location.pathname&&person===uploadPersonValue();
+ const endpoint='/api/investments/imports/'+encodeURIComponent(stage.id);
+ const sourceUrl=scopedUrl(endpoint+'/source'),commitUrl=scopedUrl(endpoint+'/commit');
+ try{
+  const {loadImportReview}=await loadInvestmentPortfolioModule();
+  const {openInvestmentImportReview}=await loadImportReview();
+  if(!current())return;
+  closeInvestmentImport?.();
+  closeInvestmentImport=openInvestmentImportReview({
+   stage,sourceUrl,
+   async save(review){
+    if(!current())throw Error('The import view changed. Reopen the investment review.');
+    await post(commitUrl,review);
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(!current())return;
+    completeUploadDestination('investments','Investment data saved. No trades or cash transactions were created.');
+    void loadUnifiedImportHistory();
+    if(!$('view-investments').classList.contains('hidden'))void loadInvestments({fresh:true});
+   },
+  });
+ }catch(error){if(current())$('uploadCenterMessage').textContent=error.message;}
+}
+
 if(!$('view-investments').classList.contains('hidden')&&signedInUser)loadInvestments();
 
 
+let closeReconstruction,reconstructionRequest=0;
 async function openInvestmentReconstruction(account){
- const summary=investmentData.summaries.find(s=>s.accountId===account.id);if(!summary?.review?.rows?.length){openUploadCenter('transactions',{accountId:account.id,account:account.name,owner:account.owners?.length===1?account.owners[0]:account.person});return;}
- const modal=payrollDialog('Build holdings & cash'),body=modal.querySelector('.payroll-dialog-body');modal.classList.add('investment-reconcile-dialog');let plan=null,positionSettings={},busy=false,previewVersion=0;
- body.innerHTML=`<p><strong>${esc(account.name)}</strong></p><p class="muted">Review exactly what will change. This updates holdings and cash; trades do not become household income or expenses.</p><div class="formgrid"><label>History to apply<select data-reconcile-mode>${account.investmentActivityBaseline?'<option value="incremental">New activity since last confirmation</option>':''}<option value="rebuild">Rebuild from all imported activity</option></select></label><label data-opening-label>Cash before the first imported activity · CAD<input data-opening-cash type="number" min="0" step=".01" value="${account.investmentActivityBaseline?.openingCash||0}"></label></div><p class="muted" data-opening-help>Rebuild assumes no opening shares. If you already held shares before this history starts, import the missing history or use a complete holdings snapshot instead.</p><div data-reconcile-result aria-live="polite"></div><div class="investment-reconcile-options"><label class="import-check"><input type="checkbox" data-auto-update ${account.investmentActivityBaseline?.autoUpdate===false?'':'checked'}>Apply new supported activity automatically after future imports.</label><label class="import-check"><input type="checkbox" data-use-holdings ${account.investmentValuationMode==='holdings'?'checked':''}>Use holdings + cash for this account’s value when all prices are available.</label><label class="import-check"><input type="checkbox" data-reconcile-confirm>I checked the quantities and cash against my source, and this history includes all opening shares.</label></div><div class="investment-reconcile-actions"><button type="button" data-reconcile-cancel>Cancel</button><button type="button" class="primary" data-reconcile-apply disabled>Apply holdings & cash</button></div><p role="status" data-reconcile-status></p>`;
- const mode=body.querySelector('[data-reconcile-mode]'),opening=body.querySelector('[data-opening-cash]'),confirm=body.querySelector('[data-reconcile-confirm]'),applyButton=body.querySelector('[data-reconcile-apply]'),status=body.querySelector('[data-reconcile-status]'),result=body.querySelector('[data-reconcile-result]');
- const payload=()=>({mode:mode.value,openingCash:opening.value,positions:positionSettings});
- const enabled=()=>{applyButton.disabled=busy||!plan||!!plan.errors.length||plan.unchanged||!confirm.checked;};
- const preview=async()=>{const version=++previewVersion;busy=true;plan=null;confirm.checked=false;enabled();status.textContent='Checking imported activity…';body.querySelector('[data-opening-label]').classList.toggle('hidden',mode.value!=='rebuild');body.querySelector('[data-opening-help]').classList.toggle('hidden',mode.value!=='rebuild');try{const data=await post('/api/investments/accounts/'+account.id+'/reconstruction/preview'+investmentScope(),payload());if(!modal.open||version!==previewVersion)return;plan=data.preview;const old=investmentData.holdings.filter(h=>h.accountId===account.id);result.innerHTML=`${plan.errors.length?`<div class="investment-reconcile-alert">${plan.errors.map(e=>`<p>${esc(e)}</p>`).join('')}</div>`:''}${plan.warnings.map(w=>`<p class="muted">${esc(w)}</p>`).join('')}<p><strong>${plan.newActivityCount}</strong> ${plan.mode==='incremental'?'new':'imported'} activities${plan.throughDate?' · through '+esc(txDateLabel(plan.throughDate)):''}</p><p class="muted">Identified deposits ${money(plan.funding.deposits)} · withdrawals ${money(plan.funding.withdrawals)} · ${plan.funding.unresolved} activities need funding classification. These are imported-period figures, not lifetime contribution room.</p><div class="scrollx"><table><thead><tr><th>Holding / cash</th><th>Saved now</th><th>After applying</th><th>Quote currency</th><th>Exchange</th></tr></thead><tbody><tr><td>Cash · CAD</td><td>${plan.beforeCash?money(plan.beforeCash.valueCAD):'Not recorded'}</td><td><strong>${money(plan.afterCash)}</strong></td><td colspan="2">CAD</td></tr>${plan.positions.map(p=>`<tr data-reconcile-position="${esc(p.symbol)}"><td>${esc(p.name)}<small>${esc(p.symbol)}</small></td><td>${esc(p.beforeShares)}</td><td><strong>${esc(p.shares)}</strong></td><td><select data-reconcile-currency aria-label="${esc(p.symbol)} quote currency"><option ${p.currency==='CAD'?'selected':''}>CAD</option><option ${p.currency==='USD'?'selected':''}>USD</option></select></td><td><select data-reconcile-exchange aria-label="${esc(p.symbol)} exchange">${['TSX','NASDAQ','NYSE'].map(v=>`<option ${p.exchange===v?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}${plan.removed.map(h=>`<tr><td>${esc(h.symbol)}</td><td>${esc(h.shares??'Reported position')}</td><td>Removed</td><td colspan="2">Not present in the reconstructed holdings</td></tr>`).join('')}</tbody></table></div><p class="muted">Quote prices are retained only for matching quote settings. New holdings need current prices; old trade prices are not used as today’s market value.</p>`;
- result.querySelectorAll('[data-reconcile-position] select').forEach(s=>s.onchange=()=>{for(const row of result.querySelectorAll('[data-reconcile-position]'))positionSettings[row.dataset.reconcilePosition]={currency:row.querySelector('[data-reconcile-currency]').value,exchange:row.querySelector('[data-reconcile-exchange]').value};preview();});status.textContent=plan.unchanged?'Already up to date. No activity will be applied twice.':plan.errors.length?'Resolve these issues before applying.':'Preview ready. Nothing has been changed.';
- }catch(e){if(version===previewVersion)status.textContent=e.message;}finally{if(version===previewVersion){busy=false;enabled();}}};
- mode.onchange=()=>{positionSettings={};preview();};opening.onchange=preview;confirm.onchange=enabled;body.querySelector('[data-reconcile-cancel]').onclick=()=>modal.close();
- applyButton.onclick=async()=>{if(applyButton.disabled||!plan)return;busy=true;enabled();status.textContent='Applying confirmed holdings and cash…';try{const response=await post('/api/investments/accounts/'+account.id+'/reconstruction/apply'+investmentScope(),{...payload(),token:plan.token,confirmed:confirm.checked,autoUpdate:body.querySelector('[data-auto-update]').checked,useHoldingsValue:body.querySelector('[data-use-holdings]').checked});modal.close();await loadInvestments({fresh:true});$('invMarketStatus').textContent='Applied '+response.applied+' activities to '+account.name+'. Holdings and cash saved.';}catch(e){status.textContent=e.message;busy=false;enabled();}};
- await preview();
+ const summary=investmentData?.summaries.find(entry=>entry.accountId===account.id);
+ if(!summary?.review?.rows?.length){
+  openUploadCenter('transactions',{accountId:account.id,account:account.name,owner:account.owners?.length===1?account.owners[0]:account.person});
+  return;
+ }
+ const request=++reconstructionRequest,scope=ownerScopeVersion,path=location.pathname;
+ const current=()=>request===reconstructionRequest&&scope===ownerScopeVersion&&path===location.pathname;
+ const endpoint='/api/investments/accounts/'+encodeURIComponent(account.id)+'/reconstruction';
+ const scoped=investmentScope();
+ try{
+  const {loadReconstruction}=await loadInvestmentPortfolioModule();
+  const {openReconstruction}=await loadReconstruction();
+  if(!current())return;
+  closeReconstruction?.();
+  closeReconstruction=openReconstruction({
+   account,
+   async preview(input,signal){
+    if(!current())throw Error('The investment view changed. Reopen the reconciliation.');
+    const data=await api(endpoint+'/preview'+scoped,{method:'POST',body:JSON.stringify(input),signal});
+    if(!current())throw Error('The investment view changed. Reopen the reconciliation.');
+    return data.preview;
+   },
+   async apply(input){
+    if(!current())throw Error('The investment view changed. Reopen the reconciliation.');
+    const response=await post(endpoint+'/apply'+scoped,input);
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(!current())return;
+    $('invMarketStatus').textContent='Applied '+response.applied+' activities to '+account.name+'. Holdings and cash saved.';
+    if(activePulseView==='investments')void loadInvestments({fresh:true});
+    else void refreshOpenAccountDetail();
+   },
+  });
+ }catch(error){if(current())$('invMarketStatus').textContent=error.message;}
 }
-
-
 
 $('invSettings').onclick=()=>{openInvestmentConfiguration();if(investmentData)void renderIbkrConnections(investmentData);};
 

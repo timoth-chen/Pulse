@@ -1,10 +1,11 @@
-$('uploadReceiptContext').after($('uploadCsvOptions'));
-let importWizard;
+let importWizard,importSetup,renderImportSetup;
 let importReviewLoading,importStageFlow,renderImportProgress,renderImportCleanup,renderImportActions,renderImportFileSelection;
 function loadImportWorkspace(){
  return importReviewLoading||=import('/dashboard-assets/import-review.js').then(module=>{
   importStageFlow=module;
   importWizard||=module.createImportWizard();
+  importSetup||=module.createImportSetup();
+  renderImportSetup||=module.mountImportSetup($('importDestinationSetup'),$('importFileSettings'));
   renderImportActions||=module.mountImportActions($('uploadActions'),$('uploadCenterMessage'));
   renderImportFileSelection||=module.mountImportFileSelection($('uploadFileSelection'),$('unifiedUploadFile'),message=>{$('uploadCenterMessage').textContent=message;});
   return module;
@@ -13,7 +14,7 @@ function loadImportWorkspace(){
 
 function renderUploadWizard(){
  if(!importWizard)return;
- $('view-import').dataset.uploadStep=importWizard.state.step;const kind=$('uploadKind').value,csv=kind==='transactions',file=$('unifiedUploadFile').files[0];
+ $('view-import').dataset.uploadStep=importWizard.state.step;const kind=uploadSelection().kind,csv=kind==='transactions',file=$('unifiedUploadFile').files[0];
  const transaction=['transactions','screenshot'].includes(kind);
  if(renderImportProgress){
   const counts=transaction&&activeImport?importStageFlow.counts(activeImport):null;
@@ -25,37 +26,87 @@ function renderUploadWizard(){
  }
  $('uploadDestination').textContent=importWizard.state.target?'Importing into: '+importWizard.state.target:'Import to your accounts';
  renderImportFileSelection();
- $('uploadPerson').disabled=importWizard.state.busy;$('uploadOwnerLabel').classList.toggle('hidden',$('uploadKind').value!=='payroll'||uploadPersonValue()!=='__everyone__');
- $('uploadKind').disabled=!!importWizard.state.target||importWizard.state.busy;
- $('bankImportAccount').disabled=!!importWizard.state.target||importWizard.state.busy;
  $('unifiedUploadFile').disabled=importWizard.state.busy;
- $('uploadCsvOptions').open=csv&&importWizard.state.step===2;
- $('uploadCsvOptions').classList.toggle('hidden',!csv||importWizard.state.step!==2);
  $('transactionImportReview').classList.toggle('hidden',importWizard.state.step<3);
- $('uploadTransactionsPanel').classList.toggle('hidden',!['transactions','screenshot'].includes(kind)||importWizard.state.step<3);
+ $('uploadTransactionsPanel').classList.toggle('hidden',!transaction||(importWizard.state.step<3&&!(csv&&importWizard.state.step===2)));
  $('uploadBalancesPanel').classList.toggle('hidden',kind!=='balances'||importWizard.state.step<3);
- $('previewCsvImport').classList.toggle('hidden',importWizard.state.step<3);
  $('view-import').setAttribute('aria-busy',String(importWizard.state.busy));
- const choosing=importWizard.state.step<=2;document.querySelector('.upload-context-grid').classList.toggle('hidden',!choosing);$('uploadFileZone').classList.toggle('hidden',importWizard.state.step!==1);$('uploadKindHelp').classList.toggle('hidden',!choosing);$('uploadHostStatus').classList.toggle('hidden',!choosing);
- syncImportDestination();renderImportContext();$('uploadOwnerLabel').classList.toggle('hidden',$('uploadKind').value!=='payroll'||uploadPersonValue()!=='__everyone__');$('providerCsvMapping')?.classList.toggle('hidden',importWizard.state.step!==2||!inspectedBankFile);renderCleanupStage();syncImportFooter();
+ const choosing=importWizard.state.step<=2;
+ $('uploadFileZone').classList.toggle('hidden',importWizard.state.step!==1);
+ $('uploadKindHelp').classList.toggle('hidden',!choosing);
+ $('uploadHostStatus').classList.toggle('hidden',!choosing);
+ $('uploadReceiptContext').classList.toggle('hidden',kind!=='receipt'||importWizard.state.step!==2);
+ $('uploadScreenshotPanel').classList.toggle('hidden',kind!=='screenshot'||importWizard.state.step!==2);
+ renderImportContext();
+ renderCleanupStage();
+ syncImportFooter();
 }
-const wizardUpdateKind=updateUploadKind;updateUploadKind=function(){wizardUpdateKind();renderUploadWizard();};
+function renderImportContext(){
+ if(!importSetup)return;
+ const fields=importSetup.read(),step=importWizard.state.step;
+ const mapping=step===2&&fields.kind==='transactions';
+ $('providerCsvMapping').hidden=!mapping||!inspectedBankFile;
+ $('bankColumnMapping').hidden=!mapping||!inspectedBankFile||!!inspectedBankFile.kind;
+ $('importFileSettings').hidden=!mapping;
+ renderImportSetup({
+  fields, stage:step,busy:importWizard.state.busy,target:importWizard.state.target,
+  info:inspectedBankFile,accountColumn:!!importMappingView?.read().columns.account,change:changeImportSetup,
+ });
+}
+async function changeImportSetup(patch){
+ importSetup.write(patch);
+ if(patch.kind!==undefined){
+  clearImportReview();
+  uploadCenterContext=null;
+  importSetup.write({account:'',owner:'',explicitOwner:false});
+  changeUploadKind(patch.kind);
+  return;
+ }
+ if(patch.person!==undefined){
+  const revision=++importDestinationRevision;
+  const current=()=>revision===importDestinationRevision;
+  uploadCenterContext=null;
+  clearImportReview();
+  importSetup.write({accounts:[],account:'',owner:'',explicitOwner:false,pending:true});
+  updateUploadKind();
+  try{
+   await refreshImportAccounts(current);
+   if(current()&&activePulseView==='import')updateUploadKind();
+  }catch(error){if(current()&&activePulseView==='import')$('uploadCenterMessage').textContent=error.message;}
+  return;
+ }
+ if(importWizard.invalidateMapping())$('uploadCenterMessage').textContent='Import details changed. Prepare a new review before saving.';
+ renderUploadWizard();
+ if(patch.hasHeader!==undefined&&csvImportText){
+  try{await inspectProviderCsv();}catch(error){$('importMsg').textContent=error.message;}
+ }
+ if(patch.account!==undefined&&uploadSelection().kind==='receipt')void loadReceiptTransactions();
+}
 const wizardOpenUpload=openUploadCenter;
 openUploadCenter=async function(kind='transactions',context={}){
  const scope=ownerScopeVersion;
  try{await loadImportWorkspace();}catch(error){$('uploadCenterMessage').textContent=error.message;return;}
  if(scope!==ownerScopeVersion)return;
- if(context.owner&&Array.from($('uploadPerson').options).some(option=>option.value===context.owner))$('uploadPerson').value=context.owner;
  clearImportReview();
  importWizard.reset(context.accountOnly?context.account||'':'');
  inspectedBankFile=null;
  wizardOpenUpload(kind,context);
  renderUploadWizard();
 };
-const wizardKindChange=$('uploadKind').onchange;$('uploadKind').onchange=()=>{importWizard?.reset();wizardKindChange();renderUploadWizard();};
-const wizardFileChange=$('unifiedUploadFile').onchange;$('unifiedUploadFile').onchange=()=>{++inspectionRevision;csvImportFile=null;csvImportText='';importMappingView?.render(null);importWizard?.reset(importWizard.state.target);inspectedBankFile=null;$('uploadContextFields')?.classList.add('hidden');if($('changeUploadContext')){$('changeUploadContext').textContent='Change';$('changeUploadContext').setAttribute('aria-expanded','false');}wizardFileChange();$('uploadCenterMessage').textContent='Ready to continue.';renderUploadWizard();};
+const wizardFileChange=$('unifiedUploadFile').onchange;
+$('unifiedUploadFile').onchange=()=>{
+ ++inspectionRevision;
+ csvImportFile=null;
+ csvImportText='';
+ importMappingView?.render(null);
+ importWizard?.reset(importWizard.state.target);
+ inspectedBankFile=null;
+ wizardFileChange();
+ $('uploadCenterMessage').textContent='Ready to continue.';
+ renderUploadWizard();
+};
 function advanceUpload(){
- const input=$('unifiedUploadFile'),file=input.files[0],kind=$('uploadKind').value;
+ const input=$('unifiedUploadFile'),file=input.files[0],kind=uploadSelection().kind;
  const scope=ownerScopeVersion,profile=signedInUser?.id,owner=uploadPersonValue();
  const announce=message=>{$('uploadCenterMessage').textContent=message;};
  return importStageFlow.advanceImportWizard(importWizard,{
@@ -63,37 +114,44 @@ function advanceUpload(){
   current:()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&owner===uploadPersonValue()&&activePulseView==='import'&&file===input.files[0],
   announce,render:renderUploadWizard,navigate:navigateImportStage,prepare:prepareSelectedUpload,
   validate(step){
-   if(step<=2&&!owner){announce('Choose who this upload is for.');$('uploadPerson').focus();return false;}
+   if(step<=2&&uploadSelection().pending){announce('Wait for accounts to load.');return false;}
+   if(step<=2&&!owner){announce('Choose who this upload is for.');$('uploadPerson')?.focus();return false;}
    if(step!==2||importWizard.state.valid)return true;
    if(inspectedBankFile?.kind==='investment'){
     const mappings=[...document.querySelectorAll('[data-provider-account]')],missing=mappings.find(el=>!el.value);
     if(missing){announce('Choose a destination for each of the '+mappings.length+' investment accounts.');missing.focus();return false;}
     if(new Set(mappings.map(el=>el.value)).size!==mappings.length){announce('Choose a different Pulse account for each source account.');return false;}
    }
-   const account=$('bankImportAccount');
-   if(account.required&&!account.value){announce('Choose the account this file belongs to before continuing.');account.reportValidity();account.focus();return false;}
+   const selection=uploadSelection();
+   if(importStageFlow.importAccountRequired(selection,inspectedBankFile,!!importMappingView?.read().columns.account)&&!selection.account){
+    announce('Choose the account this file belongs to before continuing.');
+    $('bankImportAccount')?.focus();
+    return false;
+   }
+   if(kind==='payroll'&&!selection.owner){announce('Choose the employee who owns this pay stub.');$('bankImportOwner')?.focus();return false;}
    return true;
   },
   async inspect(current){
    const {inspectSelectedUpload}=await importStageFlow.loadUploadRouting();
    if(!current())return;
    const result=await inspectSelectedUpload(file,kind,{
-    current,readHeader:()=>$('bankHasHeader').checked,
+    current,readHeader:()=>uploadSelection().hasHeader,
     inspect:(csvText,hasHeader)=>post(uploadScopeUrl('/api/import-inspect'),{csvText,hasHeader}),
    });
    if(!current()||!result)return;
    const {investmentSources,inspection}=result;
    if(inspection?.info.kind==='investment'){
-    $('uploadKind').value='transactions';uploadCenterContext=null;
-    if(investmentSources>1){importWizard.releaseTarget();$('bankImportAccount').value='';$('bankImportOwner').value='';}
+    importSetup.write({kind:'transactions'});uploadCenterContext=null;
+    if(investmentSources>1){importWizard.releaseTarget();importSetup.write({account:'',owner:'',explicitOwner:false});}
     history.replaceState({},'','/import?type=transactions');updateUploadKind();
    }
-   if($('uploadKind').value==='transactions')await readTransactionCsv(file,inspection);
+   if(uploadSelection().kind==='transactions')await readTransactionCsv(file,inspection);
    return investmentSources&&kind==='investments'?`${investmentSources} investment accounts detected. Match each account next.`:'Check the details below.';
   }
  });
 }
 function clearImportReview(){
+ clearReceiptReview();
  importReviewView?.unmount();
  importReviewView=null;
  clearImportReviewFeatures();
@@ -131,21 +189,23 @@ const wizardRenderImport=renderImport;renderImport=function(){
  }
 };
 function completeUploadDestination(kind,message){
- if(!importWizard||activePulseView!=='import'||$('uploadKind').value!==kind)return;
+ if(!importWizard||activePulseView!=='import'||uploadSelection().kind!==kind)return;
  importWizard.showCompletedDestination();
  $('uploadCenterMessage').textContent=message;
  renderUploadWizard();
 }
 async function loadImportOptions(){
  const version=++uploadCenterVersion,scope=ownerScopeVersion,profile=signedInUser?.id;
- const scopeChanged=uploadCenterScope!==selectedOwner;
+ const scopeChanged=uploadCenterScope!==selectedOwner||uploadCenterProfile!==profile;
  uploadCenterScope=selectedOwner;
- const requestedOwner=scopeChanged?'':$('bankImportOwner').value;
+ uploadCenterProfile=profile;
  const current=()=>version===uploadCenterVersion&&scope===ownerScopeVersion&&profile===signedInUser?.id&&activePulseView==='import';
  try{
-  const [module]=await Promise.all([loadImportWorkspace(),loadImportPersonOptions(scopeChanged),loadImportAiStatus()]);
+  const module=await loadImportWorkspace();
   if(!current())return;
-  if(requestedOwner&&Array.from($('bankImportOwner').options).some(option=>option.value===requestedOwner))$('bankImportOwner').value=requestedOwner;
+  if(scopeChanged)importSetup.write({account:'',owner:'',explicitOwner:false});
+  await Promise.all([loadImportPersonOptions(scopeChanged,current),loadImportAiStatus()]);
+  if(!current())return;
   await applyUploadDestination(current);
   if(!current())return;
   updateUploadKind();
@@ -159,11 +219,15 @@ async function loadImportOptions(){
 }
 renderUploadWizard();
 
-function resetMainImportWizard(){clearImportReview();$('unifiedUploadFile').value='';$('bankImportAccount').value='';$('uploadCenterMessage').textContent='';renderUploadWizard();}
-for(const id of ['bankImportAccount','bankImportOwner','bankDateFormat','bankAmountSign','bankHasHeader']){const el=$(id),previous=el.onchange;el.onchange=event=>{if(previous)previous(event);if(importWizard?.invalidateMapping()){$('uploadCenterMessage').textContent='Import details changed. Prepare a new review before saving.';renderUploadWizard();}};}
-
+function resetMainImportWizard(){
+ clearImportReview();
+ $('unifiedUploadFile').value='';
+ importSetup?.write({account:'',owner:'',explicitOwner:false});
+ $('uploadCenterMessage').textContent='';
+ renderUploadWizard();
+}
 function navigateImportStage(step){
- const transaction=['transactions','screenshot'].includes($('uploadKind').value);
+ const transaction=['transactions','screenshot'].includes(uploadSelection().kind);
  const result=importWizard?.navigate(step,activeImport,transaction,{
   matchesDirty:!!document.querySelector('.provider-match-review[data-dirty=true]'),
   editOpen:!!document.querySelector('.pulse-import-inline'),
@@ -178,7 +242,7 @@ function navigateImportStage(step){
 }
 function renderCleanupStage(){
  const stage=activeImport,guide=$('importCleanupGuide');
- const inReview=['transactions','screenshot'].includes($('uploadKind').value)&&stage?.status==='staged'&&importWizard.state.step>=3;
+ const inReview=['transactions','screenshot'].includes(uploadSelection().kind)&&stage?.status==='staged'&&importWizard.state.step>=3;
  guide.hidden=!inReview;
  if(!inReview){renderImportCleanup?.(null);return;}
  const root=$('transactionImportReview'),extras=root.querySelector('.import-ai-tools');
@@ -218,13 +282,8 @@ function renderCleanupStage(){
  const sourceHeading=[...root.children].find(e=>e.tagName==='H3');if(sourceHeading){sourceHeading.classList.toggle('hidden',importWizard.state.step!==5);sourceHeading.textContent=activeImport.filename;sourceHeading.nextElementSibling?.classList.add('hidden');}
 }
 
-// Keep file interpretation controls available without leading with them.
-const bankAdvanced=document.createElement('details');bankAdvanced.className='bank-advanced';bankAdvanced.innerHTML='<summary>Date & amount settings</summary><div class="formgrid"></div>';$('bankColumnMapping').after(bankAdvanced);for(const control of ['bankDateFormat','bankAmountSign'])bankAdvanced.querySelector('.formgrid').append($(control).closest('label'));$('importFormat').closest('label').classList.add('hidden');$('bankHasHeader').onchange=async()=>{if(csvImportText)try{await inspectProviderCsv();}catch(error){$('importMsg').textContent=error.message;}};
-
-const destinationChanged=$('bankImportAccount').onchange;$('bankImportAccount').onchange=e=>{if(destinationChanged)destinationChanged(e);syncImportDestination();if($('bankImportAccount').value)$('uploadCenterMessage').textContent='Account selected. Continue to review.';};
-
 function syncImportFooter(){
- const kind=$('uploadKind').value,step=importWizard.state.step;
+ const kind=uploadSelection().kind,step=importWizard.state.step;
  const transaction=['transactions','screenshot'].includes(kind);
  const target=transaction&&step>=3?$('uploadTransactionsPanel'):kind==='balances'&&step>=3?$('uploadBalancesPanel'):document.querySelector('.upload-center');
  const stage=activeImport,scope=ownerScopeVersion,profile=signedInUser?.id;
@@ -264,9 +323,3 @@ function syncImportFooter(){
   prepare:advanceUpload,back:()=>navigateImportStage(Math.max(1,step-1)),manualPayroll:()=>$('manualPayroll').click(),openDestination:openUploadDestination,submit,
  },target);
 }
-
-// Reveal account and owner controls only after a file has been read.
-function renderImportContext(){if(!importWizard)return;let box=$('uploadDetectedContext');if(!box){box=document.createElement('section');box.id='uploadDetectedContext';box.innerHTML='<div class="detected-context-summary"><div><span class="eyebrow">Destination</span><strong id="uploadDetectedAccount"></strong><span id="uploadDetectedOwner"></span></div><button type="button" class="text-action" id="changeUploadContext" aria-expanded="false">Change</button></div><div id="uploadContextFields" class="hidden"></div>';document.querySelector('.upload-context-grid').after(box);$('uploadContextFields').append($('uploadAccountLabel'),$('uploadOwnerLabel'));$('changeUploadContext').onclick=()=>{const fields=$('uploadContextFields'),open=fields.classList.contains('hidden');fields.classList.toggle('hidden',!open);$('changeUploadContext').setAttribute('aria-expanded',String(open));$('changeUploadContext').textContent=open?'Done':'Change';};}
-const choosing=importWizard.state.step===2;box.classList.toggle('hidden',!choosing);if(!choosing)return;if(inspectedBankFile?.kind==='investment'){const n=inspectedBankFile.sources.length;$('uploadDetectedAccount').textContent=n+' investment account'+(n===1?'':'s')+' found';$('uploadDetectedOwner').textContent='Owners follow the accounts you match below';$('uploadContextFields').classList.add('hidden');$('changeUploadContext').classList.add('hidden');return;}$('changeUploadContext').classList.remove('hidden');const info=inspectedBankFile,selected=$('bankImportAccount').value,a=info?.accounts.find(a=>a.name===selected),owner=$('bankImportOwner').value,owners=a?.owners?.length?a.owners:a?.person?[a.person]:[];const kind=$('uploadKind').value;if(info&&!info.kind&&kind==='transactions')$('bankImportAccount').required=!importMappingView?.read().columns.account;const needsAccount=$('bankImportAccount').required&&!selected;const needsOwner=kind==='payroll'&&!owner;$('uploadDetectedAccount').textContent=kind==='payroll'?'Pay statement':selected||(needsAccount?'Choose the destination account':'Use accounts in file');if(selected&&kind!=='payroll')$('uploadDetectedAccount').textContent=selected;$('uploadDetectedOwner').textContent=owner?'Owner: '+owner:owners.length?'Owner'+(owners.length>1?'s':'')+': '+owners.join(' & '):'Owners from the file or matched accounts';if(needsAccount||needsOwner||!info&&['investments','receipt','screenshot'].includes(kind)){$('uploadContextFields').classList.remove('hidden');$('changeUploadContext').setAttribute('aria-expanded','true');$('changeUploadContext').textContent='Done';}}
-const existingContextAccountChange=$('bankImportAccount').onchange;$('bankImportAccount').onchange=e=>{if(existingContextAccountChange)existingContextAccountChange(e);renderImportContext();};const existingContextOwnerChange=$('bankImportOwner').onchange;$('bankImportOwner').onchange=e=>{if(existingContextOwnerChange)existingContextOwnerChange(e);renderImportContext();};
-renderImportContext();

@@ -11,7 +11,7 @@ type Schedule = {
   basis: string;
   warning?: string;
 };
-type Statement = {
+export type Statement = {
   id: string;
   payDate: string;
   employer: string;
@@ -156,3 +156,7 @@ export function mountPayrollInsights(
 }
 
 export const loadDepositMatch = () => import("./deposit-match");
+
+export const loadStatementEditor = () => import("./statement-editor");
+
+export const loadStatementLists = () => import("./statement-lists");

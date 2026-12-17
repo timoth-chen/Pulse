@@ -65,6 +65,9 @@ export function createImportWizard() {
     showPrepared() {
       if (state.step === 2) selectStep(3);
     },
+    showDestinationReview() {
+      selectStep(3);
+    },
     showCompletedDestination() {
       selectStep(4);
     },
