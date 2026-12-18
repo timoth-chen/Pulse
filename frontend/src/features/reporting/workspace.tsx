@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import {
@@ -528,6 +528,17 @@ function Workspace(host: Host) {
   const [saved, setSaved] = useState("");
   const [exportError, setExportError] = useState("");
   const chartId = useId();
+  const filterDisclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 700px)");
+    const resize = () => {
+      if (filterDisclosure.current)
+        filterDisclosure.current.open = !media.matches;
+    };
+    resize();
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
   const query = useQueryClient();
   useEffect(() => {
     const refresh = () =>
@@ -652,106 +663,112 @@ function Workspace(host: Host) {
         </fieldset>
       )}
       <section className="pulse-panel tw:min-w-0">
-        <div className="pulse-financial-form">
-          <div className="pulse-financial-fields">
-            <SelectField
-              label="Date range"
-              value={preset}
-              options={presets}
-              change={(key) =>
-                change({
-                  preset: key,
-                  ...(key === "custom" ? {} : datePreset(key, today())),
-                })
-              }
-            />
-            <SelectField
-              label="Account"
-              value={account}
-              options={options(
-                data?.accounts.map((row) => row.name) || [],
-                "All accounts",
-                account,
-              )}
-              change={(value) => change({ account: value })}
-            />
-            {!cash && (
+        <details ref={filterDisclosure} className="tw:min-w-0">
+          <summary className="tw:cursor-pointer tw:font-medium tw:wrap-anywhere">
+            Report filters{" "}
+            <span className="tw:text-sm tw:font-normal tw:text-subtle">
+              ·{" "}
+              {[range(filters), account, category].filter(Boolean).join(" · ")}
+            </span>
+          </summary>
+          <div className="pulse-financial-form tw:mt-3">
+            <div className="pulse-financial-fields">
               <SelectField
-                label="Category"
-                value={category}
+                label="Date range"
+                value={preset}
+                options={presets}
+                change={(key) =>
+                  change({
+                    preset: key,
+                    ...(key === "custom" ? {} : datePreset(key, today())),
+                  })
+                }
+              />
+              <SelectField
+                label="Account"
+                value={account}
                 options={options(
-                  report?.categories || [],
-                  "All categories",
-                  category,
+                  data?.accounts.map((row) => row.name) || [],
+                  "All accounts",
+                  account,
                 )}
-                change={(value) => change({ category: value })}
+                change={(value) => change({ account: value })}
               />
-            )}
-            <SelectField
-              label="Group by"
-              value={grouping}
-              options={cash ? groupings.slice(0, 3) : groupings}
-              change={(value) => change({ grouping: value })}
-            />
-            <SelectField
-              label="Period"
-              value={period}
-              options={periods}
-              change={(value) => change({ period: value })}
-            />
-            <SelectField
-              label="Chart"
-              value={visual}
-              options={
-                cash
-                  ? views.filter((item) => item.value !== "breakdown")
-                  : views
-              }
-              change={(value) => change({ visual: value })}
-            />
-            {preset === "custom" && (
-              <>
-                <FinancialDate
-                  label="From"
-                  value={from}
-                  onChange={(value) => change({ from: value })}
+              {!cash && (
+                <SelectField
+                  label="Category"
+                  value={category}
+                  options={options(
+                    report?.categories || [],
+                    "All categories",
+                    category,
+                  )}
+                  change={(value) => change({ category: value })}
                 />
-                <FinancialDate
-                  label="To"
-                  value={to}
-                  onChange={(value) => change({ to: value })}
-                />
-              </>
-            )}
-            {!cash && (
+              )}
               <SelectField
-                label="Saved reports"
-                value={saved}
-                options={[
-                  { value: "", label: "Choose a saved report" },
-                  ...(savedReports.data?.items || []).map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })),
-                ]}
-                change={(id) => {
-                  const item = savedReports.data?.items.find(
-                    (item) => item.id === id,
-                  );
-                  if (item) {
-                    setSettings({ ...defaults, ...item.config });
-                    setExportError("");
-                  }
-                  setSaved(id);
-                }}
+                label="Group by"
+                value={grouping}
+                options={cash ? groupings.slice(0, 3) : groupings}
+                change={(value) => change({ grouping: value })}
               />
-            )}
+              <SelectField
+                label="Period"
+                value={period}
+                options={periods}
+                change={(value) => change({ period: value })}
+              />
+              <SelectField
+                label="Chart"
+                value={visual}
+                options={
+                  cash
+                    ? views.filter((item) => item.value !== "breakdown")
+                    : views
+                }
+                change={(value) => change({ visual: value })}
+              />
+              {preset === "custom" && (
+                <>
+                  <FinancialDate
+                    label="From"
+                    value={from}
+                    onChange={(value) => change({ from: value })}
+                  />
+                  <FinancialDate
+                    label="To"
+                    value={to}
+                    onChange={(value) => change({ to: value })}
+                  />
+                </>
+              )}
+              {!cash && (
+                <SelectField
+                  label="Saved reports"
+                  value={saved}
+                  options={[
+                    { value: "", label: "Choose a saved report" },
+                    ...(savedReports.data?.items || []).map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                  change={(id) => {
+                    const item = savedReports.data?.items.find(
+                      (item) => item.id === id,
+                    );
+                    if (item) {
+                      setSettings({ ...defaults, ...item.config });
+                      setExportError("");
+                    }
+                    setSaved(id);
+                  }}
+                />
+              )}
+            </div>
           </div>
-        </div>
-        <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <p className="tw:mr-auto tw:mb-0 tw:text-sm tw:text-subtle">
-            {range(filters)}
-          </p>
+        </details>
+        <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2 tw:empty:hidden">
           {(from || to || account || category) && (
             <Button
               variant="ghost"

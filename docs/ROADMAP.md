@@ -66,3 +66,7 @@ The minimum independent score is 95/100 per workspace. Score Dashboard and setti
 Two product choices remain for later UI work. Decide where the optional expense outlier filter belongs and how it should explain its rule. Measure selection, inline editing and scrolling parity before retiring the table controller. The initial safe migration can proceed independently of these decisions.
 
 Phase 4 has a verified implementation checkpoint. Calendar, Accounts and Budget each have separate implementation and review evidence. The [source inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage) identifies the remaining route, destination and layout adapters. The [review](DASHBOARD_ACCEPTANCE.md) records browser, financial and external verification status. Independent acceptance remains an explicit owner decision.
+
+## Product-wide quality checkpoints
+
+Review every existing workspace and secondary workflow from the actual route inventory, preserving saved configuration and authoritative financial engines. Use the [product-wide quality standard](DESIGN_SYSTEM.md#product-wide-quality), [review evidence standard](TESTING_STANDARDS.md#product-wide-review-evidence) and [verified checkpoint policy](ENGINEERING_STANDARDS.md#verified-checkpoints). Complete coherent migrations and retire superseded code only after the affected workflows verify parity. Keep the per-workspace 95/100 independent acceptance target and mandatory gates open until the owner reviews the evidence.

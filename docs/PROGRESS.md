@@ -1,5 +1,11 @@
 # Funds Check and household import readiness
 
+## Product-wide route, CSS and workspace quality review · Dec 18, 2026
+
+The starting branch `34e625c` contained 489 committed regression tests and the existing local Budget and Payroll changes brought the working total to 492. The first verified checkpoint `924d6e8` moved history and workspace activation into the typed shell and was pushed to the configured modernization branch. The continuation retires 765 selector entries, corrects responsive entity-insight chart overflow, makes single-loan composition use the available width and attributes a unique legacy investment holding in the portfolio read without altering its recorded value or identity. Mobile sidebar keyboard traversal and financial tool wrapping are reviewed alongside the shared financial controls. The new holding regression brings the combined local total to 493. Existing user edits remain available in the working tree.
+
+The ordinary and stress Chrome route sweep uses 30 direct routes or deep links at seven widths in both themes. The corrected insight captures remove the prior horizontal overflow. Browser, financial and design evidence is consolidated in the local `outputs/Pulse-Product-Wide-Review.zip` package. The review preserves the earlier continuation evidence with its original checkpoint label and records current results and limitations. Independent acceptance remains an owner decision.
+
 ## Imports, Payroll and Investments review workflows · Dec 17, 2026
 
 Imports now uses typed destination and interpretation controls, explicit balance mapping, scoped receipt search and receipt confirmation. The old balance controller and related CSS and service-worker entry are removed. Investments uses typed document approval and a cancellable before-and-after reconstruction preview. The server still validates source scope and the preview token. Payroll uses typed statement, draft and extraction-review controls. The Dashboard observed-balance action uses the shared financial form and existing scoped confirmation.

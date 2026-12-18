@@ -233,18 +233,10 @@ try {
     const calendarAxe = await new AxeBuilder({ page }).include("#cashCalendarDays").analyze();
     events.push({ theme, calendarAxe: calendarAxe.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })) });
     await page.goto("/cash-flow");
-    const flow = page.locator("#flowBreakdown");
-    if (await page.locator("#flowView").inputValue() === "sankey") {
-      await page.locator("#flowView").selectOption("bars");
-    }
-    async function verifyComposition(host, accountSelect) {
-      const select = page.locator(accountSelect);
-      await select.locator('option[value="Synthetic composition account"], option:text-is("Synthetic composition account")').first().waitFor({state:"attached"});
-      const disclosure = select.locator("xpath=ancestor::details[1]/summary");
-      const openFilter = !(await select.isVisible()) && (await disclosure.count()) === 1;
-      if (openFilter) await disclosure.click();
-      await select.selectOption({ label: "Synthetic composition account" });
-      if (openFilter) await disclosure.click();
+    const breakdown = page.getByRole("region", { name: "Income and spending breakdown" });
+    async function verifyComposition(host) {
+      await page.getByRole("combobox", { name: "Account", exact: true }).click();
+      await page.getByRole("option", { name: "Synthetic composition account", exact: true }).click();
       await host.getByText("$363.84", {exact:true}).waitFor();
       await host.getByText("$227.50", {exact:true}).waitFor();
       const row = host.getByRole("button", {name:/Healthcare/});
@@ -257,10 +249,10 @@ try {
       const credit = host.getByRole("button",{name:/Healthcare/}).filter({hasText:"$140.00"});
       await credit.waitFor();
     }
-    await verifyComposition(flow, "#flowAccount");
+    await verifyComposition(breakdown);
     await capture(`cash-flow-${theme}`);
     await page.goto("/reports");
-    await verifyComposition(page.locator("#reportBreakdown"), "#reportAccount");
+    await verifyComposition(breakdown);
     await capture(`reports-${theme}`);
     await page.goto("/accounts");
     const hidden = page.locator('[data-overview-visible="false"]').first();

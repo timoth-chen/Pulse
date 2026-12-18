@@ -414,7 +414,7 @@ function Evidence({
                   <Button
                     variant="link"
                     className="tw:h-auto tw:min-h-8 tw:justify-start tw:px-0 tw:text-start tw:whitespace-normal tw:wrap-anywhere"
-                    aria-label={`Edit holding ${holding.name}`}
+                    aria-label={`${holding.symbol || holding.name}, edit holding${holding.symbol ? ` ${holding.name}` : ""}`}
                     onClick={(event) => edit(holding.id, event.currentTarget)}
                   >
                     {holding.symbol || holding.name}
@@ -492,7 +492,7 @@ function Evidence({
                       <Button
                         variant="link"
                         className="tw:h-auto tw:min-h-8 tw:justify-start tw:px-0 tw:text-start tw:whitespace-normal tw:wrap-anywhere"
-                        aria-label={`Edit holding ${holding.name}`}
+                        aria-label={`${holding.symbol || holding.name}, edit holding${holding.symbol ? ` ${holding.name}` : ""}`}
                         onClick={(event) =>
                           edit(holding.id, event.currentTarget)
                         }

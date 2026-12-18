@@ -1,4 +1,4 @@
-import { Menu as MenuIcon } from "lucide-react";
+import { Menu as MenuIcon, ReceiptText } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -25,6 +25,7 @@ type ShellProps = {
   profile: ProfileSelectorProps;
   editRequest: number;
   navigate: (id: string) => void;
+  openExpense: () => void;
   saveSidebar: (layout: SidebarOrder) => Promise<void>;
 };
 
@@ -44,7 +45,14 @@ function useSidebar() {
   useEffect(() => {
     document.body.classList.toggle("sidebar-open", open);
     document.body.classList.toggle("sidebar-pinned", pinned);
-  }, [open, pinned]);
+    const nav = document.getElementById("mainNavigation");
+    if (nav)
+      nav.inert =
+        (mobile && !open) ||
+        !!document
+          .getElementById("appView")
+          ?.classList.contains("scope-loading");
+  }, [open, pinned, mobile]);
   useEffect(() => {
     const media = matchMedia(narrowSidebar);
     const nav = document.getElementById("mainNavigation");
@@ -119,6 +127,7 @@ function Shell({
   profile,
   editRequest,
   navigate,
+  openExpense,
   saveSidebar,
 }: ShellProps) {
   const sidebar = useSidebar();
@@ -158,6 +167,28 @@ function Shell({
             >
               <MenuIcon aria-hidden />
             </Button>,
+          )}
+          {portal(
+            "quickExpenseHost",
+            ![
+              "dashboard",
+              "transactions",
+              "funds",
+              "settings",
+              "import",
+              "investments",
+            ].includes(active) && (
+              <Button
+                id="quickExpense"
+                variant="outline"
+                size="icon"
+                aria-label="Log an expense"
+                title="Log an expense"
+                onClick={openExpense}
+              >
+                <ReceiptText aria-hidden />
+              </Button>
+            ),
           )}
           {portal(
             "shellTitle",

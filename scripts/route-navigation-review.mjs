@@ -19,7 +19,7 @@ const directory = createVerificationDirectory("route-navigation");
 const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 }).format(new Date());
-seedAcceptance(directory, today, false);
+seedAcceptance(directory, today, process.argv.includes("--stress"));
 const server = startVerificationServer(directory, [
   "avery-demo",
   "morgan-demo",
@@ -107,6 +107,45 @@ try {
   await page.locator("#transactionDialog").waitFor();
   await page.getByRole("button", { name: "Close transaction" }).click();
   assert.equal(new URL(page.url()).pathname, "/transactions");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(
+    () => document.getElementById("mainNavigation").inert,
+  );
+  const menu = page.getByRole("button", { name: "Show navigation" });
+  await menu.click();
+  await page.waitForFunction(
+    () => !document.getElementById("mainNavigation").inert,
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () => document.getElementById("mainNavigation").inert,
+  );
+  assert.ok(await menu.evaluate((button) => document.activeElement === button));
+  await page.goto("/budget");
+  const shortcut = page.locator("#quickExpense");
+  await shortcut.waitFor();
+  assert.ok(
+    await shortcut.evaluate(
+      (button) =>
+        !!button.closest(".topbar") &&
+        getComputedStyle(button).position !== "fixed",
+    ),
+  );
+  await shortcut.click();
+  await page.getByRole("dialog", { name: "Log expense" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: "Log expense" })
+    .waitFor({ state: "hidden" });
+  const categoryAction = page.locator("#budgetCategories");
+  await categoryAction.waitFor({ state: "attached" });
+  if (!(await categoryAction.isVisible()))
+    await page.locator(".header-actions-menu:not(.hidden) > summary").click();
+  await categoryAction.click();
+  await page.waitForURL("**/transactions/categories");
+  await page.goto("/transactions");
+  await page.locator("#addActivity").waitFor();
+  assert.equal(await page.locator("#quickExpense").count(), 0);
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, "verified.json"),
@@ -121,6 +160,9 @@ try {
         backForward: true,
         supersededDeepLink: true,
         sheetClose: true,
+        mobileNavigationInert: true,
+        mobileExpenseShortcut: true,
+        mobileBudgetCategoryAction: true,
         errors,
       },
       null,

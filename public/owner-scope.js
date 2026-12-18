@@ -22,8 +22,8 @@ function showScopeFeedback(message, {error=false}={}){
  const app=$('appView'),feedback=$('scopeFeedback'),masked=Boolean(message);
  app.classList.toggle('scope-loading',masked);
  app.setAttribute('aria-busy',String(masked&&!error));
- app.querySelectorAll(':scope > [id^="view-"], :scope > nav').forEach(node=>{node.inert=masked;});
- $('quickExpense').inert=masked;
+ app.querySelectorAll(':scope > [id^="view-"], :scope > nav').forEach(node=>{node.inert=masked||(node.id==='mainNavigation'&&matchMedia('(max-width: 900px)').matches&&!document.body.classList.contains('sidebar-open'));});
+ if($('quickExpense'))$('quickExpense').inert=masked;
  $('dashboardHeaderActions').inert=masked;
  $('dashboardReportingAction').inert=masked;
  feedback.hidden=!masked;

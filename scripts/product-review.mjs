@@ -15,9 +15,12 @@ import {
 
 const [output, mode = "everyday", engine = "chromium"] = process.argv.slice(2);
 if (!output) throw new Error("Supply a synthetic review output directory.");
-const stress = mode === "stress";
+const stress = mode === "stress" || mode === "mobile-stress";
+const mobileMode = mode === "mobile" || mode === "mobile-stress";
 const comparison = mode === "comparison";
 const diagnostics = mode === "diagnostics";
+const interactionMode = mode === "interactions";
+const profileMode = mode === "profile";
 const routes = [
   ["dashboard", "/dashboard", "#view-dashboard", "[data-widget]"],
   ["cash-outlook", "/funds-check", "#view-funds", "#pulse-forecast button"],
@@ -130,27 +133,33 @@ const routes = [
   ],
   ["settings", "/settings", "#view-settings", "#settingsWorkspace > *"],
 ];
-const selectedRoutes = diagnostics
-  ? routes.filter(([name]) =>
-      ["transactions", "transaction-detail", "budget", "payroll"].includes(
-        name,
-      ),
-    )
-  : comparison
+const modeRoutes = interactionMode
+  ? []
+  : diagnostics
     ? routes.filter(([name]) =>
-        [
-          "dashboard",
-          "budget",
-          "payroll",
-          "transactions",
-          "transaction-detail",
-          "categories",
-          "account-detail",
-          "investment-account-detail",
-          "category-insight",
-        ].includes(name),
+        ["transactions", "transaction-detail", "budget", "payroll"].includes(
+          name,
+        ),
       )
-    : routes;
+    : comparison
+      ? routes.filter(([name]) =>
+          [
+            "dashboard",
+            "budget",
+            "payroll",
+            "transactions",
+            "transaction-detail",
+            "categories",
+            "account-detail",
+            "investment-account-detail",
+            "category-insight",
+          ].includes(name),
+        )
+      : routes;
+const routeFilter = process.env.PULSE_REVIEW_ROUTES?.split(",");
+const selectedRoutes = routeFilter
+  ? modeRoutes.filter(([name]) => routeFilter.includes(name))
+  : modeRoutes;
 const browser = await { chromium, firefox, webkit }[engine].launch(
   engine === "chromium" ? { channel: "chrome" } : {},
 );
@@ -297,6 +306,27 @@ try {
       );
     });
   }
+  async function resourceTiming() {
+    return page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter((entry) => {
+          const path = new URL(entry.name).pathname;
+          return path.startsWith("/api/") || /\.(js|css)$/.test(path);
+        })
+        .map((entry) => ({
+          path: new URL(entry.name).pathname,
+          initiator: entry.initiatorType,
+          ms: Math.round(entry.duration),
+          transferred: entry.transferSize,
+          decoded: entry.decodedBodySize,
+          server: (entry.serverTiming ?? []).map(({ name, duration }) => ({
+            name,
+            duration,
+          })),
+        })),
+    );
+  }
   for (const [name, path, host, ready] of selectedRoutes) {
     const folder = join(output, name);
     await mkdir(folder, { recursive: true });
@@ -315,18 +345,43 @@ try {
         settledMs: Math.round(performance.now() - start),
         requests: [...requests],
       };
+      const coldSamples = [];
+      if (profileMode) {
+        coldSamples.push({ ...cold, resources: await resourceTiming() });
+        for (let sample = 1; sample < 3; sample++) {
+          requests = [];
+          const started = performance.now();
+          await page.goto(path, { waitUntil: "domcontentloaded" });
+          await page.locator(host).waitFor();
+          await page.locator(ready).first().waitFor();
+          const usefulMs = Math.round(performance.now() - started);
+          await settle();
+          coldSamples.push({
+            usefulMs,
+            settledMs: Math.round(performance.now() - started),
+            requests: [...requests],
+            resources: await resourceTiming(),
+          });
+        }
+      }
       const measurements = [];
       const accessibility = [];
-      for (const theme of diagnostics ? ["light"] : ["light", "dark"]) {
+      for (const theme of profileMode
+        ? []
+        : diagnostics
+          ? ["light"]
+          : ["light", "dark"]) {
         await page.evaluate((theme) => {
           document.documentElement.dataset.theme = theme;
           localStorage.setItem("hf-theme", theme);
         }, theme);
-        const widths = diagnostics
-          ? [1440]
-          : comparison || engine !== "chromium"
-            ? [1440, 390]
-            : [1920, 1440, 1280, 1024, 768, 430, 390];
+        const widths = mobileMode
+          ? [430, 390]
+          : diagnostics
+            ? [1440]
+            : comparison || engine !== "chromium"
+              ? [1440, 390]
+              : [1920, 1440, 1280, 1024, 768, 430, 390];
         for (const width of widths) {
           await page.setViewportSize({
             width,
@@ -377,25 +432,30 @@ try {
         }
       }
       const warm = [];
-      if (!diagnostics && engine === "chromium") {
+      if (!diagnostics && !mobileMode && engine === "chromium") {
         await page.setViewportSize({ width: 1440, height: 950 });
         const link = page.locator(
-          `#shellNavLinks a[href=${JSON.stringify(path)}]`,
+          `#mainNavigation a[data-view][href=${JSON.stringify(path)}]`,
         );
-        const dashboard = page.locator('#shellNavLinks a[href="/dashboard"]');
-        if (
-          name !== "dashboard" &&
-          (await link.count()) &&
-          (await link.isVisible())
-        ) {
-          for (let sample = 0; sample < 2; sample++) {
-            await dashboard.click();
+        const startingView = name === "dashboard" ? "/accounts" : "/dashboard";
+        const startLink = page.locator(
+          `#shellNavLinks a[href=${JSON.stringify(startingView)}]`,
+        );
+        if ((await link.count()) && (await link.isVisible())) {
+          for (let sample = 0; sample < (profileMode ? 3 : 2); sample++) {
+            await startLink.click();
             await page
-              .locator("#view-dashboard [data-widget]")
+              .locator(
+                name === "dashboard"
+                  ? "#view-accounts #accountList button"
+                  : "#view-dashboard [data-widget]",
+              )
               .first()
               .waitFor();
             await settle();
             requests = [];
+            if (profileMode)
+              await page.evaluate(() => performance.clearResourceTimings());
             const started = performance.now();
             await link.click();
             await page.locator(host).waitFor();
@@ -406,6 +466,7 @@ try {
               usefulMs,
               settledMs: Math.round(performance.now() - started),
               requests: [...requests],
+              ...(profileMode ? { resources: await resourceTiming() } : {}),
             });
           }
         }
@@ -414,6 +475,7 @@ try {
         name,
         path,
         cold,
+        ...(profileMode ? { coldSamples } : {}),
         warm,
         measurements,
         accessibility,
@@ -443,6 +505,166 @@ try {
       join(output, "results.json"),
       JSON.stringify({ mode, engine, today, results, failures }, null, 2),
     );
+  }
+  if (interactionMode) {
+    const actions = [
+      [
+        "report-filters",
+        "/reports",
+        async () => {
+          const overview = page
+            .locator("#reportingRoot summary")
+            .filter({ hasText: "Report filters" });
+          await overview.waitFor();
+          if (
+            !(await overview.evaluate((summary) => summary.parentElement.open))
+          )
+            await overview.click();
+          await page
+            .getByRole("combobox", { name: "Account", exact: true })
+            .click();
+          await page
+            .getByRole("option", { name: "Harbour Visa", exact: true })
+            .click();
+          await overview.getByText(/Harbour Visa/).waitFor();
+        },
+      ],
+      [
+        "account-editor",
+        "/accounts/visa",
+        async () => {
+          await page.locator("#editDetailAccount").click();
+          await page.getByRole("dialog").waitFor();
+        },
+      ],
+      [
+        "holding-editor",
+        "/investments",
+        async () => {
+          await page
+            .getByRole("button", { name: /edit holding Broad Market ETF/i })
+            .click();
+          await page.getByRole("dialog", { name: "Edit holding" }).waitFor();
+        },
+      ],
+      [
+        "pay-statement-editor",
+        "/payroll",
+        async () => {
+          await page.getByRole("button", { name: "Edit statement" }).click();
+          await page
+            .getByRole("dialog", { name: "Edit pay statement" })
+            .waitFor();
+        },
+      ],
+      [
+        "bill-payment-confirmation",
+        "/recurring",
+        async () => {
+          await page
+            .getByRole("button", { name: /Mark paid for/ })
+            .first()
+            .click();
+          await page
+            .getByRole("dialog", { name: "Record bill payment" })
+            .waitFor();
+        },
+      ],
+      [
+        "cpp-and-ei",
+        "/tools",
+        async () => {
+          await page.locator('[data-financial-tool="cpp"]').click();
+          await page
+            .locator("#financialTool-cpp #financialCalculatorRoot > *")
+            .first()
+            .waitFor();
+        },
+      ],
+      [
+        "contribution-room",
+        "/tools",
+        async () => {
+          await page.locator('[data-financial-tool="room"]').click();
+          await page
+            .locator("#financialTool-room #financialCalculatorRoot > *")
+            .first()
+            .waitFor();
+        },
+      ],
+      [
+        "purchase-savings",
+        "/tools",
+        async () => {
+          await page.locator('[data-financial-tool="saving"]').click();
+          await page.locator("#financialTool-saving > *").first().waitFor();
+        },
+      ],
+      [
+        "savings-projection-populated",
+        "/forecast",
+        async () => {
+          await page.getByLabel("Starting savings · CAD").fill("5000");
+          await page.getByLabel("Monthly contribution · CAD").fill("250");
+          await page.getByLabel("Annual growth assumption (%)").fill("4");
+        },
+      ],
+      [
+        "tax-documents",
+        "/reports",
+        async () => {
+          await page.getByRole("button", { name: "Tax documents" }).click();
+          await page.getByRole("dialog").waitFor();
+        },
+      ],
+      [
+        "sidebar-customization",
+        "/settings",
+        async () => {
+          await page
+            .locator("#settingsWorkspace")
+            .getByRole("button", { name: "Customize sidebar", exact: true })
+            .click();
+          await page.getByRole("dialog").waitFor();
+        },
+      ],
+    ];
+    for (const [name, path, perform] of actions.filter(
+      ([name]) => !routeFilter || routeFilter.includes(name),
+    )) {
+      for (const [theme, width] of [
+        ["light", 1440],
+        ["dark", 390],
+      ]) {
+        try {
+          await page.setViewportSize({
+            width,
+            height: width === 390 ? 844 : 950,
+          });
+          await page.goto(path);
+          await page.locator("body.signed-in").waitFor();
+          await page.evaluate((theme) => {
+            document.documentElement.dataset.theme = theme;
+            localStorage.setItem("hf-theme", theme);
+          }, theme);
+          await perform();
+          await settle();
+          await page.screenshot({
+            path: join(output, `${name}-${theme}-${width}.png`),
+            animations: "disabled",
+          });
+          results.push({ name, path, theme, width });
+          console.log(`${name} ${theme} ${width}: captured`);
+        } catch (error) {
+          failures.push({ name, path, theme, width, message: String(error) });
+          console.log(`${name}: ${String(error).split("\n")[0]}`);
+        }
+      }
+      await writeFile(
+        join(output, "results.json"),
+        JSON.stringify({ mode, engine, today, results, failures }, null, 2),
+      );
+    }
   }
 } finally {
   await browser.close();

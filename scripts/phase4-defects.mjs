@@ -502,12 +502,12 @@ try {
 
   await page.goto("/calendar");
   await page
-    .locator(".calendar-event")
+    .locator("[data-calendar-event]")
     .filter({ hasText: "Synthetic unverified payment" })
     .getByText("Needs confirmation", { exact: true })
     .waitFor();
   await page
-    .locator(".calendar-event")
+    .locator("[data-calendar-event]")
     .filter({ hasText: "Synthetic priority payment" })
     .getByText("Due today", { exact: true })
     .waitFor();
@@ -515,7 +515,7 @@ try {
   if (date.slice(0, 7) !== due.slice(0, 7))
     await page.getByRole("button", { name: "Next month" }).click();
   const calendarBill = page
-    .locator(".calendar-event")
+    .locator("[data-calendar-event]")
     .filter({ hasText: provider });
   await calendarBill.getByText("Confirmed amount").waitFor();
   assert.match(await calendarBill.textContent(), /191\.24/);
@@ -587,7 +587,7 @@ try {
   assert.equal(expectedPayment(await cashPlan())?.amount, -18.35);
   await page.goto("/calendar");
   await page
-    .locator(".calendar-event")
+    .locator("[data-calendar-event]")
     .filter({ hasText: pastName })
     .getByText("Awaiting bank match", { exact: true })
     .waitFor();
@@ -708,7 +708,7 @@ try {
   await unscheduledEditor.waitFor({ state: "hidden" });
   const undatedRow = page
     .getByRole("region", { name: "Unscheduled transfers" })
-    .locator(".calendar-event")
+    .locator("[data-calendar-event]")
     .filter({ hasText: planned });
   await undatedRow.waitFor();
   assert.ok(
@@ -1197,8 +1197,7 @@ try {
   const groceryEdit = page
     .locator("#budgetWorkspaceTable")
     .getByRole("button", {
-      name: "Edit Groceries planned amount",
-      exact: true,
+      name: /^Edit Groceries planned amount, /,
     });
   const flexSection = page.locator('details[data-expense-plan="Flexible"]');
   if ((await flexSection.getAttribute("open")) === null)
@@ -1326,9 +1325,17 @@ try {
   );
   assert.equal(medical.identityColor, "#e11768");
   assert.equal(medical.lucideIcon, "RetiredMedicalIcon");
-  await page
-    .getByRole("button", { name: "Manage categories", exact: true })
-    .click();
+  const manageCategories = page.locator("#budgetCategories");
+  await manageCategories.waitFor({ state: "attached" });
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  if (!(await manageCategories.isVisible()))
+    await page.locator(".header-actions-menu:not(.hidden) > summary").click();
+  await manageCategories.click();
   await page.waitForURL("**/transactions/categories");
   await page
     .getByRole("button", {
@@ -1493,7 +1500,10 @@ try {
     dashboard.getByRole("combobox", { name: "Net worth history" }),
     "3m",
   );
-  await dashboard.getByText("Valuations needed", { exact: true }).waitFor();
+  const valuations = dashboard.getByText("Valuations needed", { exact: true });
+  if (!(await valuations.isVisible()))
+    await dashboard.getByText("Growth breakdown", { exact: true }).click();
+  await valuations.waitFor();
   await capture(dashboard, "net-worth-incomplete-evidence");
   assert.deepEqual(errors, []);
   if (output)

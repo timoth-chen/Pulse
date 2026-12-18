@@ -3,6 +3,7 @@
 const { accountSummary } = require("../../../../lib/investment-review");
 const { stale } = require("../../../../lib/investment-history");
 const { present } = require("../../../../lib/other-investments");
+const { matches } = require("../../../../lib/account-names");
 
 function groupByAccount(rows) {
   const groups = new Map();
@@ -17,11 +18,22 @@ function groupByAccount(rows) {
 function portfolio(view, source, profile) {
   const accounts = view.accounts.filter(({ type }) => type === "investment");
   const accountById = new Map(accounts.map((account) => [account.id, account]));
-  const holdings = view.holdings.map((holding) => ({
-    ...holding,
-    currency: holding.currency || "CAD",
-    mode: holding.mode || "legacy",
-  }));
+  const holdings = view.holdings.map((holding) => {
+    // Older holdings may have only the recorded account name. Resolve a unique
+    // match across the source accounts before checking the visible scope.
+    const candidates = !holding.accountId && holding.account
+      ? source.accounts.filter((account) => matches(account, holding.account))
+      : [];
+    const legacyAccount = candidates.length === 1 && accountById.has(candidates[0].id)
+      ? candidates[0]
+      : null;
+    return {
+      ...holding,
+      ...(legacyAccount ? { accountId: legacyAccount.id } : {}),
+      currency: holding.currency || "CAD",
+      mode: holding.mode || "legacy",
+    };
+  });
   const holdingIds = new Set(holdings.map(({ id }) => id));
   const activities = view.investmentActivities || [];
   const holdingsByAccount = groupByAccount(holdings);

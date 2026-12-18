@@ -99,7 +99,9 @@ export default function Chart({
       ref={host}
       aria-label={title}
       role="img"
-      className={compact ? "pulse-chart tw:h-36!" : "pulse-chart"}
+      className={
+        compact ? "pulse-chart tw:min-w-0 tw:h-36!" : "pulse-chart tw:min-w-0"
+      }
     />
   );
 }

@@ -51,11 +51,4 @@ function expenseFeedback(message){
  document.body.append(toast);
  setTimeout(()=>toast.remove(),5000);
 }
-const quickExpense=document.createElement('button');
-quickExpense.id='quickExpense';
-quickExpense.className='quick-expense';
-quickExpense.innerHTML='<span aria-hidden="true">＋</span><span>Expense</span>';
-quickExpense.setAttribute('aria-label','Log an expense');
-document.body.append(quickExpense);
-quickExpense.onclick=openExpenseCapture;
 $('addActivity').onclick=openExpenseCapture;

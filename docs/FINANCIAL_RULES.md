@@ -106,3 +106,7 @@ Recorded account net worth and available cash remain separate from adjusted pers
 These models retain existing record IDs and SQLite storage. Allocation metadata and dashboard scope preferences are optional for existing records. Applying this version requires no historical backfill or reclassification.
 
 A direct Budget amount write creates a plan for the selected month. For estimated payroll or bills, the new plan overrides the estimate in Budget while the underlying schedule retains its recorded amount and dates. A shared bill percentage write updates the existing recurring Budget allocation using the authoritative cent allocator and requires a total of 100%. Apply changes only to the selected plan or shared allocation. A same-value credit without an explicit contribution link remains an expense credit until evidence is recorded.
+
+## Legacy investment holding attribution
+
+Use a stored investment account ID when present. For a name-only legacy holding, resolve the recorded name or saved account alias against the complete source account registry. Attribute it in the portfolio read only when exactly one account matches and that investment account is visible in the current owner view. Preserve the holding’s stored name, ID, recorded value and cost basis. Leave ambiguous names, stale IDs and unavailable accounts unresolved. A read-time attribution does not write account balances, cash, prices or holding records.

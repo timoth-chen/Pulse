@@ -278,7 +278,7 @@ function LoanCard({
   const recorded = loan.balanceAsOf;
   return (
     <article className="pulse-panel tw:grid tw:min-w-0 tw:content-start tw:gap-4">
-      <header className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
+      <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
         <div className="tw:min-w-0">
           <h2 className="tw:text-lg tw:font-semibold tw:wrap-anywhere">
             {loan.name}
@@ -294,7 +294,7 @@ function LoanCard({
         <Button variant="outline" onClick={() => edit(loan)}>
           Edit plan
         </Button>
-      </header>
+      </div>
       <div className="tw:grid tw:gap-2">
         <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-2">
           <div>
@@ -316,7 +316,7 @@ function LoanCard({
             aria-label="Principal paid down"
             value={loan.pctPaid}
             max={100}
-            className="tw:h-2 tw:w-full tw:accent-primary"
+            className="pulse-progress tw:block tw:h-2! tw:w-full"
           />
         )}
       </div>
@@ -437,7 +437,9 @@ function Workspace(props: Props) {
               No outstanding loans in this view.
             </p>
           ) : (
-            <div className="tw:grid tw:items-start tw:gap-4 tw:xl:grid-cols-2">
+            <div
+              className={`tw:grid tw:items-start tw:gap-4 ${active.length > 1 ? "tw:xl:grid-cols-2" : ""}`}
+            >
               {active.map((loan) => (
                 <LoanCard key={loan.id} loan={loan} {...props} />
               ))}

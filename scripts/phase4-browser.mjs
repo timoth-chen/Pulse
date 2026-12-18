@@ -947,11 +947,17 @@ try {
     );
     throw error;
   }
-  const expense = page.locator(".expense-capture-dialog[open]");
+  const expense = page.getByRole("dialog", { name: "Log expense" });
   await expense.getByLabel("What was it for?").fill("Synthetic capture kiosk");
   await expense.getByLabel("Amount (CAD)").fill("19.04");
-  await expense.getByLabel("Paid with").selectOption("Juniper Chequing");
-  await expense.locator('select[name="category"]').selectOption("Coffee Shops");
+  await expense.getByRole("combobox", { name: "Paid with" }).click();
+  await page
+    .getByRole("option", { name: "Juniper Chequing", exact: true })
+    .click();
+  await expense
+    .getByRole("combobox", { name: "Category", exact: true })
+    .fill("Coffee Shops");
+  await page.getByRole("option", { name: "Coffee Shops", exact: true }).click();
   if (output)
     await expense.screenshot({ path: join(output, "manual-expense.png") });
   await expense.getByRole("button", { name: "Save expense" }).click();

@@ -202,6 +202,7 @@ function CalendarEvent({
   return (
     <div
       className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:py-1.5 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.38fr)_max(7.5rem,13%)_10rem]"
+      data-calendar-event
       data-direction={direction}
     >
       <div className="tw:min-w-0 tw:wrap-anywhere">

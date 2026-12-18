@@ -77,6 +77,7 @@ function renderApplicationShell() {
     profile: { owner: selectedOwner, scopes: scopeOwners, onSelect: (owner) => void setOwnerScope(owner) },
     editRequest: shellEditRequest,
     navigate: goView,
+    openExpense: openExpenseCapture,
     saveSidebar: async (sidebar) => {
       const saved = await put("/api/preferences/layout", { section: "sidebar", layout: { sidebar } });
       applyPersonalLayout(saved.layout, saved);

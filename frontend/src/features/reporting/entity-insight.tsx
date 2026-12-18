@@ -69,7 +69,7 @@ function Insight({
     if (row) filter({ key, from: row.from, to: row.to });
   };
   return (
-    <section className="pulse-panel tw:min-w-0 tw:mb-4 tw:grid tw:gap-3">
+    <section className="pulse-panel tw:min-w-0 tw:mb-4 tw:grid tw:grid-cols-1 tw:gap-3">
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
         <Button variant="link" onClick={back} className="tw:px-0">
           <ChevronLeft aria-hidden />
