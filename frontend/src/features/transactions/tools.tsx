@@ -22,6 +22,7 @@ import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
 import { FieldSelect } from "../../components/ui/select";
 
 export { mountMoneyOwed } from "./money-owed";
+export { mountPurchases } from "./purchases";
 export { mountTransfers } from "./transfers";
 
 type Category = FinancialCategory & {
@@ -88,7 +89,11 @@ export function mountManage(element: HTMLElement) {
             ? "Money owed"
             : active === "transfers"
               ? "Transfers"
-              : "Manage"}
+              : active === "receipt"
+                ? "Receipts"
+                : active === "retail"
+                  ? "Retail orders"
+                  : "Manage"}
         </Menu.Trigger>
         <MenuPopup>
           <Menu.Item
@@ -99,6 +104,15 @@ export function mountManage(element: HTMLElement) {
           </Menu.Item>
           <Menu.Item className={menuItemClass} onClick={() => select("shared")}>
             Money owed
+          </Menu.Item>
+          <Menu.Item
+            className={menuItemClass}
+            onClick={() => select("receipt")}
+          >
+            Receipts
+          </Menu.Item>
+          <Menu.Item className={menuItemClass} onClick={() => select("retail")}>
+            Retail orders
           </Menu.Item>
         </MenuPopup>
       </Menu.Root>,

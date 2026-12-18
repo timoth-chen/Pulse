@@ -519,6 +519,18 @@ try {
     );
     assert.ok(width);
     await screenshot(page, heading.toLowerCase().replaceAll(" ", "-"));
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      const finite = document
+        .getAnimations()
+        .filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity,
+        );
+      await Promise.allSettled(finite.map((animation) => animation.finished));
+    });
     const axe = await new AxeBuilder({ page })
       .include("#transactionTools")
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])

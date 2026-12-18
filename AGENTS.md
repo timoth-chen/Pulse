@@ -65,3 +65,6 @@ Reuse the shared loan editor and authoritative payoff preview in Account Detail 
 Use the shared reporting workspace and category identities for Cash Flow, Reports and entity insights. Preserve gross proportions, expense credits, net totals and explicit reporting dates in evidence drill-downs. Keep saved report configurations profile-scoped and all financial reads owner-scoped.
 
 In Savings Goals, allocating or withdrawing earmarked money changes the goal only. An explicit purchase records one posted expense with its funding account and changes the allocation by the same amount. Treat a calculated savings forecast as a scenario, and preserve exact source dates and evidence for payroll and investment history.
+
+
+Use the shared observed-balance editor for historical corrections. Correct only a prior stored observation and preserve its date, source identity, previous amount, current balance and financial anchor. Reject stale revisions and owner-scope conflicts. Use synthetic PDF and sign-in fixtures when verifying tax documents, credentials, PINs and invitation redemption. Keep credential values and private invitation tokens out of review artifacts. Purchase references and item notes belong to the original transaction and use its shared Sheet save action.

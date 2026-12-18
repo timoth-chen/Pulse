@@ -79,3 +79,6 @@ Run `node scripts/final-consolidation-review.mjs <output-directory> [chromium|fi
 
 
 Run `node scripts/budget-inline-review.mjs <output> [chromium|firefox|webkit]` for inline income, plan edits, shared allocation preview, Escape, rejected writes and Retry, Dashboard parity, persisted percentages and actual row bounds. Run `node scripts/investments-performance.mjs <output> [--stress]` on the baseline and candidate with identical fixtures and browser engines. Capture cold and warm summary, loaded account holdings, first chart, request timings, sort interaction and a simulated quote response while the recorded portfolio remains visible.
+
+
+Verify historical observation corrections with an independently computed prior chart value, unchanged current account balance and unchanged transaction balance anchor. Reject stale revisions and other-owner writes. Preserve the original amount, source identity and date in the correction audit. Verify tax document upload and download from a registered synthetic directory, including the exact file bytes and owner-scoped lists. Use synthetic credentials and invitation tokens for sign-in workflows; exclude tokens and credentials from exported screenshots and evidence.

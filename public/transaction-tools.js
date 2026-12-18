@@ -41,7 +41,15 @@ function loadRules(){
  }));
 }
 function editRule(rule={}){openTransactionRuleDialog(rule);}
-async function loadPurchaseDetails(){try{const d=await api('/api/transactions?purchaseKind='+transactionToolTab);const rows=d.transactions;$('transactionTools').innerHTML=`<h3>${transactionToolTab==='receipt'?'Receipts':'Retail orders'}</h3><p class="muted">Attach itemized purchase notes and a receipt or order reference from a transaction’s detail panel. This is manual entry; automatic email, store syncing and image scanning are not connected.</p>${rows.length?rows.map(t=>`<button class="purchase-item" data-purchase-id="${t.id}"><strong>${esc(t.merchant)}</strong><span>${esc(t.date)} · ${money(t.amount)}</span><small>${esc(t.purchaseDetails?.reference||'Attached file')}</small><p>${esc(t.purchaseDetails?.items||'')}</p></button>`).join(''):'<p>No linked purchases in this owner view yet.</p>'}`;document.querySelectorAll('[data-purchase-id]').forEach(b=>b.onclick=()=>openTransactionDetail(rows.find(t=>t.id===b.dataset.purchaseId)));}catch(e){$('transactionTools').textContent=e.message;}}
+function loadPurchaseDetails(){
+ const tab=transactionToolTab;
+ const read=offset=>api('/api/transactions?'+new URLSearchParams({purchaseKind:tab,limit:'50',offset:String(offset)}));
+ return withTransactionTool(tab,()=>read(0),(module,target,result,current)=>module.mountPurchases(target,tab,result,{
+  async read(offset){if(!current())throw Error('The owner view changed. Reopen purchases.');const data=await read(offset);if(!current())throw Error('The owner view changed. Reopen purchases.');return data;},
+  open:record=>{if(current())openTransactionDetail(record);},
+ }));
+}
+
 $('downloadTxCsv').onclick=async()=>{try{const params=transactionFilterParams();params.set('format','csv');const d=await api('/api/transactions?'+params);downloadBlob('pulse-transactions.csv',d.csv,'text/csv');}catch(e){$('transactionMsg').textContent=e.message;}};
 let importReviewMount,importReviewView,importDuplicateMount,unmountImportDuplicates;
 function showImportRowUpdate(ids,message){

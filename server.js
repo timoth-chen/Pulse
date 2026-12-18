@@ -372,6 +372,7 @@ function accountUploads(db,record,kind){
  const transactions=(db.transactionImports||[]).filter(i=>i.status==='committed'&&i.rows.some(r=>(r.include||r.duplicate||r.reconcileId)&&!r.error&&!r.excluded&&require('./lib/account-names').matches(record,r.transaction.account))).map(i=>({id:i.id,kind:'Transactions',filename:i.filename,uploadedAt:i.committedAt||i.createdAt,through:i.rows.filter(r=>(r.include||r.duplicate||r.reconcileId)&&!r.error&&!r.excluded&&require('./lib/account-names').matches(record,r.transaction.account)&&!r.error).reduce((d,r)=>r.transaction.date>d?r.transaction.date:d,'')}));
  return [...balances,...transactions].sort((a,b)=>String(b.uploadedAt).localeCompare(String(a.uploadedAt))).slice(0,5);
 }
+const historicalObservations = require('./backend/src/modules/accounts/historical-observations');
 app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
   if(!['account','loan'].includes(req.params.kind))return res.status(404).json({error:'Account not found.'});
   const kind=req.params.kind,collection=kind==='loan'?'loans':'accounts',view=readDb(req);
@@ -384,6 +385,7 @@ app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
   const history=chart.history.map(p=>({...p,value:debt?-p.value:p.value,accountLabel:debt?'Amount owed':'Balance'}));
   const attachments=require('./backend/src/modules/transactions/attachment-routes').attachmentCounts(db.transactionAttachments);
   res.json({record:{...(kind==='account'?require('./lib/account-names').identity(record):record),kind,key},history,historyStart:chart.historyStart,
+    observations:historicalObservations.editableObservations(db,record,kind,String(req.query.scopeOwner||''),todayStr()).map(historicalObservations.observationView),
     transactions:view.transactions.filter(t=>t.accountId===record.id||require('./lib/account-names').matches(record,t.account)).sort((a,b)=>b.date.localeCompare(a.date))
       .map(t=>({...t,attachmentCount:t.scopePartial?0:attachments.get(t.id)||0})),
     holdings:view.holdings.filter(h=>h.account===record.name),
@@ -391,6 +393,18 @@ app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
     statement:record.type==='credit'?require('./lib/card-statement').estimate(db,record):null,
     lastRecordedAt:db.balanceHistory.filter(h=>h.key===key).at(-1)?.at||null,
     payoff:kind==='loan'?loanProgress(record):null});
+});
+
+app.put('/api/account-detail/:kind/:id/observation', requireAuth, (req,res)=>{
+  const kind=req.params.kind, scope=String(req.query.scopeOwner||'');
+  if(!['account','loan'].includes(kind))return res.status(404).json({error:'Account not found.'});
+  const record=readDb(req)[kind==='loan'?'loans':'accounts'].find(item=>item.id===req.params.id);
+  if(!record)return res.status(404).json({error:'This account is not in the selected owner view.'});
+  try{
+    const observation=historicalObservations.correctObservation(db,record,kind,scope,todayStr(),req.body,req.user.name);
+    store.save(db);
+    res.json({observation});
+  }catch(error){db=store.load();res.status(400).json({error:error.message});}
 });
 
 // Balance CSVs are a separate import from transaction CSVs.

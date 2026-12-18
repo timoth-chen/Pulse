@@ -75,25 +75,13 @@ function renderPayrollOverview(data,current){
    const page=record.source.page?'#page='+encodeURIComponent(record.source.page):'';
    return {...record.source,url:'/api/payroll/'+encodeURIComponent(record.id)+'/source?'+scope+page};
   },
-  cpp(record){if(current())useStatementInCpp(record);},
+  cpp(record){if(current())void openCppFromPayroll(record).catch(error=>{if(current())$("payrollMessage").textContent=error.message;});},
   async remove(record){
    if(!current())throw Error('The owner view changed. Reopen this statement.');
    await del('/api/payroll/'+encodeURIComponent(record.id)+'?'+new URLSearchParams({scopeOwner:selectedOwner}));
    if(current())void loadPayroll();
   },
  });
-}
-function useStatementInCpp(record){
- if(!record.payDate.startsWith('2026')){$('payrollMessage').textContent='The CPP calculator currently supports 2026 statements.';return;}
- goView('tools');
- document.querySelector('[data-financial-tool=cpp]').click();
- const form=$('cppToolForm').elements;
- form.gross.value=record.current.gross;
- for(const [input,key] of [['cpp','cpp'],['cpp2','cpp2'],['ei','ei'],['earnings','pensionableEarnings']])form[input].value=record.ytd[key]??'';
- if([12,26,52].includes(record.frequency))form.frequency.value=record.frequency;
- form.nextDate.value='';
- updateFinancialTools();
- $('toolsOwnerNote').textContent='Pay-stub figures copied. Enter the next pay date, confirm regular gross and frequency, and fill any missing pensionable earnings.';
 }
 function payrollDialog(title){const d=document.createElement('dialog');d.className='payroll-dialog';d.innerHTML=`<div class="payroll-modal-heading"><h2>${esc(title)}</h2><button class="icon-button" aria-label="Close payroll dialog">×</button></div><div class="payroll-dialog-body"></div>`;document.body.append(d);d.querySelector('button').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return d;}
 let closePayrollStatement,payrollStatementRequest=0;

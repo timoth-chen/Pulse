@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "../../components/ui/button";
 import {
@@ -393,6 +393,13 @@ function GoalDialog({
 function Workspace(props: Props) {
   const key = ["savings-goals", props.profile, props.owner];
   const query = useQueryClient();
+  useEffect(() => {
+    const refresh = () =>
+      void query.invalidateQueries({ queryKey: ["savings-goals"] });
+    document.addEventListener("pulse:financial-records-changed", refresh);
+    return () =>
+      document.removeEventListener("pulse:financial-records-changed", refresh);
+  }, [query]);
   const result = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => props.read(signal),
@@ -464,6 +471,8 @@ function Workspace(props: Props) {
             );
             return (
               <article
+                id={`goal-${goal.id}`}
+                tabIndex={-1}
                 key={goal.id}
                 className="pulse-panel tw:grid tw:min-w-0 tw:content-start tw:gap-3"
               >
@@ -642,3 +651,5 @@ export function mountSavings(host: HTMLElement) {
       ) : null,
     );
 }
+
+export const loadCushion = () => import("../financial-tools/cushion");

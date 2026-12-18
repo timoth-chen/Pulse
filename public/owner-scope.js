@@ -7,7 +7,6 @@ async function initOwnerScope(){
  const [d,preferences]=await Promise.all([api('/api/owners'),api('/api/preferences')]);scopeOwners=d.items.filter(o=>o.value!=='__unassigned__');
  if(typeof applyPersonalLayout==='function')applyPersonalLayout(preferences.layout, preferences);
  defaultOwnerView=preferences.defaultView;selectedOwner=defaultOwnerView==='everyone'?'':signedInUser?.name||'';
- $('defaultEveryone').checked=defaultOwnerView==='everyone';
  if(selectedOwner&&!scopeOwners.some(o=>o.value===selectedOwner)){selectedOwner='';try{localStorage.removeItem('pulse-owner');}catch{}}
  renderOwnerSwitcher();
  for(const id of ['txPerson','hPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
@@ -17,7 +16,7 @@ function renderOwnerSwitcher(){
  $('scopeStatus').textContent=selectedOwner?`Viewing ${ownerScopeLabel()} across Pulse`:'Viewing everyone across Pulse';
  $('scopeStatus').dataset.owner=selectedOwner;
  $('scopedExport').href='/api/export'+(selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'');
- $('settingsExport').href=$('scopedExport').href;
+ if(activePulseView==='settings')void loadSettings();
 }
 function showScopeFeedback(message, {error=false}={}){
  const app=$('appView'),feedback=$('scopeFeedback'),masked=Boolean(message);
@@ -47,6 +46,9 @@ async function setOwnerScope(owner,{retry=false}={}){
  clearFundsScope();
  clearBillsWorkspace();
  clearReporting();
+ clearFinancialAnalysis();
+ clearTaxDocuments();
+ clearExpenseCapture();
  if(typeof clearAccountsWorkspace==='function')clearAccountsWorkspace();
  if(typeof clearBudgetWorkspace==='function')clearBudgetWorkspace();
  if(typeof clearInvestmentWorkspace==='function')clearInvestmentWorkspace();
@@ -87,13 +89,7 @@ function reloadScopeView(view){
  return ({dashboard:()=>Promise.resolve(),funds:()=>Promise.resolve(),calendar:()=>loadCashCalendar(),accounts:loadAccountsLoans,transactions:loadTransactions,budgets:loadBudgets,goals:loadPlanningGoals,bills:loadBills,investments:()=>typeof loadInvestments==='function'?loadInvestments():Promise.resolve(),payoff:loadPayoff,import:()=>Promise.all([loadBalanceImports(),loadImportOptions()]),settings:()=>Promise.resolve()}[view]||(()=>Promise.resolve()))();
 }
 
-document.getElementById('defaultEveryone').onchange=async()=>{
- const toggle=$('defaultEveryone'),previous=defaultOwnerView;toggle.disabled=true;
- try{const saved=await put('/api/preferences',{defaultView:toggle.checked?'everyone':'me'});defaultOwnerView=saved.defaultView;await setOwnerScope(defaultOwnerView==='everyone'?'':signedInUser.name);$('preferenceMsg').textContent='Default view saved for your profile.';}
- catch(e){toggle.checked=previous==='everyone';$('preferenceMsg').textContent=e.message;}finally{toggle.disabled=false;}
-};
-
 async function refreshOwnerChoices(){
  const [owners,me]=await Promise.all([api('/api/owners'),api('/api/me')]);scopeOwners=owners.items.filter(o=>o.value!=='__unassigned__');
- $('logoutBtn').classList.toggle('hidden',me.householdUsers.length<2);$('settingsProfile').classList.toggle('hidden',me.householdUsers.length<2);renderOwnerSwitcher();
+ $('logoutBtn').classList.toggle('hidden',me.householdUsers.length<2);renderOwnerSwitcher();
 }

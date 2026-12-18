@@ -498,10 +498,7 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 
 [data-chart-detail]{cursor:pointer}
 [data-chart-detail]:focus-visible{outline:2px solid var(--accent)}
-.cushion-review-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-block:10px}
-.cushion-review-grid h4{margin:0 0 6px}
 #cushionCategories{max-height:240px;overflow:auto}
-@media(max-width:700px){.cushion-review-grid{grid-template-columns:1fr}}
 #view-account-detail .account-transaction-card{overflow:visible}
 
 .account-owner-badge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
@@ -584,16 +581,6 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  .signed-in>header .topbar>#accountHeaderTools:not(.hidden){order:101}
 }
 
-.expense-capture-status:empty{display:none}
-.quick-expense-form label{display:block}
-.quick-expense-form input,.quick-expense-form select{display:block;width:100%;min-width:0;margin-top:4px}
-.expense-capture-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
-.quick-expense-form{display:grid;gap:12px}
-.quick-expense-form input,.quick-expense-form select{min-height:42px;font-size:16px}
-.quick-expense-form summary{font-size:13px;color:var(--text-2)}
-.quick-expense-form details[open]>label{margin-top:8px}
-
-.card-rewards-guide p{margin:8px 0;font-size:13px;color:var(--text-2)}
 .signed-in>header .topbar.measuring-page-actions{flex-wrap:nowrap}
 .signed-in>header .topbar.measuring-page-actions>.header-page-tools{flex:0 0 auto;width:max-content;flex-wrap:nowrap}
 .signed-in>header .topbar.measuring-page-actions>.header-page-context{flex:0 0 auto;flex-wrap:nowrap}
@@ -603,22 +590,9 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
  .signed-in>header .topbar.measuring-page-actions .header-page-local{display:none}
  .signed-in>header .topbar>.header-page-tools{order:2}
 }
-.card-reward-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px}
-.card-reward-tiers>div{display:grid;align-content:start;gap:4px;padding:10px;border:1px solid var(--border);border-radius:8px}
-.card-reward-tiers strong{color:var(--accent);font-size:23px;line-height:1.1}
-.card-reward-tiers span{font-size:12px;font-weight:600}
-.card-reward-tiers small{color:var(--text-2);font-size:11px}
-.card-chexy-offer,.card-welcome-offer{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
-.tax-amount-summary,.tax-document-add{margin:16px 0;padding:12px;border:1px solid var(--border);border-radius:8px}
-.tax-document-add form{margin-top:12px}
-.tax-document-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
-.tax-document-row small{display:block;color:var(--text-2);overflow-wrap:anywhere}
-.tax-document-add label[hidden]{display:none}
-.card-welcome-offer form{display:grid;gap:8px;margin-top:8px}
-.card-welcome-offer form button{justify-self:start}
 
 .signed-in:has(#view-dashboard:not(.hidden)) #addActivity{display:none!important}
-.signed-in:has(#view-dashboard:not(.hidden)) #quickExpense{display:none}
+.signed-in:has(#view-dashboard:not(.hidden),#view-settings:not(.hidden)) #quickExpense{display:none}
 
 .bill-account-link{padding:0;border:0;background:none;color:var(--accent);text-align:left;font-size:12px;min-height:27px}
 .bill-account-popover{position:fixed;margin:0;padding:6px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface-elevated);color:var(--text-1)}
@@ -644,19 +618,8 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
  }
  #quickExpense span:last-child{display:none}
 }
-.card-reward-history,.card-perks{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
-.card-reward-history form{display:grid;gap:8px;margin-top:8px}
-.card-reward-history form button{justify-self:start}
-.card-reward-history ul,.card-perks ul{margin:8px 0;padding-inline-start:18px}
-.card-reward-history li,.card-perks li{margin:5px 0;color:var(--text-2)}
 #cushionForm [hidden]{display:none}
-.planned-cushion .cushion-review-grid{grid-template-columns:minmax(0,1fr)}
-.cushion-options{margin:12px 0}
-.cushion-options .formgrid{margin-top:10px}
 #fcBaselineBtn{margin:0 0 12px}
-.card-imported-cashback{display:grid;gap:4px;padding:10px 0}
-.card-imported-cashback strong{color:var(--accent);font-size:20px}
-.card-imported-cashback small{color:var(--text-2)}
 .fund-cycle-note{display:block;color:var(--text-2);margin:5px 0;font-size:12px}
 .fund-advanced{margin:12px 0}
 .cash-outlook-chart{height:244px;min-width:0;width:100%;-webkit-tap-highlight-color:transparent;--cash-outlook-amber:#ce7000;--cash-outlook-amber-text:#954d00}

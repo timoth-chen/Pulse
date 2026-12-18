@@ -73,12 +73,12 @@ function disposeAccountBalanceView(host){
  accountGraphVersions.set(host,(accountGraphVersions.get(host)||0)+1);
  accountBalanceViews?.disposeBalanceView(host);
 }
-async function renderBalanceHistory(points,hostId,label='Net worth'){
+async function renderBalanceHistory(points,hostId,label='Net worth',options={}){
  const host=$(hostId),version=(accountGraphVersions.get(host)||0)+1;
  accountGraphVersions.set(host,version);
  try{
   accountBalanceViews||=await (await loadAccountsModule()).loadBalanceViews();
-  if(host.isConnected&&version===accountGraphVersions.get(host))accountBalanceViews.renderAccountHistory(host,{points,label});
+  if(host.isConnected&&version===accountGraphVersions.get(host))accountBalanceViews.renderAccountHistory(host,{points,label,...options});
  }catch(error){if(host.isConnected&&version===accountGraphVersions.get(host))host.textContent=error.message;}
 }
 async function renderAccountGroups() {

@@ -188,7 +188,7 @@ The account editor, credit cycles and vehicle valuation use shared form controls
 
 ### Cash Flow, Reports and entity insights
 
-Cash Flow and Reports share typed period and account filters, scoped queries, ECharts, source evidence and gross-to-net breakdowns. Report configurations stay on the signed-in profile. Category, group and merchant insight routes use the existing ledger with an ECharts history, 30-period windows and accessible period selection. The old SVG renderers and selectors were retired. Tax Documents and the standalone Financial Tools forecast still use their existing adapters.
+Cash Flow and Reports share typed period and account filters, scoped queries, ECharts, source evidence and gross-to-net breakdowns. Report configurations stay on the signed-in profile. Category, group and merchant insight routes use the existing ledger with an ECharts history, 30-period windows and accessible period selection. The old SVG renderers and selectors were retired. Tax Documents and the standalone Financial Tools forecast now render through typed features with scoped shell adapters.
 
 ### Specialized investment settings and assets
 
@@ -197,3 +197,8 @@ Investment settings use a typed dialog for dated quotes and IBKR configuration. 
 ### Holdings, Payroll, Imports and Savings
 
 Investment holdings, account activity, historical ticker setup and cached-price reconstruction use typed evidence views and shared controls. Payroll review keeps employee deductions distinct from employer contributions and opens the original document and manual intake from the workspace. Imports cleanup and upload-history routing use typed feature modules. Savings Goals covers allocation, spending and source history, and the Financial Tools savings forecast and purchase estimates use shared inputs. See the [route inventory](TECHNICAL_DEBT.md#application-route-and-workflow-inventory) for open adapters and independent gates.
+
+
+### Financial tools, security, purchase evidence and account observations
+
+Salary, CPP/EI and registered contribution room preserve the existing calculator arithmetic in the typed model. Emergency cushion planning uses the same server estimate, explicitly saved plan and linked goal. Financial snapshot export and tax document upload have shared dialogs; tax results prefer the latest assessment and owner-filtered files. Settings, profile sign-in, PIN, invitations and the global expense form use shared components. Receipt and retail evidence lists and transaction metadata editing use the shared Sheet. Credit rewards and welcome offers preserve existing issuer references. Prior balance corrections use the observed-balance editor, retain the source and previous amount, and leave the current balance and financial anchor unchanged. The legacy calculator, cushion, auth form, purchase list and reward renderers have been retired. The route inventory records remaining shell and integration boundaries.

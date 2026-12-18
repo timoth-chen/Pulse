@@ -19,6 +19,14 @@ export default defineConfig({
         accounts: "frontend/src/features/accounts/overview.tsx",
         loans: "frontend/src/features/loans/workspace.tsx",
         savings: "frontend/src/features/savings/workspace.tsx",
+        settings: "frontend/src/features/settings/workspace.tsx",
+        "auth-entry": "frontend/src/features/settings/auth-entry.tsx",
+        "tax-documents":
+          "frontend/src/features/financial-tools/tax-documents.tsx",
+        "financial-analysis":
+          "frontend/src/features/financial-tools/analysis-snapshot.tsx",
+        "financial-calculators":
+          "frontend/src/features/financial-tools/workspace-calculators.tsx",
         "purchase-savings":
           "frontend/src/features/financial-tools/purchase-savings.tsx",
         "savings-forecast":

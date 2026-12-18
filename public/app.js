@@ -42,19 +42,13 @@ function showAuth(){
 async function loadProfiles(){
   try {
     const d = await api('/api/profiles');
-    const authStatus=await api('/api/auth/status');window.pulseSignInEnabled=authStatus.enabled;if(typeof renderSignInEntry==='function')renderSignInEntry(authStatus.enabled);
-    const list = $('profileList');
-    $('addProfileBox').classList.toggle('hidden',d.profiles.length>0);
-    if(d.profiles.length===1&&!authStatus.enabled){const selected=await post('/api/profiles/select',{userId:d.profiles[0].id});const me=await api('/api/me');await showApp(selected.user,me.householdUsers);return;}
-    if (!d.profiles.length) {
-      list.innerHTML = '<p class="muted">No profiles yet — add the first one below.</p>';
+    const authStatus=await api('/api/auth/status');
+    if(d.profiles.length===1&&!authStatus.enabled&&!window.pulseInviteToken){
+      const selected=await post('/api/profiles/select',{userId:d.profiles[0].id});
+      await completeSignIn(selected);
       return;
     }
-    list.innerHTML = d.profiles.map(p => {
-      const initial = (p.name || '?').trim().charAt(0).toUpperCase();
-      return `<button class="profile" data-profile="${p.id}" type="button"><span class="profile-avatar" aria-hidden="true">${esc(initial)}</span><span class="profile-name">${esc(p.name)}</span></button>`;
-    }).join('');
-    list.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => window.pulseSignInEnabled?openProfilePassword(b,d.profiles.find(p=>p.id===b.dataset.profile)):signInWithProfileAnimation(b,d.profiles.find(p=>p.id===b.dataset.profile)));
+    await renderSignInEntry(d.profiles,authStatus.enabled);
   } catch (e) { $('authMsg').textContent = e.message; }
 }
 async function showApp(user, household){
@@ -65,28 +59,21 @@ async function showApp(user, household){
   $('signedInInitial').textContent=user.name.trim().charAt(0).toUpperCase();
   $('ownerSwitcher').classList.remove('hidden');
   $('logoutBtn').classList.toggle('hidden',!household||household.length<2);
-  $('settingsProfile').classList.toggle('hidden',!household||household.length<2);
   await initApplicationShell();
   await initOwnerScope();
   await refreshAccounts();if(typeof resetPlanningEditors==='function')resetPlanningEditors();await openCurrentPath();loadCoverage();
 }
-$('addProfileBtn').onclick=async()=>{ try{
-  const name = $('profileName').value.trim();
-  if (!name) { $('authMsg').textContent = 'Enter a name first.'; return; }
-  await post('/api/profiles', { name });
-  $('profileName').value = '';
-  $('authMsg').textContent = 'Profile added — tap it to sign in.';
-  loadProfiles();
-}catch(e){ $('authMsg').textContent=e.message; }};
 $('logoutBtn').onclick=async()=>{ await post('/api/logout'); location.reload(); };
 
 // ---------- nav ----------
 function activatePulseView(v, billTarget){
   if (!Object.hasOwn(pagePaths, v)) return;
   if(activePulseView!==v){
+   clearExpenseCapture();
    clearBillsWorkspace();
    if(['cashflow','reports'].includes(activePulseView))clearReporting();
    if(activePulseView==='goals')resetPlanningEditors();
+   if(activePulseView==='settings')clearSettings();
   }
   activePulseView = v;
   document.body.dataset.activeView = v;
@@ -100,6 +87,7 @@ function activatePulseView(v, billTarget){
   if(typeof closeDetailContext==='function')closeDetailContext();
   if(['cashflow','reports','forecast','tools','payroll'].includes(v))loadReportView(v);
   if(v==='goals')loadPlanningGoals();
+  if(v==='settings')void loadSettings();
   if(v==='payoff')loadPayoff();
   if(v==='dashboard') loadDashboard(); if(v==='funds'||v==='accounts') loadCoverage();
   if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadImportOptions();}
@@ -167,4 +155,3 @@ document.addEventListener('DOMContentLoaded', async () => {
 // A consistent, local SVG icon family for the sidebar.
 function goView(view, billTarget){ activatePulseView(view, billTarget); window.scrollTo({top:0,behavior:'instant'}); }
 $('addActivity').onclick=()=>{goView('transactions');openNewTransaction();};
-$('settingsProfile').onclick=()=>$('logoutBtn').click();

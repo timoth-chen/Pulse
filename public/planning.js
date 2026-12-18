@@ -1,7 +1,8 @@
-let savingsModule,updateSavings,savingsVersion=0;
+let savingsModule,updateSavings,updateCushion,savingsVersion=0;
 function resetPlanningEditors(){
  savingsVersion++;
  updateSavings?.(null);
+ updateCushion?.(null);
 }
 async function loadPlanningGoals(){
  const revision=++savingsVersion,profile=signedInUser?.id,owner=selectedOwner;
@@ -11,7 +12,7 @@ async function loadPlanningGoals(){
  const url=path=>path+'?'+new URLSearchParams({scopeOwner:owner});
  try{
   savingsModule||=import('/dashboard-assets/savings.js').catch(error=>{savingsModule=null;throw error;});
-  const {mountSavings}=await savingsModule;
+  const {mountSavings,loadCushion}=await savingsModule;
   if(!current())return;
   updateSavings||=mountSavings($('savingsWorkspace'));
   updateSavings({
@@ -37,6 +38,26 @@ async function loadPlanningGoals(){
    async transaction(id){
     try{checked();const data=await api(url('/api/transactions/'+encodeURIComponent(id)));checked();goView('transactions');void openTransactionDetail(data.transaction);}
     catch(error){if(current())$('savingsStatus').textContent=error.message;}
+   },
+  });
+  const {mountCushion}=await loadCushion();
+  if(!current())return;
+  updateCushion||=mountCushion($('cushionWorkspace'));
+  const at=path=>path+'?'+new URLSearchParams({scopeOwner:owner,date:localToday()});
+  updateCushion({
+   scope:[profile,owner],
+   async read(signal){
+    checked();
+    const [cushion,payroll,catalog]=await Promise.all([api(at('/api/cushion'),{signal}),api(at('/api/payroll'),{signal}),api('/api/categories',{signal})]);
+    checked();
+    return {...cushion,employers:payroll.employers,analysis:{...cushion.analysis,categories:cushion.analysis.categories.map(row=>({...row,identity:catalog.categories.find(category=>category.name===row.name)}))}};
+   },
+   async save(body){checked();await put(at('/api/cushion'),body);},
+   async check(){checked();return post(at('/api/cushion/savings-check'),{date:localToday()});},
+   async track(){checked();const result=await post(at('/api/cushion/goal'),{date:localToday()});return result.goal;},
+   refreshGoals(){
+    document.dispatchEvent(new Event('pulse:financial-records-changed'));
+    if(current())void loadDashboard();
    },
   });
   $('savingsStatus').textContent='';

@@ -13,6 +13,11 @@ import { FieldSelect, type SelectOption } from "../../components/ui/select";
 import type { SplitPart } from "./split-editor";
 import { TagPicker, uniqueTags } from "./tag-picker";
 
+type PurchaseDetails = {
+  kind: "receipt" | "retail";
+  reference: string;
+  items: string;
+};
 type EditorRecord = {
   date: string;
   amount: number;
@@ -24,6 +29,7 @@ type EditorRecord = {
   tags?: string;
   mcc?: string;
   goalId?: string;
+  purchaseDetails?: PurchaseDetails;
   splits?: { category: string }[];
 };
 type TransactionEdit = {
@@ -32,6 +38,7 @@ type TransactionEdit = {
   tags?: string;
   mcc: string;
   goalId: string;
+  purchaseDetails?: PurchaseDetails;
   amount?: number;
   date?: string;
   category?: string;
@@ -90,6 +97,15 @@ function EditorFields({
   const [account, setAccount] = useState(transaction.account || "");
   const [owner, setOwner] = useState(transaction.person || "");
   const [goal, setGoal] = useState(transaction.goalId || "");
+  const [purchaseKind, setPurchaseKind] = useState<
+    PurchaseDetails["kind"] | ""
+  >(transaction.purchaseDetails?.kind || "");
+  const [purchaseReference, setPurchaseReference] = useState(
+    transaction.purchaseDetails?.reference || "",
+  );
+  const [purchaseItems, setPurchaseItems] = useState(
+    transaction.purchaseDetails?.items || "",
+  );
   const [amount, setAmount] = useState(
     (transaction.bankAmount ?? transaction.amount).toFixed(2),
   );
@@ -124,6 +140,18 @@ function EditorFields({
         mcc: String(fields.get("mcc") || ""),
         goalId: goal,
       };
+      if (
+        purchaseKind &&
+        (purchaseKind !== transaction.purchaseDetails?.kind ||
+          purchaseReference !== transaction.purchaseDetails?.reference ||
+          purchaseItems !== transaction.purchaseDetails?.items)
+      ) {
+        payload.purchaseDetails = {
+          kind: purchaseKind,
+          reference: purchaseReference,
+          items: purchaseItems,
+        };
+      }
       if (!locked) {
         payload.amount = cadAmount(amount);
         payload.date = date;
@@ -315,6 +343,72 @@ function EditorFields({
           </div>
         </div>
       </details>
+      {!partial && (
+        <details open={transaction.purchaseDetails ? true : undefined}>
+          <summary className="tw:cursor-pointer tw:py-2 tw:text-sm">
+            Purchase details
+          </summary>
+          <div className="pulse-financial-form tw:py-2">
+            <div className="pulse-financial-field">
+              <span id="purchaseKindLabel" className="tw:text-sm">
+                Purchase type
+              </span>
+              <FieldSelect
+                labelledBy="purchaseKindLabel"
+                value={purchaseKind}
+                portal={portal}
+                options={[
+                  ...(!transaction.purchaseDetails
+                    ? [{ value: "", label: "Choose receipt or retail order" }]
+                    : []),
+                  { value: "receipt", label: "Receipt" },
+                  { value: "retail", label: "Retail order" },
+                ]}
+                onChange={(value) => {
+                  setPurchaseKind(
+                    value === "receipt" || value === "retail" ? value : "",
+                  );
+                  markChanged();
+                }}
+                disabled={saving}
+              />
+            </div>
+            {purchaseKind && (
+              <>
+                <div className="pulse-financial-field">
+                  <label htmlFor="purchaseReference">
+                    Receipt or order reference
+                  </label>
+                  <input
+                    id="purchaseReference"
+                    maxLength={500}
+                    value={purchaseReference}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setPurchaseReference(event.currentTarget.value);
+                      markChanged();
+                    }}
+                  />
+                </div>
+                <div className="pulse-financial-field">
+                  <label htmlFor="purchaseItems">Itemized purchase notes</label>
+                  <textarea
+                    id="purchaseItems"
+                    rows={3}
+                    maxLength={20000}
+                    value={purchaseItems}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setPurchaseItems(event.currentTarget.value);
+                      markChanged();
+                    }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </details>
+      )}
       <p id="editTxMsg" role="status" />
       {error && <p role="alert">{error}</p>}
     </form>
