@@ -86,7 +86,7 @@ function HistoryChart({
     config.type !== "bars" && funding.some(([, value]) => value !== null);
   const missing = points.at(-1)?.missingAccounts;
   return (
-    <section className="pulse-dashboard-ui tw:grid tw:gap-2">
+    <section className="pulse-dashboard-ui tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)] tw:gap-2">
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
         <h3 className="pulse-heading">{label}</h3>
         <div className="tw:flex tw:flex-wrap tw:gap-2">

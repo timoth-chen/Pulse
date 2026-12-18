@@ -66,14 +66,14 @@ button.primary,[data-theme=dark] button.primary {background:var(--accent);border
 button.ghost {background:transparent;border-color:transparent;color:var(--text-2)}
 button.ghost:hover {background:var(--surface-muted);color:var(--text)}
 button:disabled {opacity:.5;cursor:not-allowed}
-button[aria-pressed=true],.investment-view-tabs button[aria-selected=true] {box-shadow:none}
+button[aria-pressed=true] {box-shadow:none}
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,textarea {
   background:var(--surface-elevated);border-color:var(--border-strong);color:var(--text);font-size:14px;
 }
 input::placeholder,textarea::placeholder {color:var(--text-3);opacity:1}
 /* 6. Fluid sections; preserve each screen's content and reading order. */
 .page-actions,.widget-head>.toolbar-actions,.chat-response-actions,.chat-prompt-actions {flex-wrap:wrap}
-.card,.detail-columns>*,.clean-account-card,.investment-visualization {min-width:0}
+.card,.detail-columns>*,.clean-account-card {min-width:0}
 .search-field {border-radius:8px;border-color:var(--border-strong)}
 .search-field input {background:transparent}
 .import-preview-scroll,.detail-transaction-scroll,.transaction-table-wrap {max-width:100%;overscroll-behavior-x:contain}
@@ -90,9 +90,6 @@ th,td {border-color:var(--border)}
 .match-review-summary {padding:16px 0}
 .match-review-heading {gap:24px}
 .upload-dropzone,.upload-drop,.import-dropzone {background:var(--surface-elevated);border-color:var(--border-strong);border-radius:12px}
-.investment-view-tabs {background:var(--surface-muted);border:0;border-radius:8px;padding:4px}
-.investment-view-tabs button {border-radius:4px;font-size:13px;padding:8px 16px}
-.investment-view-tabs button[aria-selected=true] {background:var(--surface-elevated);color:var(--text);box-shadow:0 1px 2px #0000000d}
 .chart-caption {font-size:12px;line-height:1.5}
 .chart-grid {opacity:.6}
 .filter-fields,.column-options,.bulk-edit-fields,.transaction-annotation-tooltip {border-color:var(--border);box-shadow:0 8px 24px #00000014;border-radius:12px}
@@ -123,7 +120,6 @@ button:hover {transform:none}
   .match-bulk-controls {flex-wrap:wrap;gap:8px}
   .match-bulk-controls select,.match-bulk-controls button {width:100%;min-width:0}
   .match-view-controls {gap:8px}
-  .investment-visual-toolbar {gap:12px}
   .investment-allocation-legend li {font-size:13px}
   .chat-response-actions {gap:8px}
   .chat-response-actions>* {flex:1 1 100%}
@@ -136,19 +132,11 @@ button:hover {transform:none}
 .card.highlight {background:var(--surface-elevated);border-color:var(--border)}
 #view-dashboard .card.highlight {padding:20px 24px}
 .nav-caption {text-transform:none;letter-spacing:0;color:var(--text-3);font-size:12px}
-#invOverview {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 24px}
-#invOverview>div {border:0;border-radius:0;background:transparent;box-shadow:none;padding:12px 0;text-align:left;min-width:0}
-#invOverview strong {font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em}
-#invOverview span {font-size:12px;color:var(--text-2);margin-top:8px}
 #invSettings svg {display:block}
 #view-import .upload-center-heading h3 {letter-spacing:0}
 .profile-arrival-wash,.profile-arrival-ring {display:none}
 @media(max-width:600px) {
   #view-dashboard .card.highlight {padding:16px}
-  #invOverview {gap:12px;margin-bottom:20px}
-  #invOverview>div {padding:8px 0}
-  #invOverview strong {font-size:20px;overflow-wrap:anywhere}
-  #invOverview span {font-size:12px}
 }
 /* Older account components use these aliases; keep their theme states consistent. */
 :root,[data-theme=dark] {--muted:var(--text-3);--surface-2:var(--surface-muted);--radius:12px}

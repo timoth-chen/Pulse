@@ -49,3 +49,5 @@ export const loadMarketSettings = () => import("./market-settings");
 export const loadAccountEvidence = () => import("./account-evidence");
 
 export const loadPriceHistory = () => import("./history-settings");
+
+export const loadInvestmentPresentation = () => import("./presentation");

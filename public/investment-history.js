@@ -1,4 +1,4 @@
-async function enhanceInvestmentDetail(account,key,request){const data=await api('/api/investments/portfolio'+investmentScope());if(activeAccountKey!==key||request!==detailRequest)return;disposeInvestmentEvidence($('accountDetailContent'));$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindInvestmentCharts($('accountDetailContent'));bindCleanInvestmentAccounts($('accountDetailContent'),data);}
+async function enhanceInvestmentDetail(account,key,request){const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);investmentPresentation=presentation;if(activeAccountKey!==key||request!==detailRequest)return;disposeInvestmentEvidence($('accountDetailContent'));$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindCleanInvestmentAccounts($('accountDetailContent'),data);}
 function investmentAccountChartRowsFromData(data,accountId){return data.snapshots.filter(r=>r.kind==='account'&&r.accountId===accountId);}
 
 let closePriceHistory,priceHistoryRevision=0;
@@ -27,12 +27,9 @@ async function openInvestmentHistorySetup(account){
  }catch(error){if(current()){const status=view==='investments'?$('invMarketStatus'):$('detailMsg');if(status)status.textContent=error.message;}}
 }
 
-function renderInvestmentAccountGroup(account,open){
- const id=esc(account.id);
- return `<div class="tw:relative" data-investment-account-shell><details class="investment-account-group" data-investment-account-group="${id}" ${open?'open':''}><summary class="investment-account-summary tw:pe-13!"><span><strong>${esc(account.name)}</strong><small>${esc(account.person||'')}</small></span><strong>${money(account.balance||0)}</strong></summary><div data-clean-lazy></div></details><div data-investment-visibility-slot class="tw:absolute tw:end-2 tw:top-3"></div></div>`;
-}
 const investmentEvidenceRoots=new WeakMap();
 function disposeInvestmentEvidence(root){
+ disposeInvestmentVisuals(root);
  for(const section of root?.querySelectorAll('[data-clean-investment]')||[]){
   investmentEvidenceRoots.get(section)?.dispose();
   investmentEvidenceRoots.delete(section);
@@ -42,19 +39,20 @@ function renderCleanInvestmentAccount(data,account,detail=true){
  const run=data.rebuiltHistory.find(row=>row.accountId===account.id), chartKey='clean-account-'+account.id;
  if(!investmentChartSettings.has(chartKey))investmentChartSettings.set(chartKey,{range:'all',type:'line'});
  const rows=run?run.points.map(point=>({...point,compareFunding:true})):investmentAccountChartRowsFromData(data,account.id);
- return `<section class="pulse-dashboard-ui tw:grid tw:min-w-0 tw:gap-4 ${detail?'':'pulse-panel'}" data-clean-investment="${esc(account.id)}" data-investment-detail="${detail}"><div data-evidence-actions></div><div data-evidence-summary></div><div class="tw:min-w-0">${renderInvestmentVisualization(data,account,investmentChart(rows,chartKey,'Account value'))}</div><div data-evidence-holdings></div></section>`;
+ return `<section class="pulse-dashboard-ui tw:grid tw:min-w-0 tw:gap-4 ${detail?'':'pulse-panel'}" data-clean-investment="${esc(account.id)}" data-investment-detail="${detail}"><div data-evidence-actions></div><div data-evidence-summary></div><div class="tw:min-w-0">${investmentVisualHost(account.id,investmentChart(rows,chartKey,'Account value'))}</div><div data-evidence-holdings></div></section>`;
 }
 function bindCleanInvestmentAccounts(root,data){
  bindInvestmentVisualizations(root,data);
+ bindInvestmentCharts(root);
  root.querySelectorAll('[data-investment-account-group]').forEach(group=>{
-  if(!group.querySelector('[data-clean-lazy]')||group.dataset.lazyBound)return;
+  if(!group.querySelector('[data-clean-content]')||group.dataset.lazyBound)return;
   group.dataset.lazyBound='true';
   const show=()=>{
-   const placeholder=group.querySelector('[data-clean-lazy]');
-   if(!group.open||!placeholder)return;
+   const placeholder=group.querySelector('[data-clean-content]');
+   if(!group.open||!placeholder||placeholder.children.length)return;
    const account=data.accounts.find(row=>row.id===group.dataset.investmentAccountGroup);
-   placeholder.outerHTML=renderCleanInvestmentAccount(data,account,false);
-   bindInvestmentCharts(group);bindCleanInvestmentAccounts(group,data);bindInvestmentVisibility(data);
+   placeholder.innerHTML=renderCleanInvestmentAccount(data,account,false);
+   bindCleanInvestmentAccounts(group,data);
   };
   group.addEventListener('toggle',show);
   if(group.open)requestAnimationFrame(show);
@@ -93,4 +91,32 @@ function bindCleanInvestmentAccounts(root,data){
    update();
   }).catch(error=>{if(current())section.querySelector('[data-evidence-holdings]').textContent=error.message;});
  });
+}
+
+const visualRoots=new WeakMap();
+function investmentVisualHost(key,chartKey){return `<div data-investment-visual="${esc(key)}" data-investment-chart-key="${esc(chartKey)}"></div>`;}
+function disposeInvestmentVisuals(root){
+ for(const host of root?.querySelectorAll('[data-investment-visual]')||[]){
+  visualRoots.get(host)?.();
+  visualRoots.delete(host);
+ }
+}
+function bindInvestmentVisualizations(root,data){
+ for(const host of root.querySelectorAll('[data-investment-visual]')){
+  if(visualRoots.has(host))continue;
+  const key=host.dataset.investmentVisual,account=key==='portfolio'?null:data.accounts.find(row=>row.id===key);
+  visualRoots.set(host,investmentPresentation.mountInvestmentVisual(host,{
+   keyName:key,name:account?.name||'Portfolio',chartKey:host.dataset.investmentChartKey,
+   groups:PulseInvestmentAllocation.groups.map(([value,label])=>({value,label})),
+   renderAllocation(target,group){
+    const chart=document.createElement('pulse-investment-history');
+    chart.className='tw:block tw:min-w-0 tw:w-full';
+    const model=PulseInvestmentAllocation.allocation(account?data:PulseInvestmentTotals.included(data),{accountId:account?.id,group});
+    target.replaceChildren(chart);
+    const label=PulseInvestmentAllocation.groups.find(([value])=>value===group)[1];
+    void loadInvestmentCharts().then(({mountInvestmentAllocation})=>mountInvestmentAllocation(chart,{model,label,sector:group==='sector'}))
+     .catch(()=>{if(chart.isConnected)chart.textContent='Investment allocation could not be loaded.';});
+   },
+  }));
+ }
 }

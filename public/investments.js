@@ -2,13 +2,14 @@ let investmentData=null,investmentVersion=0,investmentShownScope='',investmentPo
 let investmentSettingsRequest=0;
 const investmentOpenGroups=new Map();
 const loadedInvestmentCharts=new WeakSet();
+let investmentPresentation,disposeInvestmentGroups,disposeInvestmentTotals;
 function loadInvestmentPortfolioModule(){
  return investmentPortfolioModule||=import('/dashboard-assets/investments-data.js').catch(error=>{investmentPortfolioModule=null;throw error;});
 }
 document.addEventListener('pulse:financial-records-changed',()=>{
  if(investmentPortfolioModule)void investmentPortfolioModule.then(module=>module.invalidateInvestmentPortfolios()).catch(()=>{});
 });
-const investmentRoot=document.createElement('div');investmentRoot.innerHTML=`<div class="investment-toolbar"><button id="invAddPosition" class="primary">Add holding</button><button id="invUpload">Import investments</button><button id="invSettings" class="icon-button" aria-label="Investment settings" title="Investment settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4 1.5 1.7v2.6L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L19.8 9l-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></div><p id="invMarketStatus" role="status"></p><div id="invOverview" class="report-totals"></div><section class="card"><div class="row"><h3>Investments · CAD</h3></div><div id="invAccountHistory"></div></section><div id="invPositions"></div><div id="invOtherInvestments" class="pulse-dashboard-ui"></div>`;$('view-investments').prepend(investmentRoot);
+const investmentRoot=document.createElement('div');investmentRoot.innerHTML=`<div class="investment-toolbar"><button id="invAddPosition" class="primary">Add holding</button><button id="invUpload">Import investments</button><button id="invSettings" class="icon-button" aria-label="Investment settings" title="Investment settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4 1.5 1.7v2.6L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L19.8 9l-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></div><p id="invMarketStatus" role="status"></p><div id="invOverview"></div><section class="card"><div class="row"><h3>Investments · CAD</h3></div><div id="invAccountHistory"></div></section><div id="invPositions"></div><div id="invOtherInvestments" class="pulse-dashboard-ui"></div>`;$('view-investments').prepend(investmentRoot);
 const investmentScope=()=>selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'';
 const investmentChartSettings=new Map(),investmentChartRows=new Map();
 let investmentHistoryModule;
@@ -18,7 +19,7 @@ function loadInvestmentCharts(){
 function investmentChart(rows,key='portfolio',label='Value history'){
  investmentChartRows.set(key,{label,rows});
  if(!investmentChartSettings.has(key))investmentChartSettings.set(key,{range:'180',type:'area'});
- return `<pulse-investment-history class="tw:block tw:min-w-0" data-inv-chart="${esc(key)}"></pulse-investment-history>`;
+ return key;
 }
 function bindInvestmentCharts(root=investmentRoot){
  const hosts=[...root.querySelectorAll('pulse-investment-history[data-inv-chart]')].filter(host=>!loadedInvestmentCharts.has(host));
@@ -35,7 +36,10 @@ function bindInvestmentCharts(root=investmentRoot){
  }).catch(()=>{for(const {host} of inputs)if(host.isConnected)host.textContent='Investment chart could not be loaded.';});
 }
 function investmentPortfolioRows(){const d=PulseInvestmentTotals.included(investmentData);return PulseInvestmentChart.portfolio(d.accounts,d.snapshots,d.rebuiltHistory||[]);}
-function renderInvestmentAccountHistory(){$('invAccountHistory').innerHTML=renderInvestmentVisualization(investmentData,null,investmentChart(investmentPortfolioRows(),'portfolio','Portfolio value'));}
+function renderInvestmentAccountHistory(){
+ disposeInvestmentVisuals($('invAccountHistory'));
+ $('invAccountHistory').innerHTML=investmentVisualHost('portfolio',investmentChart(investmentPortfolioRows(),'portfolio','Portfolio value'));
+}
 function clearInvestmentWorkspace(){
  investmentVersion++;
  investmentShownScope='';investmentData=null;investmentChartRows.clear();
@@ -44,6 +48,9 @@ function clearInvestmentWorkspace(){
  closeInvestmentImport?.();closeInvestmentImport=null;
  closeReconstruction?.();closeReconstruction=null;
  disposeInvestmentEvidence($('invPositions'));
+ disposeInvestmentVisuals($('invAccountHistory'));
+ disposeInvestmentGroups?.();disposeInvestmentGroups=null;
+ disposeInvestmentTotals?.();disposeInvestmentTotals=null;
  for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
  updateOtherAssets?.(null);
  closeInvestmentSettings?.();
@@ -59,7 +66,8 @@ function writeInvestmentOverview(data){
   ['Recorded cash',cash.length?money(cash.reduce((sum,summary)=>sum+summary.cash.valueCAD,0)):'Not entered'],
   ['Priced holdings',holdings.length?money(holdings.reduce((sum,holding)=>sum+holding.currentValue,0)):'Not entered'],
  ];
- $('invOverview').innerHTML=values.map(([label,value])=>`<div><strong>${value}</strong><span>${label}</span></div>`).join('');
+ disposeInvestmentTotals?.();
+ disposeInvestmentTotals=investmentPresentation.mountInvestmentTotals($('invOverview'),values.map(([label,value])=>({label,value})));
  const observation=included.accounts.map(account=>account.balanceAsOf).filter(Boolean).sort().at(-1);
  $('invOverview').nextElementSibling.querySelector('h3').textContent=observation?'Recorded portfolio · latest observation '+txDateLabel(observation):'Recorded portfolio · CAD';
 }
@@ -71,6 +79,9 @@ async function loadInvestments({fresh=false}={}){
  if(investmentShownScope!==scope){
   investmentShownScope=scope;investmentData=null;investmentChartRows.clear();
   disposeInvestmentEvidence($('invPositions'));
+ disposeInvestmentVisuals($('invAccountHistory'));
+ disposeInvestmentGroups?.();disposeInvestmentGroups=null;
+ disposeInvestmentTotals?.();disposeInvestmentTotals=null;
  for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
   updateOtherAssets?.(null);
  closeInvestmentSettings?.();
@@ -78,34 +89,48 @@ async function loadInvestments({fresh=false}={}){
  investmentSettingsRequest++;
  }
  const status=$('invMarketStatus');
+ let presentationReady;
  if(!investmentData)status.textContent='Loading recorded portfolio…';
  function show(data){
   if(!current()||data===investmentData)return;
   investmentData=data;
-  writeInvestmentOverview(data);
-  // Let the recorded totals paint before configuring history and account details.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  void presentationReady.then(presentation=>{
    if(scopeVersion!==ownerScopeVersion||signedInUser?.id!==profile||data!==investmentData)return;
+   investmentPresentation=presentation;
+   writeInvestmentOverview(data);
+   // Let the recorded totals paint before configuring history and account details.
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(scopeVersion!==ownerScopeVersion||signedInUser?.id!==profile||data!==investmentData)return;
+   if(!investmentPresentation)return;
    const accounts=[...data.accounts].sort((a,b)=>Number(b.balance||0)-Number(a.balance||0)||a.name.localeCompare(b.name));
    renderInvestmentAccountHistory();
    const openGroups=investmentOpenGroups.get(scope)||new Set(accounts.filter(a=>Math.abs(Number(a.balance)||0)>=.005).slice(0,1).map(a=>a.id));
    investmentOpenGroups.set(scope,openGroups);
    disposeInvestmentEvidence($('invPositions'));
-   $('invPositions').innerHTML=accounts.length?accounts.map(account=>renderInvestmentAccountGroup(account,openGroups.has(account.id))).join(''):
-    '<section class="card"><p class="muted">Create an investment account in Accounts, then add holdings or upload a statement.</p></section>';
-   for(const group of $('invPositions').querySelectorAll('[data-investment-account-group]')){
-    group.addEventListener('toggle',()=>{if(group.open)openGroups.add(group.dataset.investmentAccountGroup);else openGroups.delete(group.dataset.investmentAccountGroup);});
-   }
-   bindInvestmentCharts($('invAccountHistory'));
+   disposeInvestmentGroups?.();
+   $('invPositions').replaceChildren();
+   disposeInvestmentGroups=investmentPresentation.mountInvestmentGroups($('invPositions'),{
+    accounts,openGroups,
+    toggle(id,open){if(open)openGroups.add(id);else openGroups.delete(id);},
+    async visibility(account){
+     const available=()=>scopeVersion===ownerScopeVersion&&profile===signedInUser?.id&&activePulseView==='investments'&&data===investmentData;
+     if(!available())throw Error('The owner view changed. Reopen Investments.');
+     await put('/api/accounts/'+encodeURIComponent(account.id)+'?'+new URLSearchParams({scopeOwner:owner}),{includeInOverview:account.includeInOverview===false});
+     if(available()){await loadInvestments({fresh:true});void loadDashboard();}
+    },
+    error:message=>{if(scopeVersion===ownerScopeVersion&&profile===signedInUser?.id)status.textContent=message;},
+   });
    bindCleanInvestmentAccounts(investmentRoot,data);
-   bindInvestmentVisibility(data);
    if(data.otherInvestments?.length||updateOtherAssets)void renderInvestmentAssets(data);
-  }));
+   }));
+  }).catch(error=>{if(current()){investmentData=null;status.textContent=error.message;}});
  }
  try{
   const module=await loadInvestmentPortfolioModule();
   if(!current())return;
   void module.loadAccountEvidence().catch(()=>{});
+  presentationReady=investmentPresentation?Promise.resolve(investmentPresentation):module.loadInvestmentPresentation();
+  void presentationReady.catch(()=>{});
   const cached=module.cachedInvestmentPortfolio(profile,owner);
   if(cached&&!fresh){show(cached);status.textContent='';}
   const data=await module.readInvestmentPortfolio({profile,owner,fresh,fetch:async()=>{
@@ -315,5 +340,3 @@ new MutationObserver(()=>{
   if(activePulseView!=='accounts')closePriceHistory?.();
  }
 }).observe(document.body,{attributes:true,attributeFilter:['data-active-view']});
-
-function bindInvestmentVisibility(data){for(const a of data.accounts){const card=[...investmentRoot.querySelectorAll("[data-investment-account-group]")].find(group=>group.dataset.investmentAccountGroup===a.id),heading=card?.closest("[data-investment-account-shell]")?.querySelector("[data-investment-visibility-slot]");if(!heading||heading.querySelector('[data-investment-visibility]'))continue;const button=document.createElement('button');button.className='visibility-toggle';button.dataset.investmentVisibility=a.id;button.setAttribute('role','switch');button.setAttribute('aria-checked',a.includeInOverview!==false);button.setAttribute('aria-label','Include '+a.name+' in totals');button.title=a.includeInOverview===false?'Include in totals':'Hide from totals';button.innerHTML=overviewEye(a.includeInOverview!==false);heading.append(button);button.onclick=async event=>{event.preventDefault();event.stopPropagation();button.disabled=true;try{await put('/api/accounts/'+a.id,{includeInOverview:a.includeInOverview===false});await loadInvestments({fresh:true});loadDashboard();}catch(e){$('invMarketStatus').textContent=e.message;}finally{button.disabled=false;}};}}

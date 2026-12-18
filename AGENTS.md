@@ -68,3 +68,6 @@ In Savings Goals, allocating or withdrawing earmarked money changes the goal onl
 
 
 Use the shared observed-balance editor for historical corrections. Correct only a prior stored observation and preserve its date, source identity, previous amount, current balance and financial anchor. Reject stale revisions and owner-scope conflicts. Use synthetic PDF and sign-in fixtures when verifying tax documents, credentials, PINs and invitation redemption. Keep credential values and private invitation tokens out of review artifacts. Purchase references and item notes belong to the original transaction and use its shared Sheet save action.
+
+
+Keep the Investments portfolio totals on a responsive shared layout with readable unbroken CAD values. Preserve saved History or Allocation and allocation grouping, owner-scoped account expansion and visibility. Mount individual account evidence on demand. Compare the same 14-account stress portfolio and confirm that cached warm navigation issues no repeated portfolio request. Verify the entire workspace-content accessibility scan alongside the seven-width geometry matrix.

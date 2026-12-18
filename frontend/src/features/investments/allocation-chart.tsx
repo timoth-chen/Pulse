@@ -41,14 +41,14 @@ export function InvestmentAllocation({
   ].filter(Boolean);
   const swatch = (index: number) => index % 10;
   return (
-    <section className="pulse-dashboard-ui tw:grid tw:gap-3">
+    <section className="pulse-dashboard-ui tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)] tw:gap-3">
       <div>
         <h3 className="pulse-heading">Current allocation</h3>
         <strong className="tw:text-xl tw:tabular-nums">
           {money(model.total)}
         </strong>
       </div>
-      <div className="tw:grid tw:min-w-0 tw:items-center tw:gap-3 tw:md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)] tw:items-center tw:gap-3 tw:md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Plot
           title={`Investment allocation by ${label.toLowerCase()}`}
           options={(palette) =>
@@ -65,7 +65,7 @@ export function InvestmentAllocation({
             )
           }
         />
-        <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0">
+        <ul className="tw:m-0 tw:min-w-0 tw:list-none tw:divide-y tw:divide-line tw:p-0">
           {model.slices.map(({ key, label, percent, value }, index) => (
             <li
               key={key}
