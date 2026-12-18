@@ -58,3 +58,13 @@ Compile existing and new erasable backend TypeScript with `npm run build:backend
 ### Table dependency evaluation
 
 When evaluating a new table dependency, build a working isolated alternative. Keep the fixture, server pagination, renderer, editors, permissions and viewport equivalent. Report raw and gzip entry sizes and the deduplicated static module closure. Time page rendering, scope changes, loaded selection, open and persist, delayed errors and rollback. Keep the dependency out of the production lockfile while the evaluation is open. Attach enough source and run information for the reviewer to reproduce the comparison.
+
+## Product-wide performance and ownership
+
+Profile workspaces with comparable ordinary and stress fixtures. Record repeated cold and warm navigation, useful summary paint, interaction feedback, request counts and duplicates, backend duration and relevant asset costs. Distinguish provider latency from application latency. Target approximately 100 ms for routine interaction feedback, 150 ms for cached sheets, 200 ms for warm navigation, 500 ms for cached summaries and 1–1.5 seconds for useful cold workspaces when feasible. Preserve financial scope, source dates, error recovery and security while optimizing measured bottlenecks.
+
+Keep frontend features and backend domains discoverable. Retire superseded classic controllers, dependencies and handwritten component CSS when the last consumer verifies equivalent behavior. Record necessary foundations, tokens, integration styles and compatibility exceptions with consumers and retirement conditions. The target is zero unnecessary handwritten component-specific CSS.
+
+## Verified checkpoints
+
+Inspect Git status and the intended diff at each meaningful verified implementation boundary. Run the relevant verification, preserve unrelated user changes, and commit the completed work with a descriptive message. Push to the verified configured modernization branch and confirm the remote ref contains the intended commit. Record the local and remote commit IDs, or the precise push failure. Keep household databases, credentials, private evidence, temporary fixtures and review archives outside Git. Separate authorization is required for merges, deployment and destructive actions. Preserve remote history.

@@ -60,6 +60,7 @@ export async function openLedgerRoute<Transaction>(
     const tab = sectionTabs.get(id);
     actions.enter(tab ?? "all");
     if (tab) return;
+    void actions.loadLedger();
     const record = await actions.read(decodeURIComponent(id));
     if (actions.current()) await actions.show(record);
   } catch (error) {

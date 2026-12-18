@@ -143,7 +143,7 @@ The Transactions write boundary validates all parts before saving a parent and i
 
 ### Route dispatch and Investments portfolio
 
-The shell's `frontend/src/app/shell/routes.ts` owns route paths, deep-link classification and URL construction. `public/router.js` retains browser history lifecycle, classic page entry callbacks and transaction context binding. The server still maps deep links to the HTML shell.
+The shell’s `frontend/src/app/shell/routes.ts` owns route paths, deep-link classification and URL construction. `route-controller.ts` owns browser history, navigation cancellation, workspace activation and lifecycle dispatch, account and ledger route entry and scoped deep-link reads. `public/application-shell.js` registers the existing feature entry callbacks while those consumers remain active. Route restoration enters the correct feature directly, avoiding a redundant ledger or account overview request. The server still maps deep links to the HTML shell.
 
 The Investments view's portable read projection lives in `backend/src/modules/investments/portfolio.js`. The route reports scope and projection timing. The typed Investments reader uses profile and owner query keys, a 15-second freshness window and explicit invalidation after eligible writes. Navigation paints typed recorded portfolio totals before lazily building account details. Typed account disclosures retain expansion through a scoped refresh. Base UI tabs retain the history panel and render allocation from the existing authoritative model. Quote refresh and IBKR configuration use separate actions. The existing financial engines serve dated holdings, funding and reconciliation. The typed Investment Cash Editor owns dated cash entry.
 

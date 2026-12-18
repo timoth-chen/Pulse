@@ -89,6 +89,7 @@ export function TagPicker({
           >
             <Combobox.Trigger
               ref={trigger}
+              aria-label="Add tags"
               render={<Button type="button" variant="outline" size="compact" />}
             >
               <Plus aria-hidden /> Add tags

@@ -293,7 +293,7 @@ function Dashboard({
           {widgetSections(layout).map(({ name, widgets }) =>
             name ? (
               <div
-                className="pulse-widget-composition"
+                className="pulse-widget-composition tw:items-start"
                 data-composition={name}
                 key={name}
               >

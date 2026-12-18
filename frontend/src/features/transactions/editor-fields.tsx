@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -247,13 +248,18 @@ function EditorFields({
               <Button
                 type="button"
                 variant="outline"
-                aria-labelledby="transactionAccountLabel"
+                aria-label={`Account: ${account || "Choose account"}`}
                 disabled={locked || split}
                 className="tw:h-auto! tw:min-h-control tw:w-full tw:justify-start tw:whitespace-normal tw:py-1.5 tw:text-start tw:max-sm:min-h-touch"
               >
                 <span className="tw:min-w-0 tw:wrap-anywhere">
                   {account || "Choose account"}
                 </span>
+                <ChevronDown
+                  aria-hidden
+                  size={16}
+                  className="tw:ms-auto tw:shrink-0"
+                />
               </Button>
             }
             choose={(next) => {

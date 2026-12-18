@@ -264,7 +264,7 @@ export function AmountEditor({
             className="tw:max-w-full tw:px-1.5 tw:whitespace-normal tw:tabular-nums tw:wrap-anywhere"
           />
         }
-        aria-label={label}
+        aria-label={`${label}, ${display}`}
         title={
           evidence ? `${evidence}. Edit this month's Budget plan.` : undefined
         }
@@ -327,7 +327,7 @@ export function ShareEditor({
             className="tw:px-1.5 tw:text-xs tw:text-link tw:tabular-nums"
           />
         }
-        aria-label={label}
+        aria-label={`${label}, ${rate}`}
         title={description}
         data-inline-bill-share={id}
       >

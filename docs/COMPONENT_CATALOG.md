@@ -218,3 +218,7 @@ The salary, CPP/EI, registered contribution room and emergency cushion workspace
 
 
 Investment History and Allocation use the official [shadcn Base UI tab composition](https://ui.shadcn.com/docs/components/base/tabs) with existing Buttons and FieldSelect. Stored chart grouping and open account choices survive navigation. The expanded account mounts evidence on demand and the chart panel retains its history when switching tabs. Portfolio totals use a two-column layout with the principal balance across both columns at narrow widths.
+
+### Route coordination and accessible financial editing
+
+The typed shell owns history restoration and cancellation. Classic feature callbacks still supply the DOM hosts and their existing scoped read and write operations until the corresponding workspace migrates. The shared ledger keeps its semantic native table and direct editors. Visually hidden review and details headers expose column meaning. Amount and Budget plan triggers include their displayed monetary value in the accessible name. The Transaction Sheet account picker names the current account and shows a Lucide dropdown affordance. Dashboard composition groups align cards at their natural height using the same Tailwind alignment as the enclosing grid.

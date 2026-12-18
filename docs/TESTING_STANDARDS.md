@@ -82,3 +82,9 @@ Run `node scripts/budget-inline-review.mjs <output> [chromium|firefox|webkit]` f
 
 
 Verify historical observation corrections with an independently computed prior chart value, unchanged current account balance and unchanged transaction balance anchor. Reject stale revisions and other-owner writes. Preserve the original amount, source identity and date in the correction audit. Verify tax document upload and download from a registered synthetic directory, including the exact file bytes and owner-scoped lists. Use synthetic credentials and invitation tokens for sign-in workflows; exclude tokens and credentials from exported screenshots and evidence.
+
+## Product-wide review evidence
+
+For application-wide acceptance, derive the route and secondary-workflow inventory from the actual application. Use registered synthetic ordinary and stress fixtures. Capture settled full-resolution desktop and mobile screenshots in both themes for every workspace, including important open controls, confirmations, loading, empty, error and recovery states. Run the seven-width matrix and inspect internal geometry and financial text bounds. Review the images as complete compositions, record observed defects and recapture corrected views. Collect screenshots, index, labelled contact sheets, before-and-after comparisons, measured performance, financial expectations, browser results and unresolved cases in one synthetic-only review archive.
+
+Run applicable regression, reconciliation, type, lint, build, backup and isolated container checks. Distinguish Chromium, Firefox, Playwright WebKit, native Safari and assistive-technology evidence. Use the independent acceptance framework per workspace and record missing gates explicitly. Keep the owner’s independent acceptance separate from self-review.

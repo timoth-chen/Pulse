@@ -3,8 +3,6 @@ const localToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto"
 const pulseCurrency = new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',signDisplay:'negative'});
 const money = n => pulseCurrency.format(Number(n)||0);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Legacy chart fallback. Modern financial charts read the shared theme tokens. */
-const COLORS=['#3e9df5','#ed7da8','#40af90','#ef5a6b','#e2b15b','#74b9e9','#de95be','#7893bb'];
 
 let accountsCache=[];
 
@@ -65,57 +63,12 @@ async function showApp(user, household){
 }
 $('logoutBtn').onclick=async()=>{ await post('/api/logout'); location.reload(); };
 
-// ---------- nav ----------
-function activatePulseView(v, billTarget){
-  if (!Object.hasOwn(pagePaths, v)) return;
-  if(activePulseView!==v){
-   clearExpenseCapture();
-   clearBillsWorkspace();
-   if(['cashflow','reports'].includes(activePulseView))clearReporting();
-   if(activePulseView==='goals')resetPlanningEditors();
-   if(activePulseView==='settings')clearSettings();
-  }
-  activePulseView = v;
-  document.body.dataset.activeView = v;
-  renderApplicationShell();
-  if(v==='transactions')document.querySelector('.transaction-statistics').open=true;recordPagePath(v);
-  if(v==='transactions'&&!restoringPage&&typeof renderToolTabs==='function'){if(typeof clearTransactionInsight==='function')clearTransactionInsight();transactionToolTab='all';renderToolTabs();}
-  [...Object.keys(pagePaths),'account-detail'].forEach(x=>$('view-'+x).classList.toggle('hidden', x!==v));
-  document.querySelector('.page-heading').classList.remove('hidden');
-  $('downloadTxCsv').classList.toggle('hidden',v!=='transactions');
-  $('addActivity').classList.toggle('hidden',['calendar','accounts','payoff','settings','import','cashflow','reports','forecast','tools','payroll','budgets','goals','bills','investments'].includes(v));
-  if(typeof closeDetailContext==='function')closeDetailContext();
-  if(['cashflow','reports','forecast','tools','payroll'].includes(v))loadReportView(v);
-  if(v==='goals')loadPlanningGoals();
-  if(v==='settings')void loadSettings();
-  if(v==='payoff')loadPayoff();
-  if(v==='dashboard') loadDashboard(); if(v==='funds'||v==='accounts') loadCoverage();
-  if(v==='import'){if(typeof resetMainImportWizard==='function'&&!uploadCenterContext)resetMainImportWizard();loadBalanceImports();loadImportOptions();}
-  if(v==='transactions') loadTransactions(); if(v==='budgets') loadBudgets();
-  if(v==='calendar')loadCashCalendar(); if(v==='bills') loadBills(billTarget); if(v==='accounts') loadAccountsLoans(); if(v==='investments'&&typeof loadInvestments==='function') loadInvestments();
-}
 async function refreshAccounts(){ const d=await api('/api/accounts'); accountsCache=d.items.filter(a=>!a.archived);
   const opts='<option value="">— none —</option>'+accountsCache.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
   ['blAccount','lAccount','aPayFrom'].forEach(i=>{ if($(i)) $(i).innerHTML=opts; });
 
 }
 
-// ---------- charts ----------
-function pie(el, items){
-  const refunds=items.filter(i=>i.total<0);items=items.filter(i=>i.total>0);
-  const total=items.reduce((s,i)=>s+i.total,0);
-  if(!total){ el.innerHTML='<p class="muted">No spending in this period.</p>'; return ''; }
-  let a0=-Math.PI/2, paths='';
-  const legend=items.map((it,i)=>{ const a1=a0+(it.total/total)*Math.PI*2;
-    const large=(a1-a0)>Math.PI?1:0, r=90, cx=100, cy=100;
-    const x0=cx+r*Math.cos(a0), y0=cy+r*Math.sin(a0), x1=cx+r*Math.cos(a1), y1=cy+r*Math.sin(a1);
-    const slice = items.length===1 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${it.color||COLORS[i%COLORS.length]}"/>`
-      : `<path d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} Z" fill="${it.color||COLORS[i%COLORS.length]}"><title>${esc(it.label)} ${money(it.total)}</title></path>`;
-    a0=a1; paths+=slice;
-    return `<span class="legend"><i style="display:inline-block;width:12px;height:12px;background:${it.color||COLORS[i%COLORS.length]};border-radius:3px"></i> ${esc(it.label)} ${money(it.total)} (${Math.round(it.total/total*100)}%)</span>`; }).join(' ');
-  el.innerHTML=`<svg viewBox="0 0 200 200" style="max-width:260px;display:block;margin:auto">${paths}</svg>`;
-  return legend+refunds.map(i=>`<span class="legend">${esc(i.label)}: ${money(i.total)} (net refund)</span>`).join(' ');
-}
 function loadDashboard() {
   return refreshModernDashboard();
 }
@@ -152,6 +105,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 }, { once: true });
 
-// A consistent, local SVG icon family for the sidebar.
-function goView(view, billTarget){ activatePulseView(view, billTarget); window.scrollTo({top:0,behavior:'instant'}); }
 $('addActivity').onclick=()=>{goView('transactions');openNewTransaction();};

@@ -60,7 +60,8 @@ function shortAccountDate(date) { return new Date(date+'T12:00:00Z').toLocaleDat
 let accountBalanceViews;
 const accountGraphVersions=new WeakMap();
 async function renderNetWorthChart(points,hostId='accountsChart',label=hostId==='accountsChart'?'Net worth':'Balance'){
- const host=$(hostId),version=(accountGraphVersions.get(host)||0)+1;
+ const host=$(hostId);if(!host)return;
+ const version=(accountGraphVersions.get(host)||0)+1;
  accountGraphVersions.set(host,version);
  try{
   accountBalanceViews||=await (await loadAccountsModule()).loadBalanceViews();
@@ -74,7 +75,8 @@ function disposeAccountBalanceView(host){
  accountBalanceViews?.disposeBalanceView(host);
 }
 async function renderBalanceHistory(points,hostId,label='Net worth',options={}){
- const host=$(hostId),version=(accountGraphVersions.get(host)||0)+1;
+ const host=$(hostId);if(!host)return;
+ const version=(accountGraphVersions.get(host)||0)+1;
  accountGraphVersions.set(host,version);
  try{
   accountBalanceViews||=await (await loadAccountsModule()).loadBalanceViews();

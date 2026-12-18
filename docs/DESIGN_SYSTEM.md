@@ -100,3 +100,9 @@ Use the shared Badge category variant for fully rounded pills with medium-weight
 Stack Income and Spending breakdowns and let each take its natural height. Keep emoji, name, bar, amount and percentage in independent tracks. A gross composition bar starts at the left and uses the displayed share of its section total. Show credits in their own list and use a diverging chart only for signed comparisons. Use the category registry for plotted identity and financial tokens for uncategorized series.
 
 Use emerald for Income, blue for Transport, violet for Home, rose for health, indigo for financial categories and brighter amber for lifestyle defaults. Preserve configured colours and the category hierarchy. Theme-specific OKLCH ink, tint and bar lightness keep warmer surfaces readable. Use amethyst for investment and pension concepts and orange for card charges. Keep those tokens independent of spending outcome and payment status.
+
+## Product-wide quality
+
+Aim for the care, clarity and predictability of polished consumer applications such as Apple Wallet, Health and Calendar while retaining Pulse’s own brand. Use purposeful whitespace, comfortable density, precise financial alignment, coherent typography and progressive disclosure. Keep indigo for brand and interaction and the shared semantic palette for financial meaning. Give equivalent financial controls and classifications a consistent presentation across workspaces.
+
+Review whole workspace compositions in light and dark, on desktop and mobile, with both ordinary and stress data. Keep compact cards at their natural height when content differs. Preserve saved dashboard order and widths. Keep the three-action routine workflow standard, readable financial evidence and explicit confirmations for consequential changes. Verify focus, loading, empty, error and recovery states as part of design review.

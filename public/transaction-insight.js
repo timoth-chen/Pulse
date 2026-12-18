@@ -2,15 +2,13 @@ let insightModule,renderEntityInsight;
 let transactionInsightContext=null,transactionInsightRevision=0,transactionInsightPeriod='monthly',transactionChartRange=null;
 function bindTransactionEntities(){document.querySelectorAll('[data-entity-kind]').forEach(b=>b.onclick=e=>{e.stopPropagation();openTransactionEntity(b.dataset.entityKind,b.dataset.entityName,b.dataset.entityId);});}
 function clearTransactionInsight(){const ownedCategory=transactionInsightContext?.kind==='category'&&$('fCategory').value===transactionInsightContext.name;transactionInsightContext=null;transactionChartRange=null;transactionInsightRevision++;renderEntityInsight?.(null);$('view-transactions').classList.remove('has-entity-insight');$('transactionInsight').classList.add('hidden');transactionMerchantFilter='';if(ownedCategory)$('fCategory').value='';}
-async function openTransactionEntity(kind,name,id,restore=false,dates=null){if(kind==='account'){if(!id){$('transactionMsg').textContent='This account is not available in the selected owner view.';return;}goView('accounts');await openAccountDetail('account:'+id);return;}const previousRestore=restoringPage;
+async function openTransactionEntity(kind,name,id,restore=false,dates=null){if(kind==='account'){if(!id){$('transactionMsg').textContent='This account is not available in the selected owner view.';return;}goView('accounts');await openAccountDetail('account:'+id);return;}
  if(!restore)clearTransactionInsight();
- restoringPage=true;
- try{
- goView('transactions');
+ pulseRouter.withEntityRoute(restore,()=>{
  transactionInsightContext={kind,name};transactionChartRange=null;
  if(dates){$('txFrom').value=dates.from||'';$('txTo').value=dates.to||'';}
  transactionMerchantFilter=kind==='merchant'?name:'';$('searchBox').value='';for(const key of ['fCategory','fAccount','fPerson'])$(key).value='';if(dates?.account&&[...$('fAccount').options].some(row=>row.value===dates.account))$('fAccount').value=dates.account;txFacets={};if(kind==='category'){$('fCategory').innerHTML+=`<option value="${esc(name)}">${esc(name)}</option>`;$('fCategory').value=name;}transactionToolTab='all';renderToolTabs();
- }finally{restoringPage=previousRestore;}
+ });
  if(!restore)history.pushState({},'','/transactions/'+(kind==='category-group'?'groups':kind==='category'?'categories':'merchants')+'/'+encodeURIComponent(name)+(dates?'?'+new URLSearchParams(dates):''));await loadTransactions();window.scrollTo({top:0,behavior:'instant'});}
 async function loadTransactionInsight(){
  const panel=$('transactionInsight'),context=transactionInsightContext,revision=++transactionInsightRevision,scope=ownerScopeVersion,profile=signedInUser?.id;

@@ -1,0 +1,155 @@
+import { openLedgerRoute } from "../../features/transactions/navigation";
+import {
+  accountPath,
+  pagePaths,
+  resolveRoute,
+  transactionPath,
+} from "./routes";
+
+type Page = keyof typeof pagePaths;
+type BillTarget = { id: string; date: string };
+type LedgerActions<Transaction> = Parameters<
+  typeof openLedgerRoute<Transaction>
+>[2];
+type RouteContext<Transaction> = {
+  signedIn: () => boolean;
+  scopeVersion: () => number;
+  closeDetail: () => void;
+  currentView: () => Page;
+  setView: (view: Page) => void;
+  onSwitch: () => void;
+  closeAccountDetail: () => void;
+  resetLedger: () => void;
+  features: Record<
+    Page,
+    { enter: (target?: BillTarget) => void; leave?: () => void }
+  >;
+  openAccount: (key: string) => Promise<void>;
+  ledger: Omit<LedgerActions<Transaction>, "current">;
+};
+
+export function createRouteController<Transaction>(
+  context: RouteContext<Transaction>,
+) {
+  let revision = 0;
+  let restoring = false;
+  let suppressHistory = 0;
+
+  function record(path: string) {
+    if (!restoring && !suppressHistory && location.pathname !== path)
+      history.pushState({}, "", path);
+  }
+
+  function enter(view: Page, target?: BillTarget, load = true) {
+    const previous = context.currentView();
+    if (previous !== view) {
+      context.onSwitch();
+      context.features[previous].leave?.();
+    }
+    document.body.dataset.activeView = view;
+    context.setView(view);
+    if (view === "transactions") {
+      const summary = document.querySelector<HTMLDetailsElement>(
+        ".transaction-statistics",
+      );
+      if (summary) summary.open = true;
+      if (!restoring && !suppressHistory) context.resetLedger();
+    }
+    for (const id of [...Object.keys(pagePaths), "account-detail"])
+      document
+        .getElementById(`view-${id}`)
+        ?.classList.toggle("hidden", id !== view);
+    document.querySelector(".page-heading")?.classList.remove("hidden");
+    document
+      .getElementById("downloadTxCsv")
+      ?.classList.toggle("hidden", view !== "transactions");
+    document
+      .getElementById("addActivity")
+      ?.classList.toggle(
+        "hidden",
+        !["dashboard", "funds", "transactions"].includes(view),
+      );
+    context.closeAccountDetail();
+    if (load) context.features[view].enter(target);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  async function restore() {
+    const version = ++revision;
+    if (document.readyState !== "complete")
+      await new Promise<void>((resolve) =>
+        window.addEventListener("load", () => resolve(), { once: true }),
+      );
+    if (version !== revision) return;
+    restoring = true;
+    try {
+      context.closeDetail();
+      const route = resolveRoute(location.pathname);
+      if (route.kind === "ledger") {
+        const scope = context.scopeVersion();
+        await openLedgerRoute(route.path, location.search, {
+          ...context.ledger,
+          current: () =>
+            version === revision && scope === context.scopeVersion(),
+        });
+      } else if (route.kind === "account") {
+        enter("accounts", undefined, false);
+        await context.openAccount(route.key);
+      } else {
+        if ("canonical" in route) history.replaceState({}, "", route.canonical);
+        enter(route.id);
+      }
+    } finally {
+      if (version === revision) restoring = false;
+    }
+  }
+
+  window.addEventListener("popstate", () => {
+    if (context.signedIn()) void restore();
+  });
+
+  return {
+    restore,
+    get restoring() {
+      return restoring || suppressHistory > 0;
+    },
+    navigate(view: string, target?: BillTarget) {
+      if (!Object.hasOwn(pagePaths, view)) return;
+      // An explicit navigation supersedes any delayed deep-link read.
+      revision++;
+      restoring = false;
+      context.closeDetail();
+      const page = view as Page;
+      record(pagePaths[page]);
+      enter(page, target);
+    },
+    enterLedger() {
+      enter("transactions", undefined, false);
+    },
+    withEntityRoute(fromHistory: boolean, configure: () => void) {
+      if (!fromHistory) {
+        revision++;
+        restoring = false;
+        context.closeDetail();
+      }
+      suppressHistory++;
+      try {
+        enter("transactions", undefined, false);
+        configure();
+      } finally {
+        suppressHistory--;
+      }
+    },
+    recordAccount(key: string) {
+      record(accountPath(key));
+    },
+    recordTransactionTab(tab: string) {
+      if (
+        !document
+          .getElementById("view-transactions")
+          ?.classList.contains("hidden")
+      )
+        record(transactionPath(tab));
+    },
+  };
+}

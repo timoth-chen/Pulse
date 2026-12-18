@@ -44,7 +44,7 @@ async function loadTransactionWorkspace(){
     filters:{
      readContext:()=>({facets:txFacets,merchant:transactionMerchantFilter,range:transactionChartRange,
       categoryGroup:transactionInsightContext?.kind==='category-group'?transactionInsightContext.name:''}),
-     closeInsight(){clearTransactionInsight();if(!restoringPage)history.replaceState({},'','/transactions');},
+     closeInsight(){clearTransactionInsight();if(!isRestoringPage())history.replaceState({},'','/transactions');},
      clearMerchant(){transactionMerchantFilter='';},
      clearRange(){transactionChartRange=null;},
      clearFacet(key,value){txFacets[key]=txFacets[key].filter(item=>item!==value);},
@@ -90,7 +90,7 @@ async function openTransactionDetail(transaction){
   if(!current())return;
   transactionDetail||=connectTransactionSheetHost({
    read:api,send:post,change:put,remove:del,
-   scopeVersion:()=>ownerScopeVersion,view:()=>activePulseView,owner:()=>selectedOwner,restoring:()=>restoringPage,
+   scopeVersion:()=>ownerScopeVersion,view:()=>activePulseView,owner:()=>selectedOwner,restoring:isRestoringPage,
    owners:()=>scopeOwners,flagged:needsTransactionReview,catalog:()=>transactionCategories,
    setCatalog:catalog=>{transactionCategories=catalog;},
    suggestRule:suggestTransactionRule,refreshTransactionAfterEdit,

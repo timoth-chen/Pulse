@@ -224,6 +224,7 @@ export function mountApplicationShell(element: HTMLElement) {
     flushSync(() => root.render(<Shell {...props} />));
 }
 
+export { createRouteController } from "./route-controller";
 export {
   accountPath,
   pagePaths,

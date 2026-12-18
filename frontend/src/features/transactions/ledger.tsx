@@ -474,11 +474,9 @@ function Ledger({
                     }
                   />
                 </th>
-                <th
-                  scope="col"
-                  className="tx-review-heading"
-                  aria-label="Review"
-                />
+                <th scope="col" className="tx-review-heading">
+                  <span className="tw:sr-only">Review</span>
+                </th>
               </>
             )}
             <th scope="col">Transaction</th>
@@ -495,7 +493,9 @@ function Ledger({
             <th scope="col" className="tw:px-2! tw:text-end!">
               Amount
             </th>
-            <th scope="col" aria-label="Details" />
+            <th scope="col">
+              <span className="tw:sr-only">Details</span>
+            </th>
           </tr>
         </thead>
         <tbody className="tw:max-[700px]:block tw:max-[700px]:w-full">
@@ -745,7 +745,7 @@ function Ledger({
                                 variant="ghost"
                                 size="compact"
                                 className="tw:w-auto! tw:min-w-0! tw:border-0! tw:p-0! tw:font-medium tw:text-inherit tw:tabular-nums tw:max-[700px]:text-xs!"
-                                aria-label={`Edit amount for ${row.name}`}
+                                aria-label={`Edit amount for ${row.name}, ${signedMoney(row.amount)}`}
                               >
                                 <span>{signedMoney(row.amount)}</span>
                               </Button>

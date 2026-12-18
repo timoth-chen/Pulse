@@ -2,6 +2,12 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
+let pulseRouter, pagePaths = {};
+const isRestoringPage = () => pulseRouter?.restoring ?? false;
+const recordAccountPath = key => pulseRouter?.recordAccount(key);
+const recordTransactionTab = tab => pulseRouter?.recordTransactionTab(tab);
+const openCurrentPath = () => pulseRouter.restore();
+function goView(view, billTarget) { pulseRouter?.navigate(view, billTarget); }
 
 async function initApplicationShell() {
   shellModule ||= import("/dashboard-assets/shell.js").catch((error) => {
@@ -9,7 +15,46 @@ async function initApplicationShell() {
     throw error;
   });
   const routes = await shellModule;
-  configurePulseRoutes(routes);
+  pagePaths = routes.pagePaths;
+  pulseRouter ||= routes.createRouteController({
+    signedIn: () => document.body.classList.contains("signed-in"),
+    scopeVersion: () => ownerScopeVersion,
+    closeDetail: closeTransactionDetail,
+    currentView: () => activePulseView,
+    setView(view) { activePulseView = view; renderApplicationShell(); },
+    onSwitch() { clearExpenseCapture(); clearBillsWorkspace(); },
+    closeAccountDetail: closeDetailContext,
+    resetLedger() { clearTransactionInsight(); transactionToolTab = 'all'; renderToolTabs(); },
+    features: {
+      dashboard: { enter: loadDashboard },
+      accounts: { enter() { loadCoverage(); loadAccountsLoans(); } },
+      transactions: { enter: loadTransactions },
+      cashflow: { enter: () => loadReportView('cashflow'), leave: clearReporting },
+      reports: { enter: () => loadReportView('reports'), leave: clearReporting },
+      payroll: { enter: () => loadReportView('payroll') },
+      tools: { enter: () => loadReportView('tools') },
+      forecast: { enter: () => loadReportView('forecast') },
+      funds: { enter: loadCoverage },
+      calendar: { enter: loadCashCalendar },
+      budgets: { enter: loadBudgets },
+      goals: { enter: loadPlanningGoals, leave: resetPlanningEditors },
+      bills: { enter: loadBills },
+      payoff: { enter: loadPayoff },
+      investments: { enter: () => loadInvestments() },
+      import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); loadBalanceImports(); loadImportOptions(); } },
+      settings: { enter: loadSettings, leave: clearSettings },
+    },
+    openAccount: openAccountDetail,
+    ledger: {
+      resetInsight: clearTransactionInsight,
+      enter(tab) { pulseRouter.enterLedger(); transactionToolTab = tab; renderToolTabs(); },
+      loadLedger: loadTransactions,
+      read: async id => (await api('/api/transactions/' + encodeURIComponent(id))).transaction,
+      show: openTransactionDetail,
+      entity: (kind, name, filters) => openTransactionEntity(kind, name, '', true, filters),
+      error: message => { $('transactionMsg').textContent = message; },
+    },
+  });
   const { mountApplicationShell } = routes;
   paintShell ||= mountApplicationShell($("shellRoot"));
   renderApplicationShell();
