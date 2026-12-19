@@ -255,7 +255,9 @@ export function mountApplicationShell(element: HTMLElement) {
     flushSync(() => root.render(<Shell {...props} />));
 }
 
+export { createBillsLifecycle } from "../../features/bills/lifecycle";
 export { createForecastLifecycle } from "../../features/cash-forecast/lifecycle";
+export { createReportingLifecycle } from "../../features/reporting/lifecycle";
 export { createRouteController } from "./route-controller";
 export {
   accountPath,

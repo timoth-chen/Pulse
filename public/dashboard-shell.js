@@ -97,7 +97,7 @@ async function runDashboardAction(action) {
       break;
     }
     case "statement":
-      openBillStatementReview(action.id, action.statementDate);
+      goView("bills", { id: action.id, date: action.statementDate });
       break;
     case "bill": {
       const version = ownerScopeVersion;
@@ -106,7 +106,7 @@ async function runDashboardAction(action) {
       const bill = items.find(({ id }) => id === action.id);
       if (!bill) throw new Error("This bill is no longer available.");
       goView("bills");
-      editBill(bill);
+      await billsLifecycle.edit(bill);
       break;
     }
     case "transaction": {

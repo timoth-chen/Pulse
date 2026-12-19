@@ -43,7 +43,7 @@ function calendarContext(){
 async function refreshAfterCalendarTransfer(){
  await loadCashCalendar();
  document.dispatchEvent(new Event('pulse:financial-records-changed'));
- if(activePulseView==='bills')await loadBills();
+ if(activePulseView==='bills')await billsLifecycle.enter();
 }
 async function loadCashCalendar(){
  const request=++cashCalendarRequest,scope=calendarAccess();

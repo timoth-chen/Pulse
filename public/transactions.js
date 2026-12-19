@@ -95,7 +95,7 @@ async function openTransactionDetail(transaction){
    setCatalog:catalog=>{transactionCategories=catalog;},
    suggestRule:suggestTransactionRule,refreshTransactionAfterEdit,
    openEntity:openTransactionEntity,
-   editBill:bill=>{goView('bills');editBill(bill);},
+   editBill:bill=>{goView('bills'); return billsLifecycle.edit(bill);},
    editRule,
    viewMerchant(name){
     for(const id of ['fCategory','fPerson','fAccount','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'])$(id).value='';

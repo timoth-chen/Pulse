@@ -54,6 +54,92 @@ try {
   await go("/transactions");
   await page.locator("[data-transaction-row]").first().waitFor();
   assert.equal(count("/api/transactions"), 1);
+  const navLink = (view) =>
+    page.locator(`#shellNavLinks a[data-view="${view}"]`);
+  async function supersedeModule(module, first, second) {
+    const pattern = `**/dashboard-assets/${module}.js`;
+    let finish;
+    const delayed = new Promise((resolve) => {
+      finish = resolve;
+    });
+    await page.route(pattern, async (route) => {
+      await delayed;
+      await route.continue();
+    });
+    try {
+      const requested = page.waitForRequest(pattern);
+      await navLink(first).click();
+      await requested;
+      await navLink(second).click();
+    } finally {
+      finish();
+    }
+    await page.waitForLoadState("networkidle");
+    await page.unroute(pattern);
+  }
+  requests.length = 0;
+  await supersedeModule("bills", "bills", "transactions");
+  assert.equal(await page.locator("#bills-root").locator("*").count(), 0);
+  assert.equal(count("/api/bills-agenda"), 0);
+  await navLink("bills").click();
+  await page.locator(".pulse-bills-summary").waitFor();
+  await page.getByRole("button", { name: "Add bill", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add bill" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: "Add bill" })
+    .waitFor({ state: "hidden" });
+  requests.length = 0;
+  await supersedeModule("reporting", "reports", "cashflow");
+  await page
+    .locator("#view-cashflow #reportingRoot")
+    .getByRole("region", { name: "Income and spending breakdown" })
+    .waitFor();
+  assert.equal(count("/api/reports"), 0);
+  assert.ok(count("/api/cash-flow") > 0);
+  await navLink("reports").click();
+  await page
+    .locator("#view-reports #reportingRoot")
+    .getByRole("button", { name: "Save report", exact: true })
+    .waitFor();
+  await go("/transactions/groceries-0");
+  await page.getByRole("button", { name: "More transaction actions" }).click();
+  await page
+    .getByRole("menuitem", { name: "Create recurring payment" })
+    .click();
+  await page.getByRole("dialog", { name: "Add bill" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/recurring");
+  assert.ok(await page.getByLabel("Bill name", { exact: true }).inputValue());
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: "Add bill" })
+    .waitFor({ state: "hidden" });
+  await navLink("budgets").click();
+  const fixed = page.locator('[data-expense-plan="Fixed"]');
+  await fixed.waitFor();
+  if ((await fixed.getAttribute("open")) === null)
+    await fixed.locator(":scope > summary").click();
+  const rentAction = fixed.getByRole("button", {
+    name: "Actions for Rent",
+    exact: true,
+  });
+  if (!(await rentAction.isVisible()))
+    await fixed
+      .locator("details > summary")
+      .filter({ hasText: "Home" })
+      .first()
+      .click();
+  await rentAction.click();
+  await page.getByRole("menuitem", { name: "Edit bill", exact: true }).click();
+  const billEditor = page.getByRole("dialog", { name: "Edit bill" });
+  await billEditor.waitFor();
+  assert.equal(new URL(page.url()).pathname, "/budget");
+  assert.equal(
+    await billEditor.getByLabel("Bill name", { exact: true }).inputValue(),
+    "Maple Court rent",
+  );
+  await page.keyboard.press("Escape");
+  await billEditor.waitFor({ state: "hidden" });
   await go("/transactions/categories");
   await page.locator("#transactionTools button").first().waitFor();
   assert.equal(count("/api/transactions"), 0);
@@ -159,6 +245,10 @@ try {
         directAccountOverviewRequests: 0,
         backForward: true,
         supersededDeepLink: true,
+        supersededBillsModule: true,
+        supersededReportingModule: true,
+        transactionBillHandoff: true,
+        budgetBillHandoff: true,
         sheetClose: true,
         mobileNavigationInert: true,
         mobileExpenseShortcut: true,

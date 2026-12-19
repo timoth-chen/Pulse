@@ -156,7 +156,7 @@ async function editBudgetAllocation(row){
    month,catalog:budgetWorkspace.catalog.filter(c=>c.type!=='transfer'),
    owners:[{value:'',label:'Everyone'},{value:'Household / Joint',label:'Joint account spending'},...scopeOwners.filter(o=>o.value&&!o.value.startsWith('__'))],
    related:budgetWorkspace.sharedBills.filter(bill=>bill.category===row.category),
-   async editBill(id){const {bill}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(id));if(current())editBill(bill);},
+   async editBill(id){const {bill}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(id));if(current())await billsLifecycle.edit(bill);},
    async save(entry){
     if(!current())throw Error('The budget month or owner view changed. Reopen the allocation.');
     await post('/api/budget-workspace/allocate'+budgetScope(),{...entry,ids:row.ids||[],month});
@@ -344,7 +344,7 @@ function budgetRowActions({key}){
    });
    if(bill.shared)add('Manage shared contributions'+suffix,()=>openBudgetRepayments(bill.id));
    add('Edit bill'+suffix,async()=>{
-     try{const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));editBill(record);}
+     try{const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));await billsLifecycle.edit(record);}
      catch(error){$('budgetWorkspaceStatus').textContent=error.message;}
    });
  }

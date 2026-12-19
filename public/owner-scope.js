@@ -44,8 +44,8 @@ async function setOwnerScope(owner,{retry=false}={}){
  selectedOwner=owner;
  accountsCache=[];
  forecastLifecycle?.clear();
- clearBillsWorkspace();
- clearReporting();
+ billsLifecycle?.clear();
+ reportingLifecycle?.clear();
  clearFinancialAnalysis();
  clearTaxDocuments();
  clearExpenseCapture();
@@ -69,7 +69,10 @@ async function setOwnerScope(owner,{retry=false}={}){
   if(!$('view-account-detail').classList.contains('hidden'))goView('accounts');
   if(typeof renderToolTabs==='function'&&transactionToolTab!=='all')renderToolTabs();
   const view=activePulseView;
-  if(['cashflow','reports','forecast','tools','payroll'].includes(view))await loadReportView(view);
+  if(view==='cashflow'||view==='reports')await reportingLifecycle.enter(view);
+  else if(view==='forecast')await loadSavingsForecast();
+  else if(view==='tools')renderFinancialTools();
+  else if(view==='payroll')await loadPayroll();
   if(version!==ownerScopeVersion)return;
   await Promise.all([loadDashboard(),loadCoverage(),reloadScopeView(view)]);
   if(version!==ownerScopeVersion)return;
@@ -86,7 +89,7 @@ document.getElementById('retryOwnerScope').onclick=()=>{
  return setOwnerScope(selectedOwner,{retry:true});
 };
 function reloadScopeView(view){
- return ({dashboard:()=>Promise.resolve(),funds:()=>Promise.resolve(),calendar:()=>loadCashCalendar(),accounts:loadAccountsLoans,transactions:loadTransactions,budgets:loadBudgets,goals:loadPlanningGoals,bills:loadBills,investments:()=>typeof loadInvestments==='function'?loadInvestments():Promise.resolve(),payoff:loadPayoff,import:()=>Promise.all([loadBalanceImports(),loadImportOptions()]),settings:()=>Promise.resolve()}[view]||(()=>Promise.resolve()))();
+ return ({dashboard:()=>Promise.resolve(),funds:()=>Promise.resolve(),calendar:()=>loadCashCalendar(),accounts:loadAccountsLoans,transactions:loadTransactions,budgets:loadBudgets,goals:loadPlanningGoals,bills:()=>billsLifecycle.enter(),investments:()=>typeof loadInvestments==='function'?loadInvestments():Promise.resolve(),payoff:loadPayoff,import:()=>Promise.all([loadBalanceImports(),loadImportOptions()]),settings:()=>Promise.resolve()}[view]||(()=>Promise.resolve()))();
 }
 
 async function refreshOwnerChoices(){

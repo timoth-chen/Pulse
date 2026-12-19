@@ -2,7 +2,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let pulseRouter, forecastLifecycle, pagePaths = {};
+let pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -30,29 +30,50 @@ async function initApplicationShell() {
     } : undefined,
     activeMode: () => activePulseView === "dashboard" ? "dashboard" : activePulseView === "funds" ? "dedicated" : undefined,
   });
+  billsLifecycle ||= routes.createBillsLifecycle({
+    element: $("bills-root"), error: $("billsError"),
+    scope: () => signedInUser && document.body.classList.contains("signed-in") ? {
+      profile: signedInUser.id, owner: selectedOwner,
+      defaultOwner: activeOwnerName() || signedInUser.name,
+      people: scopeOwners.filter(({value}) => value && !value.startsWith("__")).map(({label}) => label),
+    } : undefined,
+    active: () => activePulseView === "bills",
+    repayments: openBudgetRepayments,
+    openTransfer: openCalendarTransfer,
+  });
+  reportingLifecycle ||= routes.createReportingLifecycle({
+    element: $("reportingRoot"), container: $("reportingWorkspace"), error: $("reportingError"),
+    scope: () => signedInUser && document.body.classList.contains("signed-in") ? [signedInUser.id, selectedOwner] : undefined,
+    activeView: () => ["cashflow", "reports"].includes(activePulseView) ? activePulseView : undefined,
+    read: api,
+    save: body => post("/api/report-views", body),
+    openTransaction(transaction) { goView("transactions"); void openTransactionDetail(transaction); },
+    entity(kind, name, filters) { void openTransactionEntity(kind === "group" ? "category-group" : kind, name, null, false, {from: filters.from, to: filters.to, account: filters.account}); },
+    taxDocuments: openTaxDocuments,
+  });
   pulseRouter ||= routes.createRouteController({
     signedIn: () => document.body.classList.contains("signed-in"),
     scopeVersion: () => ownerScopeVersion,
     closeDetail: closeTransactionDetail,
     currentView: () => activePulseView,
     setView(view) { activePulseView = view; renderApplicationShell(); },
-    onSwitch() { clearExpenseCapture(); clearBillsWorkspace(); },
+    onSwitch() { clearExpenseCapture(); billsLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     resetLedger() { clearTransactionInsight(); transactionToolTab = 'all'; renderToolTabs(); },
     features: {
       dashboard: { enter: loadDashboard },
       accounts: { enter() { loadCoverage(); loadAccountsLoans(); } },
       transactions: { enter: loadTransactions, leave: () => transactionLedgerHost?.hideFilters() },
-      cashflow: { enter: () => loadReportView('cashflow'), leave: clearReporting },
-      reports: { enter: () => loadReportView('reports'), leave: clearReporting },
-      payroll: { enter: () => loadReportView('payroll') },
-      tools: { enter: () => loadReportView('tools') },
-      forecast: { enter: () => loadReportView('forecast') },
+      cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
+      reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
+      payroll: { enter: loadPayroll },
+      tools: { enter: renderFinancialTools },
+      forecast: { enter: loadSavingsForecast },
       funds: { enter: () => forecastLifecycle.refresh("dedicated") },
       calendar: { enter: loadCashCalendar },
       budgets: { enter: loadBudgets },
       goals: { enter: loadPlanningGoals, leave: resetPlanningEditors },
-      bills: { enter: loadBills },
+      bills: { enter: billsLifecycle.enter },
       payoff: { enter: loadPayoff },
       investments: { enter: () => loadInvestments() },
       import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); loadBalanceImports(); loadImportOptions(); } },
