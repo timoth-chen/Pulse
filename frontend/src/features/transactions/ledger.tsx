@@ -1,3 +1,4 @@
+import { Popover } from "@base-ui/react/popover";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
@@ -142,50 +143,35 @@ function MerchantCell({
   );
 }
 
-function Relationship({ row }: { row: LedgerTransaction }) {
-  return (
-    <>
-      {row.transferLink?.kind === "card-payment" ? (
-        <span
-          role="img"
-          aria-label="Verified linked payment"
-          title="Verified linked payment"
-          className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-card)"
-        >
-          <Link aria-hidden size={14} />
-        </span>
-      ) : row.transferLink?.kind === "household-settlement" ? (
-        <span
-          role="img"
-          aria-label="Household settlement"
-          title="Household settlement"
-          className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-household)"
-        >
-          <UsersRound aria-hidden size={14} />
-        </span>
-      ) : row.transferLink ? (
-        <span
-          role="img"
-          aria-label="Linked transfer"
-          title="Linked transfer"
-          className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-transfer)"
-        >
-          <ArrowLeftRight aria-hidden size={14} />
-        </span>
-      ) : (
-        row.sharedContribution && (
-          <span
-            role="img"
-            aria-label="Shared contribution"
-            title="Shared contribution"
-            className="tw:ms-1 tw:inline-flex tw:align-middle tw:text-(--finance-contribution)"
-          >
-            <HandCoins aria-hidden size={14} />
-          </span>
-        )
-      )}
-    </>
-  );
+function relationship(row: LedgerTransaction) {
+  switch (row.transferLink?.kind) {
+    case "card-payment":
+      return {
+        label: "Verified linked payment",
+        Icon: Link,
+        colour: financialColour("card"),
+      };
+    case "household-settlement":
+      return {
+        label: "Household settlement",
+        Icon: UsersRound,
+        colour: financialColour("household"),
+      };
+    default:
+      if (row.transferLink)
+        return {
+          label: "Linked transfer",
+          Icon: ArrowLeftRight,
+          colour: financialColour("transfer"),
+        };
+      if (row.sharedContribution)
+        return {
+          label: "Shared contribution",
+          Icon: HandCoins,
+          colour: financialColour("contribution"),
+        };
+      return undefined;
+  }
 }
 
 function Categories({
@@ -259,37 +245,128 @@ function Categories({
   );
 }
 
-function Annotations({
-  row,
-  kind,
-}: {
-  row: LedgerTransaction;
-  kind: "Note" | "Tags";
-}) {
+function Annotations({ row }: { row: LedgerTransaction }) {
   const { note, tags, truncated } = row.annotations;
-  const isNote = kind === "Note";
-  if (isNote ? !note : !tags.length) return null;
+  const relation = relationship(row);
+  const attachmentCount = row.attachmentCount || 0;
+  const refund =
+    row.flow === "expense" && row.amount > 0 && !row.splits?.length;
+  const entries = [
+    relation?.label,
+    refund && "Expense refund",
+    note && "Note",
+    attachmentCount > 0 &&
+      `${attachmentCount} ${attachmentCount === 1 ? "attachment" : "attachments"}`,
+    tags.length > 0 && `${tags.length} ${tags.length === 1 ? "tag" : "tags"}`,
+  ].filter(Boolean);
+  if (!entries.length) return null;
   return (
-    <span className="tw:inline-flex tw:shrink-0">
-      <button
-        type="button"
-        className="transaction-annotation tw:inline-flex tw:min-h-6! tw:min-w-6! tw:items-center tw:justify-center tw:gap-0.5 tw:border-0! tw:bg-transparent! tw:p-0! tw:text-subtle tw:hover:bg-quiet! tw:[&_svg]:size-3.5"
-        data-annotation-kind={kind}
-        data-annotation-text={isNote ? note : tags.join(" · ")}
-        data-annotation-truncated={isNote ? truncated : undefined}
-        aria-expanded={false}
-        aria-label={
-          isNote
-            ? "Preview transaction note"
-            : `Show ${tags.length} transaction ${tags.length === 1 ? "tag" : "tags"}`
+    <Popover.Root>
+      <Popover.Trigger
+        openOnHover
+        delay={160}
+        closeDelay={120}
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="compact"
+            className="tw:h-9! tw:w-14! tw:min-w-14! tw:p-0! tw:@max-[800px]/ledger:h-touch! tw:@max-[800px]/ledger:w-touch! tw:@max-[800px]/ledger:min-w-touch!"
+          />
         }
+        aria-label={`Transaction details for ${row.name}: ${entries.join(", ")}`}
       >
-        {isNote ? <NotebookText aria-hidden /> : <Tags aria-hidden />}
-        {!isNote && tags.length > 1 && (
-          <small className="tw:text-[10px]">{tags.length}</small>
-        )}
-      </button>
-    </span>
+        <span className="tw:grid tw:grid-cols-3 tw:items-center tw:justify-items-center tw:gap-0.5 tw:[&_svg]:size-3.5 tw:@max-[800px]/ledger:[&_svg]:size-3">
+          {relation && (
+            <span role="img" aria-label={relation.label} title={relation.label}>
+              <relation.Icon aria-hidden style={{ color: relation.colour }} />
+            </span>
+          )}
+          {refund && (
+            <span role="img" aria-label="Expense refund" title="Expense refund">
+              <RotateCcw aria-hidden className="tw:text-(--finance-refund)" />
+            </span>
+          )}
+          {note && (
+            <span role="img" aria-label="Transaction note">
+              <NotebookText aria-hidden />
+            </span>
+          )}
+          {attachmentCount > 0 && (
+            <span
+              role="img"
+              aria-label={`${attachmentCount} ${attachmentCount === 1 ? "attachment" : "attachments"}`}
+            >
+              <Paperclip aria-hidden />
+            </span>
+          )}
+          {tags.length > 0 && (
+            <span
+              role="img"
+              aria-label={`${tags.length} ${tags.length === 1 ? "tag" : "tags"}`}
+            >
+              <Tags aria-hidden />
+            </span>
+          )}
+        </span>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner
+          sideOffset={6}
+          collisionPadding={12}
+          className="tw:z-[160]"
+        >
+          <Popover.Popup className="pulse-dashboard-ui tw:grid tw:w-[min(20rem,var(--available-width))] tw:gap-3 tw:rounded-lg tw:border tw:border-line tw:bg-panel tw:p-3 tw:text-sm tw:shadow-lg">
+            <Popover.Title className="tw:text-sm tw:font-semibold">
+              Transaction details
+            </Popover.Title>
+            {relation && (
+              <p className="tw:flex tw:items-center tw:gap-2">
+                <relation.Icon
+                  aria-hidden
+                  size={16}
+                  style={{ color: relation.colour }}
+                />{" "}
+                {relation.label}
+              </p>
+            )}
+            {refund && (
+              <p className="tw:flex tw:items-center tw:gap-2">
+                <RotateCcw
+                  aria-hidden
+                  size={16}
+                  className="tw:text-(--finance-refund)"
+                />{" "}
+                Expense refund
+              </p>
+            )}
+            {note && (
+              <div>
+                <strong>Note</strong>
+                <p className="tw:wrap-anywhere">{note}</p>
+                {truncated && (
+                  <p className="tw:text-xs tw:text-subtle">
+                    Open the transaction to read the full note.
+                  </p>
+                )}
+              </div>
+            )}
+            {tags.length > 0 && (
+              <div>
+                <strong>Tags</strong>
+                <p className="tw:wrap-anywhere">{tags.join(" · ")}</p>
+              </div>
+            )}
+            {attachmentCount > 0 && (
+              <p>
+                {attachmentCount}{" "}
+                {attachmentCount === 1 ? "attachment" : "attachments"}
+              </p>
+            )}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -311,7 +388,7 @@ type LedgerProps = {
 const ledgerEdit =
   "tw:h-auto! tw:min-h-8 tw:max-w-full tw:justify-start! tw:border-0! tw:p-0! tw:text-start! tw:font-normal tw:whitespace-normal tw:focus-visible:-outline-offset-2! tw:max-sm:min-h-touch";
 const ledgerCell =
-  "tw:min-w-0! tw:px-2! tw:py-2! tw:align-middle tw:max-[700px]:p-0! tw:max-[700px]:border-0!";
+  "tw:min-w-0! tw:px-2! tw:py-2! tw:align-middle tw:@max-[800px]/ledger:p-0! tw:@max-[800px]/ledger:border-0!";
 
 const ledgerColumns = {
   category: "Category",
@@ -440,10 +517,10 @@ function Ledger({
         )}
       {reviewError && <p role="alert">{reviewError}</p>}
       <table
-        className="transaction-table tw:w-full tw:table-fixed! tw:text-sm tw:max-[700px]:block tw:max-[700px]:min-w-0!"
+        className="transaction-table tw:w-full tw:table-fixed! tw:text-sm tw:@max-[800px]/ledger:block tw:@max-[800px]/ledger:min-w-0!"
         aria-label={accountActivity ? "Account transactions" : "Transactions"}
       >
-        <colgroup className="tw:max-[700px]:hidden">
+        <colgroup className="tw:@max-[800px]/ledger:hidden">
           {!accountActivity && (
             <>
               <col className="tw:w-9" />
@@ -457,9 +534,10 @@ function Ledger({
           {!hiddenColumns.includes("account") && <col className="tw:w-[22%]" />}
           {!hiddenColumns.includes("owner") && <col className="tw:w-17" />}
           <col className="tw:w-31" />
+          <col className="tw:w-18" />
           <col className="tw:w-11" />
         </colgroup>
-        <thead className="tw:max-[700px]:sr-only">
+        <thead className="tw:@max-[800px]/ledger:sr-only">
           <tr>
             {!accountActivity && (
               <>
@@ -494,11 +572,14 @@ function Ledger({
               Amount
             </th>
             <th scope="col">
+              <span className="tw:sr-only">Annotations and relationships</span>
+            </th>
+            <th scope="col">
               <span className="tw:sr-only">Details</span>
             </th>
           </tr>
         </thead>
-        <tbody className="tw:max-[700px]:block tw:max-[700px]:w-full">
+        <tbody className="tw:@max-[800px]/ledger:block tw:@max-[800px]/ledger:w-full">
           {rows.map((row, index) => {
             const reviewLabel = row.flagged
               ? "Remove review flag"
@@ -508,11 +589,11 @@ function Ledger({
                 {groupDates && rows[index - 1]?.date !== row.date && (
                   <tr
                     data-ledger-day={row.date}
-                    className="tw:max-[700px]:block"
+                    className="tw:@max-[800px]/ledger:block"
                   >
                     <th
-                      className="tw:bg-transparent! tw:px-2! tw:pt-4! tw:pb-2! tw:text-xs! tw:text-subtle! tw:max-[700px]:block tw:max-[700px]:w-full"
-                      colSpan={(accountActivity ? 6 : 8) - hiddenColumns.length}
+                      className="tw:bg-transparent! tw:px-2! tw:pt-4! tw:pb-2! tw:text-xs! tw:text-subtle! tw:@max-[800px]/ledger:block tw:@max-[800px]/ledger:w-full"
+                      colSpan={(accountActivity ? 7 : 9) - hiddenColumns.length}
                     >
                       <span className="tw:flex tw:w-full tw:items-baseline tw:justify-between tw:gap-2 tw:font-medium">
                         <span>{dateText(row.date)}</span>
@@ -525,10 +606,10 @@ function Ledger({
                   </tr>
                 )}
                 <tr
-                  className={`transaction-row tw:cursor-pointer tw:hover:bg-quiet tw:max-[700px]:grid! tw:max-[700px]:items-start tw:max-[700px]:gap-x-2! tw:max-[700px]:gap-y-1! tw:max-[700px]:border-b tw:max-[700px]:border-line tw:max-[700px]:py-3! ${
+                  className={`transaction-row tw:cursor-pointer tw:hover:bg-quiet tw:@max-[800px]/ledger:grid! tw:@max-[800px]/ledger:items-start tw:@max-[800px]/ledger:gap-x-2! tw:@max-[800px]/ledger:gap-y-1! tw:@max-[800px]/ledger:border-b tw:@max-[800px]/ledger:border-line tw:@max-[800px]/ledger:py-3! ${
                     accountActivity
-                      ? "tw:max-[700px]:grid-cols-[minmax(0,1fr)_6.75rem_2.75rem]!"
-                      : "tw:max-[700px]:grid-cols-[1.5rem_minmax(0,1fr)_6.75rem_2.75rem]!"
+                      ? "tw:@max-[800px]/ledger:grid-cols-[minmax(0,1fr)_6.75rem_2.75rem]!"
+                      : "tw:@max-[800px]/ledger:grid-cols-[1.5rem_minmax(0,1fr)_6.75rem_2.75rem]!"
                   }`}
                   data-transaction-row={row.id}
                   onPointerUp={(event) => {
@@ -546,7 +627,7 @@ function Ledger({
                   {!accountActivity && (
                     <>
                       <td
-                        className={`${ledgerCell} tx-check tw:max-[700px]:col-start-1! tw:max-[700px]:row-start-1! tw:max-[700px]:row-span-1! tw:max-[700px]:self-center`}
+                        className={`${ledgerCell} tx-check tw:@max-[800px]/ledger:col-start-1! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:row-span-1! tw:@max-[800px]/ledger:self-center`}
                       >
                         <Checkbox
                           data-select-transaction={row.id}
@@ -563,7 +644,7 @@ function Ledger({
                         />
                       </td>
                       <td
-                        className={`${ledgerCell} tx-review-flag tw:max-[700px]:col-start-1! tw:max-[700px]:row-start-2!`}
+                        className={`${ledgerCell} tx-review-flag tw:@max-[800px]/ledger:col-start-1! tw:@max-[800px]/ledger:row-start-2!`}
                       >
                         <button
                           type="button"
@@ -603,7 +684,7 @@ function Ledger({
                     </>
                   )}
                   <td
-                    className={`${ledgerCell} tx-merchant tw:max-[700px]:row-start-1! ${accountActivity ? "tw:max-[700px]:col-start-1!" : "tw:max-[700px]:col-start-2!"}`}
+                    className={`${ledgerCell} tx-merchant tw:@max-[800px]/ledger:row-start-1! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
                   >
                     <div className="tw:flex tw:min-w-0">
                       {row.scopePartial ? (
@@ -641,13 +722,13 @@ function Ledger({
                     </div>
                   </td>
                   <td
-                    className={`${ledgerCell} tx-category tw:max-[700px]:col-end-[-2]! tw:max-[700px]:row-start-2! ${accountActivity ? "tw:max-[700px]:col-start-1!" : "tw:max-[700px]:col-start-2!"}`}
+                    className={`${ledgerCell} tx-category tw:@max-[800px]/ledger:col-end-[-2]! tw:@max-[800px]/ledger:row-start-2! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
                     hidden={hiddenColumns.includes("category")}
                   >
                     <Categories row={row} catalog={catalog} edits={edits} />
                   </td>
                   <td
-                    className={`${ledgerCell} tx-account tw:max-[700px]:col-end-[-2]! tw:max-[700px]:row-start-3! ${accountActivity ? "tw:max-[700px]:col-start-1!" : "tw:max-[700px]:col-start-2!"}`}
+                    className={`${ledgerCell} tx-account tw:@max-[800px]/ledger:col-end-[-2]! tw:@max-[800px]/ledger:row-start-3! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
                     hidden={hiddenColumns.includes("account")}
                   >
                     <div className="tw:flex tw:min-w-0">
@@ -688,7 +769,7 @@ function Ledger({
                     </div>
                   </td>
                   <td
-                    className={`${ledgerCell} tx-owner tw:text-center! tw:max-[700px]:col-start-[-2]! tw:max-[700px]:row-start-2!`}
+                    className={`${ledgerCell} tx-owner tw:text-center! tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-2!`}
                     hidden={hiddenColumns.includes("owner")}
                   >
                     {row.locked || row.scopePartial || row.splits?.length ? (
@@ -717,7 +798,7 @@ function Ledger({
                     )}
                   </td>
                   <td
-                    className={`${ledgerCell} tx-money tw:text-end! tw:max-[700px]:col-start-[-3]! tw:max-[700px]:row-start-1! tw:max-[700px]:self-center!`}
+                    className={`${ledgerCell} tx-money tw:text-end! tw:@max-[800px]/ledger:col-start-[-3]! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:self-center!`}
                   >
                     <div
                       className="tw:flex tw:flex-col tw:items-end"
@@ -730,7 +811,7 @@ function Ledger({
                         {row.locked ||
                         row.scopePartial ||
                         row.splits?.length ? (
-                          <span className="tw:text-sm tw:font-medium tw:tabular-nums tw:max-[700px]:text-xs">
+                          <span className="tw:text-sm tw:font-medium tw:tabular-nums tw:@max-[800px]/ledger:text-xs">
                             {signedMoney(row.amount)}
                           </span>
                         ) : (
@@ -744,7 +825,7 @@ function Ledger({
                                 type="button"
                                 variant="ghost"
                                 size="compact"
-                                className="tw:w-auto! tw:min-w-0! tw:border-0! tw:p-0! tw:font-medium tw:text-inherit tw:tabular-nums tw:max-[700px]:text-xs!"
+                                className="tw:w-auto! tw:min-w-0! tw:border-0! tw:p-0! tw:font-medium tw:text-inherit tw:tabular-nums tw:@max-[800px]/ledger:text-xs!"
                                 aria-label={`Edit amount for ${row.name}, ${signedMoney(row.amount)}`}
                               >
                                 <span>{signedMoney(row.amount)}</span>
@@ -753,39 +834,15 @@ function Ledger({
                           />
                         )}
                       </div>
-                      <div
-                        className="tw:flex tw:min-h-5 tw:w-full tw:flex-wrap tw:items-center tw:justify-end tw:gap-1 tw:empty:hidden"
-                        data-slot="ledger-annotations"
-                      >
-                        <Relationship row={row} />
-                        {row.flow === "expense" &&
-                          row.amount > 0 &&
-                          !row.splits?.length && (
-                            <span
-                              role="img"
-                              aria-label="Expense refund"
-                              title="Expense refund"
-                            >
-                              <RotateCcw aria-hidden size={13} />
-                            </span>
-                          )}
-                        <Annotations row={row} kind="Note" />
-                        {!!row.attachmentCount && (
-                          <span
-                            role="img"
-                            className="tw:text-subtle"
-                            aria-label={`${row.attachmentCount} ${row.attachmentCount === 1 ? "attachment" : "attachments"}`}
-                            title={`${row.attachmentCount} ${row.attachmentCount === 1 ? "attachment" : "attachments"}`}
-                          >
-                            <Paperclip aria-hidden size={14} />
-                          </span>
-                        )}
-                        <Annotations row={row} kind="Tags" />
-                      </div>
                     </div>
                   </td>
                   <td
-                    className={`${ledgerCell} tx-open tw:text-center! tw:max-[700px]:block! tw:max-[700px]:col-start-[-2]! tw:max-[700px]:row-start-1! tw:max-[700px]:self-center`}
+                    className={`${ledgerCell} tw:text-center! tw:h-14 tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-3! tw:@max-[800px]/ledger:h-touch tw:@max-[800px]/ledger:min-h-touch`}
+                  >
+                    <Annotations row={row} />
+                  </td>
+                  <td
+                    className={`${ledgerCell} tx-open tw:text-center! tw:@max-[800px]/ledger:block! tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:self-center`}
                   >
                     <Button
                       type="button"
@@ -812,6 +869,7 @@ export function mountTransactionLedger(
   element: HTMLElement,
   columnsHost?: HTMLElement,
 ) {
+  element.classList.add("tw:@container/ledger");
   const root = createRoot(element);
 
   const selectionEvents = new EventTarget();

@@ -22,6 +22,10 @@ const diagnostics = mode === "diagnostics";
 const interactionMode = mode === "interactions";
 const profileMode = ["profile", "profile-stress"].includes(mode);
 const profileSamples = Number(process.env.PULSE_PROFILE_SAMPLES || 10);
+const httpCacheDisabled =
+  profileMode && process.env.PULSE_PROFILE_DISABLE_HTTP_CACHE === "1";
+if (httpCacheDisabled && engine !== "chromium")
+  throw new Error("Uncached profiling requires Chromium CDP.");
 if (!Number.isInteger(profileSamples) || profileSamples < 1)
   throw new Error("Choose a positive number of profile samples.");
 const routes = [
@@ -268,6 +272,11 @@ try {
       localStorage.setItem("hf-theme", "light");
   });
   const page = await context.newPage();
+  if (httpCacheDisabled) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+  }
   await page.goto("/signin");
   await page.locator("#authEntry button").first().waitFor();
   for (const theme of ["light", "dark"]) {
@@ -514,7 +523,18 @@ try {
     }
     await writeFile(
       join(output, "results.json"),
-      JSON.stringify({ mode, engine, today, results, failures }, null, 2),
+      JSON.stringify(
+        {
+          mode,
+          engine,
+          today,
+          ...(profileMode ? { profileSamples, httpCacheDisabled } : {}),
+          results,
+          failures,
+        },
+        null,
+        2,
+      ),
     );
   }
   if (interactionMode) {

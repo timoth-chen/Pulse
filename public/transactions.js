@@ -11,7 +11,6 @@ function clearTransactionWorkspace(){
  transactionLedgerHost?.clear();
  if(typeof closeExistingRulePreview==='function')closeExistingRulePreview();
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
- $('transactionAnnotationTooltip')?.remove();
  $('newTxDialog').close();
  closeTransactionDetail();
 }

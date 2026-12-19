@@ -89,7 +89,7 @@ th,td {border-color:var(--border)}
 .match-bulk {background:var(--surface-muted);border-color:var(--border);border-radius:8px}
 .match-review-summary {padding:16px 0}
 .chart-caption {font-size:12px;line-height:1.5}
-.filter-fields,.transaction-annotation-tooltip {border-color:var(--border);box-shadow:0 8px 24px #00000014;border-radius:12px}
+.filter-fields {border-color:var(--border);box-shadow:0 8px 24px #00000014;border-radius:12px}
 dialog {border:1px solid var(--border);border-radius:16px;box-shadow:0 16px 48px #00000024;background:var(--surface-elevated);color:var(--text)}
 dialog::backdrop {background:#10141b80;backdrop-filter:none}
 :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
