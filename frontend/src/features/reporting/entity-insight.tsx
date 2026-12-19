@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { amountAxis, grid } from "../../components/charts/options";
 import {
   Plot,
   SeriesKey,
@@ -144,7 +145,7 @@ function Insight({
             title={`${name} history and average net spending`}
             onSelect={select}
             options={(palette) => ({
-              grid: { left: 52, right: 14, top: 12, bottom: 32 },
+              grid: { ...grid, right: 14, bottom: 8 },
               tooltip: {
                 trigger: "axis",
                 valueFormatter: (value) =>
@@ -159,11 +160,7 @@ function Insight({
                   formatter: (label: string) => tick(label, grain),
                 },
               },
-              yAxis: {
-                type: "value",
-                axisLabel: { color: palette.muted },
-                splitLine: { lineStyle: { color: palette.line } },
-              },
+              yAxis: amountAxis(palette),
               series: [
                 {
                   name: "Net spending",

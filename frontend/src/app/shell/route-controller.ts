@@ -23,7 +23,7 @@ type RouteContext<Transaction> = {
   resetLedger: () => void;
   features: Record<
     Page,
-    { enter: (target?: BillTarget) => void; leave?: () => void }
+    { enter: (target?: BillTarget) => void; leave?: (next: Page) => void }
   >;
   openAccount: (key: string) => Promise<void>;
   ledger: Omit<LedgerActions<Transaction>, "current">;
@@ -45,7 +45,7 @@ export function createRouteController<Transaction>(
     const previous = context.currentView();
     if (previous !== view) {
       context.onSwitch();
-      context.features[previous].leave?.();
+      context.features[previous].leave?.(view);
     }
     document.body.dataset.activeView = view;
     context.setView(view);

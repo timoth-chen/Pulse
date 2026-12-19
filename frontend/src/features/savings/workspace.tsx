@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CategorySelect,
@@ -69,6 +69,7 @@ type Props = {
   owner: string;
   defaultOwner: string;
   owners: SelectOption[];
+  spendTarget?: { id: string; request: number };
   read: (signal: AbortSignal) => Promise<Data>;
   save: (mode: Intent, id: string | undefined, body: Command) => Promise<void>;
   transaction: (id: string) => void;
@@ -413,6 +414,29 @@ function Workspace(props: Props) {
   const [intent, setIntent] = useState<{ mode: Intent; id?: string }>();
   const [message, setMessage] = useState("");
   const data = result.data;
+  const handledTarget = useRef(0);
+  const [targetError, setTargetError] = useState("");
+  useEffect(() => {
+    const target = props.spendTarget;
+    if (
+      !target ||
+      !data ||
+      result.isFetching ||
+      result.error ||
+      handledTarget.current === target.request
+    )
+      return;
+    handledTarget.current = target.request;
+    const goal = data.goals.find((item) => item.id === target.id);
+    if (!goal || goal.currentAmount <= 0) {
+      setTargetError(
+        "This goal has no available spending allocation in the current view.",
+      );
+      return;
+    }
+    setTargetError("");
+    setIntent({ mode: "spend", id: goal.id });
+  }, [props.spendTarget, data, result.isFetching, result.error]);
   return (
     <div className="tw:grid tw:min-w-0 tw:gap-4">
       <div>
@@ -420,6 +444,11 @@ function Workspace(props: Props) {
           Add goal
         </Button>
       </div>
+      {targetError && (
+        <p role="alert" className="tw:m-0 tw:text-sm tw:text-negative">
+          {targetError}
+        </p>
+      )}
       {message && (
         <p role="status" className="tw:m-0 tw:text-sm tw:text-positive">
           {message}
@@ -657,5 +686,3 @@ export function mountSavings(host: HTMLElement) {
       ) : null,
     );
 }
-
-export const loadCushion = () => import("../financial-tools/cushion");

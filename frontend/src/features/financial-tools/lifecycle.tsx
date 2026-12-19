@@ -76,6 +76,7 @@ export function createToolsLifecycle({
   read,
   saveGoal,
   loadForecast,
+  leaveForecast,
   goTools,
   changed,
 }: {
@@ -99,6 +100,7 @@ export function createToolsLifecycle({
     body: Parameters<PurchaseContext["save"]>[0] & { person: string },
   ) => Promise<unknown>;
   loadForecast: () => Promise<void>;
+  leaveForecast: () => void;
   goTools: () => void;
   changed: () => void;
 }) {
@@ -180,8 +182,10 @@ export function createToolsLifecycle({
       : "Personal scenarios. Choose an owner above to keep their inputs separate.";
     instructions.textContent =
       tools.find((entry) => entry.key === tool)?.help ?? "";
-    if (tool !== "forecast" && forecast.parentElement !== forecastHome)
+    if (tool !== "forecast" && forecast.parentElement !== forecastHome) {
       forecastHome.append(forecast);
+      leaveForecast();
+    }
     if (tool !== "saving") pausePurchase();
     if (tool === "saving" || tool === "forecast") updateCalculator?.(null);
     if (tool === "forecast") {

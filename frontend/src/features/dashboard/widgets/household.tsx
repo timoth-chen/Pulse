@@ -243,6 +243,7 @@ export function HomeWidget({
                     variant="link"
                     size="compact"
                     className="pulse-goal-action tw:h-auto tw:min-h-8 tw:justify-self-start tw:whitespace-normal tw:text-left tw:max-sm:min-h-touch"
+                    disabled={goal.currentAmount <= 0}
                     onClick={() => run({ type: "goal", goal })}
                   >
                     Spend from {goal.name}

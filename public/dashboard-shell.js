@@ -134,7 +134,8 @@ async function runDashboardAction(action) {
       });
       break;
     case "goal":
-      openGoalSpend(action.goal);
+      goView("goals");
+      await savingsLifecycle.enter(action.goal.id);
       break;
   }
 }

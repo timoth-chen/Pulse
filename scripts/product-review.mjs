@@ -414,8 +414,33 @@ try {
             hostScrollWidth: element.scrollWidth,
             viewportHeight: innerHeight,
             documentHeight: document.documentElement.scrollHeight,
+            reportMetricBounds: [
+              ...element.querySelectorAll("[data-report-metrics] dd"),
+            ].map((value) => {
+              const range = document.createRange();
+              range.selectNodeContents(value);
+              const rectangles = [...range.getClientRects()];
+              const cell = value.getBoundingClientRect();
+              const text = range.getBoundingClientRect();
+              return {
+                value: value.textContent.trim(),
+                lines: rectangles.length,
+                width: Math.round(text.width),
+                available: Math.round(cell.width),
+                fits:
+                  rectangles.length === 1 &&
+                  text.left >= cell.left - 1 &&
+                  text.right <= cell.right + 1 &&
+                  text.left >= -1 &&
+                  text.right <= innerWidth + 1,
+              };
+            }),
           }));
           measurements.push({ theme, width, ...geometry });
+          if (geometry.reportMetricBounds.some((value) => !value.fits))
+            throw new Error(
+              `Reporting metric text exceeded its cell at ${theme} ${width}px`,
+            );
           if ([1440, 390].includes(width)) {
             await page.screenshot({
               path: join(folder, `${theme}-${width}.png`),

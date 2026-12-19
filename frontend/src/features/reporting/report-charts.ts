@@ -1,4 +1,5 @@
 import type { ChartOptions, ChartPalette } from "../../components/charts/chart";
+import { amountAxis, grid } from "../../components/charts/options";
 import { categoryBar } from "../../components/financial/financial-colour";
 import { money } from "../../components/financial/format";
 import type { cashMovements, FlowNode } from "./flow-model.mjs";
@@ -33,7 +34,7 @@ export function history(
       data: rows.map((row) => (row.count ? row.net : null)),
     });
   return {
-    grid: { left: 58, right: 18, top: 16, bottom: 30 },
+    grid: { ...grid, top: 16, right: 18, bottom: 8 },
     tooltip: {
       trigger: "axis",
       valueFormatter: (value) =>
@@ -48,15 +49,7 @@ export function history(
         formatter: periodLabel,
       },
     },
-    yAxis: {
-      type: "value",
-      axisLabel: {
-        color: palette.muted,
-        formatter: (n: number) =>
-          Math.abs(n) >= 1000 ? `$${n / 1000}k` : `$${n}`,
-      },
-      splitLine: { lineStyle: { color: palette.line } },
-    },
+    yAxis: amountAxis(palette),
     series,
   };
 }

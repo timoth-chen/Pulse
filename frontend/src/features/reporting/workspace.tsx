@@ -203,7 +203,10 @@ function Status({ error, retry }: { error?: unknown; retry?: () => void }) {
 }
 function Metrics({ summary }: { summary: Summary }) {
   return (
-    <dl className="pulse-panel tw:m-0 tw:grid tw:grid-cols-2 tw:gap-4 tw:sm:grid-cols-4">
+    <dl
+      data-report-metrics
+      className="pulse-panel tw:m-0 tw:flex tw:flex-wrap tw:gap-x-4 tw:gap-y-3"
+    >
       {[
         ["Income", money(summary.income), "tw:text-positive"],
         ["Spending", money(summary.spending), "tw:text-foreground"],
@@ -218,11 +221,11 @@ function Metrics({ summary }: { summary: Summary }) {
           "tw:text-foreground",
         ],
       ].map(([label, value, tone]) => (
-        <div className="tw:min-w-0" key={label}>
+        <div className="tw:min-w-max tw:flex-[1_1_8rem]" key={label}>
           <dt className="tw:text-sm tw:text-subtle">{label}</dt>
           <dd
             className={
-              "tw:m-0 tw:text-lg tw:font-semibold tw:tabular-nums tw:wrap-anywhere " +
+              "tw:m-0 tw:text-lg tw:font-semibold tw:tabular-nums tw:whitespace-nowrap " +
               tone
             }
           >

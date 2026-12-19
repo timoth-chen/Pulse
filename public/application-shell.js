@@ -2,7 +2,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, pagePaths = {};
+let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -46,6 +46,23 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  const changedSavings = () => { document.dispatchEvent(new Event("pulse:financial-records-changed")); if(["goals", "tools"].includes(activePulseView))void loadDashboard(); };
+  savingsLifecycle ||= routes.createSavingsLifecycle({
+    goals: $("savingsWorkspace"), cushion: $("cushionWorkspace"), error: $("savingsStatus"),
+    scope: () => signedScope() ? {
+      ...signedScope(), defaultOwner: selectedOwner === "__joint__" ? "Household / Joint" : activeOwnerName() || signedInUser.name,
+      owners: scopeOwners.filter(row => row.value && row.value !== "__unassigned__").map(row => ({ value: row.value === "__joint__" ? "Household / Joint" : row.value, label: row.label })),
+    } : undefined,
+    active: () => activePulseView === "goals", read: api, post, put, remove: del,
+    openTransaction(transaction) { goView("transactions"); void openTransactionDetail(transaction); },
+    changed: changedSavings,
+  });
+  savingsForecastLifecycle ||= routes.createSavingsForecastLifecycle({
+    element: $("savingsForecastRoot"), error: $("savingsForecastStatus"),
+    scope: () => signedScope() ? { ...signedScope(), ownerName: activeOwnerName() } : undefined,
+    active: () => activePulseView === "forecast" || (activePulseView === "tools" && toolsLifecycle?.selected === "forecast"),
+    read: api, post, put, remove: del,
+  });
   toolsLifecycle ||= routes.createToolsLifecycle({
     navigation: $("financialToolNavigation"), ownerNote: $("toolsOwnerNote"), instructions: $("toolsInstructions"),
     panels: Object.fromEntries(["salary", "cpp", "room", "saving", "forecast"].map(tool => [tool, $("financialTool-"+tool)])),
@@ -55,9 +72,10 @@ async function initApplicationShell() {
     scope: () => signedScope() ? { ...signedScope(), ownerName: activeOwnerName(), label: ownerScopeLabel() } : undefined,
     active: () => activePulseView === "tools", payrollActive: () => activePulseView === "payroll", read: api,
     saveGoal: (owner, goal) => post('/api/buckets?'+new URLSearchParams({scopeOwner:owner}), goal),
-    loadForecast: loadSavingsForecast,
+    loadForecast: savingsForecastLifecycle.enter,
+    leaveForecast: savingsForecastLifecycle.clear,
     goTools: () => goView("tools"),
-    changed() { document.dispatchEvent(new Event("pulse:financial-records-changed")); if(activePulseView === "tools") void loadDashboard(); },
+    changed: changedSavings,
   });
   analysisLifecycle ||= routes.createAnalysisLifecycle({
     entries: {
@@ -114,12 +132,12 @@ async function initApplicationShell() {
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },
-      tools: { enter() { void toolsLifecycle.enter(); void analysisLifecycle.enter("tools"); }, leave: toolsLifecycle.leave },
-      forecast: { enter: loadSavingsForecast },
+      tools: { enter() { void toolsLifecycle.enter(); void analysisLifecycle.enter("tools"); }, leave(next) { toolsLifecycle.leave(); if(next !== "forecast") savingsForecastLifecycle.clear(); } },
+      forecast: { enter: savingsForecastLifecycle.enter, leave(next) { if(next !== "tools" || toolsLifecycle.selected !== "forecast") savingsForecastLifecycle.clear(); } },
       funds: { enter: () => forecastLifecycle.refresh("dedicated") },
       calendar: { enter: loadCashCalendar },
       budgets: { enter: loadBudgets },
-      goals: { enter: loadPlanningGoals, leave: resetPlanningEditors },
+      goals: { enter: () => savingsLifecycle.enter(), leave: savingsLifecycle.clear },
       bills: { enter: billsLifecycle.enter },
       payoff: { enter: loadPayoff },
       investments: { enter: () => loadInvestments() },
