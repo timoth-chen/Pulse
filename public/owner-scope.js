@@ -16,7 +16,7 @@ function renderOwnerSwitcher(){
  $('scopeStatus').textContent=selectedOwner?`Viewing ${ownerScopeLabel()} across Pulse`:'Viewing everyone across Pulse';
  $('scopeStatus').dataset.owner=selectedOwner;
  $('scopedExport').href='/api/export'+(selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'');
- if(activePulseView==='settings')void loadSettings();
+ if(activePulseView==='settings')void settingsLifecycle?.enter();
 }
 function showScopeFeedback(message, {error=false}={}){
  const app=$('appView'),feedback=$('scopeFeedback'),masked=Boolean(message);
@@ -46,8 +46,8 @@ async function setOwnerScope(owner,{retry=false}={}){
  forecastLifecycle?.clear();
  billsLifecycle?.clear();
  reportingLifecycle?.clear();
- clearFinancialAnalysis();
- clearTaxDocuments();
+ analysisLifecycle?.clear();
+ taxDocumentLifecycle?.clear();
  clearExpenseCapture();
  if(typeof clearAccountsWorkspace==='function')clearAccountsWorkspace();
  if(typeof clearBudgetWorkspace==='function')clearBudgetWorkspace();

@@ -21,8 +21,7 @@ export default defineConfig({
         savings: "frontend/src/features/savings/workspace.tsx",
         settings: "frontend/src/features/settings/workspace.tsx",
         "auth-entry": "frontend/src/features/settings/auth-entry.tsx",
-        "tax-documents":
-          "frontend/src/features/financial-tools/tax-documents.tsx",
+        "tax-documents": "frontend/src/features/reporting/tax-documents.tsx",
         "financial-analysis":
           "frontend/src/features/financial-tools/analysis-snapshot.tsx",
         "financial-calculators":

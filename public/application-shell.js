@@ -2,7 +2,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, pagePaths = {};
+let pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -41,6 +41,38 @@ async function initApplicationShell() {
     repayments: openBudgetRepayments,
     openTransfer: openCalendarTransfer,
   });
+  const signedScope = () => signedInUser && document.body.classList.contains("signed-in") ? {
+    profile: signedInUser.id, owner: selectedOwner,
+    person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
+  } : undefined;
+  analysisLifecycle ||= routes.createAnalysisLifecycle({
+    entries: {
+      tools: { root: $("toolsAnalysisRoot"), status: $("toolsAnalysisStatus") },
+      settings: { root: $("settingsAnalysisRoot"), status: $("settingsAnalysisStatus") },
+    },
+    scope: signedScope,
+    active: () => ["tools", "settings"].includes(activePulseView) ? activePulseView : undefined,
+    owners: () => api("/api/me"),
+  });
+  taxDocumentLifecycle ||= routes.createTaxDocumentLifecycle({
+    scope: signedScope, active: () => activePulseView === "reports", read: api, post,
+    error: $("reportingError"),
+  });
+  settingsLifecycle ||= routes.createSettingsLifecycle({
+    element: $("settingsWorkspace"), error: $("settingsStatus"),
+    scope: () => signedScope() ? {
+      profile: signedInUser.id, defaultView: defaultOwnerView, owner: ownerScopeLabel(),
+      exportUrl: $("scopedExport").href,
+    } : undefined,
+    active: () => activePulseView === "settings", read: api, put, post,
+    async applyDefault(value) {
+      defaultOwnerView = value;
+      await setOwnerScope(value === "everyone" ? "" : signedInUser.name);
+    },
+    signOut: () => $("logoutBtn").click(),
+    sidebar: requestSidebarEditor,
+    dashboard: () => window.openModernDashboardLayout(),
+  });
   reportingLifecycle ||= routes.createReportingLifecycle({
     element: $("reportingRoot"), container: $("reportingWorkspace"), error: $("reportingError"),
     scope: () => signedInUser && document.body.classList.contains("signed-in") ? [signedInUser.id, selectedOwner] : undefined,
@@ -49,7 +81,7 @@ async function initApplicationShell() {
     save: body => post("/api/report-views", body),
     openTransaction(transaction) { goView("transactions"); void openTransactionDetail(transaction); },
     entity(kind, name, filters) { void openTransactionEntity(kind === "group" ? "category-group" : kind, name, null, false, {from: filters.from, to: filters.to, account: filters.account}); },
-    taxDocuments: openTaxDocuments,
+    taxDocuments: taxDocumentLifecycle.open,
   });
   pulseRouter ||= routes.createRouteController({
     signedIn: () => document.body.classList.contains("signed-in"),
@@ -57,7 +89,7 @@ async function initApplicationShell() {
     closeDetail: closeTransactionDetail,
     currentView: () => activePulseView,
     setView(view) { activePulseView = view; renderApplicationShell(); },
-    onSwitch() { clearExpenseCapture(); billsLifecycle.clear(); },
+    onSwitch() { clearExpenseCapture(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     resetLedger() { clearTransactionInsight(); transactionToolTab = 'all'; renderToolTabs(); },
     features: {
@@ -67,7 +99,7 @@ async function initApplicationShell() {
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },
-      tools: { enter: renderFinancialTools },
+      tools: { enter() { renderFinancialTools(); void analysisLifecycle.enter("tools"); } },
       forecast: { enter: loadSavingsForecast },
       funds: { enter: () => forecastLifecycle.refresh("dedicated") },
       calendar: { enter: loadCashCalendar },
@@ -77,7 +109,7 @@ async function initApplicationShell() {
       payoff: { enter: loadPayoff },
       investments: { enter: () => loadInvestments() },
       import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); loadBalanceImports(); loadImportOptions(); } },
-      settings: { enter: loadSettings, leave: clearSettings },
+      settings: { enter() { void settingsLifecycle.enter(); void analysisLifecycle.enter("settings"); }, leave: settingsLifecycle.clear },
     },
     openAccount: openAccountDetail,
     ledger: {

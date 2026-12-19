@@ -505,7 +505,7 @@ function occurrences(billLike, fromStr, days) {
   return out;
 }
 
-require('./lib/tax-documents')(app,{requireAuth,getDb:()=>db,id,dataDir:DATA_DIR});
+require('./backend/src/modules/reporting/tax-document-routes')(app,{requireAuth,getDb:()=>db,id,dataDir:DATA_DIR});
 
 // ---------- transactions ----------
 require('./backend/src/modules/transactions/rule-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,isTransferTx});

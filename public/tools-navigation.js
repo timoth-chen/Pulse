@@ -7,7 +7,7 @@ financialNav.append(savingButton);
 const purchasePanel=document.createElement('section');
 purchasePanel.id='financialTool-saving';
 purchasePanel.className='financial-tool-panel pulse-dashboard-ui hidden';
-$('view-tools').append(purchasePanel);
+$('toolsAnalysisHost').before(purchasePanel);
 let purchaseSavingsModule,updatePurchaseSavings;
 async function loadPurchaseSavings(){
  const profile=signedInUser?.id,owner=selectedOwner,scope=ownerScopeVersion;
@@ -42,7 +42,7 @@ function addInlineTool(key,tool){
  const section=document.createElement('section');
  section.className='financial-tool-panel hidden';
  section.id='financialTool-'+key;
- financialToolsView.append(section);
+ $('toolsAnalysisHost').before(section);
  const button=key==='forecast'?$('openForecastTool'):document.createElement('button');
  button.type='button';
  button.dataset.financialTool=key;

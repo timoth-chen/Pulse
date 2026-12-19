@@ -257,7 +257,10 @@ export function mountApplicationShell(element: HTMLElement) {
 
 export { createBillsLifecycle } from "../../features/bills/lifecycle";
 export { createForecastLifecycle } from "../../features/cash-forecast/lifecycle";
+export { createAnalysisLifecycle } from "../../features/financial-tools/analysis-lifecycle";
 export { createReportingLifecycle } from "../../features/reporting/lifecycle";
+export { createTaxDocumentLifecycle } from "../../features/reporting/tax-document-lifecycle";
+export { createSettingsLifecycle } from "../../features/settings/lifecycle";
 export { createRouteController } from "./route-controller";
 export {
   accountPath,
