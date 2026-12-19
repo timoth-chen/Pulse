@@ -523,10 +523,6 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
 #newAccountBtn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 #newAccountBtn>span:first-child{font-weight:600;font-size:16px}
 #accountHeaderTools #accountsSort{max-width:165px}
-.funnel-control{display:inline-flex;align-items:center;gap:6px}
-.funnel-control::after{content:none!important}
-.funnel-control::-webkit-details-marker{display:none}
-.funnel-control>.funnel-icon{display:block;flex:none}
 select:not([multiple],[size]) {
  appearance:none;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' fill='none' stroke='%238e9bad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");

@@ -24,6 +24,7 @@ function renderToolTabs(){
  stopTransactionTool?.();stopTransactionTool=null;
  if(typeof recordTransactionTab==='function')recordTransactionTab(transactionToolTab);
  document.querySelectorAll('[data-tx-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.txTab===transactionToolTab?'page':'false'));
+ if(transactionToolTab!=='all')transactionLedgerHost?.hideFilters();
  $('transactionTools').classList.toggle('hidden',transactionToolTab==='all');$('transactionListWorkspace').classList.toggle('hidden',transactionToolTab!=='all');
  void loadTransactionLedger().then(module=>module.loadTransactionTools()).then(module=>{
   renderTransactionManage ||= module.mountManage($('transactionManage'));

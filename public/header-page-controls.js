@@ -47,23 +47,6 @@ function updateHeaderActionsLayout(){
 const updatePageHeaderBeforeOverflow=updatePageHeaderControls;updatePageHeaderControls=function(){updatePageHeaderBeforeOverflow();updateHeaderActionsLayout();};
 window.addEventListener('resize',updateHeaderActionsLayout);new MutationObserver(updateHeaderActionsLayout).observe(pageHeaderRight,{childList:true});document.addEventListener('pointerdown',e=>{if(headerActionsMenu.open&&!headerActionsMenu.contains(e.target))headerActionsMenu.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape')headerActionsMenu.open=false;});updateHeaderActionsLayout();
 
-function applyFilterIcons(root){
- const candidates=[...(root.matches?.('button,summary')?[root]:[]),...root.querySelectorAll('button,summary')];
- for(const control of candidates){
-  if(control.classList.contains('funnel-control')||!/^\s*[^a-zA-Z]*Filters?\s*\d*\s*$/i.test(control.textContent))continue;
-  control.classList.add('funnel-control');
-  for(const icon of control.querySelectorAll('svg'))icon.remove();
-  for(const node of control.childNodes){
-   if(node.nodeType===Node.TEXT_NODE)node.textContent=node.textContent.replace(/^\s*[^a-zA-Z]+(?=Filters?)/i,'');
-  }
-  control.insertAdjacentHTML('afterbegin','<svg class="funnel-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17l-6.4 7.5v5.7l-4.2 2v-7.7z"/></svg>');
- }
-}
-applyFilterIcons(document);
-new MutationObserver(records=>{
- for(const record of records)for(const node of record.addedNodes)if(node instanceof Element)applyFilterIcons(node);
-}).observe(document.body,{childList:true,subtree:true});
-
 const calendarOverviewShortcut=document.createElement('button');
 calendarOverviewShortcut.id='calendarOverviewShortcut';
 calendarOverviewShortcut.textContent='Dashboard';

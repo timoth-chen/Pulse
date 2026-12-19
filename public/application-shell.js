@@ -28,7 +28,7 @@ async function initApplicationShell() {
     features: {
       dashboard: { enter: loadDashboard },
       accounts: { enter() { loadCoverage(); loadAccountsLoans(); } },
-      transactions: { enter: loadTransactions },
+      transactions: { enter: loadTransactions, leave: () => transactionLedgerHost?.hideFilters() },
       cashflow: { enter: () => loadReportView('cashflow'), leave: clearReporting },
       reports: { enter: () => loadReportView('reports'), leave: clearReporting },
       payroll: { enter: () => loadReportView('payroll') },

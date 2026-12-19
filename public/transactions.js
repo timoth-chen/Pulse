@@ -10,7 +10,6 @@ function loadTransactionLedger(){
 function clearTransactionWorkspace(){
  transactionLedgerHost?.clear();
  if(typeof closeExistingRulePreview==='function')closeExistingRulePreview();
- if(typeof transactionDates!=='undefined'){transactionDates?.clear();transactionFacets?.clear();}
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('transactionAnnotationTooltip')?.remove();
  $('newTxDialog').close();
@@ -30,7 +29,10 @@ async function loadTransactionWorkspace(){
     owner:()=>selectedOwner,
     owners:()=>scopeOwners,
     listVisible:()=>!$('view-transactions').classList.contains('hidden')&&transactionToolTab==='all',
-    get:api,put,post,
+    get:api,put,post,remove:del,
+    hasInsight:()=>Boolean(transactionInsightContext),
+    setFacets:facets=>{txFacets=facets;},
+    applySavedFilters:applySavedTransactionFilters,
     accounts:()=>accountsCache,
     catalog:()=>transactionCategories,
     setCatalog:catalog=>{transactionCategories=catalog;},

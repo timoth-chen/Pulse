@@ -1,4 +1,5 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { ListFilter } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -148,7 +149,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
             />
           }
         >
-          Filters{count && ` · ${count}`}
+          <ListFilter aria-hidden /> Filters{count && ` · ${count}`}
         </DialogPrimitive.Trigger>
         <DialogContent>
           <div className="pulse-facets-heading">

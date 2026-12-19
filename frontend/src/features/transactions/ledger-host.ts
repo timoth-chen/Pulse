@@ -1,4 +1,6 @@
 import { mountTransactionBulk } from "./bulk-actions";
+import { mountTransactionDates } from "./date-filter";
+import { mountTransactionFacets } from "./facet-filter";
 import { mountTransactionLedger } from "./ledger";
 import { connectLedgerFilters } from "./ledger-filters";
 import { mountTransactionSummary } from "./summary";
@@ -47,6 +49,10 @@ type Context = {
   get: <Response>(path: string) => Promise<Response>;
   put: (path: string, body: unknown) => Promise<unknown>;
   post: (path: string, body: unknown) => Promise<unknown>;
+  remove: (path: string) => Promise<unknown>;
+  hasInsight: () => boolean;
+  setFacets: (facets: Record<string, string[]>) => void;
+  applySavedFilters: (filters: Record<string, string>) => void;
   accounts: () => {
     id: string;
     name: string;
@@ -113,6 +119,98 @@ export function connectTransactionLedger(context: Context) {
     element("showReviewTransactions"),
     context.filters,
   );
+  const field = (id: string) =>
+    element<HTMLInputElement | HTMLSelectElement>(id);
+  const dates = mountTransactionDates(
+    element("transactionDateHost"),
+    ({ from, to }) => {
+      context.filters.clearRange();
+      field("txFrom").value = from;
+      field("txTo").value = to;
+      void load();
+    },
+  );
+  type FacetActions = Parameters<typeof mountTransactionFacets>[1];
+  type SavedViews = Awaited<ReturnType<FacetActions["saved"]["list"]>>;
+  const listSaved = async () =>
+    (await context.get<{ views: SavedViews }>("/api/saved-views")).views;
+  const facetFields = [
+    ["categories", "fCategory"],
+    ["accounts", "fAccount"],
+    ["owners", "fPerson"],
+  ] as const;
+  const extraFields = [
+    ["min", "txMinAmount"],
+    ["max", "txMaxAmount"],
+    ["review", "txReview"],
+    ["status", "txStatus"],
+  ] as const;
+  const facets = mountTransactionFacets(element("transactionFacetsHost"), {
+    current() {
+      const selected = structuredClone(context.filters.readContext().facets);
+      for (const [key, id] of facetFields) {
+        if (key === "categories" && context.hasInsight()) continue;
+        const value = field(id).value;
+        if (value)
+          selected[key] = [...new Set([...(selected[key] || []), value])];
+      }
+      return {
+        facets: selected,
+        extra: {
+          min: field("txMinAmount").value,
+          max: field("txMaxAmount").value,
+          review: field("txReview").value,
+          status: field("txStatus").value,
+        },
+      };
+    },
+    options: () => context.get("/api/transaction-options"),
+    apply({ facets, extra }) {
+      context.setFacets(facets);
+      for (const [key, id] of facetFields) {
+        if (key === "categories" && context.hasInsight()) continue;
+        field(id).value = "";
+      }
+      for (const [key, id] of extraFields) field(id).value = extra[key];
+      void load();
+    },
+    saved: {
+      list: listSaved,
+      async save(name) {
+        await context.post("/api/saved-views", {
+          name,
+          filters: Object.fromEntries(filters.params()),
+        });
+        return listSaved();
+      },
+      async remove(id) {
+        await context.remove(`/api/saved-views/${encodeURIComponent(id)}`);
+        return listSaved();
+      },
+      apply: context.applySavedFilters,
+    },
+  });
+  function renderControls() {
+    if (!context.listVisible()) return;
+    dates.render({ from: field("txFrom").value, to: field("txTo").value });
+    facets.render(element("txFilterCount").textContent || "");
+  }
+  function renderFilterChips() {
+    filters.render();
+    renderControls();
+  }
+  function hideFilters() {
+    dates.clear();
+    facets.clear();
+  }
+  element<HTMLButtonElement>("showReviewTransactions").onclick = () => {
+    const review = field("txReview");
+    review.value = review.value === "needs-review" ? "" : "needs-review";
+    void load();
+  };
+  element<HTMLButtonElement>("applyTxFilters").onclick = () => {
+    element("applyTxFilters").closest("details")?.removeAttribute("open");
+  };
   const model = createLedgerWorkspace<RawTransaction, Page>(request);
   const ledger = mountTransactionLedger(table, element("transactionColumns"));
   const summary = mountTransactionSummary(element("transactionStats"));
@@ -263,6 +361,7 @@ export function connectTransactionLedger(context: Context) {
 
   async function load(append = false) {
     if (append && model.state.loading) return;
+    if (!append) renderControls();
     const scope = context.scopeVersion();
     const requestVersion = version;
     const current = () =>
@@ -284,7 +383,7 @@ export function connectTransactionLedger(context: Context) {
           ? `${model.state.rows.length.toLocaleString()} of ${page.total.toLocaleString()} transactions loaded`
           : "0 transactions";
         if (!append) context.refreshInsight();
-        filters.render();
+        renderFilterChips();
         window.scrollTo({ top: scroll, behavior: "instant" });
       },
       (error) => {
@@ -389,9 +488,11 @@ export function connectTransactionLedger(context: Context) {
     load,
     rows: () => model.state.rows,
     params: filters.params,
-    renderFilterChips: filters.render,
+    renderFilterChips,
+    hideFilters,
     clear() {
       version++;
+      hideFilters();
       model.clear();
       selection.clear();
       ledger.clear();
