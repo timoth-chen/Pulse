@@ -262,6 +262,7 @@ export { createToolsLifecycle } from "../../features/financial-tools/lifecycle";
 export { createReportingLifecycle } from "../../features/reporting/lifecycle";
 export { createTaxDocumentLifecycle } from "../../features/reporting/tax-document-lifecycle";
 export { createSettingsLifecycle } from "../../features/settings/lifecycle";
+export { createHeaderControls } from "./header-controls";
 export { createRouteController } from "./route-controller";
 export {
   accountPath,

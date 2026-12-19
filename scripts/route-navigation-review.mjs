@@ -143,10 +143,47 @@ try {
   await go("/transactions/categories");
   await page.locator("#transactionTools button").first().waitFor();
   assert.equal(count("/api/transactions"), 0);
+  await go("/accounts");
+  await page.locator("#accountList [data-open-account]").first().waitFor();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    const filters = page.locator("#accountsFilterPanel > summary");
+    await filters.click();
+    const panel = page.locator("#accountsFilterPanel .filter-fields");
+    await panel.waitFor();
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const bounds = await panel.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        header: document.querySelector("body > header").getBoundingClientRect()
+          .bottom,
+        width: innerWidth,
+      };
+    });
+    assert.ok(
+      bounds.left >= 0 &&
+        bounds.right <= bounds.width &&
+        bounds.top >= bounds.header,
+    );
+    await page.locator("#accountsSearch").fill("Harbour");
+    await page.locator("#accountsSearch").fill("");
+    await filters.click();
+    await panel.waitFor({ state: "hidden" });
+  }
+  await page.setViewportSize({ width: 1440, height: 950 });
   await go("/accounts/visa");
   await page.locator("#detailBalanceChart").waitFor();
   assert.equal(count("/api/account-detail/account/visa"), 1);
   assert.equal(count("/api/accounts-overview"), 0);
+  assert.equal(await page.locator("#accountHeaderTools").isVisible(), false);
   await go("/accounts/broker");
   await page
     .locator("[data-clean-investment] [data-evidence-summary] > *")
@@ -249,6 +286,8 @@ try {
         supersededReportingModule: true,
         transactionBillHandoff: true,
         budgetBillHandoff: true,
+        accountFilterBounds: true,
+        accountHeaderRouteExit: true,
         sheetClose: true,
         mobileNavigationInert: true,
         mobileExpenseShortcut: true,

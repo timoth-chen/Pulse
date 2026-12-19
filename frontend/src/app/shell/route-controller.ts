@@ -19,6 +19,7 @@ type RouteContext<Transaction> = {
   setView: (view: Page) => void;
   onSwitch: () => void;
   closeAccountDetail: () => void;
+  positionHeader: () => void;
   resetLedger: () => void;
   features: Record<
     Page,
@@ -70,6 +71,7 @@ export function createRouteController<Transaction>(
         !["dashboard", "funds", "transactions"].includes(view),
       );
     context.closeAccountDetail();
+    context.positionHeader();
     if (load) context.features[view].enter(target);
     window.scrollTo({ top: 0, behavior: "instant" });
   }

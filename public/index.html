@@ -37,13 +37,17 @@
     <div class="header-page-context compact-header-hidden">
       <div class="page-heading"><div id="shellTitle"></div></div>
       <div id="dashboardReportingAction" class="pulse-dashboard-ui"></div>
+      <div id="pageHeaderLocal" class="header-page-local hidden"></div>
     </div>
     <div class="page-actions compact-header-hidden"><button id="downloadTxCsv" class="ghost hidden" aria-label="Export CSV" title="Export CSV"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Export CSV</span></button><button id="addActivity" class="primary" aria-label="Add transaction">Add</button></div>
     <div id="billsHeaderActions" class="tw:order-2 tw:empty:hidden! tw:max-[700px]:order-4! tw:max-[700px]:basis-full"></div>
     <div id="dashboardHeaderActions" class="pulse-dashboard-ui"></div>
     <div id="shellTheme" class="pulse-dashboard-ui"></div>
     <div id="quickExpenseHost" class="pulse-dashboard-ui tw:order-2 tw:hidden tw:max-[700px]:block tw:empty:hidden!"></div>
+    <div id="pageHeaderActions" class="header-page-tools hidden"></div>
+    <details id="headerActionsMenu" class="header-actions-menu hidden"><summary aria-label="Page actions" title="Page actions"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><div class="header-actions-content"></div></details>
     <div id="ownerSwitcher" class="pulse-dashboard-ui hidden"></div>
+    <div id="accountHeaderTools" class="transaction-header-tools hidden"></div>
   </div>
 </header>
 <main>
@@ -109,6 +113,7 @@
     </div>
 
     <section id="view-calendar" class="hidden">
+      <button id="calendarOverviewShortcut" type="button">Dashboard</button>
       <div class="card">
         <div class="widget-head calendar-toolbar"><input id="cashCalendarMonth" type="month" hidden aria-label="Calendar month"><button id="addCalendarTransfer" class="primary">Add e-transfer</button><button id="exportCashCalendar" type="button" disabled>Export month (.ics)</button></div>
         <p id="cashCalendarStatus" role="status"></p>
@@ -158,8 +163,8 @@
 <script src="/profile-arrival.js"></script><script src="/app.js?v=236"></script>
 <script src="/accounts.js?v=219"></script>
 <script src="/account-detail.js?v=222"></script>
-<script src="/transaction-presentation.js"></script><script src="/transactions.js?v=220"></script><script src="/transaction-tools.js"></script><script src="/category-search-model.js"></script><script src="/transaction-rule-dialog.js"></script><script src="/transaction-insight.js"></script><script src="/list-controls.js?v=219"></script><script src="/planning.js"></script><script src="/payroll.js"></script><script src="/transaction-import-ui.js"></script><script src="/category-editor.js"></script><script src="/money-movements.js"></script><script src="/upload-center.js"></script>
+<script src="/transaction-presentation.js"></script><script src="/transactions.js?v=220"></script><script src="/transaction-tools.js"></script><script src="/category-search-model.js"></script><script src="/transaction-rule-dialog.js"></script><script src="/transaction-insight.js"></script><script src="/planning.js"></script><script src="/payroll.js"></script><script src="/transaction-import-ui.js"></script><script src="/category-editor.js"></script><script src="/money-movements.js"></script><script src="/upload-center.js"></script>
 <script src="/import-wizard.js"></script><script src="/expense-capture.js?v=219"></script><script src="/budget-progress-model.js"></script><script src="/budget-expense-sections.js"></script><script src="/budget-workspace.js?v=221"></script><script src="/investment-total-model.js"></script><script src="/investment-chart-model.js"></script><script src="/investment-allocation-model.js"></script><script src="/investments.js"></script><script src="/investment-history.js"></script><script src="/navigation.js"></script><script src="/layout-model.js?v=234"></script><script src="/personal-layout.js"></script><script src="/sign-in.js"></script>
-<script src="/application-shell.js"></script><script src="/form-fields.js?v=219"></script><script src="/cash-calendar.js?v=230"></script><script src="/header-page-controls.js?v=230"></script><script src="/dashboard-shell.js"></script>
+<script src="/application-shell.js"></script><script src="/form-fields.js?v=219"></script><script src="/cash-calendar.js?v=230"></script><script src="/dashboard-shell.js"></script>
 </body>
 </html>
