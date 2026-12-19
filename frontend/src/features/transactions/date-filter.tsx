@@ -56,7 +56,7 @@ function DateFilter({ range, apply }: Props) {
           collisionPadding={12}
           className="pulse-select-positioner"
         >
-          <Popover.Popup className="pulse-dashboard-ui pulse-financial-calendar pulse-transaction-date-filter">
+          <Popover.Popup className="pulse-dashboard-ui pulse-financial-calendar pulse-transaction-date-filter tw:box-border tw:w-[min(28rem,var(--available-width))] tw:p-3.5!">
             <Popover.Title>Date range</Popover.Title>
             <form
               onSubmit={(event) => {
@@ -69,7 +69,7 @@ function DateFilter({ range, apply }: Props) {
                 setOpen(false);
               }}
             >
-              <div className="pulse-transaction-date-presets">
+              <div className="tw:my-1.5 tw:flex tw:flex-wrap tw:gap-1.5">
                 {presets.map((preset) => (
                   <Button
                     key={preset}
@@ -95,7 +95,7 @@ function DateFilter({ range, apply }: Props) {
                 />
               </div>
               {error && <p role="alert">{error}</p>}
-              <div className="pulse-transaction-date-actions">
+              <div className="tw:mt-3 tw:mb-1.5 tw:flex tw:flex-wrap tw:justify-end tw:gap-1.5">
                 <Popover.Close
                   render={<Button type="button" variant="ghost" />}
                 >

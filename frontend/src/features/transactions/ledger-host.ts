@@ -52,7 +52,6 @@ type Context = {
   remove: (path: string) => Promise<unknown>;
   hasInsight: () => boolean;
   setFacets: (facets: Record<string, string[]>) => void;
-  applySavedFilters: (filters: Record<string, string>) => void;
   accounts: () => {
     id: string;
     name: string;
@@ -73,7 +72,6 @@ type Context = {
     changes: Record<string, string | number>,
   ) => void;
   refreshInsight: () => void;
-  bindEntities: () => void;
 };
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -187,7 +185,7 @@ export function connectTransactionLedger(context: Context) {
         await context.remove(`/api/saved-views/${encodeURIComponent(id)}`);
         return listSaved();
       },
-      apply: context.applySavedFilters,
+      apply: filters.applySaved,
     },
   });
   function renderControls() {
@@ -356,7 +354,6 @@ export function connectTransactionLedger(context: Context) {
           }),
       },
     });
-    context.bindEntities();
   }
 
   async function load(append = false) {
@@ -474,6 +471,7 @@ export function connectTransactionLedger(context: Context) {
     "txTo",
     "txReview",
     "txStatus",
+    "summaryIncludePending",
   ]) {
     element(id).onchange = () => {
       void load();

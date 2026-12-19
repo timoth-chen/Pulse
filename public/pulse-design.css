@@ -477,17 +477,8 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 
 .signed-in:has(#view-dashboard:not(.hidden)) #addActivity{display:none!important}
 .bill-account-popover button:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--accent-soft);color:var(--accent)}
-.clearable-field{position:relative;display:block;min-width:0}
-.clearable-field>input,.clearable-field>textarea{width:100%;min-width:0}
-.clearable-field>input:not(:is(:required,:disabled,[readonly])),.clearable-field>textarea:not(:is(:required,:disabled,[readonly])){padding-right:34px}
-.clear-field-button{
- position:absolute;right:3px;top:50%;transform:translateY(-50%);border:0;background:transparent;
- width:28px;min-height:28px;padding:0;font-size:18px;line-height:1;color:var(--text-2)
-}
-.clear-field-button:hover{background:var(--surface-muted);color:var(--text-1)}
-.clearable-field>:is(:required,:disabled,[readonly])+.clear-field-button{display:none}
-label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):required:not(:disabled), > .clearable-field > :required:not(:disabled)):not(.sr-only){position:relative}
-label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):required:not(:disabled), > .clearable-field > :required:not(:disabled)):not(.sr-only)::before{
+label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):required:not(:disabled)):not(.sr-only){position:relative}
+label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):required:not(:disabled)):not(.sr-only)::before{
  content:"*";position:absolute;right:0;top:0;color:var(--danger,#dc2626);font-weight:700
 }
 #cushionForm [hidden]{display:none}

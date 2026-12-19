@@ -1,5 +1,5 @@
 'use strict';
-const {expand,flowKind,categoryInfo,categoryDisplay}=require('./categories');
+const {expand,flowKind,categoryInfo,categoryDisplay}=require('../../../../lib/categories');
 const {periodKey,addBreakdownAmount,breakdownRows}=require('./cash-flow');
 function report(db,q={}){
  const period=q.period||'monthly',grouping=q.grouping||'category';if(!['monthly','quarterly','yearly'].includes(period)||!['category','group','merchant','account','both'].includes(grouping))throw Error('Choose a valid report grouping.');

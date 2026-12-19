@@ -615,12 +615,7 @@ app.put('/api/dashboard/alert-state', requireAuth, (req, res) => {
   store.setDashboardAlertState(req.user.id, scope, key, condition, state);
   res.json({ ok: true });
 });
-app.get('/api/cash-flow',requireAuth,(req,res)=>{try{res.json(require('./lib/cash-flow').cashFlow(readFinancialDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
-// Owner-scoped reporting uses split portions and excludes transfers.
-app.get('/api/reports',requireAuth,(req,res)=>{try{res.json(require('./lib/reports').report(readFinancialDb(req),req.query));}catch(e){res.status(400).json({error:e.message});}});
-app.get('/api/report-views',requireAuth,(req,res)=>res.json({items:db.reportViews.filter(v=>v.userId===req.user.id)}));
-app.post('/api/report-views',requireAuth,(req,res)=>{const name=String(req.body.name||'').trim();if(!name||name.length>80)return res.status(400).json({error:'Name the report (80 characters or fewer).'});const config={};for(const key of ['from','to','account','category','period','grouping','visual','mode','preset'])if(typeof req.body.config?.[key]==='string')config[key]=req.body.config[key].slice(0,500);const item={id:id(),userId:req.user.id,name,config};db.reportViews.push(item);saveDb();res.json({item});});
-app.delete('/api/report-views/:id',requireAuth,(req,res)=>{db.reportViews=db.reportViews.filter(v=>v.id!==req.params.id||v.userId!==req.user.id);saveDb();res.json({ok:true});});
+require('./backend/src/modules/reporting/routes')(app,{requireAuth,readFinancialDb,getDb:()=>db,saveDb,id});
 // Backwards-compatible monthly summary (v1)
 app.get('/api/summary', requireAuth, (req, res) => {
   const view=readFinancialDb(req);

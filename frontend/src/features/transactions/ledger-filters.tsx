@@ -32,6 +32,9 @@ type Context = {
 };
 type Actions = {
   readContext: () => Context;
+  applySavedContext: (
+    context: Pick<Context, "merchant" | "range" | "facets">,
+  ) => void;
   closeInsight: () => void;
   clearMerchant: () => void;
   clearRange: () => void;
@@ -51,6 +54,35 @@ export function connectLedgerFilters(
   const control = (id: string) =>
     document.getElementById(id) as HTMLInputElement | HTMLSelectElement;
   return {
+    applySaved(saved: Record<string, string>) {
+      let facets: Record<string, string[]> = {};
+      try {
+        const parsed: unknown = JSON.parse(saved.facets || "{}");
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          facets = Object.fromEntries(
+            Object.entries(parsed).filter(
+              ([, value]) =>
+                Array.isArray(value) &&
+                value.every((item) => typeof item === "string"),
+            ),
+          );
+        }
+      } catch {
+        // Older saved views may have no valid facet payload.
+      }
+      actions.applySavedContext({
+        merchant: saved.merchant || "",
+        range:
+          saved.chartFrom && saved.chartTo
+            ? { from: saved.chartFrom, to: saved.chartTo }
+            : null,
+        facets,
+      });
+      for (const [key, id] of fields) control(id).value = saved[key] || "";
+      control("txSort").value = saved.sort || "date-desc";
+      if (!control("txSort").value) control("txSort").value = "date-desc";
+      actions.refresh();
+    },
     params() {
       const { merchant, categoryGroup, facets, range } = actions.readContext();
       return new URLSearchParams({

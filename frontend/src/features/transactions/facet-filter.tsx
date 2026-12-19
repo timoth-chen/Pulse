@@ -152,12 +152,12 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
           <ListFilter aria-hidden /> Filters{count && ` · ${count}`}
         </DialogPrimitive.Trigger>
         <DialogContent>
-          <div className="pulse-facets-heading">
+          <div className="tw:[&_p]:text-subtle">
             <DialogTitle>Transaction filters</DialogTitle>
             <p role="status">{selectedCount} selected</p>
           </div>
           <form
-            className="pulse-financial-form pulse-facets-form"
+            className="pulse-financial-form tw:gap-2.5!"
             onSubmit={(event) => {
               event.preventDefault();
               if (
@@ -174,7 +174,10 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
               setOpen(false);
             }}
           >
-            <nav className="pulse-facet-sections" aria-label="Filter sections">
+            <nav
+              className="tw:flex tw:flex-wrap tw:gap-1"
+              aria-label="Filter sections"
+            >
               {sections.map(([key, label]) => (
                 <Button
                   key={key}
@@ -200,7 +203,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
                 onChange={(event) => setSearch(event.currentTarget.value)}
               />
             )}
-            <div className="pulse-facet-options">
+            <div className="tw:grid tw:max-h-[38dvh] tw:gap-1.5 tw:overflow-auto">
               {!options && !feedback && (
                 <p role="status">Loading filter options…</p>
               )}
@@ -328,7 +331,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
             </div>
             {selectedCount > 0 && (
               <section
-                className="pulse-facet-chips"
+                className="tw:flex tw:flex-wrap tw:gap-1"
                 aria-label="Selected filters"
               >
                 {groups.flatMap(([group]) =>
@@ -352,7 +355,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
               </section>
             )}
             {feedback && <p role="alert">{feedback}</p>}
-            <div className="pulse-transaction-date-actions">
+            <div className="tw:mt-3 tw:mb-1.5 tw:flex tw:flex-wrap tw:justify-end tw:gap-1.5">
               <Button
                 type="button"
                 variant="ghost"

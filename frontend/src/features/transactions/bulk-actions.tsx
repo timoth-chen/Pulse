@@ -31,7 +31,7 @@ function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
   const countLabel = `${count} ${count === 1 ? "transaction" : "transactions"}`;
   if (!count) return null;
   return (
-    <div className="pulse-dashboard-ui pulse-transaction-bulk">
+    <div className="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-x-2.5 tw:gap-y-1.5">
       <span role="status">{count} selected</span>
       <DialogPrimitive.Root
         open={dialog !== null}
@@ -137,7 +137,7 @@ function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
                     <option value="include">Include in reports</option>
                   </select>
                 </label>
-                <label className="pulse-bulk-confirm">
+                <label className="tw:flex tw:items-center tw:gap-2">
                   <input
                     type="checkbox"
                     checked={confirm}
@@ -150,7 +150,7 @@ function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            <div className="pulse-transaction-date-actions">
+            <div className="tw:mt-3 tw:mb-1.5 tw:flex tw:flex-wrap tw:justify-end tw:gap-1.5">
               <DialogClose render={<Button type="button" variant="ghost" />}>
                 Cancel
               </DialogClose>

@@ -1,6 +1,5 @@
 let insightModule,renderEntityInsight;
 let transactionInsightContext=null,transactionInsightRevision=0,transactionInsightPeriod='monthly',transactionChartRange=null;
-function bindTransactionEntities(){document.querySelectorAll('[data-entity-kind]').forEach(b=>b.onclick=e=>{e.stopPropagation();openTransactionEntity(b.dataset.entityKind,b.dataset.entityName,b.dataset.entityId);});}
 function clearTransactionInsight(){const ownedCategory=transactionInsightContext?.kind==='category'&&$('fCategory').value===transactionInsightContext.name;transactionInsightContext=null;transactionChartRange=null;transactionInsightRevision++;renderEntityInsight?.(null);$('view-transactions').classList.remove('has-entity-insight');$('transactionInsight').classList.add('hidden');transactionMerchantFilter='';if(ownedCategory)$('fCategory').value='';}
 async function openTransactionEntity(kind,name,id,restore=false,dates=null){if(kind==='account'){if(!id){$('transactionMsg').textContent='This account is not available in the selected owner view.';return;}goView('accounts');await openAccountDetail('account:'+id);return;}
  if(!restore)clearTransactionInsight();
