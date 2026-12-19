@@ -1,19 +1,21 @@
 import { useState } from "react";
-import { Button } from "../../../components/ui/button";
-import { CategoryGlyph } from "../../../components/ui/financial-identity";
-import { BillPriorityBadge } from "../../bills/priority-badge";
-import { dateText, money, signedMoney } from "../reporting/format";
-import type { DashboardHome, WidgetId } from "../types";
-import { InvestmentHistory } from "./investment-history";
 import {
-  ActionLink,
   DisclosedRows,
   Disclosure,
   Empty,
   LedgerRow,
-  Panel,
-  type Run,
-} from "./widget-ui";
+} from "../../../components/financial/display";
+import { CategoryGlyph } from "../../../components/financial/financial-identity";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../../components/financial/format";
+import { Button } from "../../../components/ui/button";
+import { BillPriorityBadge } from "../../bills/priority-badge";
+import type { DashboardHome, WidgetId } from "../types";
+import { InvestmentHistory } from "./investment-history";
+import { ActionLink, Panel, type Run } from "./widget-ui";
 export function HomeWidget({
   id,
   home,

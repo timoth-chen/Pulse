@@ -7,18 +7,22 @@ import {
   Layers3,
   PiggyBank,
 } from "lucide-react";
-import { Badge } from "../../../components/ui/badge";
+import { Disclosure, Metric } from "../../../components/financial/display";
 import {
   type FinancialColour,
   financialColour,
-} from "../../../components/ui/financial-colour";
+} from "../../../components/financial/financial-colour";
 import {
   CategoryLabel,
   IdentityGlyph,
-} from "../../../components/ui/financial-identity";
-import { dateText, money, signedMoney } from "../reporting/format";
+} from "../../../components/financial/financial-identity";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../../components/financial/format";
+import { Badge } from "../../../components/ui/badge";
 import type { NetWorthAttribution } from "../types";
-import { Disclosure, Metric } from "./widget-ui";
 
 export function WorthGrowth({
   result,

@@ -1,11 +1,15 @@
 import { Ellipsis } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ValuesTable } from "../../components/charts/presentation";
+import { SelectField } from "../../components/financial/financial-fields";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { SelectField } from "../../components/ui/financial-fields";
 import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
-import { ValuesTable } from "../dashboard/charts/presentation";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 
 type Value = number | null | undefined;
 type Holding = {

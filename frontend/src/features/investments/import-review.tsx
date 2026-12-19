@@ -1,15 +1,18 @@
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
 
 type Position = {
   symbol: string;

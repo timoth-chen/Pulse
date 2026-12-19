@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { Disclosure, LedgerRow } from "../../components/financial/display";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { dateText, money } from "../dashboard/reporting/format";
-import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
 import { billsRequest } from "./api";
 import { FormStatus } from "./rows";
 import type { Bill, Candidate } from "./types";

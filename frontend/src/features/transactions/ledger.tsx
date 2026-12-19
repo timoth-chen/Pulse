@@ -16,17 +16,21 @@ import {
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
-import { financialColour } from "../../components/ui/financial-colour";
+import { financialColour } from "../../components/financial/financial-colour";
 import {
   AccountLabel,
   CategoryLabel,
   FinancialAvatar,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 import {
   type EditContext,
   InlineEditor,
@@ -48,7 +52,7 @@ export const loadRulePreview = () => import("./rule-preview");
 
 type Split = { category: string; person?: string; amount: number };
 type Category =
-  import("../../components/ui/financial-identity").CategoryIdentity;
+  import("../../components/financial/financial-identity").CategoryIdentity;
 export type LedgerTransaction = {
   id: string;
   date: string;

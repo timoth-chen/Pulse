@@ -2,12 +2,12 @@ import { Copy } from "lucide-react";
 import { useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   type CategoryIdentity,
   CategoryLabel,
-} from "../../components/ui/financial-identity";
-import { money, signedMoney } from "../dashboard/reporting/format";
+} from "../../components/financial/financial-identity";
+import { money, signedMoney } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 
 type DetailLayout = {
   name: string;

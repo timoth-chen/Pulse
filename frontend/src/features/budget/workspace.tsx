@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { createRoot } from "react-dom/client";
+import { FinancialMonth } from "../../components/financial/financial-month";
+import { money, monthText, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { FinancialMonth } from "../../components/ui/financial-month";
-import { money, monthText, today } from "../dashboard/reporting/format";
 
 export { mountAdvancedAllocation } from "./advanced-allocation";
 export { mountBudgetCategoryRows } from "./category-rows";

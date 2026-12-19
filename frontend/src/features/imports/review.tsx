@@ -7,18 +7,18 @@ import { Pencil } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
-import { Checkbox } from "../../components/ui/checkbox";
-import { ChoicePicker } from "../../components/ui/choice-picker";
-import { parseFinancialDate } from "../../components/ui/financial-date";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import { parseFinancialDate } from "../../components/financial/financial-date";
 import {
   AccountLabel,
   CategoryLabel,
   FinancialAvatar,
-} from "../../components/ui/financial-identity";
-import { dateText, money } from "../dashboard/reporting/format";
+} from "../../components/financial/financial-identity";
+import { dateText, money } from "../../components/financial/format";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import { ChoicePicker } from "../../components/ui/choice-picker";
 import { fieldLabels, type ImportField, InlineEditor } from "./inline-editor";
 
 export { mountCleanupIntegrations } from "./cleanup-integrations";

@@ -1,9 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  CurrencyInput,
+  positiveCad,
+} from "../../components/financial/currency-input";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { CurrencyInput, positiveCad } from "../../components/ui/currency-input";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money } from "../dashboard/reporting/format";
 
 type Candidate = {
   id: string;

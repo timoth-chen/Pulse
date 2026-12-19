@@ -1,4 +1,4 @@
-import type { CategoryIdentity } from "../../components/ui/financial-identity";
+import type { CategoryIdentity } from "../../components/financial/financial-identity";
 import type { Preset } from "./reporting/dates";
 
 type Dates = { from: string; to: string };

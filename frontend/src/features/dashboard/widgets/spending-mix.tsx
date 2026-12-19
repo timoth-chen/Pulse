@@ -1,9 +1,10 @@
-import { CategoryGlyph } from "../../../components/ui/financial-identity";
-import { mixChart } from "../charts/options";
-import { Plot } from "../charts/presentation";
-import { money } from "../reporting/format";
+import { mixChart } from "../../../components/charts/options";
+import { Plot } from "../../../components/charts/presentation";
+import { Empty, LedgerRow } from "../../../components/financial/display";
+import { CategoryGlyph } from "../../../components/financial/financial-identity";
+import { money } from "../../../components/financial/format";
 import type { DashboardReport } from "../types";
-import { Empty, LedgerRow, Panel, type Run } from "./widget-ui";
+import { Panel, type Run } from "./widget-ui";
 export function SpendingMix({
   report,
   run,

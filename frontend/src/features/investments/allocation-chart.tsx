@@ -1,6 +1,6 @@
-import { mixChart } from "../dashboard/charts/options";
-import { Plot } from "../dashboard/charts/presentation";
-import { dateText, money } from "../dashboard/reporting/format";
+import { mixChart } from "../../components/charts/options";
+import { Plot } from "../../components/charts/presentation";
+import { dateText, money } from "../../components/financial/format";
 
 export type Allocation = {
   total: number;

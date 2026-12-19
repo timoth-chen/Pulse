@@ -1,13 +1,16 @@
 import { Popover } from "@base-ui/react/popover";
 import { ListFilter } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { FinancialDate } from "../../components/ui/financial-date";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
 
 export const defaultActivityFilters = {

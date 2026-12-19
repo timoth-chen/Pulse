@@ -1,22 +1,22 @@
 import { Popover } from "@base-ui/react/popover";
 import { Check, Ellipsis } from "lucide-react";
 import type { ReactNode, Ref } from "react";
-import { ActionTooltip } from "../../components/ui/action-tooltip";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
-import { financialColour } from "../../components/ui/financial-colour";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import { Disclosure, LedgerRow } from "../../components/financial/display";
+import { financialColour } from "../../components/financial/financial-colour";
 import {
   AccountLabel,
   CategoryGlyph,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
 import {
   dateText,
   money,
   signedMoney,
   today,
-} from "../dashboard/reporting/format";
-import { Disclosure, LedgerRow } from "../dashboard/widgets/widget-ui";
+} from "../../components/financial/format";
+import { ActionTooltip } from "../../components/ui/action-tooltip";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 import { type AmountScope, OccurrenceAmount } from "./occurrence-amount";
 import { BillPriorityBadge } from "./priority-badge";
 import type { Account, AgendaRow, Bill, BillPriority } from "./types";

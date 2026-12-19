@@ -1,17 +1,19 @@
-import { FieldSelect } from "../../../components/ui/select";
-import { valueHistoryChart } from "../charts/options";
-import { Plot, ValuesTable } from "../charts/presentation";
-import { dateText, money, signedMoney } from "../reporting/format";
-import type { DashboardReport } from "../types";
-import { WorthGrowth } from "./net-worth-attribution";
+import { valueHistoryChart } from "../../../components/charts/options";
+import { Plot, ValuesTable } from "../../../components/charts/presentation";
 import {
-  ActionLink,
   Disclosure,
   Empty,
   Metric,
-  Panel,
-  type Run,
-} from "./widget-ui";
+} from "../../../components/financial/display";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../../components/financial/format";
+import { FieldSelect } from "../../../components/ui/select";
+import type { DashboardReport } from "../types";
+import { WorthGrowth } from "./net-worth-attribution";
+import { ActionLink, Panel, type Run } from "./widget-ui";
 export const historyPeriods = [
   { value: "1m", label: "1M" },
   { value: "3m", label: "3M" },

@@ -1,6 +1,6 @@
-import { categoryBar } from "../../components/ui/financial-colour";
-import type { ChartOptions, ChartPalette } from "../dashboard/charts/chart";
-import { money } from "../dashboard/reporting/format";
+import type { ChartOptions, ChartPalette } from "../../components/charts/chart";
+import { categoryBar } from "../../components/financial/financial-colour";
+import { money } from "../../components/financial/format";
 import type { cashMovements, FlowNode } from "./flow-model.mjs";
 import { type Mode, type Period, periodLabel } from "./report-model";
 

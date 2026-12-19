@@ -3,18 +3,18 @@ import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
+import type { FinancialCategory } from "../../components/financial/category-select";
 import {
   CategoryEmoji,
   CategoryLabel,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
+import { dateText, money } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
 import { RecordPayment } from "../bills/payment";
 import { BillPriorityBadge } from "../bills/priority-badge";
 import { PaymentAction } from "../bills/rows";
 import type { BillPriority } from "../bills/types";
-import { dateText, money } from "../dashboard/reporting/format";
 
 import { InlineTransfer } from "./inline-transfer";
 import type { Transfer, TransferOptions } from "./transfer-editor";

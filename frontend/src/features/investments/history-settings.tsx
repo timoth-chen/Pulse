@@ -6,6 +6,9 @@ import {
 } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { SelectField } from "../../components/financial/financial-fields";
+import { dateText, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -14,9 +17,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { SelectField } from "../../components/ui/financial-fields";
-import { dateText, today } from "../dashboard/reporting/format";
 
 type Mapping = {
   symbol: string;

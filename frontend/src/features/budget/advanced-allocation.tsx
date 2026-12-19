@@ -1,9 +1,12 @@
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,

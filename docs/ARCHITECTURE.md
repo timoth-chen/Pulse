@@ -8,6 +8,8 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | --- | --- |
 | `frontend/src/app/shell/` | Shared React navigation, page title, theme and sidebar layout. The profile selector lives in `frontend/src/app/`. |
 | `frontend/src/components/ui/` | Styled library primitives |
+| `frontend/src/components/financial/` | Shared CAD and Toronto calendar formatting, account and category identity, signed monetary fields, date/month controls, category selectors, financial metrics, disclosures and rows |
+| `frontend/src/components/charts/` | Shared modular ECharts runtime, lazy chart presentation, legends, accessible values tables and generic financial chart options |
 | `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
 | `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
 | `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
@@ -153,3 +155,5 @@ The Investments view's portable read projection lives in `backend/src/modules/in
 ### Financial tools, authentication and recorded observations
 
 The financial tool calculation model is `frontend/src/features/financial-tools/model.mts`. Its inputs and results retain the existing tax-rate and payroll evidence rules. The calculator, cushion, snapshot and tax document views use typed feature components and the authenticated routes; settings and sign-in retain a small session and route adapter. The account observation correction boundary is `backend/src/modules/accounts/historical-observations.js`. It permits only prior stored observations visible in the account history, and checks owner scope, original timestamp, expected cents and correction revision. It updates the recorded value with a previous-amount audit, preserving its source identity, date, current balance and anchor. Transaction-ledger, payment-ledger and synthesized chart points remain calculated. Receipt and retail evidence use the existing purchase metadata field and normal transaction Sheet write route.
+
+Shared financial presentation and chart consumers now import directly from their owning component boundaries. Dashboard retains its report-specific projections, widget navigation and composition. Accounts, Investments, Payroll, Bills, reporting and calculators use the same shared formatting and chart runtime. The public category-glyph lazy entry continues to serve the remaining classic consumers.

@@ -9,11 +9,12 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Empty } from "../../components/financial/display";
+import { today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { DashboardHeader } from "./header";
 import { widgetSections } from "./layout/widgets";
 import { initialReporting, resetReporting } from "./reporting/dates";
-import { today } from "./reporting/format";
 import { useDashboardQueries } from "./reporting/queries";
 import type {
   Action,
@@ -28,7 +29,7 @@ import { ForecastSlot } from "./widgets/cash-outlook-slot";
 import { HomeWidget } from "./widgets/household";
 import { WorthAttribution } from "./widgets/net-worth-attribution";
 import { ReportWidget } from "./widgets/reports";
-import { Empty, Panel } from "./widgets/widget-ui";
+import { Panel } from "./widgets/widget-ui";
 import "@fontsource-variable/inter/wght.css";
 import "./theme.css";
 

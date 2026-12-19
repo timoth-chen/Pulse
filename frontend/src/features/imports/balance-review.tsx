@@ -1,9 +1,9 @@
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import type { SelectOption } from "../../components/ui/select";
-import { dateText, money } from "../dashboard/reporting/format";
 
 type AccountMapping = {
   name: string;

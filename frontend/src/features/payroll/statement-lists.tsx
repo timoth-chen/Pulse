@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dateText, money } from "../../components/financial/format";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { dateText, money } from "../dashboard/reporting/format";
 import type { Statement } from "./insights";
 
 type Draft = { id: string; name: string };

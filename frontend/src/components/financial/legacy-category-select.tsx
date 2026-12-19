@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { createRoot, type Root } from "react-dom/client";
-import { Button } from "./button";
-import { ChoicePicker } from "./choice-picker";
+import { Button } from "../ui/button";
+import { ChoicePicker } from "../ui/choice-picker";
 import { type CategoryIdentity, CategoryLabel } from "./financial-identity";
 
 type CatalogEntry = CategoryIdentity & {

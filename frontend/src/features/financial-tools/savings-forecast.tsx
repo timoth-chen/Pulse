@@ -6,17 +6,20 @@ import {
 } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Plot, ValuesTable } from "../../components/charts/presentation";
+import { cadAmount } from "../../components/financial/currency-input";
+import {
+  AmountField,
+  SelectField,
+} from "../../components/financial/financial-fields";
+import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { AmountField, SelectField } from "../../components/ui/financial-fields";
-import { Plot, ValuesTable } from "../dashboard/charts/presentation";
-import { money } from "../dashboard/reporting/format";
 
 type Inputs = { start: number; monthly: number; rate: number; years: number };
 type Scenario = Inputs & { id: string; name: string };

@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { Disclosure } from "../../components/financial/display";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -7,9 +10,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { dateText, money } from "../dashboard/reporting/format";
-import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { billsRequest } from "./api";
 import type { Account, Bill } from "./types";
 

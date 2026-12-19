@@ -2,13 +2,16 @@ import { X } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { FinancialDate } from "../../components/ui/financial-date";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { Button } from "../../components/ui/button";
 
 type Entry = {
   date: string;

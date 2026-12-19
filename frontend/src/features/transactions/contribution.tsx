@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { money, monthText } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { money, monthText } from "../dashboard/reporting/format";
 
 type Bill = { id: string; name: string; people: string[] };
 type Props = {

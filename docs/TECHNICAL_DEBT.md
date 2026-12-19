@@ -118,3 +118,5 @@ The typed ledger filter controller now applies stored views, including older fac
 The Reporting module now owns the existing Cash Flow and Reports aggregations, authenticated read routes and profile-bound saved-report endpoints. Saved configuration validation is strict TypeScript with a compiled and source-only entry. Report calculations and signed credit handling remain in the same verified engines.
 
 The ledger now reserves a stable metadata column for relationships, notes, tags and attachments. Its Base UI Popover mounts only for rows with metadata and uses the same trigger in Transactions and account activity. The classic annotation tooltip and document-level listeners are retired. The compact ledger geometry is determined by the actual ledger container, including the tablet width and narrow embedded ledgers.
+
+Shared financial components and ECharts ownership have moved out of Dashboard-specific imports. The remaining shared financial form stylesheet is `frontend/src/components/financial/form.css` and the shared Dashboard foundation styles are still imported by the existing build entry.

@@ -1,9 +1,12 @@
 import { Popover } from "@base-ui/react/popover";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { allocate } from "../../../../lib/budget-share-cents.mjs";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { money } from "../dashboard/reporting/format";
 
 export type PlanField = { label: string; value: number };
 

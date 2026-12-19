@@ -1,11 +1,14 @@
 import { Popover } from "@base-ui/react/popover";
 import { Pencil } from "lucide-react";
 import { type FormEvent, type Ref, useId, useState } from "react";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { dateText } from "../../components/financial/format";
 import { ActionTooltip } from "../../components/ui/action-tooltip";
 import { Button } from "../../components/ui/button";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText } from "../dashboard/reporting/format";
 import type { AgendaRow } from "./types";
 
 export type AmountScope = "occurrence" | "future";

@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { valueHistoryChart } from "../../../components/charts/options";
+import { Plot, ValuesTable } from "../../../components/charts/presentation";
+import { Disclosure, Empty } from "../../../components/financial/display";
+import { dateText, money } from "../../../components/financial/format";
 import { FieldSelect } from "../../../components/ui/select";
-import { valueHistoryChart } from "../charts/options";
-import { Plot, ValuesTable } from "../charts/presentation";
-import { dateText, money } from "../reporting/format";
 import { useInvestmentHistory } from "../reporting/queries";
 import { historyPeriods } from "./summaries";
-import { Disclosure, Empty } from "./widget-ui";
 
 export function InvestmentHistory({
   profile,

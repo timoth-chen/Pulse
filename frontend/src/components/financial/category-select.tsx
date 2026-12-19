@@ -2,7 +2,7 @@ import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown } from "lucide-react";
 import { type RefObject, useCallback, useId, useState } from "react";
 
-import { Button } from "./button";
+import { Button } from "../ui/button";
 import {
   CategoryGlyph,
   type CategoryIdentity,

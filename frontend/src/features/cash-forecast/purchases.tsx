@@ -1,11 +1,14 @@
 import { CreditCard, Landmark, Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
+import {
+  CurrencyInput,
+  positiveCad,
+} from "../../components/financial/currency-input";
+import { Disclosure } from "../../components/financial/display";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { dateText, money, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { CurrencyInput, positiveCad } from "../../components/ui/currency-input";
-import { FinancialDate } from "../../components/ui/financial-date";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money, today } from "../dashboard/reporting/format";
-import { Disclosure } from "../dashboard/widgets/widget-ui";
 import type { Forecast, ForecastAccount, Purchase } from "./types";
 
 type Fields = { amount: string; date: string; purchaseAccountId: string };

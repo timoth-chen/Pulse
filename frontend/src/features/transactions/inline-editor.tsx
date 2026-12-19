@@ -1,15 +1,18 @@
 import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useId, useMemo, useRef, useState } from "react";
-import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
-import { type Choice, ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
 import {
   AccountLabel,
   CategoryLabel,
   FinancialAvatar,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
+import { Button } from "../../components/ui/button";
+import { type Choice, ChoicePicker } from "../../components/ui/choice-picker";
 
 export type Field =
   | "displayName"

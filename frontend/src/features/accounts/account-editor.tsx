@@ -1,18 +1,21 @@
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { cadAmount } from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
+import {
+  AmountField,
+  SelectField,
+} from "../../components/financial/financial-fields";
+import { dateText, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
-import { cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { AmountField, SelectField } from "../../components/ui/financial-fields";
 import type { SelectOption } from "../../components/ui/select";
-import { dateText, today } from "../dashboard/reporting/format";
 
 type Account = {
   id: string;

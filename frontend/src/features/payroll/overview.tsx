@@ -1,5 +1,8 @@
 import { type ReactNode, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ValuesTable } from "../../components/charts/presentation";
+import { SelectField } from "../../components/financial/financial-fields";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -7,9 +10,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { SelectField } from "../../components/ui/financial-fields";
-import { ValuesTable } from "../dashboard/charts/presentation";
-import { dateText, money } from "../dashboard/reporting/format";
 import type { Statement } from "./insights";
 
 type Amount = number | null | undefined;

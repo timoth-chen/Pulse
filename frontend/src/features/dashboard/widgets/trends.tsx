@@ -1,9 +1,19 @@
+import {
+  Plot,
+  SeriesKey,
+  ValuesTable,
+} from "../../../components/charts/presentation";
+import { Disclosure, Metric } from "../../../components/financial/display";
+import {
+  dateText,
+  money,
+  monthText,
+  signedMoney,
+} from "../../../components/financial/format";
 import { FieldSelect } from "../../../components/ui/select";
 import { paceChart, trendChart } from "../charts/options";
-import { Plot, SeriesKey, ValuesTable } from "../charts/presentation";
-import { dateText, money, monthText, signedMoney } from "../reporting/format";
 import type { DashboardReport } from "../types";
-import { ActionLink, Disclosure, Metric, Panel, type Run } from "./widget-ui";
+import { ActionLink, Panel, type Run } from "./widget-ui";
 
 const nullableMoney = (value: number | null) =>
   value === null ? "—" : money(value);

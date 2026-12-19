@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { dateText, money } from "../dashboard/reporting/format";
+import { dateText, money } from "../../components/financial/format";
 
 type TransactionSummary = {
   total: number;

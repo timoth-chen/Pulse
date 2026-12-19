@@ -1,10 +1,14 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useId, useState } from "react";
+import { Disclosure } from "../../components/financial/display";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
-import { Disclosure } from "../dashboard/widgets/widget-ui";
 import type { Forecast, PayrollOccurrence } from "./types";
 
 export function OpeningBalance({ result }: { result: Forecast }) {

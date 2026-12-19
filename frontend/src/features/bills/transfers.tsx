@@ -5,16 +5,20 @@ import {
   Plus,
 } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import { LedgerRow } from "../../components/financial/display";
 import {
   CategoryGlyph,
   IdentityGlyph,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
-import { LedgerRow } from "../dashboard/widgets/widget-ui";
 import type { TransferEntry, TransferSchedule } from "./types";
 
 const views = [

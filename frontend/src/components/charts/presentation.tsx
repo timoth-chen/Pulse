@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Empty } from "../widgets/widget-ui";
+import { Empty } from "../financial/display";
 import type { ChartProps } from "./chart";
 
 const Chart = lazy(() =>

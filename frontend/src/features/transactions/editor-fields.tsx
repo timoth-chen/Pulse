@@ -2,14 +2,17 @@ import { ChevronDown } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { Button } from "../../components/ui/button";
 import { ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { FinancialDate } from "../../components/ui/financial-date";
 import { FieldSelect, type SelectOption } from "../../components/ui/select";
 import type { SplitPart } from "./split-editor";
 import { TagPicker, uniqueTags } from "./tag-picker";

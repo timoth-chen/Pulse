@@ -1,5 +1,5 @@
-import type { FinancialCategory } from "../../components/ui/category-select";
-import { today } from "../dashboard/reporting/format";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import { today } from "../../components/financial/format";
 import type { Agenda, Bill } from "./types";
 
 export async function billsRequest<T>(

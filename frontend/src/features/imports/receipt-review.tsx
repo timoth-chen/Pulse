@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -7,7 +8,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { dateText, money } from "../dashboard/reporting/format";
 
 type Props = {
   file: File;

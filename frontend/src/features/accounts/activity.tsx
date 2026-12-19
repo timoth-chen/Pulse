@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { money } from "../dashboard/reporting/format";
+import { money } from "../../components/financial/format";
 import {
   type LedgerTransaction,
   mountTransactionLedger,

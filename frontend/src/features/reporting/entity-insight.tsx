@@ -1,14 +1,22 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
-import { SelectField } from "../../components/ui/financial-fields";
+import {
+  Plot,
+  SeriesKey,
+  ValuesTable,
+} from "../../components/charts/presentation";
+import { SelectField } from "../../components/financial/financial-fields";
 import {
   type CategoryIdentity,
   CategoryLabel,
-} from "../../components/ui/financial-identity";
-import { Plot, SeriesKey, ValuesTable } from "../dashboard/charts/presentation";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
+} from "../../components/financial/financial-identity";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 import {
   type Grain,
   type InsightPoint,

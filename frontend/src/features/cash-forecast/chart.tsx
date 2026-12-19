@@ -1,7 +1,11 @@
 import type { EChartsOption, LineSeriesOption, SeriesOption } from "echarts";
 import { useEffect, useRef } from "react";
-import { init } from "../dashboard/charts/runtime";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
+import { init } from "../../components/charts/runtime";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
 import { type ChartDay, fundsChartData } from "./chart-data.mjs";
 import type { Forecast } from "./types";
 

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
+import { Disclosure, LedgerRow } from "../../../components/financial/display";
+import { dateText } from "../../../components/financial/format";
 import { Button } from "../../../components/ui/button";
-import { dateText } from "../reporting/format";
 import { useAlertUpdate } from "../reporting/queries";
 import type { AlertAction, AlertState, DashboardReport } from "../types";
-import { Disclosure, LedgerRow, Panel, type Run } from "./widget-ui";
+import { Panel, type Run } from "./widget-ui";
 
 const active = ({ state }: { state?: AlertState }) =>
   !state || state.status === "active";

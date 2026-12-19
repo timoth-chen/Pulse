@@ -2,13 +2,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   AccountLabel,
   accountColour,
   FinancialAvatar,
-} from "../../components/ui/financial-identity";
-import { money } from "../dashboard/reporting/format";
+} from "../../components/financial/financial-identity";
+import { money } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 
 export { mountAccountActivity } from "./activity";
 export const loadBalanceViews = () => import("./balance-history");

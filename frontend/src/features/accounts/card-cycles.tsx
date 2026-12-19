@@ -1,13 +1,13 @@
 import { createRoot } from "react-dom/client";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
 import {
   dateText,
   day,
   iso,
   money,
   today,
-} from "../dashboard/reporting/format";
+} from "../../components/financial/format";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 
 type Statement = {
   asOf?: string;

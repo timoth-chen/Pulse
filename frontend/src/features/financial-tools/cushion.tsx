@@ -6,15 +6,18 @@ import {
 } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
-import { cadAmount } from "../../components/ui/currency-input";
-import { AmountField, SelectField } from "../../components/ui/financial-fields";
+import { cadAmount } from "../../components/financial/currency-input";
+import {
+  AmountField,
+  SelectField,
+} from "../../components/financial/financial-fields";
 import {
   type CategoryIdentity,
   CategoryLabel,
-} from "../../components/ui/financial-identity";
-import { dateText, money, monthText } from "../dashboard/reporting/format";
+} from "../../components/financial/financial-identity";
+import { dateText, money, monthText } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 
 type Plan = {
   source: string;

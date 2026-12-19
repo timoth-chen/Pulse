@@ -3,9 +3,9 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { day, iso, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { day, iso, today } from "../dashboard/reporting/format";
 
 type Range = { from: string; to: string };
 type Props = { range: Range; apply: (range: Range) => void };

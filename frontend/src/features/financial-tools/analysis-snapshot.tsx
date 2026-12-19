@@ -5,6 +5,8 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { SelectField } from "../../components/financial/financial-fields";
+import { dateText } from "../../components/financial/format";
 import { Button, buttonVariants } from "../../components/ui/button";
 import {
   Dialog,
@@ -12,9 +14,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { SelectField } from "../../components/ui/financial-fields";
 import type { SelectOption } from "../../components/ui/select";
-import { dateText } from "../dashboard/reporting/format";
 
 type Snapshot = {
   scope: { owner: string };

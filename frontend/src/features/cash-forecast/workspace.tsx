@@ -3,9 +3,9 @@ import { RefreshCw } from "lucide-react";
 import { Component, type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { today } from "../dashboard/reporting/format";
 import {
   cancelForecastRequests,
   forecastQueryClient,
@@ -18,7 +18,7 @@ import { PurchasePanel } from "./purchases";
 import { ForecastResult } from "./result";
 import { ForecastSetup } from "./setup";
 import type { Forecast, ForecastAccount, Purchase, Setup } from "./types";
-import "../../components/financial-form.css";
+import "../../components/financial/form.css";
 
 type Mode = "dashboard" | "dedicated";
 type Context = {

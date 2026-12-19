@@ -7,6 +7,14 @@ import {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { SelectField } from "../../components/financial/financial-fields";
+import { FinancialMonth } from "../../components/financial/financial-month";
+import {
+  dateText,
+  money,
+  monthText,
+  signedMoney,
+} from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -15,14 +23,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { SelectField } from "../../components/ui/financial-fields";
-import { FinancialMonth } from "../../components/ui/financial-month";
-import {
-  dateText,
-  money,
-  monthText,
-  signedMoney,
-} from "../dashboard/reporting/format";
 
 type ShellProps = {
   title: string;

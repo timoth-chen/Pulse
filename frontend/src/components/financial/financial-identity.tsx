@@ -9,7 +9,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { Badge } from "./badge";
+import { Badge } from "../ui/badge";
 import {
   categoryPaint,
   financialColour,

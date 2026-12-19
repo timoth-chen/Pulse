@@ -1,13 +1,18 @@
-import { CategoryGlyph } from "../../../components/ui/financial-identity";
+import { Plot, ValuesTable } from "../../../components/charts/presentation";
+import {
+  Disclosure,
+  Empty,
+  LedgerRow,
+} from "../../../components/financial/display";
+import { CategoryGlyph } from "../../../components/financial/financial-identity";
+import { dateText, money } from "../../../components/financial/format";
 import { flowChart } from "../charts/options";
-import { Plot, ValuesTable } from "../charts/presentation";
-import { dateText, money } from "../reporting/format";
 import type { DashboardReport, WidgetId } from "../types";
 import { BudgetWidget } from "./budget";
 import { SpendingMix } from "./spending-mix";
 import { Overview, Worth } from "./summaries";
 import { Outlook, Trend } from "./trends";
-import { Disclosure, Empty, LedgerRow, Panel, type Run } from "./widget-ui";
+import { Panel, type Run } from "./widget-ui";
 export function ReportWidget({
   id,
   report,

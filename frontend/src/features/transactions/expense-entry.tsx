@@ -1,20 +1,23 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { CurrencyInput, positiveCad } from "../../components/ui/currency-input";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  positiveCad,
+} from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
+import { SelectField } from "../../components/financial/financial-fields";
+import { today } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { SelectField } from "../../components/ui/financial-fields";
-import { today } from "../dashboard/reporting/format";
 
 type Entry = {
   amount: number;

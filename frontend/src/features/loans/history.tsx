@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { dateText, money } from "../dashboard/reporting/format";
+import { dateText, money } from "../../components/financial/format";
 import type { Loan, Payment } from "./types";
 
 function Payments({

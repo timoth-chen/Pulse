@@ -2,11 +2,14 @@ import { ChevronDown, X } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { CategoryLabel } from "../../components/financial/financial-identity";
 import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
 import { ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
-import { CategoryLabel } from "../../components/ui/financial-identity";
 
 export type BudgetCategory = FinancialCategory & {
   type: string;

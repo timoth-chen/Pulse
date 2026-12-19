@@ -1,4 +1,8 @@
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
 import type { Forecast } from "./types";
 
 type Milestone = { value: number; date: string };

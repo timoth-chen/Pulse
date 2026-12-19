@@ -3,20 +3,27 @@ import { ChevronDown, Percent, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
 import {
   CategoryLabel,
   FinancialAvatar,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { ChoicePicker } from "../../components/ui/choice-picker";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money, signedMoney } from "../dashboard/reporting/format";
 
 type Settlement =
   | { type: "bill"; billId: string; dueDate: string }

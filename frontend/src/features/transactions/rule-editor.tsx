@@ -2,12 +2,15 @@ import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 
 const textConditions = {

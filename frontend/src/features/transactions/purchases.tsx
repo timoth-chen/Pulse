@@ -1,8 +1,8 @@
 import { ChevronRight, FileText, ReceiptText } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dateText, signedMoney } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { dateText, signedMoney } from "../dashboard/reporting/format";
 
 type Purchase = {
   id: string;

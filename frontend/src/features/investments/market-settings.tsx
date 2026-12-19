@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dateText } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -13,7 +14,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { dateText } from "../dashboard/reporting/format";
 
 type Account = { id: string; name: string };
 type Connection = {

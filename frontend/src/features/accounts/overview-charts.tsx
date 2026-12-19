@@ -1,10 +1,10 @@
 import { useState } from "react";
+import type { ChartPalette } from "../../components/charts/chart";
+import { mixChart, stackedBalanceChart } from "../../components/charts/options";
+import { Plot, ValuesTable } from "../../components/charts/presentation";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
-import type { ChartPalette } from "../dashboard/charts/chart";
-import { mixChart, stackedBalanceChart } from "../dashboard/charts/options";
-import { Plot, ValuesTable } from "../dashboard/charts/presentation";
-import { dateText, money } from "../dashboard/reporting/format";
 
 type Group = { id: string; label: string; total: number };
 type Position = {

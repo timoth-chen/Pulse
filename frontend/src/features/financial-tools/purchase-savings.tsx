@@ -1,16 +1,16 @@
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { cadAmount } from "../../components/financial/currency-input";
+import { AmountField } from "../../components/financial/financial-fields";
+import { money, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
-import { cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { AmountField } from "../../components/ui/financial-fields";
-import { money, today } from "../dashboard/reporting/format";
 
 type Goal = {
   name: string;

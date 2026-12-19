@@ -3,21 +3,21 @@ import { ChevronDown, Ellipsis, Plus } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import emojiOptions from "../../../../lib/category-emoji.json";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
+} from "../../components/financial/category-select";
+import {
+  CategoryEmoji,
+  CategoryLabel,
+} from "../../components/financial/financial-identity";
+import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import {
-  CategoryEmoji,
-  CategoryLabel,
-} from "../../components/ui/financial-identity";
 import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
 import { FieldSelect } from "../../components/ui/select";
 

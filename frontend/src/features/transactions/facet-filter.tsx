@@ -3,16 +3,16 @@ import { ListFilter } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import {
+  type CategoryIdentity,
+  CategoryLabel,
+} from "../../components/financial/financial-identity";
 import { Button } from "../../components/ui/button";
 import {
   DialogClose,
   DialogContent,
   DialogTitle,
 } from "../../components/ui/dialog";
-import {
-  type CategoryIdentity,
-  CategoryLabel,
-} from "../../components/ui/financial-identity";
 
 import { type SavedViewActions, SavedViews } from "./saved-views";
 

@@ -1,6 +1,6 @@
 import { useId } from "react";
+import { FieldSelect, type SelectOption } from "../ui/select";
 import { CurrencyInput } from "./currency-input";
-import { FieldSelect, type SelectOption } from "./select";
 
 export function AmountField({
   label,

@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import Chart from "../../components/charts/chart";
+import { valueHistoryChart } from "../../components/charts/options";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
-import Chart from "../dashboard/charts/chart";
-import { valueHistoryChart } from "../dashboard/charts/options";
-import { dateText, money } from "../dashboard/reporting/format";
 
 import { AccountAllocation, AccountBreakdown } from "./overview-charts";
 

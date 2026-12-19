@@ -2,13 +2,13 @@ import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, Ellipsis } from "lucide-react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   type CategoryIdentity,
   CategoryLabel,
-} from "../../components/ui/financial-identity";
+} from "../../components/financial/financial-identity";
+import { money } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 import { MenuPopup, menuItemClass } from "../../components/ui/menu";
-import { money } from "../dashboard/reporting/format";
 import { AmountEditor, type PlanField, ShareEditor } from "./plan-editor";
 
 type Category = CategoryIdentity & { groupColor?: string; groupEmoji?: string };

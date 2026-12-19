@@ -1,13 +1,13 @@
-import { Button } from "../../components/ui/button";
 import {
   categoryBar,
   financialColour,
-} from "../../components/ui/financial-colour";
+} from "../../components/financial/financial-colour";
 import {
   CategoryEmoji,
   type CategoryIdentity,
-} from "../../components/ui/financial-identity";
-import { money, signedMoney } from "../dashboard/reporting/format";
+} from "../../components/financial/financial-identity";
+import { money, signedMoney } from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 
 export type BreakdownRow = {
   label: string;

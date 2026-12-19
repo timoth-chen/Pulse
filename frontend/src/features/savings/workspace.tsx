@@ -6,27 +6,33 @@ import {
 } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { cadAmount, positiveCad } from "../../components/ui/currency-input";
+} from "../../components/financial/category-select";
+import {
+  cadAmount,
+  positiveCad,
+} from "../../components/financial/currency-input";
+import { FinancialDate } from "../../components/financial/financial-date";
+import {
+  AmountField,
+  SelectField,
+} from "../../components/financial/financial-fields";
+import {
+  dateText,
+  money,
+  signedMoney,
+  today,
+} from "../../components/financial/format";
+import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
-import { AmountField, SelectField } from "../../components/ui/financial-fields";
 import type { SelectOption } from "../../components/ui/select";
-import {
-  dateText,
-  money,
-  signedMoney,
-  today,
-} from "../dashboard/reporting/format";
 
 type Goal = {
   id: string;

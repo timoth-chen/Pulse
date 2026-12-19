@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dateText } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -12,7 +13,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { dateText } from "../dashboard/reporting/format";
 
 type Preview = {
   total: number;

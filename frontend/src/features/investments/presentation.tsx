@@ -3,9 +3,9 @@ import { ChevronRight, Eye, EyeOff } from "lucide-react";
 import { createElement, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
-import { money } from "../dashboard/reporting/format";
 
 type Account = {
   id: string;

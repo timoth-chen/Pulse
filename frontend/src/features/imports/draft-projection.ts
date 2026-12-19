@@ -1,4 +1,4 @@
-import { money } from "../dashboard/reporting/format";
+import { money } from "../../components/financial/format";
 import type { ImportField } from "./inline-editor";
 
 type Entry = {

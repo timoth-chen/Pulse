@@ -1,10 +1,13 @@
 import { Popover } from "@base-ui/react/popover";
 import { type FormEvent, useState } from "react";
+import type { FinancialCategory } from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  positiveCad,
+} from "../../components/financial/currency-input";
+import { CategoryLabel } from "../../components/financial/financial-identity";
 import { Button } from "../../components/ui/button";
-import type { FinancialCategory } from "../../components/ui/category-select";
 import { ChoicePicker } from "../../components/ui/choice-picker";
-import { CurrencyInput, positiveCad } from "../../components/ui/currency-input";
-import { CategoryLabel } from "../../components/ui/financial-identity";
 
 export function InlineTransfer({
   field,

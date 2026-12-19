@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { dateText, money } from "../dashboard/reporting/format";
 import { matchRows } from "./stage-flow.mjs";
 
 type Transaction = {

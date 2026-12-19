@@ -7,9 +7,9 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { LedgerRow } from "../../components/financial/display";
+import { dateText } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { dateText } from "../dashboard/reporting/format";
-import { LedgerRow } from "../dashboard/widgets/widget-ui";
 
 const labels: Record<string, string> = {
   investments: "Investment document",

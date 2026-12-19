@@ -1,16 +1,14 @@
-import { CategoryGlyph } from "../../../components/ui/financial-identity";
-import { FinancialMonth } from "../../../components/ui/financial-month";
-import { money, today } from "../reporting/format";
-import type { BudgetAmounts, DashboardReport } from "../types";
 import {
-  ActionLink,
   DisclosedRows,
   Disclosure,
   Empty,
   LedgerRow,
-  Panel,
-  type Run,
-} from "./widget-ui";
+} from "../../../components/financial/display";
+import { CategoryGlyph } from "../../../components/financial/financial-identity";
+import { FinancialMonth } from "../../../components/financial/financial-month";
+import { money, today } from "../../../components/financial/format";
+import type { BudgetAmounts, DashboardReport } from "../types";
+import { ActionLink, Panel, type Run } from "./widget-ui";
 
 const wholePercent = new Intl.NumberFormat("en-CA", {
   maximumFractionDigits: 0,

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { datedMoneyChart } from "../../components/charts/options";
+import { Plot, SeriesKey } from "../../components/charts/presentation";
+import { dateText, money } from "../../components/financial/format";
 import { FieldSelect } from "../../components/ui/select";
-import { datedMoneyChart } from "../dashboard/charts/options";
-import { Plot, SeriesKey } from "../dashboard/charts/presentation";
-import { dateText, money } from "../dashboard/reporting/format";
 
 import { type Allocation, InvestmentAllocation } from "./allocation-chart";
 

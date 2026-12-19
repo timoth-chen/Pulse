@@ -1,8 +1,12 @@
 import { useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +14,6 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money } from "../dashboard/reporting/format";
 
 type Mode = "incremental" | "rebuild";
 type Quote = { currency: string; exchange: string };

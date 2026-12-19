@@ -1,27 +1,30 @@
 import { ArrowRight } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
 import {
   CategorySelect,
   type FinancialCategory,
-} from "../../components/ui/category-select";
-import { CurrencyInput, cadAmount } from "../../components/ui/currency-input";
+} from "../../components/financial/category-select";
+import {
+  CurrencyInput,
+  cadAmount,
+} from "../../components/financial/currency-input";
+import { Disclosure } from "../../components/financial/display";
+import { FinancialDate } from "../../components/financial/financial-date";
+import {
+  CategoryGlyph,
+  FinancialAvatar,
+} from "../../components/financial/financial-identity";
+import { dateText, money, today } from "../../components/financial/format";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { FinancialDate } from "../../components/ui/financial-date";
-import {
-  CategoryGlyph,
-  FinancialAvatar,
-} from "../../components/ui/financial-identity";
 import { FieldSelect } from "../../components/ui/select";
-import { dateText, money, today } from "../dashboard/reporting/format";
-import { Disclosure } from "../dashboard/widgets/widget-ui";
 
 type Offset = {
   id: string;

@@ -8,9 +8,9 @@ import { ListFilter, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Disclosure } from "../../components/financial/display";
+import { dateText, money, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
-import { dateText, money, today } from "../dashboard/reporting/format";
-import { Disclosure } from "../dashboard/widgets/widget-ui";
 import { billsRequest, loadAgenda } from "./api";
 import { RecurringCandidates } from "./candidates";
 import { BillEditor } from "./editor";
@@ -19,7 +19,7 @@ import { RecordPayment } from "./payment";
 import { BillList, FormStatus } from "./rows";
 import { ScheduledTransfers } from "./transfers";
 import type { Account, AgendaRow, Bill, TransferSchedule } from "./types";
-import "../../components/financial-form.css";
+import "../../components/financial/form.css";
 
 type Target = { id: string; date: string; action?: "pay" };
 type Context = {
