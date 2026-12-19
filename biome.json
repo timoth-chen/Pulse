@@ -47,7 +47,7 @@
           "del",
           "editBill",
           "goView",
-          "loadDashboardForecast",
+          "forecastLifecycle",
           "loadTransactions",
           "openAccountDetail",
           "openAccountEditor",

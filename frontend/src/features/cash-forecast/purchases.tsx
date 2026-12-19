@@ -18,6 +18,8 @@ function parseAmount(input: string) {
 }
 
 const toInputAmount = (amount: number) => amount.toFixed(2);
+const purchaseFormClass =
+  "pulse-purchase-form tw:mt-2.5 tw:grid tw:grid-cols-2 tw:items-end tw:gap-2.5 tw:[&>:nth-child(3)]:col-span-full tw:[&>.cash-purchase-actions]:col-span-full tw:[&>.cash-inline-actions]:col-span-full tw:@max-[23rem]:grid-cols-[minmax(0,1fr)_minmax(10.5rem,1.2fr)] tw:@max-[18rem]:grid-cols-1 tw:@min-[33rem]:grid-cols-[minmax(8rem,0.8fr)_minmax(10rem,1fr)_minmax(10rem,1.35fr)] tw:@min-[33rem]:[&>:nth-child(3)]:col-auto tw:@min-[50rem]:grid-cols-[minmax(8rem,0.8fr)_minmax(10rem,1fr)_minmax(10rem,1.35fr)_auto] tw:@min-[50rem]:[&>.cash-purchase-actions]:col-auto tw:@min-[50rem]:[&>.cash-inline-actions]:col-auto";
 
 function PurchaseFields({
   fields,
@@ -171,14 +173,14 @@ export function PurchasePanel({
 
   return (
     <section
-      className="cash-purchase-panel pulse-dashboard-ui"
+      className="cash-purchase-panel pulse-dashboard-ui tw:mt-3! tw:block! tw:border-0! tw:bg-transparent! tw:p-0!"
       aria-label="Simulate purchases"
     >
       <h3 className="cash-forecast-purchases-title">
         Simulate purchases{" "}
         <strong className="cash-purchase-total">{money(total)} total</strong>
       </h3>
-      <div className="cash-purchase-list">
+      <div className="cash-purchase-list tw:[&>.cash-purchase-item:last-child]:border-0!">
         {purchases.map((purchase) => {
           const account = accounts.find(
             ({ id }) => id === purchase.purchaseAccountId,
@@ -197,7 +199,7 @@ export function PurchasePanel({
             return (
               <form
                 key={purchase.id}
-                className="pulse-purchase-form"
+                className={purchaseFormClass}
                 onSubmit={(event) => finish(event, editValues, purchase.id)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
@@ -294,7 +296,7 @@ export function PurchasePanel({
                 </Button>
               </span>
               {!!impact?.estimated && (
-                <div className="pulse-purchase-details">
+                <div className="tw:col-start-2 tw:col-end-[-1] tw:min-w-0">
                   <Disclosure label="Statement and payment details">
                     {impact.statementClose && (
                       <p>Statement closes {dateText(impact.statementClose)}</p>
@@ -339,7 +341,7 @@ export function PurchasePanel({
         })}
       </div>
       <form
-        className="pulse-purchase-form"
+        className={purchaseFormClass}
         onSubmit={(event) => finish(event, fields)}
       >
         <PurchaseFields
@@ -350,7 +352,7 @@ export function PurchasePanel({
           disabled={disabled}
           focus={amountInput}
         />
-        <div className="cash-purchase-actions">
+        <div className="cash-purchase-actions tw:m-0! tw:justify-self-end">
           <Button type="submit" disabled={disabled}>
             + Add purchase
           </Button>

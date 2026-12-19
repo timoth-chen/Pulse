@@ -39,7 +39,7 @@
       <div id="dashboardReportingAction" class="pulse-dashboard-ui"></div>
     </div>
     <div class="page-actions compact-header-hidden"><button id="downloadTxCsv" class="ghost hidden" aria-label="Export CSV" title="Export CSV"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Export CSV</span></button><button id="addActivity" class="primary" aria-label="Add transaction">Add</button></div>
-    <div id="billsHeaderActions" class="tw:empty:hidden! tw:max-[700px]:order-4! tw:max-[700px]:basis-full"></div>
+    <div id="billsHeaderActions" class="tw:order-2 tw:empty:hidden! tw:max-[700px]:order-4! tw:max-[700px]:basis-full"></div>
     <div id="dashboardHeaderActions" class="pulse-dashboard-ui"></div>
     <div id="shellTheme" class="pulse-dashboard-ui"></div>
     <div id="quickExpenseHost" class="pulse-dashboard-ui tw:order-2 tw:hidden tw:max-[700px]:block tw:empty:hidden!"></div>
@@ -93,12 +93,12 @@
     <div id="view-cashflow" class="hidden"><div id="reportingWorkspace" class="pulse-dashboard-ui"><div id="reportingRoot"></div><p id="reportingError" role="alert"></p></div></div>
     <div id="view-reports" class="hidden"></div>
     <div id="view-payroll" class="hidden"><div class="payroll-toolbar"><div class="toolbar-actions"><select id="payrollYear" aria-label="Payroll year"><option>2026</option></select><select id="payrollEmployer" aria-label="Payroll employer"><option value="">All employers</option></select></div><div class="toolbar-actions"><button id="manualPayroll">Add manually</button><button id="uploadPayroll" class="primary">＋ Upload pay stub</button><input id="payrollFile" aria-label="Choose pay statement file" tabindex="-1" type="file" accept="application/pdf,image/png,image/jpeg" class="sr-only"/></div></div><p id="payrollMessage" role="status"></p><div id="payrollDrafts" class="pulse-dashboard-ui"></div><div id="payrollInsights"></div><div id="payrollOverview" class="pulse-dashboard-ui"></div><div id="payrollChart"></div><section class="card"><div class="widget-head"><h3>Pay history</h3><span class="muted">Verified statements · not extra bank transactions</span></div><div id="payrollHistory" class="pulse-dashboard-ui"></div></section><p class="muted">Documents are read locally on this server. Nothing is sent to AI. Review every field before saving; unknown values stay blank. Drafts remain local until saved or discarded.</p></div>
-    <div id="view-tools" class="hidden"><p id="toolsOwnerNote" class="muted"></p><div class="financial-tool-nav" role="tablist" aria-label="Financial tools"><button id="openForecastTool">↗ Forecast</button><button data-financial-tool="salary" aria-selected="true">Income & tax</button><button data-financial-tool="cpp" aria-selected="false">CPP & EI</button><button data-financial-tool="room" aria-selected="false">TFSA & FHSA room</button></div>
+    <div id="view-tools" class="hidden tw:mx-auto tw:w-full tw:max-w-5xl"><p id="toolsOwnerNote" class="muted"></p><div class="financial-tool-nav" role="tablist" aria-label="Financial tools"><button id="openForecastTool">↗ Forecast</button><button data-financial-tool="salary" aria-selected="true">Income & tax</button><button data-financial-tool="cpp" aria-selected="false">CPP & EI</button><button data-financial-tool="room" aria-selected="false">TFSA & FHSA room</button></div>
       <section id="financialTool-salary" class="financial-tool-panel pulse-dashboard-ui"><div id="financialCalculatorRoot"></div><p id="calculatorStatus" role="alert"></p></section>
       <section id="financialTool-cpp" class="financial-tool-panel pulse-dashboard-ui hidden"></section>
       <section id="financialTool-room" class="financial-tool-panel pulse-dashboard-ui hidden"></section>
     </div>
-    <div id="view-forecast" class="hidden"><button id="backToTools" class="text-action">← Financial tools</button><div id="savingsForecastContainer" class="pulse-dashboard-ui"><div id="savingsForecastRoot"></div><p id="savingsForecastStatus" role="alert"></p></div></div>
+    <div id="view-forecast" class="hidden tw:mx-auto tw:w-full tw:max-w-6xl"><button id="backToTools" class="text-action">← Financial tools</button><div id="savingsForecastContainer" class="pulse-dashboard-ui"><div id="savingsForecastRoot"></div><p id="savingsForecastStatus" role="alert"></p></div></div>
     <!-- BUDGETS & BUCKETS -->
     <div id="view-budgets" class="hidden"><input id="budgetMonth" type="month" hidden></div>
     <div id="view-goals" class="hidden">
@@ -135,7 +135,7 @@
     <!-- INVESTMENTS -->
     <div id="view-investments" class="hidden"></div>
 
-    <div id="view-settings" class="hidden"><div id="settingsWorkspace" class="pulse-dashboard-ui"></div><p id="settingsStatus" role="alert"></p><div id="settingsAnalysisHost" class="pulse-dashboard-ui"></div></div>
+    <div id="view-settings" class="hidden tw:mx-auto tw:w-full tw:max-w-4xl"><div id="settingsWorkspace" class="pulse-dashboard-ui"></div><p id="settingsStatus" role="alert"></p><div id="settingsAnalysisHost" class="pulse-dashboard-ui"></div></div>
 
 
 
@@ -156,7 +156,7 @@
 <script src="/accounts.js?v=219"></script>
 <script src="/account-detail.js?v=222"></script>
 <script src="/transaction-presentation.js"></script><script src="/transactions.js?v=220"></script><script src="/transaction-tools.js"></script><script src="/category-search-model.js"></script><script src="/transaction-rule-dialog.js"></script><script src="/transaction-insight.js"></script><script src="/list-controls.js?v=219"></script><script src="/reporting-shell.js"></script><script src="/planning.js"></script><script src="/financial-tools.js"></script><script src="/payroll.js"></script><script src="/transaction-extras.js"></script><script src="/transaction-import-ui.js"></script><script src="/category-editor.js"></script><script src="/money-movements.js"></script><script src="/upload-center.js"></script>
-<script src="/import-wizard.js"></script><script src="/expense-capture.js?v=219"></script><script src="/forecast-shell.js"></script><script src="/tools-navigation.js"></script><script src="/bills-shell.js"></script><script src="/budget-progress-model.js"></script><script src="/budget-expense-sections.js"></script><script src="/budget-workspace.js?v=221"></script><script src="/investment-total-model.js"></script><script src="/investment-chart-model.js"></script><script src="/investment-allocation-model.js"></script><script src="/investments.js"></script><script src="/investment-history.js"></script><script src="/financial-analysis.js"></script><script src="/navigation.js"></script><script src="/layout-model.js?v=234"></script><script src="/personal-layout.js"></script><script src="/settings.js"></script><script src="/sign-in.js"></script>
+<script src="/import-wizard.js"></script><script src="/expense-capture.js?v=219"></script><script src="/tools-navigation.js"></script><script src="/bills-shell.js"></script><script src="/budget-progress-model.js"></script><script src="/budget-expense-sections.js"></script><script src="/budget-workspace.js?v=221"></script><script src="/investment-total-model.js"></script><script src="/investment-chart-model.js"></script><script src="/investment-allocation-model.js"></script><script src="/investments.js"></script><script src="/investment-history.js"></script><script src="/financial-analysis.js"></script><script src="/navigation.js"></script><script src="/layout-model.js?v=234"></script><script src="/personal-layout.js"></script><script src="/settings.js"></script><script src="/sign-in.js"></script>
 <script src="/application-shell.js"></script><script src="/form-fields.js?v=219"></script><script src="/cash-calendar.js?v=230"></script><script src="/tax-documents.js?v=219"></script><script src="/header-page-controls.js?v=230"></script><script src="/dashboard-shell.js"></script>
 </body>
 </html>

@@ -20,7 +20,6 @@ import { BillList, FormStatus } from "./rows";
 import { ScheduledTransfers } from "./transfers";
 import type { Account, AgendaRow, Bill, TransferSchedule } from "./types";
 import "../../components/financial-form.css";
-import "./theme.css";
 
 type Target = { id: string; date: string; action?: "pay" };
 type Context = {
@@ -218,14 +217,19 @@ function BillsWorkspace({ context }: { context: Context }) {
 
   const toolbar = active
     ? createPortal(
-        <div className="pulse-bill-navbar pulse-dashboard-ui">
+        <div className="pulse-bill-navbar pulse-dashboard-ui tw:flex tw:gap-2">
           <Popover.Root>
             <Popover.Trigger
-              render={<Button variant="outline" />}
+              render={
+                <Button
+                  variant="outline"
+                  className="tw:max-[640px]:w-control! tw:max-[640px]:min-w-control! tw:max-[640px]:p-0!"
+                />
+              }
               aria-label="Bill filters"
             >
               <ListFilter aria-hidden />
-              <span>Filters</span>
+              <span className="tw:max-[640px]:hidden">Filters</span>
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Positioner
@@ -298,12 +302,13 @@ function BillsWorkspace({ context }: { context: Context }) {
           </Popover.Root>
           <Button
             aria-label="Add bill"
+            className="tw:max-[640px]:w-control! tw:max-[640px]:min-w-control! tw:max-[640px]:p-0!"
             onClick={() =>
               setEditor({ name: "", amount: 0, person: defaultOwner })
             }
           >
             <Plus aria-hidden />
-            <span>Add bill</span>
+            <span className="tw:max-[640px]:hidden">Add bill</span>
           </Button>
         </div>,
         document.getElementById("billsHeaderActions") as HTMLElement,
@@ -415,7 +420,7 @@ function BillsWorkspace({ context }: { context: Context }) {
   const transfers = agenda?.sharedTransfers ?? [];
 
   return (
-    <div className="pulse-bills pulse-dashboard-ui">
+    <div className="pulse-bills pulse-dashboard-ui tw:grid tw:gap-4 tw:[&_.pulse-financial-item[data-action=true]>.pulse-financial-row]:basis-48!">
       {toolbar}
       <p
         role="status"
@@ -440,13 +445,13 @@ function BillsWorkspace({ context }: { context: Context }) {
             <p className="tw:text-sm tw:text-subtle">
               {dateText(agenda.date)} – {dateText(agenda.end)}
             </p>
-            <dl className="pulse-bills-summary">
+            <dl className="pulse-bills-summary tw:mt-3 tw:flex tw:flex-wrap tw:gap-x-8 tw:gap-y-3 tw:[&>div]:flex-[1_1_10rem] tw:[&_dt]:text-[0.8125rem] tw:[&_dt]:text-subtle">
               <div>
                 <dt>Cash needed</dt>
-                <dd className="pulse-money">
+                <dd className="pulse-money tw:text-xl tw:font-[650]">
                   {money(tally(direct) + tally(cards))}
                 </dd>
-                <dd className="pulse-bill-summary-note">
+                <dd className="pulse-bill-summary-note tw:text-[0.8125rem] tw:text-subtle">
                   <span className="pulse-money">{money(tally(direct))}</span>{" "}
                   direct ·{" "}
                   <span className="pulse-money">{money(tally(cards))}</span>{" "}
@@ -455,15 +460,19 @@ function BillsWorkspace({ context }: { context: Context }) {
               </div>
               <div>
                 <dt>New card charges</dt>
-                <dd className="pulse-money">{money(tally(cardCharges))}</dd>
-                <dd className="pulse-bill-summary-note">
+                <dd className="pulse-money tw:text-xl tw:font-[650]">
+                  {money(tally(cardCharges))}
+                </dd>
+                <dd className="pulse-bill-summary-note tw:text-[0.8125rem] tw:text-subtle">
                   Paid through card statements
                 </dd>
               </div>
               {!!unassigned.length && (
                 <div>
                   <dt>Payment account needed</dt>
-                  <dd className="pulse-money">{money(tally(unassigned))}</dd>
+                  <dd className="pulse-money tw:text-xl tw:font-[650]">
+                    {money(tally(unassigned))}
+                  </dd>
                 </div>
               )}
             </dl>

@@ -44,10 +44,11 @@
   --dash-accent: #4338ca;
   --dash-income: var(--finance-income);
   --dash-negative: var(--danger);
-  --dash-spending: var(--finance-expense);
+  --dash-spending: var(--finance-expense-fill);
   --dash-warning: var(--finance-warning);
   --finance-income: #047857;
   --finance-expense: #b91c1c;
+  --finance-expense-fill: #b91c1c;
   --finance-refund: #0e7490;
   --finance-savings: #0f766e;
   --finance-investment: #6d28d9;
@@ -111,6 +112,7 @@
   --dash-negative: var(--danger);
   --finance-income: #6ee7b7;
   --finance-expense: #fca5a5;
+  --finance-expense-fill: #dc2626;
   --finance-refund: #67e8f9;
   --finance-savings: #5eead4;
   --finance-investment: #c4b5fd;

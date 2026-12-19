@@ -42,7 +42,7 @@ async function renderFinancialAnalysisEntry(){
  error.setAttribute('role','alert');
  host.append(root,error);
  analysisHosts.set(view,host);
- if(view==='tools')$('view-tools').prepend(host);
+ if(view==='tools')$('view-tools').append(host);
  else $('settingsAnalysisHost').append(host);
  try{
   const {mountAnalysisEntry}=await loadFinancialAnalysis();

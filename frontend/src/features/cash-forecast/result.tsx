@@ -44,7 +44,7 @@ function ForecastStatus({
   ];
   return (
     <div className="cash-forecast-status">
-      <div className="cash-buffer-heading">
+      <div className="cash-buffer-heading tw:flex tw:flex-wrap tw:items-center tw:gap-x-2.5 tw:gap-y-1.5">
         <Badge tone={badge.tone}>
           {result.bufferStatus || status === "negative"
             ? badge.label
@@ -109,7 +109,7 @@ export function ForecastResult({
       <ForecastMetrics result={result} compare={compare} />
       <ForecastStatus result={result} compare={compare} />
       <ForecastChart result={result} compare={compare} />
-      <div className="cash-forecast-notes">
+      <div className="cash-forecast-notes tw:border-0!">
         <ForecastDetails result={result} compare={compare} />
         {advanced && (
           <>

@@ -30,7 +30,7 @@ function tooltip(row: ChartDay, compare: boolean) {
   let group: HTMLElement = node;
   function section() {
     group = document.createElement("div");
-    group.className = "cash-tooltip-group";
+    group.className = "tw:block tw:mt-[0.45rem]";
     node.append(group);
   }
   function item(
@@ -45,7 +45,7 @@ function tooltip(row: ChartDay, compare: boolean) {
     description.textContent = label;
     value.textContent = signed ? signedMoney(amount) : money(amount);
     line.append(description, value);
-    if (closing) line.className = "cash-tooltip-closing";
+    if (closing) line.className = "tw:text-sm tw:font-[650]";
     group.append(line);
   }
   const base = row.baselineDay;

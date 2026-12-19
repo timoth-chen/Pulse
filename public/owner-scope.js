@@ -43,7 +43,7 @@ async function setOwnerScope(owner,{retry=false}={}){
 
  selectedOwner=owner;
  accountsCache=[];
- clearFundsScope();
+ forecastLifecycle?.clear();
  clearBillsWorkspace();
  clearReporting();
  clearFinancialAnalysis();

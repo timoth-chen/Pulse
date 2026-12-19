@@ -242,12 +242,10 @@ export function mountAnalysisEntry(
   const root = createRoot(host);
   root.render(
     <div
-      className={`tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 ${settings ? "tw:py-3" : "pulse-panel tw:mb-3"}`}
+      className={`tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 ${settings ? "tw:py-3" : "pulse-panel tw:mt-3"}`}
     >
       <div className="tw:min-w-0">
-        <h3 className="tw:m-0 tw:text-base">
-          {settings ? "Analyze your finances" : "Your full financial picture"}
-        </h3>
+        <h3 className="tw:m-0 tw:text-base">{"Analyze your finances"}</h3>
         <p className="tw:m-0 tw:text-sm tw:text-subtle">
           Prepare saved financial records for a whole-picture review.
         </p>

@@ -211,7 +211,7 @@ function SalaryTool({
           >
             {[
               [data.net, "--finance-income"],
-              [data.tax, "--finance-expense"],
+              [data.tax, "--finance-expense-fill"],
               [data.cpp + data.cpp2 + data.ei, "--finance-realized"],
             ].map(([value, colour]) => (
               <span

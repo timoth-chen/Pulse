@@ -293,7 +293,7 @@ function Dashboard({
           {widgetSections(layout).map(({ name, widgets }) =>
             name ? (
               <div
-                className="pulse-widget-composition tw:items-start"
+                className={`pulse-widget-composition tw:items-start ${name === "overview" ? "tw:@min-[46rem]/dashboard-layout:grid! tw:@min-[46rem]/dashboard-layout:col-span-full! tw:@min-[46rem]/dashboard-layout:grid-cols-2! tw:@min-[46rem]/dashboard-layout:grid-rows-[auto_1fr] tw:@min-[46rem]/dashboard-layout:gap-4 tw:@min-[46rem]/dashboard-layout:[&>[data-widget]]:col-auto! tw:@min-[46rem]/dashboard-layout:[&>[data-widget=networth]]:col-start-2! tw:@min-[46rem]/dashboard-layout:[&>[data-widget=networth]]:row-span-2 tw:@min-[46rem]/dashboard-layout:[&>[data-widget=overview]]:row-start-1 tw:@min-[46rem]/dashboard-layout:[&>[data-widget=attention]]:row-start-2" : ""}`}
                 data-composition={name}
                 key={name}
               >

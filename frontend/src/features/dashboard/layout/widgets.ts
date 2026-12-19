@@ -29,6 +29,7 @@ export const variableDetail = new Set<WidgetId>([
 ]);
 
 const compositions: { name: string; widgets: WidgetId[] }[] = [
+  { name: "overview", widgets: ["overview", "networth", "attention"] },
   {
     name: "commitments",
     widgets: ["budgets", "attention", "bills", "activity"],

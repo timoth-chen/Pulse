@@ -52,7 +52,7 @@ async function refreshModernDashboard() {
     console.error(error);
     return;
   }
-  await loadDashboardForecast();
+  await forecastLifecycle.refresh("dashboard");
 }
 
 window.openModernDashboardLayout = () => {

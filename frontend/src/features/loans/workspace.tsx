@@ -301,7 +301,7 @@ function LoanCard({
             <span className="tw:block tw:text-sm tw:text-subtle">
               Recorded balance{recorded ? ` · ${dateText(recorded)}` : ""}
             </span>
-            <strong className="tw:text-2xl tw:tabular-nums">
+            <strong className="tw:text-3xl tw:font-semibold tw:tracking-tight tw:tabular-nums">
               {money(loan.balance)}
             </strong>
           </div>
@@ -409,7 +409,9 @@ function Workspace(props: Props) {
     { balance: 0, payment: 0, missing: 0 },
   );
   return (
-    <div className="pulse-dashboard-ui tw:grid tw:gap-4">
+    <div
+      className={`pulse-dashboard-ui tw:grid tw:gap-4 ${active.length <= 1 ? "tw:mx-auto tw:w-full tw:max-w-4xl" : ""}`}
+    >
       {result.isPending && <p role="status">Loading recorded loans…</p>}
       {result.isError && (
         <div className="tw:grid tw:justify-items-start tw:gap-2">

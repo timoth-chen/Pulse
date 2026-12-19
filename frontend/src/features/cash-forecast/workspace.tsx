@@ -19,7 +19,6 @@ import { ForecastResult } from "./result";
 import { ForecastSetup } from "./setup";
 import type { Forecast, ForecastAccount, Purchase, Setup } from "./types";
 import "../../components/financial-form.css";
-import "./theme.css";
 
 type Mode = "dashboard" | "dedicated";
 type Context = {
@@ -174,7 +173,7 @@ function ForecastSurface(props: ViewProps) {
       </div>
       <div
         id={dedicated ? "fcQuickResults" : "dashboardFundsResults"}
-        className={pending && result ? "is-stale" : undefined}
+        className={`tw:min-w-0 ${pending && result ? "is-stale" : ""}`}
         aria-busy={pending || undefined}
       >
         {result && (

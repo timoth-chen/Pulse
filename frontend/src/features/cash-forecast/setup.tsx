@@ -90,8 +90,11 @@ function FlowEditor({
           );
         }
         return (
-          <fieldset className="pulse-forecast-flow" key={row.id}>
-            <legend>
+          <fieldset
+            className="tw:my-3 tw:grid tw:min-w-0 tw:gap-2"
+            key={row.id}
+          >
+            <legend className="tw:font-semibold">
               {charge
                 ? "Card charge"
                 : row.kind === "incoming" || row.amount > 0

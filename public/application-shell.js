@@ -2,7 +2,8 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let pulseRouter, pagePaths = {};
+let pulseRouter, forecastLifecycle, pagePaths = {};
+const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
 const recordTransactionTab = tab => pulseRouter?.recordTransactionTab(tab);
@@ -16,6 +17,19 @@ async function initApplicationShell() {
   });
   const routes = await shellModule;
   pagePaths = routes.pagePaths;
+  forecastLifecycle ||= routes.createForecastLifecycle({
+    outlook: $("pulse-outlook"),
+    dedicated: $("pulse-forecast"),
+    scope: () => signedInUser ? {
+      profile: signedInUser.id,
+      owner: selectedOwner,
+      label: ownerScopeLabel(),
+      defaultOwner: signedInUser.name,
+      people: scopeOwners.filter(({value}) => value && !value.startsWith("__")).map(({label}) => label),
+      openDedicated: () => goView("funds"),
+    } : undefined,
+    activeMode: () => activePulseView === "dashboard" ? "dashboard" : activePulseView === "funds" ? "dedicated" : undefined,
+  });
   pulseRouter ||= routes.createRouteController({
     signedIn: () => document.body.classList.contains("signed-in"),
     scopeVersion: () => ownerScopeVersion,
@@ -34,7 +48,7 @@ async function initApplicationShell() {
       payroll: { enter: () => loadReportView('payroll') },
       tools: { enter: () => loadReportView('tools') },
       forecast: { enter: () => loadReportView('forecast') },
-      funds: { enter: loadCoverage },
+      funds: { enter: () => forecastLifecycle.refresh("dedicated") },
       calendar: { enter: loadCashCalendar },
       budgets: { enter: loadBudgets },
       goals: { enter: loadPlanningGoals, leave: resetPlanningEditors },

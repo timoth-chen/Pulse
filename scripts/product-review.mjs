@@ -15,12 +15,15 @@ import {
 
 const [output, mode = "everyday", engine = "chromium"] = process.argv.slice(2);
 if (!output) throw new Error("Supply a synthetic review output directory.");
-const stress = mode === "stress" || mode === "mobile-stress";
+const stress = ["stress", "mobile-stress", "profile-stress"].includes(mode);
 const mobileMode = mode === "mobile" || mode === "mobile-stress";
 const comparison = mode === "comparison";
 const diagnostics = mode === "diagnostics";
 const interactionMode = mode === "interactions";
-const profileMode = mode === "profile";
+const profileMode = ["profile", "profile-stress"].includes(mode);
+const profileSamples = Number(process.env.PULSE_PROFILE_SAMPLES || 10);
+if (!Number.isInteger(profileSamples) || profileSamples < 1)
+  throw new Error("Choose a positive number of profile samples.");
 const routes = [
   ["dashboard", "/dashboard", "#view-dashboard", "[data-widget]"],
   ["cash-outlook", "/funds-check", "#view-funds", "#pulse-forecast button"],
@@ -348,7 +351,7 @@ try {
       const coldSamples = [];
       if (profileMode) {
         coldSamples.push({ ...cold, resources: await resourceTiming() });
-        for (let sample = 1; sample < 3; sample++) {
+        for (let sample = 1; sample < profileSamples; sample++) {
           requests = [];
           const started = performance.now();
           await page.goto(path, { waitUntil: "domcontentloaded" });
@@ -410,6 +413,10 @@ try {
               fullPage: true,
               animations: "disabled",
             });
+            await page.screenshot({
+              path: join(folder, `${theme}-${width}-viewport.png`),
+              animations: "disabled",
+            });
             if (!comparison) {
               const result = await new AxeBuilder({ page })
                 .include(host)
@@ -442,7 +449,11 @@ try {
           `#shellNavLinks a[href=${JSON.stringify(startingView)}]`,
         );
         if ((await link.count()) && (await link.isVisible())) {
-          for (let sample = 0; sample < (profileMode ? 3 : 2); sample++) {
+          for (
+            let sample = 0;
+            sample < (profileMode ? profileSamples : 2);
+            sample++
+          ) {
             await startLink.click();
             await page
               .locator(
@@ -634,6 +645,8 @@ try {
     )) {
       for (const [theme, width] of [
         ["light", 1440],
+        ["light", 390],
+        ["dark", 1440],
         ["dark", 390],
       ]) {
         try {

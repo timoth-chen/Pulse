@@ -301,7 +301,7 @@ function Overview(props: Props) {
         (known(current.federalTax) || known(current.provincialTax)
           ? sum([current.federalTax, current.provincialTax])
           : null),
-      "--finance-expense",
+      "--finance-expense-fill",
     ],
     [
       "CPP / CPP2 / EI",

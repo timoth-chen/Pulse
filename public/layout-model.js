@@ -25,6 +25,7 @@
  function mergeSection(current,changes,section){if(!['sidebar','dashboard'].includes(section))throw Error('Choose sidebar or dashboard.');const out=normalize(current);out[section]=normalize(changes,{strictWidths:true})[section];return out;}
  function dashboardDefaults(owner) {
   const result=defaults().dashboard;
+  result.order=['overview','networth','attention',...result.order.filter(id=>!['overview','networth','attention'].includes(id))];
   if (/^Rebekah(?:\s|$)/i.test(owner)) {
    result.order=['networth','overview',...result.order.filter(id=>!['networth','overview'].includes(id))];
    result.hidden=result.order.slice(2);
