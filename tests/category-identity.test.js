@@ -57,3 +57,25 @@ test('category emoji changes preserve legacy icon fields, colour and stable taxo
   assert.equal(categoryInfo('Healthcare',db.categories).resolvedEmoji,'🩺');
   assert.equal(categoryInfo('Groceries',[{name:'Groceries',icon:'🥦'}]).resolvedEmoji,'🥦');
 });
+
+test('approved default families and inherited shades preserve explicit saved colours until reset', () => {
+  const { saveCategory, saveParentIdentity } = require('../lib/category-settings');
+  const { categoryCatalog } = require('../lib/categories');
+  const db = { transactions: [], categories: [] };
+  const defaults = categoryCatalog(db);
+  const shopping = categoryInfo('Shopping', db.categories);
+  assert.equal(shopping.groupColor, '#f97316');
+  assert.equal(categoryInfo('Healthcare', db.categories).groupColor, '#b91c1c');
+  assert.equal(categoryInfo('Travel & Vacation', db.categories).groupColor, '#eab308');
+  const id = () => 'custom-colour';
+  saveParentIdentity(db, 'Shopping', { color: '#ff00aa' }, id);
+  saveCategory(db, { name: 'Shopping', group: 'Shopping', type: 'expense', identityColor: '#ff0099' }, id);
+  assert.equal(categoryInfo('Shopping', db.categories).identityColor, '#ff0099');
+  assert.equal(categoryInfo('Clothing', db.categories).groupColor, '#ff00aa');
+  saveParentIdentity(db, 'Shopping', { color: '' }, id);
+  assert.equal(categoryInfo('Shopping', db.categories).identityColor, '#ff0099');
+  assert.equal(categoryInfo('Clothing', db.categories).groupColor, '#f97316');
+  saveCategory(db, { name: 'Shopping', group: 'Shopping', type: 'expense', identityColor: '' }, id);
+  assert.equal(categoryInfo('Shopping', db.categories).identityColor, shopping.identityColor);
+  assert.deepEqual(categoryCatalog(db).map(c => [c.name, c.identityColor]), defaults.map(c => [c.name, c.identityColor]));
+});

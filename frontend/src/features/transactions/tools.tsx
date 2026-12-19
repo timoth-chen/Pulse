@@ -29,6 +29,8 @@ type Category = FinancialCategory & {
   type: string;
   customIdentityColor?: string;
   defaultColor?: string;
+  defaultGroupColor?: string;
+  customGroupColor?: string;
   customEmoji?: string;
   groupEmoji?: string;
   customGroupEmoji?: string;
@@ -254,7 +256,9 @@ function Categories({
                       group,
                       type: items[0].type,
                       parent: true,
-                      defaultColor: items[0].groupColor,
+                      defaultColor:
+                        items[0].defaultGroupColor || items[0].groupColor,
+                      identityColor: items[0].customGroupColor,
                       defaultEmoji: items[0].defaultGroupEmoji,
                       previousEmoji: items[0].customGroupEmoji,
                     });
@@ -416,13 +420,15 @@ function Categories({
                   }
                   color={draft.identityColor || draft.defaultColor}
                 />
-                {!draft.parent && draft.identityColor && (
+                {draft.identityColor && (
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={() => setDraft({ ...draft, identityColor: "" })}
                   >
-                    Reset to inherited colour
+                    {draft.parent
+                      ? "Reset to default colour"
+                      : "Reset to inherited colour"}
                   </Button>
                 )}
               </div>

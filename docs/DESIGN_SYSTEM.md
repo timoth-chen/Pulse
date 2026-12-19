@@ -99,7 +99,9 @@ Use the shared Badge category variant for fully rounded pills with medium-weight
 
 Stack Income and Spending breakdowns and let each take its natural height. Keep emoji, name, bar, amount and percentage in independent tracks. A gross composition bar starts at the left and uses the displayed share of its section total. Show credits in their own list and use a diverging chart only for signed comparisons. Use the category registry for plotted identity and financial tokens for uncategorized series.
 
-Use emerald for Income, blue for Transport, violet for Home, rose for health, indigo for financial categories and brighter amber for lifestyle defaults. Preserve configured colours and the category hierarchy. Theme-specific OKLCH ink, tint and bar lightness keep warmer surfaces readable. Use amethyst for investment and pension concepts and orange for card charges. Keep those tokens independent of spending outcome and payment status.
+Use the approved Pulse families: indigo (#4338CA), emerald (#047857), blue (#1D4ED8), golden yellow (#CA8A04), orange (#C2410C), violet (#6D28D9), teal (#0F766E), cyan (#0E7490) and red (#B91C1C). Use supporting shades from the same family in each theme, with dark ink on yellow surfaces. Application-owned defaults exclude hot pink, bright pink, fuchsia and saturated magenta across category identity, charts, status, progress, Calendar, account and avatar treatments. Preserve explicitly configured colours, including legacy overrides, until the user chooses Reset to default or Reset to inherited colour.
+
+Food & drink and Income use emerald, Transport uses blue, Home uses violet, Shopping uses orange, Health & wellbeing uses red, Lifestyle uses golden yellow, Financial uses indigo, Learning & work uses teal and Transfers uses cyan. The existing category hierarchy determines inherited shades. Use violet for investment and pension concepts, teal for savings and orange for card charges. Keep those roles independent of spending outcome and payment status.
 
 ## Product-wide quality
 

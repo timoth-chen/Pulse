@@ -146,8 +146,8 @@ export function FinancialAvatar({
   const multiple =
     owner && (/joint|household/i.test(name) || /\s&\s|,/.test(name));
   const accents = owner
-    ? ["#5472b6", "#b45187", "#487f65", "#9c6c35"]
-    : ["#7d63ae", "#4e7d94", "#58845f", "#a06845"];
+    ? (["realized", "investment", "income", "card-charge"] as const)
+    : (["investment", "refund", "savings", "yield"] as const);
   const tone =
     accents[
       ([...name.toLowerCase()].reduce(
@@ -166,7 +166,7 @@ export function FinancialAvatar({
       title={owner ? name : undefined}
       style={
         !multiple
-          ? identityTint(tone, true)
+          ? identityTint(financialColour(tone), true)
           : identityTint(financialColour("household"), true)
       }
       className="tw:inline-grid tw:size-7 tw:shrink-0 tw:place-items-center tw:overflow-hidden tw:rounded-full tw:bg-quiet tw:text-xs tw:font-medium tw:text-ink"

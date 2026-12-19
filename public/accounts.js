@@ -22,8 +22,8 @@ async function readAccountWorkspace(url){
  return readAccounts({profile:signedInUser?.id||'',owner:selectedOwner,url,get:api});
 }
 const accountTypeNames = { checking:'Chequing', savings:'Savings', cash:'Cash', investment:'Investment', credit:'Credit card', other:'Other asset', loan:'Loan' };
-const accountGroupColors={cash:'#2eae82',investments:'#3e9df5',other:'#e2b15b',credit:'#f05b6c',loans:'#ce3d55'};
-const financialSeriesColor=(id,side)=>side==='liabilities'?(id==='loans'?'#ce3d55':'#f05b6c'):(id==='credit'||id==='loans'?'#2eae82':accountGroupColors[id]);
+const accountGroupColors={cash:'var(--finance-income)',investments:'var(--finance-investment)',other:'var(--finance-yield)',credit:'var(--finance-card-charge)',loans:'var(--dash-negative)'};
+const financialSeriesColor=(id,side)=>side==='liabilities'?(id==='loans'?'var(--dash-negative)':'var(--finance-card-charge)'):(id==='credit'||id==='loans'?'var(--finance-income)':accountGroupColors[id]);
 async function loadAccountsOverview() {
   const request = ++accountRequest,scope=ownerScopeVersion;
   const params = new URLSearchParams({ period:$('accountsRange').value,frequency:$('accountsFrequency').value,group:$('accountsGroup').value,account:$('accountsSpecific').value,minAmount:$('accountsMinAmount').value,maxAmount:$('accountsMaxAmount').value,q:$('accountsSearch').value });

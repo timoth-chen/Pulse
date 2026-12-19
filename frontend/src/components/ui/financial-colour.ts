@@ -11,6 +11,7 @@ export type FinancialColour =
   | "household"
   | "external"
   | "card"
+  | "card-charge"
   | "contribution"
   | "warning"
   | "missing"
