@@ -71,7 +71,7 @@ async function setOwnerScope(owner,{retry=false}={}){
   const view=activePulseView;
   if(view==='cashflow'||view==='reports')await reportingLifecycle.enter(view);
   else if(view==='forecast')await loadSavingsForecast();
-  else if(view==='tools')renderFinancialTools();
+  else if(view==='tools')await toolsLifecycle.enter();
   else if(view==='payroll')await loadPayroll();
   if(version!==ownerScopeVersion)return;
   await Promise.all([loadDashboard(),loadCoverage(),reloadScopeView(view)]);

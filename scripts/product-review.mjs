@@ -628,7 +628,7 @@ try {
         "/tools",
         async () => {
           await page.locator('[data-financial-tool="saving"]').click();
-          await page.locator("#financialTool-saving > *").first().waitFor();
+          await page.locator("#purchaseSavingsRoot > *").first().waitFor();
         },
       ],
       [

@@ -66,7 +66,7 @@ async function loadPlanningGoals(){
 let savingsForecastModule,updateSavingsForecast;
 async function loadSavingsForecast(){
  const version=ownerScopeVersion,profile=signedInUser?.id,owner=selectedOwner;
- const active=()=>activePulseView==='forecast'||(activePulseView==='tools'&&activeFinancialTool==='forecast');
+ const active=()=>activePulseView==='forecast'||(activePulseView==='tools'&&toolsLifecycle?.selected==='forecast');
  const current=()=>version===ownerScopeVersion&&profile===signedInUser?.id&&owner===selectedOwner&&active();
  const checked=()=>{if(!current())throw Error('The owner view changed. Reopen the scenario.');};
  const url=path=>path+'?'+new URLSearchParams({scopeOwner:owner});

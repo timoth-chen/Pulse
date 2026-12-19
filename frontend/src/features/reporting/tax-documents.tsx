@@ -308,7 +308,7 @@ function TaxDocuments(props: Props) {
                     setAmount("");
                   }}
                 />
-                <div className="pulse-financial-field">
+                <div className="pulse-financial-field tw:col-span-full">
                   <label htmlFor={`${id}-file`}>PDF document</label>
                   <input
                     id={`${id}-file`}

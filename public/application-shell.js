@@ -2,7 +2,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, pagePaths = {};
+let pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -45,6 +45,19 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  toolsLifecycle ||= routes.createToolsLifecycle({
+    navigation: $("financialToolNavigation"), ownerNote: $("toolsOwnerNote"), instructions: $("toolsInstructions"),
+    panels: Object.fromEntries(["salary", "cpp", "room", "saving", "forecast"].map(tool => [tool, $("financialTool-"+tool)])),
+    calculator: $("financialCalculatorRoot"), calculatorError: $("calculatorStatus"),
+    purchaseRoot: $("purchaseSavingsRoot"), purchaseError: $("purchaseSavingsStatus"),
+    forecast: $("savingsForecastContainer"), forecastHome: $("view-forecast"), back: $("backToTools"),
+    scope: () => signedScope() ? { ...signedScope(), ownerName: activeOwnerName(), label: ownerScopeLabel() } : undefined,
+    active: () => activePulseView === "tools", payrollActive: () => activePulseView === "payroll", read: api,
+    saveGoal: (owner, goal) => post('/api/buckets?'+new URLSearchParams({scopeOwner:owner}), goal),
+    loadForecast: loadSavingsForecast,
+    goTools: () => goView("tools"),
+    changed() { document.dispatchEvent(new Event("pulse:financial-records-changed")); if(activePulseView === "tools") void loadDashboard(); },
+  });
   analysisLifecycle ||= routes.createAnalysisLifecycle({
     entries: {
       tools: { root: $("toolsAnalysisRoot"), status: $("toolsAnalysisStatus") },
@@ -99,7 +112,7 @@ async function initApplicationShell() {
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },
-      tools: { enter() { renderFinancialTools(); void analysisLifecycle.enter("tools"); } },
+      tools: { enter() { void toolsLifecycle.enter(); void analysisLifecycle.enter("tools"); }, leave: toolsLifecycle.leave },
       forecast: { enter: loadSavingsForecast },
       funds: { enter: () => forecastLifecycle.refresh("dedicated") },
       calendar: { enter: loadCashCalendar },

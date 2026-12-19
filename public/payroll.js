@@ -75,7 +75,7 @@ function renderPayrollOverview(data,current){
    const page=record.source.page?'#page='+encodeURIComponent(record.source.page):'';
    return {...record.source,url:'/api/payroll/'+encodeURIComponent(record.id)+'/source?'+scope+page};
   },
-  cpp(record){if(current())void openCppFromPayroll(record).catch(error=>{if(current())$("payrollMessage").textContent=error.message;});},
+  cpp(record){if(current())void toolsLifecycle.openCpp(record).catch(error=>{if(current())$("payrollMessage").textContent=error.message;});},
   async remove(record){
    if(!current())throw Error('The owner view changed. Reopen this statement.');
    await del('/api/payroll/'+encodeURIComponent(record.id)+'?'+new URLSearchParams({scopeOwner:selectedOwner}));

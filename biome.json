@@ -13,6 +13,7 @@
       "scripts/product-review.mjs",
       "scripts/route-navigation-review.mjs",
       "scripts/settings-document-review.mjs",
+      "scripts/financial-tools-review.mjs",
       "scripts/phase23-acceptance.mjs",
       "scripts/phase4-browser.mjs",
       "scripts/phase4-defects.mjs",

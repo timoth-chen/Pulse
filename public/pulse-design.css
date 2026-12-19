@@ -326,7 +326,6 @@ body>header .header-page-context{flex-wrap:wrap;gap:16px}
 body>header .header-page-local input,body>header .header-page-local select,body>header .header-page-tools select{margin:0;width:auto;max-width:200px}
 
 body>header .header-page-local label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}
-body>header .financial-tool-nav{margin:0;display:flex;gap:8px;flex-wrap:wrap}
 body>header .segmented{margin:0}
 .budget-workspace-toolbar:empty,.payroll-toolbar:empty{display:none}
 .signed-in>header .topbar:has(.header-page-tools:not(.hidden))>#ownerSwitcher{margin-left:0}
@@ -506,7 +505,6 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
  .signed-in:has(#view-tools:not(.hidden))>header .topbar .page-heading{order:1;flex:1;min-width:0}
  .signed-in:has(#view-tools:not(.hidden))>header .topbar>.header-page-context>.header-page-local{order:4;flex:1 1 100%;min-width:0;max-width:100%}
  .signed-in:has(#view-tools:not(.hidden))>header .financial-tool-nav{flex:1 1 100%;flex-wrap:wrap}
- .signed-in:has(#view-tools:not(.hidden))>header .financial-tool-nav>button{flex:none;white-space:nowrap}
 }
 @media(max-width:700px){
  .signed-in:has(#view-reports:not(.hidden))>header .topbar .header-page-local{flex-wrap:wrap}

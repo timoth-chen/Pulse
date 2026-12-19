@@ -61,7 +61,7 @@ export function FinancialDate({
           ref={input}
           id={inputId}
           autoComplete="off"
-          placeholder={dateText(today())}
+          placeholder="YYYY-MM-DD"
           value={draft ?? shown}
           required={required}
           disabled={disabled}

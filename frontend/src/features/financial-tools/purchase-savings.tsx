@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { cadAmount } from "../../components/financial/currency-input";
 import { AmountField } from "../../components/financial/financial-fields";
@@ -19,7 +19,11 @@ type Goal = {
   currentAmount: number;
   monthlyContribution: number;
 };
-type Props = { scope: string; save: (goal: Goal) => Promise<void> };
+type Props = {
+  scope: string;
+  active: boolean;
+  save: (goal: Goal) => Promise<void>;
+};
 const round = (value: number) => Math.round(value * 100) / 100;
 function targetDate(months: number) {
   const [year, month, day] = today().split("-").map(Number);
@@ -28,7 +32,7 @@ function targetDate(months: number) {
     .toISOString()
     .slice(0, 10);
 }
-function Purchase({ save }: Props) {
+function Purchase({ save, active }: Props) {
   const id = useId();
   const [price, setPrice] = useState("");
   const [included, setIncluded] = useState(true);
@@ -39,6 +43,9 @@ function Purchase({ save }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!active) setCreating(false);
+  }, [active]);
   const count = Number(months);
   let result:
     | { total: number; saved: number; remaining: number; perMonth: number }
