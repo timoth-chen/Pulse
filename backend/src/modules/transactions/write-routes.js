@@ -1,7 +1,7 @@
 "use strict";
 
 const { createHash } = require("node:crypto");
-const { canonicalCategory } = require("../../../../lib/category-settings");
+const { canonicalCategory } = require("../categories/settings.js");
 const { validate: validateSplits, revision: splitRevision } = require("./split-validation");
 const settlements = require("./settlements");
 

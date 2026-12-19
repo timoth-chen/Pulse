@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { categoryIdentity } = require('../lib/category-identity');
+const { categoryIdentity } = require('../backend/src/modules/categories/identity.cts');
 const { categoryInfo } = require('../lib/categories');
 
 test('known subcategories keep their own icon and colour alongside saved identity settings', () => {
@@ -36,7 +36,7 @@ test('legacy visuals retain custom symbols and recover specific defaults after a
 });
 
 test('category emoji changes preserve legacy icon fields, colour and stable taxonomy', () => {
-  const {saveCategory,saveParentIdentity} = require('../lib/category-settings');
+  const {saveCategory,saveParentIdentity} = require('../backend/src/modules/categories/settings.js');
   const db = {transactions:[], categories:[
     {id:'saved-medical',name:'Healthcare',group:'Health & wellbeing',type:'expense',lucideIcon:'Pill',identityColor:'#ab1234'},
   ]};
@@ -59,7 +59,7 @@ test('category emoji changes preserve legacy icon fields, colour and stable taxo
 });
 
 test('approved default families and inherited shades preserve explicit saved colours until reset', () => {
-  const { saveCategory, saveParentIdentity } = require('../lib/category-settings');
+  const { saveCategory, saveParentIdentity } = require('../backend/src/modules/categories/settings.js');
   const { categoryCatalog } = require('../lib/categories');
   const db = { transactions: [], categories: [] };
   const defaults = categoryCatalog(db);
@@ -78,4 +78,22 @@ test('approved default families and inherited shades preserve explicit saved col
   saveCategory(db, { name: 'Shopping', group: 'Shopping', type: 'expense', identityColor: '' }, id);
   assert.equal(categoryInfo('Shopping', db.categories).identityColor, shopping.identityColor);
   assert.deepEqual(categoryCatalog(db).map(c => [c.name, c.identityColor]), defaults.map(c => [c.name, c.identityColor]));
+});
+
+test('compiled and source-only category resolvers agree for catalogue and legacy identities', () => {
+  const { existsSync } = require('node:fs');
+  const path = require('node:path');
+  const compiled = path.join(__dirname, '../backend/dist/modules/categories/identity.cjs');
+  if (!existsSync(compiled)) return;
+  const runtime = require(compiled);
+  const { categoryCatalog } = require('../lib/categories');
+  const settings = [
+    { id: 'medical', name: 'Clinics', group: 'Health & wellbeing', previousNames: ['Healthcare'], lucideIcon: 'UnavailableIcon', identityColor: '#ff0099' },
+    { id: 'family', name: '__parent__Shopping', group: 'Shopping', isParent: true, groupColor: '#ff00aa' },
+  ];
+  const catalog = categoryCatalog({ transactions: [], categories: settings });
+  for (const { name, group } of catalog) {
+    const saved = settings.find(row => row.name === name);
+    assert.deepEqual(runtime.categoryIdentity(name, group, settings, saved), categoryIdentity(name, group, settings, saved));
+  }
 });

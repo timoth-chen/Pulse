@@ -8,13 +8,11 @@ const { spendingOutlook } = require("./spending-outlook");
 const { dashboardBudget } = require("./budget-summary");
 const { monthlyIncome } = require("./budget-income");
 const { reportingTrend } = require("./reporting-trend");
-const { categoryInfo } = require("../../../../lib/categories");
+const { categoryInfo, parentIdentity } = require("../../../../lib/categories");
 
 const torontoDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 });
-
-const { parentIdentity } = require("../../../../lib/category-identity");
 
 function dashboardReport({
   db,

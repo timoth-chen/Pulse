@@ -55,7 +55,7 @@ module.exports = (
         tx.account,
       );
       tx.category =
-        require('../../../../lib/category-settings').canonicalCategory(
+        require('../categories/settings.js').canonicalCategory(
           db,
           tx.category,
         );
@@ -74,7 +74,7 @@ module.exports = (
         tx.splits = tx.splits.map((p) => ({
           ...p,
           category:
-            require('../../../../lib/category-settings').canonicalCategory(
+            require('../categories/settings.js').canonicalCategory(
               db,
               p.category,
             ),

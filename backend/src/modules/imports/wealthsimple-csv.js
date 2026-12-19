@@ -1,6 +1,6 @@
  'use strict';
 const crypto=require('node:crypto'),{parseCsv}=require('../../../../lib/csv');
-const {canonicalCategory}=require('../../../../lib/category-settings');
+const {canonicalCategory}=require('../categories/settings.js');
 
 const categoryAliases=new Map([
  ['restaurants','Restaurants & Eating out'],
