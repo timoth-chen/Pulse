@@ -52,6 +52,38 @@ try {
     get(
       `/api/transactions?${new URLSearchParams({ q: "Synthetic allocation purchase", scopeOwner: owner })}`,
     );
+  const fundingAccount = async () =>
+    (await get("/api/accounts")).items.find(
+      (item) => item.id === "morgan-cash",
+    );
+  const initialCash = (await fundingAccount()).balance;
+  assert.equal(initialCash, 5300.66);
+  const body = {
+    amount: 50,
+    accountId: "morgan-cash",
+    merchant: "Synthetic allocation purchase",
+    category: "Groceries",
+    date: today,
+  };
+  assert.equal(
+    (
+      await context.request.post(
+        `/api/buckets/emergency/spend?scopeOwner=${encodeURIComponent(avery)}`,
+        { data: body },
+      )
+    ).status(),
+    404,
+  );
+  assert.equal(
+    (
+      await context.request.post("/api/buckets/emergency/spend", {
+        data: { ...body, amount: 99999 },
+      })
+    ).status(),
+    400,
+  );
+  assert.equal((await ledger("")).total, 0);
+  assert.equal((await fundingAccount()).balance, initialCash);
   assert.equal((await goal()).currentAmount, 8350);
   await page.goto("/dashboard");
   await page
@@ -78,6 +110,7 @@ try {
   await purchase.getByRole("button", { name: "Record purchase" }).click();
   await page.getByText("Purchase recorded.").waitFor();
   assert.equal((await goal()).currentAmount, 8300);
+  assert.equal((await fundingAccount()).balance, 5250.66);
   const posted = await ledger(morgan);
   assert.equal(posted.total, 1);
   const transaction = posted.transactions[0];
@@ -118,6 +151,7 @@ try {
     await allocation.waitFor({ state: "hidden" });
     assert.equal((await goal()).currentAmount, expected);
     assert.equal((await ledger("")).total, 1);
+    assert.equal((await fundingAccount()).balance, 5250.66);
   }
   const history = await events();
   assert.ok(
@@ -140,6 +174,45 @@ try {
   await page.screenshot({
     path: join(output, "goal-purchase-and-allocations.png"),
   });
+  await card.getByRole("button", { name: "Purchase", exact: true }).click();
+  const evidence = page.getByRole("dialog", { name: "Transaction details" });
+  await evidence.locator("#editTxMerchant").waitFor();
+  assert.equal(
+    await evidence.locator("#editTxMerchant").inputValue(),
+    "Synthetic allocation purchase",
+  );
+  await evidence
+    .getByRole("button", { name: "Close transaction", exact: true })
+    .click();
+  await page.locator('#shellNavLinks a[data-view="goals"]').click();
+  const cushion = page.locator("#cushionWorkspace");
+  const saveCushion = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/cushion") &&
+      response.request().method() === "PUT",
+  );
+  await cushion
+    .getByRole("button", { name: "Save & calculate", exact: true })
+    .click();
+  assert.ok((await saveCushion).ok());
+  const plan = await get(`/api/cushion?date=${today}`);
+  assert.equal(plan.analysis.ready, true);
+  assert.ok(plan.analysis.target > 0);
+  await cushion
+    .getByRole("button", { name: "Track as a goal", exact: true })
+    .click();
+  await cushion
+    .getByText("Emergency cushion saved to Savings goals.", { exact: true })
+    .waitFor();
+  const cushionGoal = (await get("/api/buckets")).items.find(
+    (row) => row.cushionPlanId === plan.plan.id,
+  );
+  assert.ok(cushionGoal);
+  assert.equal(cushionGoal.targetAmount, plan.analysis.target);
+  assert.equal((await fundingAccount()).balance, 5250.66);
+  assert.equal((await ledger("")).total, 1);
+  await cushion.screenshot({ path: join(output, "cushion-goal-tracked.png") });
+
   await page
     .getByRole("button", { name: `View ${avery}`, exact: true })
     .click();
@@ -172,9 +245,14 @@ try {
         contribution: 100,
         withdrawal: -20,
         finalAllocation: 8380,
+        startingCash: initialCash,
+        finalCash: 5250.66,
+        rejectedOutOfScopeAndExcessPurchase: true,
         postedTransactions: 1,
         dashboardHandoff: true,
         goalEventLinked: true,
+        transactionEvidenceOpened: true,
+        cushionGoalTracked: true,
         ownerScopeVerified: true,
         errors,
       },

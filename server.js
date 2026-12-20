@@ -438,13 +438,11 @@ app.post('/api/accounts/:id/reward-history',requireAuth,(req,res)=>{
  saveDb();res.json({entry});
 });
 crud(app, '/api/budgets', 'budgets', ['category','monthlyLimit','note','person','group','rollover','startMonth','overrides']);
-crud(app, '/api/buckets', 'buckets', ['name','targetAmount','currentAmount','accountId','note','person','targetDate','monthlyContribution']);
+require('./backend/src/modules/savings/routes')(app,{crud,requireAuth,getDb:()=>db,readDb,saveDb,id,nowIso});
 crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','shares','currentValue','costBasis','person']);
 crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth']);
 
-crud(app,'/api/scenarios','scenarios',['name','person','start','monthly','rate','years']);
 require('./lib/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/financial-analysis-routes')(app,{requireAuth,getDb:()=>db});
 require('./lib/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
 require('./lib/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
@@ -455,7 +453,6 @@ const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), m
 require('./backend/src/modules/bills/routes')(app,{
   crud,requireAuth,getDb:()=>db,readDb,saveDb,id,todayStr:()=>torontoDay.format(new Date()),addDays,round,steps:FREQ_STEP,
 });
-require('./lib/cushion-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/imports/upload-routes')(app,{requireAuth,getDb:()=>db,readDb});
 require('./backend/src/modules/transactions/capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
@@ -466,29 +463,6 @@ require('./lib/planning-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id}
 require('./lib/movement-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/imports/ai-routes')(app,{requireAuth,getDb:()=>db,saveDb,id,directory:DATA_DIR});
 require('./backend/src/modules/transactions/attachment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
-
-// Record the purchase and goal withdrawal in a single persisted change.
-app.post('/api/buckets/:id/spend', requireAuth, (req, res) => {
-  const view = readDb(req);
-  const goal = view.buckets.some(g => g.id === req.params.id) && db.buckets.find(g => g.id === req.params.id);
-  const account = view.accounts.find(a => a.id === req.body.accountId && !a.archived);
-  const amount = round(req.body.amount);
-  const { merchant, date, category } = req.body;
-  if (!goal) return res.status(404).json({ error: 'Goal not found.' });
-  if (!account || !Number.isFinite(Number(req.body.amount)) || amount <= 0 || amount > round(goal.currentAmount))
-    return res.status(400).json({ error: 'Choose an account and an amount within the goal’s available balance.' });
-  if (typeof merchant !== 'string' || !merchant.trim() || typeof category !== 'string' || !category.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date)
-    return res.status(400).json({ error: 'Enter a merchant, category and valid date.' });
-  const tx = { id: id(), date, merchant: merchant.trim(), category: category.trim(), account: account.name, accountId: account.id,
-    person: req.body.person || goal.person || account.person || req.user.name, amount: -amount, notes: 'Spent from goal: ' + goal.name, goalId: goal.id,
-    isTransfer: false, source: 'manual', addedBy: req.user.name, createdAt: nowIso() };
-  tx.dedupeKey = tx.id;
-  goal.currentAmount = round(goal.currentAmount - amount);
-  db.goalEvents.push({id:id(),goalId:goal.id,person:goal.person||'',date,amount:-amount,kind:'purchase',transactionId:tx.id,accountId:account.id,note:merchant});
-  db.transactions.push(tx);
-  saveDb();
-  res.json({ goal, transaction: tx });
-});
 
 function occurrences(billLike, fromStr, days) {
   // returns due dates in (from-1 ... from+days], counting overdue first occurrence

@@ -8,6 +8,7 @@
       "backend/src/modules/forecast/buffer-status.js",
       "tests/dashboard*.test.js",
       "tests/tax-documents.test.js",
+      "tests/savings-activity.test.js",
       "scripts/dashboard*.mjs",
       "scripts/cross-workspace-review.mjs",
       "scripts/product-review.mjs",
