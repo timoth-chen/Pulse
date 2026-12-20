@@ -46,9 +46,6 @@ export { createLedgerWorkspace } from "./workspace";
 
 export const loadTransactionDetails = () => import("./detail-components");
 export const loadTransactionTools = () => import("./tools");
-export const loadRuleNotice = () => import("./rule-notice");
-export const loadRuleEditor = () => import("./rule-editor");
-export const loadRulePreview = () => import("./rule-preview");
 
 type Split = { category: string; person?: string; amount: number };
 type Category =

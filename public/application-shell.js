@@ -1,13 +1,16 @@
+window.pulseInviteToken = new URLSearchParams(location.search).get("invite");
 let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, pagePaths = {};
+let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, authLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
 const recordTransactionTab = tab => pulseRouter?.recordTransactionTab(tab);
 const openCurrentPath = () => pulseRouter.restore();
+async function completeSignIn(result) { await initApplicationShell(); return authLifecycle.complete(result); }
+async function renderSignInEntry(profiles, enabled) { await initApplicationShell(); return authLifecycle.render(profiles, enabled); }
 function goView(view, billTarget) { return pulseRouter?.navigate(view, billTarget); }
 
 async function initApplicationShell() {
@@ -17,6 +20,11 @@ async function initApplicationShell() {
   });
   const routes = await shellModule;
   pagePaths = routes.pagePaths;
+  authLifecycle ||= routes.createAuthLifecycle({
+    host: $("authEntry"), heading: $("authView").querySelector("h2"), status: $("authMsg"),
+    token: () => window.pulseInviteToken, clearToken: () => { window.pulseInviteToken = null; },
+    read: api, post, showApp, reloadProfiles: loadProfiles,
+  });
   headerControls ||= routes.createHeaderControls(goView);
   forecastLifecycle ||= routes.createForecastLifecycle({
     outlook: $("pulse-outlook"),
@@ -65,6 +73,12 @@ async function initApplicationShell() {
     },
   });
   $("addActivity").onclick = expenseLifecycle.open;
+  ruleLifecycle ||= routes.createRuleLifecycle({
+    scope: signedScope, ledgerActive: () => activePulseView === "transactions" || !$("view-account-detail").classList.contains("hidden"),
+    rulesActive: () => transactionToolTab === "rules" && activePulseView === "transactions",
+    status: $("transactionMsg"), read: api, post, put, refreshRules: loadRules,
+    refreshLedger: loadTransactions, refreshDashboard: loadDashboard,
+  });
   const changedSavings = () => { document.dispatchEvent(new Event("pulse:financial-records-changed")); if(["goals", "tools"].includes(activePulseView))void loadDashboard(); };
   savingsLifecycle ||= routes.createSavingsLifecycle({
     goals: $("savingsWorkspace"), cushion: $("cushionWorkspace"), error: $("savingsStatus"),
@@ -149,10 +163,10 @@ async function initApplicationShell() {
   pulseRouter ||= routes.createRouteController({
     signedIn: () => document.body.classList.contains("signed-in"),
     scopeVersion: () => ownerScopeVersion,
-    closeDetail: closeTransactionDetail,
+    closeDetail() { closeTransactionDetail(); ruleLifecycle.clear(); },
     currentView: () => activePulseView,
     setView(view) { activePulseView = view; renderApplicationShell({positionHeader:false}); },
-    onSwitch() { expenseLifecycle.clear(); calendarLifecycle.closeEditor(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
+    onSwitch() { ruleLifecycle.clear(); expenseLifecycle.clear(); calendarLifecycle.closeEditor(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     positionHeader: headerControls.position,
     resetLedger() { entityLifecycle.clear(); transactionToolTab = 'all'; renderToolTabs(); },
@@ -195,7 +209,7 @@ async function initApplicationShell() {
     read: api, applyPreferences: preferences => applyPersonalLayout(preferences.layout, preferences),
     renderShell: renderApplicationShell,
     closeEditors() {
-      if(typeof closeTransactionRuleNotice === "function")closeTransactionRuleNotice();
+      ruleLifecycle.clear();
       closeTransactionDetail();
     },
     clearWorkspaces() {

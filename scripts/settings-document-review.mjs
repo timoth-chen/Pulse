@@ -174,6 +174,11 @@ try {
   await page.getByRole("button", { name: avery, exact: true }).click();
   const signIn = page.getByRole("dialog", { name: `Welcome back, ${avery}` });
   await signIn.getByRole("button", { name: "PIN", exact: true }).click();
+  await signIn.getByLabel("PIN", { exact: true }).fill("00000000");
+  await signIn.getByRole("button", { name: "Sign in", exact: true }).click();
+  await signIn
+    .getByText("PIN is incorrect or is not enabled for this profile.")
+    .waitFor();
   await signIn.getByLabel("PIN", { exact: true }).fill(pin);
   await signIn.getByRole("button", { name: "Sign in", exact: true }).click();
   await page
@@ -181,6 +186,77 @@ try {
     .getByRole("switch", { name: "Open with Everyone" })
     .waitFor();
   assert.equal((await get("/api/me")).user.id, "avery-demo");
+  await page
+    .getByRole("button", { name: "Create setup invitation", exact: true })
+    .click();
+  const invitationField = page.getByLabel(
+    `Owner sign-in invitation for ${morgan}`,
+  );
+  await invitationField.waitFor();
+  const invitation = await invitationField.inputValue();
+  const invitedContext = await browser.newContext({
+    baseURL,
+    serviceWorkers: "block",
+  });
+  const invited = await invitedContext.newPage();
+  invited.on("pageerror", (error) => errors.push(error.message));
+  const invitedPassword = randomUUID();
+  const invitedEmail = `synthetic-${randomUUID()}@example.test`;
+  try {
+    await invited.goto(invitation);
+    await invited.getByText(`For ${morgan}`, { exact: true }).waitFor();
+    await invited.getByLabel("Email", { exact: true }).fill(invitedEmail);
+    await invited
+      .getByLabel("Create a password", { exact: true })
+      .fill(invitedPassword);
+    await invited
+      .getByRole("button", { name: "Create sign-in", exact: true })
+      .click();
+    await invited.waitForURL("**/dashboard");
+    await invited.locator("[data-widget]").first().waitFor();
+    assert.equal(
+      (await (await invitedContext.request.get("/api/me")).json()).user.id,
+      "morgan-demo",
+    );
+    const reused = await invitedContext.request.get(
+      "/api/auth/invitation?" +
+        new URLSearchParams({
+          token: new URL(invitation).searchParams.get("invite"),
+        }),
+    );
+    assert.equal(reused.status(), 400);
+    await invited.goto("/settings");
+    await invited
+      .getByRole("button", { name: "Sign out", exact: true })
+      .click();
+    await invited.getByRole("button", { name: morgan, exact: true }).click();
+    const passwordDialog = invited.getByRole("dialog", {
+      name: `Welcome back, ${morgan}`,
+    });
+    await passwordDialog
+      .getByLabel("Password", { exact: true })
+      .fill(invitedPassword);
+    await passwordDialog
+      .getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await invited
+      .locator("#settingsWorkspace")
+      .getByRole("switch", { name: "Open with Everyone" })
+      .waitFor();
+    assert.equal(
+      (await (await invitedContext.request.get("/api/me")).json()).user.id,
+      "morgan-demo",
+    );
+  } catch (error) {
+    const sanitized = String(error.message)
+      .replaceAll(invitation, "[synthetic invitation]")
+      .replaceAll(invitedPassword, "[synthetic password]")
+      .replaceAll(invitedEmail, "[synthetic email]")
+      .replace(/[a-f0-9]{64}/gi, "[synthetic token]");
+    throw new Error(sanitized);
+  } finally {
+    await invitedContext.close();
+  }
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, "verified.json"),
@@ -197,6 +273,9 @@ try {
         credentialsConfigured: true,
         pinConfigured: true,
         pinSignIn: true,
+        rejectedPinRetried: true,
+        invitationRedeemedOnce: true,
+        invitedPasswordSignIn: true,
         errors,
       },
       null,
@@ -204,7 +283,7 @@ try {
     ),
   );
   console.log(
-    "Verified Settings persistence, protected synthetic PDF upload and download, explicit snapshot scope and route exit, synthetic password and PIN setup, and PIN sign-in.",
+    "Verified Settings persistence, protected synthetic PDF upload and download, explicit snapshot scope and route exit, synthetic password and PIN setup, PIN retry, one-use invitation redemption and password sign-in.",
   );
 } finally {
   await browser?.close();

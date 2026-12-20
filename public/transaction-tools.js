@@ -15,6 +15,7 @@ async function withTransactionTool(tab, load, mount) {
  }catch(error){if(current())target.textContent=error.message;}
 }
 function openTransactionTool(tab){
+ if(tab!==transactionToolTab)ruleLifecycle.clear();
  if(tab==='all'&&entityLifecycle){entityLifecycle.clear();$('resetTxFilters').click();}
  transactionToolTab=tab;
  renderToolTabs();
@@ -36,12 +37,12 @@ document.querySelectorAll('[data-tx-tab]').forEach(button=>button.onclick=()=>op
 function loadRules(){
  return withTransactionTool('rules',()=>api('/api/transaction-rules'),(module,target,{rules})=>module.mountRules(target,rules,{
   edit:editRule,
-  preview:showRuleExistingPreview,
+  preview:ruleLifecycle.preview,
   toggle:rule=>put('/api/transaction-rules/'+encodeURIComponent(rule.id),{...rule,enabled:!rule.enabled}),
   remove:rule=>del('/api/transaction-rules/'+encodeURIComponent(rule)),
  }));
 }
-function editRule(rule={}){openTransactionRuleDialog(rule);}
+function editRule(rule={}){return ruleLifecycle.edit(rule);}
 function loadPurchaseDetails(){
  const tab=transactionToolTab;
  const read=offset=>api('/api/transactions?'+new URLSearchParams({purchaseKind:tab,limit:'50',offset:String(offset)}));

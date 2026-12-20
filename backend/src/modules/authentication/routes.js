@@ -1,11 +1,13 @@
 'use strict';
 const crypto=require('node:crypto');
+const path=require('node:path');
+const {existsSync}=require('node:fs');
+const compiled=path.join(__dirname,'../../../dist/modules/authentication/credentials.cjs');
+const {enabled,credentials,pinCredentials,checkPin}=existsSync(compiled)
+  ? require(compiled)
+  : require('./credentials.cts');
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
-const enabled=db=>db.users.some(u=>!!u.passwordHash);
-function credentials(db,user,input,hashPassword){const email=String(input.email||'').trim().toLowerCase(),password=String(input.password||'');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw Error('Enter a valid email address.');if(password.length<15||password.length>256)throw Error('Use a password or passphrase of 15–256 characters.');if(db.users.some(u=>u.id!==user.id&&String(u.email||'').toLowerCase()===email))throw Error('That email is already in use.');const {salt,hash}=hashPassword(password);return {email,salt,passwordHash:hash};}
-function pinCredentials(user,pin,hashPassword){if(!user.passwordHash)throw Error('Set up password sign-in before adding a PIN.');if(typeof pin!=='string'||!/^\d{6,12}$/.test(pin))throw Error('Use a PIN of 6–12 digits.');if(/^(\d)\1+$/.test(pin)||'01234567890123456789'.includes(pin)||'98765432109876543210'.includes(pin))throw Error('Choose a less predictable PIN.');const {salt,hash}=hashPassword('pulse-pin:'+pin);return {pinSalt:salt,pinHash:hash,pinFailedAttempts:0,pinLockedUntil:null};}
-function checkPin(user,pin,verifyPassword,now=Date.now()){if(!user?.passwordHash||!user.pinHash)return {ok:false};if(Date.parse(user.pinLockedUntil||'')>now)return {ok:false,locked:true};if(user.pinLockedUntil){user.pinLockedUntil=null;user.pinFailedAttempts=0;}const ok=typeof pin==='string'&&/^\d{6,12}$/.test(pin)&&verifyPassword('pulse-pin:'+pin,user.pinSalt,user.pinHash);if(ok){user.pinFailedAttempts=0;user.pinLockedUntil=null;return {ok:true};}user.pinFailedAttempts=(user.pinFailedAttempts||0)+1;if(user.pinFailedAttempts>=5){user.pinLockedUntil=new Date(now+15*60000).toISOString();return {ok:false,locked:true};}return {ok:false};}
-module.exports={enabled,credentials,pinCredentials,checkPin,install(app,{getDb,saveDb,requireAuth,currentUser,hashPassword,verifyPassword,publicUser}){
+module.exports={enabled,install(app,{getDb,saveDb,requireAuth,currentUser,hashPassword,verifyPassword,publicUser}){
  const limits=new Map();function throttle(req,res,next){const key=req.socket.remoteAddress||'local',now=Date.now();let entry=limits.get(key);if(!entry||entry.until<now){entry={count:0,until:now+15*60000};limits.set(key,entry);}if(++entry.count>20){res.setHeader('Retry-After',900);return res.status(429).json({error:'Too many attempts. Try again in 15 minutes.'});}if(limits.size>2000)for(const [k,v]of limits)if(v.until<now)limits.delete(k);next();}
  function issue(req,res,user,method='password'){if(method==='password'){user.pinFailedAttempts=0;user.pinLockedUntil=null;}const db=getDb(),token=crypto.randomBytes(32).toString('hex');db.sessions.push({tokenHash:digest(token),userId:user.id,authenticated:true,authMethod:method,expiresAt:new Date(Date.now()+30*864e5).toISOString()});saveDb();res.setHeader('Cache-Control','no-store');res.setHeader('Set-Cookie',`session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${req.secure||process.env.PULSE_SECURE_COOKIES==='true'?'; Secure':''}`);}
  // Reject cross-origin browser mutations before any legacy or new API route.

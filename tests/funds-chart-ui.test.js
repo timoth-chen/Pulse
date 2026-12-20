@@ -30,9 +30,10 @@ test("same-scope forecast refresh marks prior figures stale but owner changes cl
 });
 
 test("profile arrival protects previous financial data and respects reduced motion", () => {
-  const profile = source("public/profile-arrival.js");
+  const profile = source("frontend/src/features/settings/auth-lifecycle.ts");
   assert.match(profile, /profile-arrival-backdrop/);
-  assert.match(profile, /profileSignInBusy/);
+  assert.match(profile, /if \(busy\) return/);
+  assert.match(profile, /profile-entering/);
   assert.match(source("public/pulse-design.css"), /prefers-reduced-motion:reduce/);
   assert.match(source("public/pulse-design.css"), /\.profile-arrival-backdrop/);
 });

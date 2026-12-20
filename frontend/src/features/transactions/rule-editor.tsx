@@ -665,6 +665,7 @@ export function openRuleEditor(rule: Rule, commands: Actions) {
   document.body.append(host);
   const root = createRoot(host);
   const close = () => {
+    if (!host.isConnected) return;
     root.unmount();
     host.remove();
   };

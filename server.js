@@ -80,7 +80,7 @@ function currentUser(req) {
   const token = parseCookies(req).session; if (!token) return null;
   const h = crypto.createHash('sha256').update(token).digest('hex');
   const s = db.sessions.find(x => x.tokenHash === h);
-  if (!s || new Date(s.expiresAt) < new Date() || require('./lib/sign-in').enabled(db)&&!s.authenticated) return null;
+  if (!s || new Date(s.expiresAt) < new Date() || require('./backend/src/modules/authentication/routes').enabled(db)&&!s.authenticated) return null;
   return db.users.find(u => u.id === s.userId) || null;
 }
 function requireAuth(req, res, next) {
@@ -251,7 +251,7 @@ app.use(express.json({ limit: '25mb' }));
 app.use('/api', (_req,_res,next)=>{try{if(store.getRevision()!==store.revision)db=store.load();next();}catch(e){next(e);}});
 app.use(express.static(path.join(__dirname, 'public'),{setHeaders:(res,file)=>{if(/\.(?:js|css|html)$/.test(file))res.setHeader('Cache-Control','no-cache');}}));
 
-require('./lib/sign-in').install(app,{getDb:()=>db,saveDb,requireAuth,currentUser,hashPassword,verifyPassword,publicUser});
+require('./backend/src/modules/authentication/routes').install(app,{getDb:()=>db,saveDb,requireAuth,currentUser,hashPassword,verifyPassword,publicUser});
 
 app.post('/api/register', (req, res) => {
   const { name, email, password } = req.body || {};

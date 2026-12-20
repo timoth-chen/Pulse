@@ -128,8 +128,17 @@ try {
     }, theme);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 950 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (width === 390)
+        await page.waitForFunction(
+          () =>
+            !document.body.classList.contains("sidebar-open") &&
+            document.getElementById("mainNavigation").getBoundingClientRect()
+              .right <= 1,
+        );
       await page.screenshot({
         path: join(output, `delayed-owner-loading-${theme}-${width}.png`),
+        animations: "disabled",
       });
     }
   }
@@ -175,14 +184,31 @@ try {
     }, theme);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 950 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (width === 390)
+        await page.waitForFunction(
+          () =>
+            !document.body.classList.contains("sidebar-open") &&
+            document.getElementById("mainNavigation").getBoundingClientRect()
+              .right <= 1,
+        );
       assert.equal(
         await page
           .locator(".page-actions")
           .evaluate((node) => Number(getComputedStyle(node).opacity)),
         0.5,
       );
+      assert.equal(
+        await retry.evaluate((node) => {
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          return text.getClientRects().length;
+        }),
+        1,
+      );
       await page.screenshot({
         path: join(output, `owner-rejected-${theme}-${width}.png`),
+        animations: "disabled",
       });
     }
   }

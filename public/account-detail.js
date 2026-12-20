@@ -114,7 +114,7 @@ async function renderAccountTransactions(){
      if(scope===ownerScopeVersion&&key===activeAccountKey&&$('accountActivityNotice'))$('accountActivityNotice').textContent='Transaction updated.';
      if(field==='category'||field==='displayName'){
       const row=data.transactions.find(item=>item.id===id);
-      if(row)void suggestTransactionRule(row,{[field]:value});
+      if(row)void ruleLifecycle.suggest(row,{[field]:value});
      }
     },
    },

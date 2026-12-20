@@ -269,6 +269,13 @@ try {
   await page.goto("/transactions");
   await page.locator("#addActivity").waitFor();
   assert.equal(await page.locator("#quickExpense").count(), 0);
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.getByRole("button", { name: "Create rule", exact: true }).click();
+  const rule = page.getByRole("dialog", { name: "New rule", exact: true });
+  await rule.waitFor();
+  await page.goBack();
+  await rule.waitFor({ state: "hidden" });
+  await page.waitForURL("**/transactions");
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, "verified.json"),
@@ -292,6 +299,7 @@ try {
         mobileNavigationInert: true,
         mobileExpenseShortcut: true,
         mobileBudgetCategoryAction: true,
+        ruleDialogClosedOnHistory: true,
         errors,
       },
       null,

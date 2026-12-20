@@ -9,7 +9,7 @@ function loadTransactionLedger(){
 }
 function clearTransactionWorkspace(){
  transactionLedgerHost?.clear();
- if(typeof closeExistingRulePreview==='function')closeExistingRulePreview();
+ ruleLifecycle?.clear();
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('newTxDialog').close();
  closeTransactionDetail();
@@ -38,7 +38,7 @@ async function loadTransactionWorkspace(){
     openDetail:openTransactionDetail,
     openImport:()=>openUploadCenter('transactions'),
     refreshAfterEdit:refreshTransactionAfterEdit,
-    suggestRule:suggestTransactionRule,
+    suggestRule:ruleLifecycle.suggest,
     refreshInsight:()=>entityLifecycle.refresh(),
     filters:{
      readContext:()=>({facets:txFacets,merchant:transactionMerchantFilter,range:entityLifecycle.range,
@@ -93,7 +93,7 @@ async function openTransactionDetail(transaction){
    scopeVersion:()=>ownerScopeVersion,view:()=>activePulseView,owner:()=>selectedOwner,restoring:isRestoringPage,
    owners:()=>scopeOwners,flagged:needsTransactionReview,catalog:()=>transactionCategories,
    setCatalog:catalog=>{transactionCategories=catalog;},
-   suggestRule:suggestTransactionRule,refreshTransactionAfterEdit,
+   suggestRule:ruleLifecycle.suggest,refreshTransactionAfterEdit,
    openEntity:entityLifecycle.open,
    editBill:bill=>{goView('bills'); return billsLifecycle.edit(bill);},
    editRule,
