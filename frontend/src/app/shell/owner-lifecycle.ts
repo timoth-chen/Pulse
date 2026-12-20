@@ -1,6 +1,8 @@
+import type { LayoutPreferences } from "./layout-lifecycle";
+
 type Owner = { value: string; label: string };
 type Profile = { id: string; name: string };
-type Preference = { defaultView: "me" | "everyone"; layout: unknown };
+type Preference = LayoutPreferences & { defaultView: "me" | "everyone" };
 type State = {
   owner: string;
   version: number;

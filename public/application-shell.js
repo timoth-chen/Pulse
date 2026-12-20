@@ -3,7 +3,8 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, authLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
+let layoutLifecycle, dashboardLifecycle, headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, authLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
+const refreshModernDashboard = () => dashboardLifecycle?.refresh();
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -54,6 +55,30 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  layoutLifecycle ||= routes.createLayoutLifecycle(PulseLayout, put, () => {
+    renderApplicationShell();
+    dashboardLifecycle?.render();
+  });
+  dashboardLifecycle ||= routes.createDashboardLifecycle({
+    host: $("dashboard-root"), forecast: $("pulse-outlook"), scope: signedScope,
+    active: () => !$("view-dashboard").classList.contains("hidden"),
+    layout: layoutLifecycle, read: api, navigate: goView,
+    refreshForecast: () => forecastLifecycle.refresh("dashboard"),
+    async account(id) { goView("accounts"); await openAccountDetail(`account:${id}`); },
+    updateBalance: record => openAccountEditor(record, {updateBalance: true}),
+    async editBill(bill) { goView("bills"); await billsLifecycle.edit(bill); },
+    async transaction(record) { goView("transactions"); await openTransactionDetail(record); },
+    expense: () => expenseLifecycle.open(),
+    async review() { goView("transactions"); $("txReview").value = "needs-review"; await loadTransactions(); },
+    category: (label, filters) => entityLifecycle.open("category-group", label, "", false, filters),
+    async goal(id) { goView("goals"); await savingsLifecycle.enter(id); },
+    async samples(action) {
+      if(action === "add")await post("/api/sample-data");
+      else await del("/api/sample-data");
+      await refreshOwnerChoices();
+      await refreshAccounts();
+    },
+  });
   calendarLifecycle ||= routes.createCalendarLifecycle({
     month: $("cashCalendarMonth"), status: $("cashCalendarStatus"), days: $("cashCalendarDays"),
     navigation: $("cashCalendarNavigation"), exportButton: $("exportCashCalendar"),
@@ -167,7 +192,7 @@ async function initApplicationShell() {
     },
     signOut: () => $("logoutBtn").click(),
     sidebar: requestSidebarEditor,
-    dashboard: () => window.openModernDashboardLayout(),
+    dashboard: dashboardLifecycle.customize,
   });
   entityLifecycle ||= routes.createEntityInsightLifecycle({
     scope: signedScope, active: () => activePulseView === "transactions" && transactionToolsLifecycle.selected === "all",
@@ -237,7 +262,7 @@ async function initApplicationShell() {
     selectOwner: owner => { selectedOwner = owner; },
     setOwners: owners => { scopeOwners = owners; },
     setDefault: view => { defaultOwnerView = view; },
-    read: api, applyPreferences: preferences => applyPersonalLayout(preferences.layout, preferences),
+    read: api, applyPreferences: layoutLifecycle.apply,
     renderShell: renderApplicationShell,
     closeEditors() {
       ruleLifecycle.clear();
@@ -261,7 +286,7 @@ async function initApplicationShell() {
       clearTransactionWorkspace();
       savingsLifecycle.clear();
       savingsForecastLifecycle.clear();
-      renderModernDashboard({immediate:true});
+      dashboardLifecycle.render(true);
     },
     resetEntityScope: entityLifecycle.scopeChanged,
     refreshDashboard: loadDashboard, refreshForecast: loadCoverage, refreshAccounts,
@@ -288,15 +313,12 @@ function renderApplicationShell({positionHeader=true} = {}) {
     signedIn,
     active: activePulseView,
     links,
-    layout: personalLayout.sidebar,
+    layout: layoutLifecycle.sidebar(),
     profile: { owner: selectedOwner, scopes: scopeOwners, onSelect: (owner) => void setOwnerScope(owner) },
     editRequest: shellEditRequest,
     navigate: goView,
     openExpense: expenseLifecycle.open,
-    saveSidebar: async (sidebar) => {
-      const saved = await put("/api/preferences/layout", { section: "sidebar", layout: { sidebar } });
-      applyPersonalLayout(saved.layout, saved);
-    },
+    saveSidebar: layoutLifecycle.saveSidebar,
   });
 }
 

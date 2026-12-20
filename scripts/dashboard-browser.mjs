@@ -832,8 +832,16 @@ try {
   await page.locator('[data-widget="networth"] table').waitFor();
   await page.getByText("Recorded net worth by date", { exact: true }).click();
   await page.getByRole("button", { name: /Spend from Emergency fund/ }).click();
-  await page.locator("#goalDialog[open]").waitFor();
-  await page.locator("#closeGoal").click();
+  const goalPurchase = page.getByRole("dialog", {
+    name: "Record a purchase from this goal",
+  });
+  await goalPurchase.getByText(/Emergency fund/).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/savings");
+  await goalPurchase
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await goalPurchase.waitFor({ state: "hidden" });
+  await page.locator('nav [data-view="dashboard"]').click();
   await selectOctober();
   await page.locator('[data-widget="flow"] .pulse-chart svg').waitFor();
   await page.locator('[data-widget="spending"] .pulse-chart svg').waitFor();
