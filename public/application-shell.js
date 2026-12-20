@@ -2,7 +2,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, pagePaths = {};
+let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -105,6 +105,18 @@ async function initApplicationShell() {
     sidebar: requestSidebarEditor,
     dashboard: () => window.openModernDashboardLayout(),
   });
+  entityLifecycle ||= routes.createEntityInsightLifecycle({
+    scope: signedScope, active: () => activePulseView === "transactions" && transactionToolTab === "all",
+    read: api, parameters: transactionFilterParams, catalog: () => transactionCategories,
+    merchant: value => { transactionMerchantFilter = value; }, resetFacets: () => { txFacets = {}; },
+    activateLedger() { transactionToolTab = "all"; renderToolTabs(); },
+    withRoute: (restore, configure) => pulseRouter.withEntityRoute(restore, configure),
+    record: (kind, name, filters) => pulseRouter.recordEntity(kind, name, filters),
+    backToLedger: () => pulseRouter.recordTransactionTab("all"),
+    refreshLedger: loadTransactions,
+    async openAccount(id) { goView("accounts"); await openAccountDetail("account:"+id); },
+    editCategory(name) { transactionToolTab = "categories"; return renderToolTabs(name); },
+  });
   reportingLifecycle ||= routes.createReportingLifecycle({
     element: $("reportingRoot"), container: $("reportingWorkspace"), error: $("reportingError"),
     scope: () => signedInUser && document.body.classList.contains("signed-in") ? [signedInUser.id, selectedOwner] : undefined,
@@ -112,7 +124,7 @@ async function initApplicationShell() {
     read: api,
     save: body => post("/api/report-views", body),
     openTransaction(transaction) { goView("transactions"); void openTransactionDetail(transaction); },
-    entity(kind, name, filters) { void openTransactionEntity(kind === "group" ? "category-group" : kind, name, null, false, {from: filters.from, to: filters.to, account: filters.account}); },
+    entity(kind, name, filters) { void entityLifecycle.open(kind === "group" ? "category-group" : kind, name, null, false, {from: filters.from, to: filters.to, account: filters.account}); },
     taxDocuments: taxDocumentLifecycle.open,
   });
   pulseRouter ||= routes.createRouteController({
@@ -120,15 +132,15 @@ async function initApplicationShell() {
     scopeVersion: () => ownerScopeVersion,
     closeDetail: closeTransactionDetail,
     currentView: () => activePulseView,
-    setView(view) { activePulseView = view; renderApplicationShell(); },
+    setView(view) { activePulseView = view; renderApplicationShell({positionHeader:false}); },
     onSwitch() { clearExpenseCapture(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     positionHeader: headerControls.position,
-    resetLedger() { clearTransactionInsight(); transactionToolTab = 'all'; renderToolTabs(); },
+    resetLedger() { entityLifecycle.clear(); transactionToolTab = 'all'; renderToolTabs(); },
     features: {
       dashboard: { enter: loadDashboard },
       accounts: { enter() { loadCoverage(); loadAccountsLoans(); } },
-      transactions: { enter: loadTransactions, leave: () => transactionLedgerHost?.hideFilters() },
+      transactions: { enter: loadTransactions, leave() { transactionLedgerHost?.hideFilters(); entityLifecycle.clear(); } },
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },
@@ -146,12 +158,12 @@ async function initApplicationShell() {
     },
     openAccount: openAccountDetail,
     ledger: {
-      resetInsight: clearTransactionInsight,
+      resetInsight: entityLifecycle.clear,
       enter(tab) { pulseRouter.enterLedger(); transactionToolTab = tab; renderToolTabs(); },
       loadLedger: loadTransactions,
       read: async id => (await api('/api/transactions/' + encodeURIComponent(id))).transaction,
       show: openTransactionDetail,
-      entity: (kind, name, filters) => openTransactionEntity(kind, name, '', true, filters),
+      entity: (kind, name, filters) => entityLifecycle.open(kind, name, '', true, filters),
       error: message => { $('transactionMsg').textContent = message; },
     },
   });
@@ -160,7 +172,7 @@ async function initApplicationShell() {
   renderApplicationShell();
 }
 
-function renderApplicationShell() {
+function renderApplicationShell({positionHeader=true} = {}) {
   if (!paintShell) return;
   const signedIn = document.body.classList.contains("signed-in");
   const themeHost = $("shellTheme");
@@ -169,7 +181,7 @@ function renderApplicationShell() {
     themeParent.insertBefore(themeHost, signedIn ? null : $("ownerSwitcher"));
   const links = [...PulseLayout.sidebar, ["settings", "Settings"], ["forecast", "Forecast"]]
     .map(([id, label]) => ({ id, label, href: pagePaths[id] }));
-  headerControls.position();
+  if(positionHeader)headerControls.position();
   paintShell({
     signedIn,
     active: activePulseView,

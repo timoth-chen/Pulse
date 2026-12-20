@@ -260,6 +260,7 @@ export { createForecastLifecycle } from "../../features/cash-forecast/lifecycle"
 export { createAnalysisLifecycle } from "../../features/financial-tools/analysis-lifecycle";
 export { createToolsLifecycle } from "../../features/financial-tools/lifecycle";
 export { createSavingsForecastLifecycle } from "../../features/financial-tools/savings-forecast-lifecycle";
+export { createEntityInsightLifecycle } from "../../features/reporting/entity-lifecycle";
 export { createReportingLifecycle } from "../../features/reporting/lifecycle";
 export { createTaxDocumentLifecycle } from "../../features/reporting/tax-document-lifecycle";
 export { createSavingsLifecycle } from "../../features/savings/lifecycle";

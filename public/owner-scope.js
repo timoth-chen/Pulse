@@ -63,6 +63,7 @@ async function setOwnerScope(owner,{retry=false}={}){
  renderModernDashboard({immediate:true});
 
  for(const id of ['fPerson','fAccount','fCategory','accountsSpecific'])if($(id))$(id).value='';
+ entityLifecycle?.scopeChanged();
  for(const id of ['txPerson','hPerson'])if($(id)&&(!$(id).value||$(id).value===previous))$(id).value=activeOwnerName();
  try{
   await refreshAccounts();

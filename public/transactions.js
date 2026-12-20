@@ -29,7 +29,7 @@ async function loadTransactionWorkspace(){
     owners:()=>scopeOwners,
     listVisible:()=>!$('view-transactions').classList.contains('hidden')&&transactionToolTab==='all',
     get:api,put,post,remove:del,
-    hasInsight:()=>Boolean(transactionInsightContext),
+    hasInsight:()=>Boolean(entityLifecycle?.context),
     setFacets:facets=>{txFacets=facets;},
     accounts:()=>accountsCache,
     catalog:()=>transactionCategories,
@@ -39,16 +39,16 @@ async function loadTransactionWorkspace(){
     openImport:()=>openUploadCenter('transactions'),
     refreshAfterEdit:refreshTransactionAfterEdit,
     suggestRule:suggestTransactionRule,
-    refreshInsight:()=>loadTransactionInsight(),
+    refreshInsight:()=>entityLifecycle.refresh(),
     filters:{
-     readContext:()=>({facets:txFacets,merchant:transactionMerchantFilter,range:transactionChartRange,
-      categoryGroup:transactionInsightContext?.kind==='category-group'?transactionInsightContext.name:''}),
-     applySavedContext({merchant,range,facets}){transactionMerchantFilter=merchant;transactionChartRange=range?{...range,key:''}:null;txFacets=facets;},
-     closeInsight(){clearTransactionInsight();if(!isRestoringPage())history.replaceState({},'','/transactions');},
+     readContext:()=>({facets:txFacets,merchant:transactionMerchantFilter,range:entityLifecycle.range,
+      categoryGroup:entityLifecycle.context?.kind==='category-group'?entityLifecycle.context.name:''}),
+     applySavedContext({merchant,range,facets}){transactionMerchantFilter=merchant;entityLifecycle.setRange(range?{...range,key:''}:null);txFacets=facets;},
+     closeInsight(){entityLifecycle.clear();if(!isRestoringPage())history.replaceState({},'','/transactions');},
      clearMerchant(){transactionMerchantFilter='';},
-     clearRange(){transactionChartRange=null;},
+     clearRange(){entityLifecycle?.setRange(null);},
      clearFacet(key,value){txFacets[key]=txFacets[key].filter(item=>item!==value);},
-     clearCategoryInsight(){if(transactionInsightContext?.kind==='category'){clearTransactionInsight();history.pushState({},'','/transactions');}},
+     clearCategoryInsight(){if(entityLifecycle.context?.kind==='category'){entityLifecycle.clear();history.pushState({},'','/transactions');}},
      refresh:()=>loadTransactions(),
      reset:()=>$('resetTxFilters').click(),
     },
@@ -94,7 +94,7 @@ async function openTransactionDetail(transaction){
    owners:()=>scopeOwners,flagged:needsTransactionReview,catalog:()=>transactionCategories,
    setCatalog:catalog=>{transactionCategories=catalog;},
    suggestRule:suggestTransactionRule,refreshTransactionAfterEdit,
-   openEntity:openTransactionEntity,
+   openEntity:entityLifecycle.open,
    editBill:bill=>{goView('bills'); return billsLifecycle.edit(bill);},
    editRule,
    viewMerchant(name){
@@ -107,4 +107,4 @@ async function openTransactionDetail(transaction){
   await transactionDetail.open(transaction);
  }catch(error){if(current())$('transactionMsg').textContent=error.message;}
 }
-$('resetTxFilters').onclick=()=>{if(typeof transactionInsightContext!=='undefined'&&transactionInsightContext){clearTransactionInsight();history.pushState({},'','/transactions');}transactionMerchantFilter='';transactionChartRange=null;if(typeof txFacets!=='undefined')txFacets={};for(const id of ['searchBox','fCategory','fPerson','fAccount','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'])$(id).value='';$('txSort').value='date-desc';loadTransactions();};
+$('resetTxFilters').onclick=()=>{if(entityLifecycle?.context){entityLifecycle.clear();history.pushState({},'','/transactions');}transactionMerchantFilter='';entityLifecycle?.setRange(null);if(typeof txFacets!=='undefined')txFacets={};for(const id of ['searchBox','fCategory','fPerson','fAccount','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'])$(id).value='';$('txSort').value='date-desc';loadTransactions();};

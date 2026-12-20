@@ -34,6 +34,25 @@ export function transactionPath(tab: string) {
   return pagePaths.transactions + (transactionTabs[tab as Tab] ?? "");
 }
 
+export function transactionEntityPath(
+  kind: "category" | "category-group" | "merchant",
+  name: string,
+  filters?: { from?: string; to?: string; account?: string } | null,
+) {
+  const section =
+    kind === "category-group"
+      ? "groups"
+      : kind === "category"
+        ? "categories"
+        : "merchants";
+  const query = new URLSearchParams(
+    Object.entries(filters ?? {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+  return `${pagePaths.transactions}/${section}/${encodeURIComponent(name)}${query.size ? `?${query}` : ""}`;
+}
+
 export function accountPath(key: string) {
   const [kind, id] = key.split(":");
   return `${pagePaths.accounts}/${kind === "loan" ? "loans/" : ""}${encodeURIComponent(id)}`;

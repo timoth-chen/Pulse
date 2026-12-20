@@ -121,8 +121,12 @@ export function createHeaderControls(navigate: (view: Page) => void) {
   const scheduleGeometry = () => {
     if (frame === undefined) frame = requestAnimationFrame(updateGeometry);
   };
+  const surfaces = new Map(
+    entries.map(({ view }) => [view, element(`#view-${view}`)]),
+  );
+  surfaces.set("transactions", element("#view-transactions"));
   const visible = (view: Page) =>
-    !element(`#view-${view}`).classList.contains("hidden");
+    !surfaces.get(view)?.classList.contains("hidden");
 
   function position() {
     const signed = document.body.classList.contains("signed-in");
@@ -155,7 +159,6 @@ export function createHeaderControls(navigate: (view: Page) => void) {
     }
     local.classList.toggle("hidden", !local.children.length);
     actions.classList.toggle("hidden", !actions.children.length);
-    layoutActions();
     scheduleGeometry();
   }
 

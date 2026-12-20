@@ -3,6 +3,7 @@ import {
   accountPath,
   pagePaths,
   resolveRoute,
+  transactionEntityPath,
   transactionPath,
 } from "./routes";
 
@@ -37,7 +38,11 @@ export function createRouteController<Transaction>(
   let suppressHistory = 0;
 
   function record(path: string) {
-    if (!restoring && !suppressHistory && location.pathname !== path)
+    if (
+      !restoring &&
+      !suppressHistory &&
+      `${location.pathname}${location.search}` !== path
+    )
       history.pushState({}, "", path);
   }
 
@@ -144,6 +149,13 @@ export function createRouteController<Transaction>(
     },
     recordAccount(key: string) {
       record(accountPath(key));
+    },
+    recordEntity(
+      kind: Parameters<typeof transactionEntityPath>[0],
+      name: string,
+      filters?: Parameters<typeof transactionEntityPath>[2],
+    ) {
+      record(transactionEntityPath(kind, name, filters));
     },
     recordTransactionTab(tab: string) {
       if (

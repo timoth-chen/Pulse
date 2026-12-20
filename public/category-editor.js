@@ -1,6 +1,7 @@
-function loadCategoryManager(){
+function loadCategoryManager(initialEdit){
  return withTransactionTool('categories',()=>api('/api/categories'),(module,target,{categories},current)=>{
   transactionCategories=categories;
+  if(initialEdit&&!categories.some(category=>category.name===initialEdit))$("transactionMsg").textContent="This category is no longer available.";
   const update=async request=>{
    const {categories}=await request;
    if(current()){
@@ -16,6 +17,6 @@ function loadCategoryManager(){
    moveParent:(from,to)=>update(post('/api/category-groups/move',{from,to,confirm:true})),
    usage:name=>api('/api/categories/usage?name='+encodeURIComponent(name)),
    remove:(name,replacement)=>update(post('/api/categories/delete',{name,replacement,confirm:true})),
-  });
+  },initialEdit);
  });
 }

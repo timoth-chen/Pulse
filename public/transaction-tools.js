@@ -15,11 +15,11 @@ async function withTransactionTool(tab, load, mount) {
  }catch(error){if(current())target.textContent=error.message;}
 }
 function openTransactionTool(tab){
- if(tab==='all'&&typeof clearTransactionInsight==='function'){clearTransactionInsight();$('resetTxFilters').click();}
+ if(tab==='all'&&entityLifecycle){entityLifecycle.clear();$('resetTxFilters').click();}
  transactionToolTab=tab;
  renderToolTabs();
 }
-function renderToolTabs(){
+function renderToolTabs(initialCategory){
  transactionToolRequest++;
  stopTransactionTool?.();stopTransactionTool=null;
  if(typeof recordTransactionTab==='function')recordTransactionTab(transactionToolTab);
@@ -30,7 +30,7 @@ function renderToolTabs(){
   renderTransactionManage ||= module.mountManage($('transactionManage'));
   renderTransactionManage(transactionToolTab,openTransactionTool);
  }).catch(error=>{$('transactionMsg').textContent=error.message;});
- if(transactionToolTab==='shared')loadSharedSpending();else if(transactionToolTab==='transfers')loadMovementTransfers();else if(transactionToolTab==='categories')loadCategoryManager();else if(transactionToolTab==='rules')loadRules();else if(transactionToolTab!=='all')loadPurchaseDetails();
+ if(transactionToolTab==='shared')return loadSharedSpending();if(transactionToolTab==='transfers')return loadMovementTransfers();if(transactionToolTab==='categories')return loadCategoryManager(initialCategory);if(transactionToolTab==='rules')return loadRules();if(transactionToolTab!=='all')return loadPurchaseDetails();
 }
 document.querySelectorAll('[data-tx-tab]').forEach(button=>button.onclick=()=>openTransactionTool(button.dataset.txTab));
 function loadRules(){

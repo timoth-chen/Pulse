@@ -7,6 +7,7 @@ import {
   CategorySelect,
   type FinancialCategory,
 } from "../../components/financial/category-select";
+import { SelectField } from "../../components/financial/financial-fields";
 import {
   CategoryEmoji,
   CategoryLabel,
@@ -19,7 +20,6 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
-import { FieldSelect } from "../../components/ui/select";
 
 export { mountMoneyOwed } from "./money-owed";
 export { mountPurchases } from "./purchases";
@@ -121,16 +121,36 @@ export function mountManage(element: HTMLElement) {
     );
 }
 
+function categoryDraft(category?: Category, group?: string): CategoryDraft {
+  return category
+    ? {
+        name: category.name,
+        group: category.group,
+        type: category.type,
+        originalName: category.name,
+        previousEmoji: category.customEmoji,
+        identityColor: category.customIdentityColor,
+        defaultColor: category.defaultColor,
+        defaultEmoji: category.defaultEmoji,
+      }
+    : { name: "", group: group || "", type: "expense", create: true };
+}
+
 function Categories({
   initial,
   actions,
+  initialEdit,
 }: {
   initial: Category[];
   actions: CategoryActions;
+  initialEdit?: string;
 }) {
   const [categories, setCategories] = useState(initial);
   const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState<CategoryDraft>();
+  const [draft, setDraft] = useState<CategoryDraft | undefined>(() => {
+    const category = initial.find((row) => row.name === initialEdit);
+    return category ? categoryDraft(category) : undefined;
+  });
   const [deletion, setDeletion] = useState<{
     category: Category;
     usage: Record<string, number>;
@@ -175,20 +195,7 @@ function Categories({
   function edit(category?: Category, group?: string) {
     setError("");
     setIconSearch("");
-    setDraft(
-      category
-        ? {
-            name: category.name,
-            group: category.group,
-            type: category.type,
-            originalName: category.name,
-            previousEmoji: category.customEmoji,
-            identityColor: category.customIdentityColor,
-            defaultColor: category.defaultColor,
-            defaultEmoji: category.defaultEmoji,
-          }
-        : { name: "", group: group || "", type: "expense", create: true },
-    );
+    setDraft(categoryDraft(category, group));
   }
   async function remove(category: Category) {
     try {
@@ -385,14 +392,16 @@ function Categories({
                       <option key={group} value={group} />
                     ))}
                   </datalist>
-                  <FieldSelect
+                  <SelectField
                     label="Financial type"
                     value={draft.type}
-                    options={["expense", "income", "transfer"].map((value) => ({
-                      value,
-                      label: value,
-                    }))}
-                    onChange={(type) => setDraft({ ...draft, type })}
+                    options={[
+                      { value: "expense", label: "Expense" },
+                      { value: "income", label: "Income" },
+                      { value: "transfer", label: "Transfer" },
+                    ]}
+                    change={(type) => setDraft({ ...draft, type })}
+                    disabled={busy}
                   />
                 </div>
               )}
@@ -441,7 +450,7 @@ function Categories({
                 />
               </label>
               <fieldset
-                className="tw:flex tw:flex-wrap tw:gap-2"
+                className="tw:m-0 tw:flex tw:flex-wrap tw:gap-2 tw:border-0 tw:p-0"
                 aria-label="Category emoji"
               >
                 <Button
@@ -576,10 +585,11 @@ function Categories({
               }}
             >
               {parentMove.removing ? (
-                <FieldSelect
+                <SelectField
                   label="Move subcategories to"
                   value={parentMove.to}
-                  onChange={(to) => setParentMove({ ...parentMove, to })}
+                  change={(to) => setParentMove({ ...parentMove, to })}
+                  disabled={busy}
                   options={groups
                     .filter((group) => group !== parentMove.from)
                     .map((value) => ({ value, label: value }))}
@@ -641,9 +651,16 @@ export function mountCategories(
   element: HTMLElement,
   categories: Category[],
   actions: CategoryActions,
+  initialEdit?: string,
 ) {
   const root = createRoot(element);
-  root.render(<Categories initial={categories} actions={actions} />);
+  root.render(
+    <Categories
+      initial={categories}
+      actions={actions}
+      initialEdit={initialEdit}
+    />,
+  );
   return () => root.unmount();
 }
 

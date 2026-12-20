@@ -113,7 +113,7 @@ export function createToolsLifecycle({
   let updateCalculator: Calculator | undefined;
   let updatePurchase: Purchase | undefined;
   let lastPurchase: PurchaseContext | undefined;
-  const nav = createRoot(navigation);
+  let nav: ReturnType<typeof createRoot> | undefined;
   const loadCalculators = () =>
     (calculatorModule ??= import("./workspace-calculators").catch((reason) => {
       calculatorModule = undefined;
@@ -121,6 +121,7 @@ export function createToolsLifecycle({
     }));
 
   function paintNavigation() {
+    nav ??= createRoot(navigation);
     nav.render(
       <ToggleGroup
         aria-label="Financial tools"

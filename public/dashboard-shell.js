@@ -128,7 +128,7 @@ async function runDashboardAction(action) {
       await loadTransactions();
       break;
     case "category":
-      await openTransactionEntity("category-group", action.label, "", false, {
+      await entityLifecycle.open("category-group", action.label, "", false, {
         from: action.from,
         to: action.to,
       });
