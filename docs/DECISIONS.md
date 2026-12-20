@@ -32,3 +32,12 @@ Keep the shared semantic React table and its server-side query and pagination. T
 ## Financial identity and ledger geometry · Dec 16, 2026
 
 Use the shared category registry for full-colour emoji and inherited subcategory shades with saved overrides. Prefer the native Apple Color Emoji font and use the available platform colour font elsewhere. Keep Lucide for interface, account and relationship icons. Resolve older category preferences at read time and retain stored category identifiers and values. Keep the semantic React ledger with fixed desktop columns and explicit mobile tracks. Equivalent content stays on the same horizontal alignment even when optional indicators are present. [Design system](DESIGN_SYSTEM.md#financial-identity)
+
+
+## Architecture retirement and presentation verification · Dec 19–20, 2026
+
+Use the nine approved financial colour families and centralized theme semantics. Preserve configured category and subcategory colours and native emoji, and preserve the owner’s saved Dashboard layouts. Use the revised recommended layout for unconfigured views and explicit resets. Keep gross composition and signed outcomes separate in the shared reporting models.
+
+Place scoped asynchronous feature lifecycle ownership beside the corresponding typed UI and leave the authenticated request adapter only while its existing classic callers remain. Start entity insight evidence and ledger retrieval from one filter snapshot. Commit category presentation after the scoped ledger catalogue is reconciled and invalidate both when a superseded scope or ledger error makes the evidence unavailable. Evaluate normal and deliberately delayed read conditions using the same synthetic input.
+
+Capture sign-in from a fresh paint at each theme and viewport, including visible avatar bounds, header identity and a full-page accessibility scan. Keep per-workspace independent acceptance distinct from the engineering self-review.

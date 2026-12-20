@@ -161,3 +161,5 @@ The financial tool calculation model is `frontend/src/features/financial-tools/m
 Shared financial presentation and chart consumers now import directly from their owning component boundaries. Dashboard retains its report-specific projections, widget navigation and composition. Accounts, Investments, Payroll, Bills, reporting and calculators use the same shared formatting and chart runtime. The public category-glyph lazy entry continues to serve the remaining classic consumers.
 
 Calendar uses the typed feature lifecycle for owner and month reads, transfer editor cancellation, explicit bill and transfer writes and iCalendar export. The Bills domain owns Calendar routes and the scheduled-transfer calculation service in `backend/src/modules/bills/`. Bills and the forecast funding model consume the same service for transfer occurrences and linked obligations.
+
+Entity insight evidence and its lazy chart module start concurrently with the ledger read from the same filter snapshot. The insight commits after the scoped ledger catalogue is reconciled, and a superseded or rejected ledger request invalidates the paired evidence presentation.

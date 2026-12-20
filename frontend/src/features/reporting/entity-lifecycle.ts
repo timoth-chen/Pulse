@@ -16,7 +16,6 @@ export function createEntityInsightLifecycle({
   scope,
   active,
   read,
-  parameters,
   catalog,
   merchant,
   resetFacets,
@@ -31,7 +30,6 @@ export function createEntityInsightLifecycle({
   scope: () => Scope | undefined;
   active: () => boolean;
   read: Read;
-  parameters: () => URLSearchParams;
   catalog: () => Catalog[];
   merchant: (value: string) => void;
   resetFacets: () => void;
@@ -73,6 +71,7 @@ export function createEntityInsightLifecycle({
     pending?.abort();
     workspace?.(null);
     status.textContent = "";
+    panel.setAttribute("aria-busy", "false");
     panel.classList.add("hidden");
     ledger.classList.remove("has-entity-insight");
   }
@@ -129,7 +128,7 @@ export function createEntityInsightLifecycle({
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  async function refresh() {
+  function prepare(filters: URLSearchParams) {
     const context = scope();
     const selected = entity;
     if (!context || !selected || !active()) {
@@ -148,81 +147,107 @@ export function createEntityInsightLifecycle({
       scope()?.profile === context.profile;
     panel.classList.remove("hidden");
     ledger.classList.add("has-entity-insight");
-    const params = parameters();
+    panel.setAttribute("aria-busy", "true");
+    status.textContent = "Loading transaction insight…";
+    const params = new URLSearchParams(filters);
     params.delete("chartFrom");
     params.delete("chartTo");
     params.set("period", grain);
-    try {
-      module ??= import("./entity-insight").catch((reason) => {
-        module = undefined;
-        throw reason;
-      });
-      const [{ mountEntityInsight }, data] = await Promise.all([
-        module,
-        read<{ timeline: InsightProps["timeline"] }>(
-          `/api/transaction-insight?${params}`,
-          { signal: controller.signal },
-        ),
-      ]);
-      if (!current()) return;
-      workspace ??= mountEntityInsight(root);
-      const child =
-        selected.kind === "category-group"
-          ? catalog().find((row) => row.group === selected.name)
-          : undefined;
-      const identity =
-        selected.kind === "category"
-          ? catalog().find((row) => row.name === selected.name)
-          : child
-            ? {
-                name: selected.name,
-                identityColor: child.groupColor,
-                resolvedEmoji: child.groupEmoji,
-              }
-            : undefined;
-      status.textContent = "";
-      workspace({
-        identity: JSON.stringify([
-          context.profile,
-          context.owner,
-          selected.kind,
-          selected.name,
-        ]),
-        ...selected,
-        category: identity,
-        grain,
-        range,
-        timeline: data.timeline,
-        filter(value) {
-          if (!current()) return;
-          range = value;
-          void refreshLedger();
-        },
-        change(value) {
-          if (!current()) return;
-          grain = value;
-          range = null;
-          void refreshLedger();
-        },
-        back() {
-          if (!current()) return;
-          clear();
-          backToLedger();
-          void refreshLedger();
-        },
-        edit() {
-          if (!current()) return;
-          clear();
-          void editCategory(selected.name);
-        },
-      });
-    } catch (reason) {
-      if (current() && !controller.signal.aborted)
+    module ??= import("./entity-insight").catch((reason) => {
+      module = undefined;
+      throw reason;
+    });
+    // Begin the evidence read alongside the ledger. Commit its presentation
+    // after the ledger has reconciled the current scoped category catalogue.
+    const ready = Promise.all([
+      module,
+      read<{ timeline: InsightProps["timeline"] }>(
+        `/api/transaction-insight?${params}`,
+        { signal: controller.signal },
+      ),
+    ]).catch((reason) => {
+      if (current() && !controller.signal.aborted) {
+        panel.setAttribute("aria-busy", "false");
         status.textContent =
           reason instanceof Error
             ? reason.message
             : "The transaction insight could not load.";
-    }
+      }
+      return null;
+    });
+    const render = async () => {
+      const result = await ready;
+      if (!result || !current()) return;
+      const [{ mountEntityInsight }, data] = result;
+      try {
+        workspace ??= mountEntityInsight(root);
+        const child =
+          selected.kind === "category-group"
+            ? catalog().find((row) => row.group === selected.name)
+            : undefined;
+        const identity =
+          selected.kind === "category"
+            ? catalog().find((row) => row.name === selected.name)
+            : child
+              ? {
+                  name: selected.name,
+                  identityColor: child.groupColor,
+                  resolvedEmoji: child.groupEmoji,
+                }
+              : undefined;
+        status.textContent = "";
+        panel.setAttribute("aria-busy", "false");
+        workspace({
+          identity: JSON.stringify([
+            context.profile,
+            context.owner,
+            selected.kind,
+            selected.name,
+          ]),
+          ...selected,
+          category: identity,
+          grain,
+          range,
+          timeline: data.timeline,
+          filter(value) {
+            if (!current()) return;
+            range = value;
+            void refreshLedger();
+          },
+          change(value) {
+            if (!current()) return;
+            grain = value;
+            range = null;
+            void refreshLedger();
+          },
+          back() {
+            if (!current()) return;
+            clear();
+            backToLedger();
+            void refreshLedger();
+          },
+          edit() {
+            if (!current()) return;
+            clear();
+            void editCategory(selected.name);
+          },
+        });
+      } catch (reason) {
+        if (current() && !controller.signal.aborted) {
+          panel.setAttribute("aria-busy", "false");
+          status.textContent =
+            reason instanceof Error
+              ? reason.message
+              : "The transaction insight could not load.";
+        }
+      }
+    };
+    return {
+      render,
+      discard() {
+        if (current()) cancel();
+      },
+    };
   }
 
   return {
@@ -237,7 +262,7 @@ export function createEntityInsightLifecycle({
     },
     clear,
     open,
-    refresh,
+    prepare,
     scopeChanged() {
       cancel();
       if (active() && entity?.kind === "category") selectCategory(entity.name);

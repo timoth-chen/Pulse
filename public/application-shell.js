@@ -140,7 +140,7 @@ async function initApplicationShell() {
   });
   entityLifecycle ||= routes.createEntityInsightLifecycle({
     scope: signedScope, active: () => activePulseView === "transactions" && transactionToolTab === "all",
-    read: api, parameters: transactionFilterParams, catalog: () => transactionCategories,
+    read: api, catalog: () => transactionCategories,
     merchant: value => { transactionMerchantFilter = value; }, resetFacets: () => { txFacets = {}; },
     activateLedger() { transactionToolTab = "all"; renderToolTabs(); },
     withRoute: (restore, configure) => pulseRouter.withEntityRoute(restore, configure),

@@ -260,6 +260,7 @@ const server = startVerificationServer(directory, [
 ]);
 const results = [];
 const failures = [];
+const signIn = [];
 try {
   await mkdir(output, { recursive: true });
   const context = await browser.newContext({
@@ -277,22 +278,97 @@ try {
     await cdp.send("Network.enable");
     await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   }
+  const signInErrors = [];
+  const signInError = (error) => signInErrors.push(error.message);
+  page.on("pageerror", signInError);
   await page.goto("/signin");
-  await page.locator("#authEntry button").first().waitFor();
+  await page.locator("#profileList .profile-avatar").first().waitFor();
   for (const theme of ["light", "dark"]) {
-    await page.evaluate((theme) => {
-      document.documentElement.dataset.theme = theme;
-      localStorage.setItem("hf-theme", theme);
-    }, theme);
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 950 });
-      await page.screenshot({
-        path: join(output, `sign-in-${theme}-${width}.png`),
-        fullPage: true,
-        animations: "disabled",
+    await page.evaluate(
+      (theme) => localStorage.setItem("hf-theme", theme),
+      theme,
+    );
+    const widths =
+      profileMode || comparison || engine !== "chromium"
+        ? [1440, 390]
+        : [1920, 1440, 1280, 1024, 768, 430, 390];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width < 500 ? 844 : 950 });
+      // A fresh paint at the target viewport avoids compositor artifacts when
+      // a sticky header and independently animated avatar layers change size.
+      await page.reload();
+      await page.locator("#profileList .profile-avatar").first().waitFor();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        window.scrollTo(0, 0);
       });
+      const geometry = await page.evaluate(() => ({
+        documentOverflow: Math.max(
+          0,
+          document.documentElement.scrollWidth - innerWidth,
+        ),
+        headerCount: document.querySelectorAll("body > header").length,
+        theme: document.documentElement.dataset.theme,
+        avatars: [
+          ...document.querySelectorAll("#profileList .profile-avatar"),
+        ].map((avatar) => {
+          const bounds = avatar.getBoundingClientRect();
+          const style = getComputedStyle(avatar);
+          return {
+            initial: avatar.textContent.trim(),
+            width: bounds.width,
+            height: bounds.height,
+            visible:
+              style.visibility === "visible" &&
+              Number(style.opacity) === 1 &&
+              bounds.left >= 0 &&
+              bounds.right <= innerWidth + 1 &&
+              bounds.top >= 0 &&
+              bounds.bottom <= innerHeight + 1,
+          };
+        }),
+      }));
+      if (
+        geometry.documentOverflow ||
+        geometry.headerCount !== 1 ||
+        geometry.theme !== theme ||
+        geometry.avatars.some(
+          (avatar) =>
+            !avatar.visible || avatar.width < 44 || avatar.height < 44,
+        )
+      )
+        throw Error(`Sign-in geometry or theme failed at ${theme} ${width}px.`);
+      const entry = { width, ...geometry };
+      if ([1440, 390].includes(width)) {
+        await page.screenshot({
+          path: join(output, `sign-in-${theme}-${width}.png`),
+          animations: "disabled",
+        });
+        if (!profileMode && !comparison) {
+          const result = await new AxeBuilder({ page }).analyze();
+          entry.violations = result.violations.map(({ id, impact, nodes }) => ({
+            id,
+            impact,
+            targets: nodes.map((node) => node.target),
+          }));
+          if (entry.violations.length)
+            failures.push({
+              name: "sign-in",
+              theme,
+              width,
+              violations: entry.violations,
+            });
+        }
+      }
+      signIn.push(entry);
     }
   }
+  page.off("pageerror", signInError);
+  if (signInErrors.length)
+    failures.push({ name: "sign-in", errors: signInErrors });
   await context.request.post("/api/profiles/select", {
     data: { userId: "avery-demo" },
   });
@@ -555,6 +631,7 @@ try {
           today,
           ...(profileMode ? { profileSamples, httpCacheDisabled } : {}),
           results,
+          signIn,
           failures,
         },
         null,

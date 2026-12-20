@@ -39,7 +39,7 @@ async function loadTransactionWorkspace(){
     openImport:()=>openUploadCenter('transactions'),
     refreshAfterEdit:refreshTransactionAfterEdit,
     suggestRule:ruleLifecycle.suggest,
-    refreshInsight:()=>entityLifecycle.refresh(),
+    prepareInsight:params=>entityLifecycle.prepare(params),
     filters:{
      readContext:()=>({facets:txFacets,merchant:transactionMerchantFilter,range:entityLifecycle.range,
       categoryGroup:entityLifecycle.context?.kind==='category-group'?entityLifecycle.context.name:''}),

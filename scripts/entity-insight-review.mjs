@@ -52,9 +52,38 @@ try {
         (url.searchParams.get("to") || "") === to
       );
     });
+  let releaseLedger;
+  let ledgerContinued;
+  const continued = new Promise((resolve) => {
+    ledgerContinued = resolve;
+  });
+  const holdLedger = new Promise((resolve) => {
+    releaseLedger = resolve;
+  });
+  let held = false;
+  await page.route("**/api/transactions?*", async (route) => {
+    const url = new URL(route.request().url());
+    if (!held && url.searchParams.get("category") === "Groceries") {
+      held = true;
+      await holdLedger;
+      await route.continue();
+      ledgerContinued();
+      return;
+    }
+    await route.continue();
+  });
   const baseline = responseFor("");
   await page.goto("/transactions/categories/Groceries");
   const all = await (await baseline).json();
+  assert.equal(
+    held,
+    true,
+    "The category evidence returned while its ledger request was deliberately held.",
+  );
+  assert.equal(await page.locator("#entityInsightRoot > *").count(), 0);
+  releaseLedger();
+  await continued;
+  await page.unroute("**/api/transactions?*");
   assert.equal(all.summary.spending, 709);
   assert.equal(all.summary.count, 9);
   await page.locator("#entityInsightRoot > *").first().waitFor();
@@ -172,6 +201,7 @@ try {
     JSON.stringify(
       {
         today,
+        concurrentLedgerAndInsightReads: true,
         allOwnerSpending: 709,
         personalSpending: 709,
         otherOwnerSpending: 0,

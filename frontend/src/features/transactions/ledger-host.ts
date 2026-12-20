@@ -71,7 +71,9 @@ type Context = {
     before: RawTransaction,
     changes: Record<string, string | number>,
   ) => void;
-  refreshInsight: () => void;
+  prepareInsight: (
+    params: URLSearchParams,
+  ) => { render: () => Promise<void>; discard: () => void } | undefined;
 };
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -363,9 +365,11 @@ export function connectTransactionLedger(context: Context) {
     const requestVersion = version;
     const current = () =>
       scope === context.scopeVersion() && version === requestVersion;
+    const params = filters.params();
+    const showInsight = append ? undefined : context.prepareInsight(params);
     table.setAttribute("aria-busy", "true");
     await model.load(
-      filters.params(),
+      params,
       append,
       JSON.stringify([context.profile(), scope]),
       current,
@@ -379,11 +383,12 @@ export function connectTransactionLedger(context: Context) {
         message.textContent = page.total
           ? `${model.state.rows.length.toLocaleString()} of ${page.total.toLocaleString()} transactions loaded`
           : "0 transactions";
-        if (!append) context.refreshInsight();
         renderFilterChips();
         window.scrollTo({ top: scroll, behavior: "instant" });
+        if (showInsight) await showInsight.render();
       },
       (error) => {
+        showInsight?.discard();
         message.textContent =
           error instanceof Error ? error.message : String(error);
       },
