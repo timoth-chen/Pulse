@@ -1,5 +1,7 @@
 import { Menu as BaseMenu } from "@base-ui/react/menu";
-import type { ComponentProps } from "react";
+import { Ellipsis } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Button } from "./button";
 
 export const Menu = BaseMenu;
 
@@ -26,3 +28,22 @@ export function MenuPopup({
 
 export const menuItemClass =
   "tw:flex tw:min-h-(--control-height) tw:cursor-default tw:items-center tw:gap-2 tw:rounded-md tw:px-3 tw:text-sm tw:wrap-anywhere tw:data-highlighted:bg-quiet tw:data-highlighted:text-ink tw:[&_svg]:size-4 tw:[&_svg]:shrink-0";
+
+export function MenuActions({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        render={<Button variant="ghost" size="icon" aria-label={label} />}
+      >
+        <Ellipsis aria-hidden />
+      </Menu.Trigger>
+      <MenuPopup>{children}</MenuPopup>
+    </Menu.Root>
+  );
+}

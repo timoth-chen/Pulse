@@ -1,6 +1,6 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronDown, Ellipsis, Plus } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { ChevronDown, Plus } from "lucide-react";
+import { useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import emojiOptions from "../../../../lib/category-emoji.json";
 import {
@@ -19,11 +19,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { Menu, MenuPopup, menuItemClass } from "../../components/ui/menu";
-
-export { mountMoneyOwed } from "./money-owed";
-export { mountPurchases } from "./purchases";
-export { mountTransfers } from "./transfers";
+import { Menu, MenuActions, menuItemClass } from "../../components/ui/menu";
 
 type Category = FinancialCategory & {
   type: string;
@@ -59,67 +55,6 @@ type CategoryActions = {
   moveParent: (from: string, to: string) => Promise<Category[]>;
   remove: (name: string, replacement: string) => Promise<Category[]>;
 };
-
-function Actions({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Menu.Root>
-      <Menu.Trigger
-        render={<Button variant="ghost" size="icon" aria-label={label} />}
-      >
-        <Ellipsis aria-hidden />
-      </Menu.Trigger>
-      <MenuPopup>{children}</MenuPopup>
-    </Menu.Root>
-  );
-}
-
-export function mountManage(element: HTMLElement) {
-  const root = createRoot(element);
-  return (active: string, select: (tab: string) => void) =>
-    root.render(
-      <Menu.Root>
-        <Menu.Trigger
-          render={
-            <Button
-              variant="ghost"
-              aria-label="Manage transactions"
-              className="tw:h-full tw:rounded-none tw:p-0 tw:text-sm tw:font-semibold"
-            />
-          }
-        >
-          {active === "shared"
-            ? "Money owed"
-            : active === "transfers"
-              ? "Transfers"
-              : active === "receipt"
-                ? "Receipts"
-                : active === "retail"
-                  ? "Retail orders"
-                  : "Manage"}
-        </Menu.Trigger>
-        <MenuPopup>
-          <Menu.Item
-            className={menuItemClass}
-            onClick={() => select("transfers")}
-          >
-            Account transfers
-          </Menu.Item>
-          <Menu.Item className={menuItemClass} onClick={() => select("shared")}>
-            Money owed
-          </Menu.Item>
-          <Menu.Item
-            className={menuItemClass}
-            onClick={() => select("receipt")}
-          >
-            Receipts
-          </Menu.Item>
-          <Menu.Item className={menuItemClass} onClick={() => select("retail")}>
-            Retail orders
-          </Menu.Item>
-        </MenuPopup>
-      </Menu.Root>,
-    );
-}
 
 function categoryDraft(category?: Category, group?: string): CategoryDraft {
   return category
@@ -252,7 +187,7 @@ function Categories({
                   resolvedEmoji={items[0].groupEmoji}
                 />
               </Collapsible.Trigger>
-              <Actions label={`Actions for ${group}`}>
+              <MenuActions label={`Actions for ${group}`}>
                 <Menu.Item
                   className={menuItemClass}
                   onClick={() => {
@@ -292,7 +227,7 @@ function Categories({
                 >
                   Remove parent
                 </Menu.Item>
-              </Actions>
+              </MenuActions>
               <Button
                 variant="ghost"
                 size="icon"
@@ -310,7 +245,7 @@ function Categories({
                     className="tw:flex tw:items-center tw:justify-between tw:gap-2"
                   >
                     <CategoryLabel {...category} />
-                    <Actions label={`Actions for ${category.name}`}>
+                    <MenuActions label={`Actions for ${category.name}`}>
                       <Menu.Item
                         className={menuItemClass}
                         onClick={() => edit(category)}
@@ -323,7 +258,7 @@ function Categories({
                       >
                         Delete category
                       </Menu.Item>
-                    </Actions>
+                    </MenuActions>
                   </li>
                 ))}
               </ul>
@@ -663,231 +598,5 @@ export function mountCategories(
       initialEdit={initialEdit}
     />,
   );
-  return () => root.unmount();
-}
-
-type RuleValue =
-  | string
-  | number
-  | boolean
-  | {
-      operator: string;
-      value: string | number;
-      upper?: number;
-      direction?: string;
-    };
-type Rule = {
-  id: string;
-  name: string;
-  enabled: boolean;
-  match: Record<string, RuleValue>;
-  set: Record<string, RuleValue>;
-  split?: { multiplier: number; baseCategory: string; feeCategory: string };
-};
-const fieldLabels: Record<string, string> = {
-  merchant: "Original statement",
-  merchantName: "Merchant",
-  person: "Owner",
-  amount: "Amount",
-  hidden: "Hidden",
-  reviewed: "Reviewed",
-  goalId: "Savings goal",
-};
-function describe(fields: Record<string, RuleValue>) {
-  return Object.entries(fields)
-    .map(([key, value]) => {
-      const name =
-        fieldLabels[key] || key.charAt(0).toUpperCase() + key.slice(1);
-      if (typeof value !== "object")
-        return `${name} ${value === true ? "yes" : value === false ? "no" : value}`;
-      const operator = value.operator
-        .replace(/([a-z])([A-Z])/g, "$1 $2")
-        .toLowerCase();
-      return `${name} ${value.direction && value.direction !== "any" ? `${value.direction} ` : ""}${operator} ${value.value}${value.upper === undefined ? "" : `–${value.upper}`}`;
-    })
-    .join(" · ");
-}
-
-type RuleActions = {
-  edit: (rule?: Rule) => void;
-  preview: (id: string) => void;
-  toggle: (rule: Rule) => Promise<void>;
-  remove: (id: string) => Promise<void>;
-};
-function Rules({
-  initial,
-  actions,
-}: {
-  initial: Rule[];
-  actions: RuleActions;
-}) {
-  const [rules, setRules] = useState(initial);
-  const [deletion, setDeletion] = useState<Rule>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function change(
-    action: () => Promise<void>,
-    update: (rows: Rule[]) => Rule[],
-  ) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-      setRules(update);
-      setDeletion(undefined);
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section
-      className="pulse-dashboard-ui tw:grid tw:gap-3"
-      aria-labelledby="rules-heading"
-    >
-      <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
-        <h2 className="pulse-heading" id="rules-heading">
-          Transaction rules
-        </h2>
-        <Button variant="outline" onClick={() => actions.edit()}>
-          <Plus aria-hidden /> Create rule
-        </Button>
-      </div>
-      <p className="tw:m-0 tw:text-sm tw:text-subtle">
-        Active rules run in order on future imports. Preview separately to apply
-        a rule to saved transactions.
-      </p>
-      <ol
-        className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0"
-        aria-label="Rules in priority order"
-      >
-        {rules.map((rule, index) => (
-          <li
-            key={rule.id}
-            className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-2 tw:py-2"
-          >
-            <div className="tw:min-w-0">
-              <p className="tw:m-0 tw:wrap-anywhere">
-                <strong>{rule.name}</strong>{" "}
-                <span className="tw:text-xs tw:text-subtle">
-                  · Priority {index + 1} · {rule.enabled ? "Active" : "Paused"}
-                </span>
-              </p>
-              <p className="tw:m-0 tw:wrap-anywhere tw:text-sm">
-                {describe(rule.match)}
-              </p>
-              <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:text-subtle">
-                {[
-                  describe(rule.set),
-                  rule.split &&
-                    `${rule.split.baseCategory} and ${rule.split.feeCategory} split`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-            <div className="tw:flex tw:items-center">
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => actions.preview(rule.id)}
-              >
-                Preview
-                <span className="tw:sr-only">
-                  {" "}
-                  {rule.name} on saved transactions
-                </span>
-              </Button>
-              <Actions label={`Actions for ${rule.name}`}>
-                <Menu.Item
-                  className={menuItemClass}
-                  onClick={() => actions.edit(rule)}
-                >
-                  Edit rule
-                </Menu.Item>
-                <Menu.Item
-                  className={menuItemClass}
-                  disabled={busy}
-                  onClick={() =>
-                    void change(
-                      () => actions.toggle(rule),
-                      (rows) =>
-                        rows.map((row) =>
-                          row.id === rule.id
-                            ? { ...row, enabled: !row.enabled }
-                            : row,
-                        ),
-                    )
-                  }
-                >
-                  {rule.enabled ? "Pause" : "Enable"}
-                </Menu.Item>
-                <Menu.Item
-                  className={menuItemClass}
-                  disabled={busy}
-                  onClick={() => {
-                    setError("");
-                    setDeletion(rule);
-                  }}
-                >
-                  Delete rule
-                </Menu.Item>
-              </Actions>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {!rules.length && <p>No rules yet.</p>}
-      {error && !deletion && <p role="alert">{error}</p>}
-      {deletion && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !busy) setDeletion(undefined);
-          }}
-        >
-          <DialogContent>
-            <DialogTitle>Delete {deletion.name}?</DialogTitle>
-            <DialogDescription>
-              This rule will stop running on future imports. Saved transactions
-              retain their current values.
-            </DialogDescription>
-            {error && <p role="alert">{error}</p>}
-            <div className="tw:flex tw:gap-2">
-              <Button
-                variant="outline"
-                className="tw:text-negative"
-                disabled={busy}
-                onClick={() =>
-                  void change(
-                    () => actions.remove(deletion.id),
-                    (rows) => rows.filter((row) => row.id !== deletion.id),
-                  )
-                }
-              >
-                Delete rule
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => setDeletion(undefined)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </section>
-  );
-}
-export function mountRules(
-  element: HTMLElement,
-  rules: Rule[],
-  actions: RuleActions,
-) {
-  const root = createRoot(element);
-  root.render(<Rules initial={rules} actions={actions} />);
   return () => root.unmount();
 }

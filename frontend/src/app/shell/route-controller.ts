@@ -139,6 +139,12 @@ export function createRouteController<Transaction>(
       const feature = context.features[context.currentView()];
       return feature.scopeRefresh ? feature.scopeRefresh() : feature.enter();
     },
+    navigateLedgerTool(tab: string) {
+      revision++;
+      restoring = false;
+      context.closeDetail();
+      context.ledger.enter(tab);
+    },
     enterLedger() {
       enter("transactions", undefined, false);
     },

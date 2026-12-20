@@ -10,6 +10,7 @@ function loadTransactionLedger(){
 function clearTransactionWorkspace(){
  transactionLedgerHost?.clear();
  ruleLifecycle?.clear();
+ transactionToolsLifecycle?.clear();
  if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('newTxDialog').close();
  closeTransactionDetail();
@@ -27,7 +28,7 @@ async function loadTransactionWorkspace(){
     profile:()=>signedInUser?.id||'',
     owner:()=>selectedOwner,
     owners:()=>scopeOwners,
-    listVisible:()=>!$('view-transactions').classList.contains('hidden')&&transactionToolTab==='all',
+    listVisible:()=>!$('view-transactions').classList.contains('hidden')&&transactionToolsLifecycle.selected==='all',
     get:api,put,post,remove:del,
     hasInsight:()=>Boolean(entityLifecycle?.context),
     setFacets:facets=>{txFacets=facets;},
@@ -96,12 +97,12 @@ async function openTransactionDetail(transaction){
    suggestRule:ruleLifecycle.suggest,refreshTransactionAfterEdit,
    openEntity:entityLifecycle.open,
    editBill:bill=>{goView('bills'); return billsLifecycle.edit(bill);},
-   editRule,
+   editRule:ruleLifecycle.edit,
    viewMerchant(name){
     for(const id of ['fCategory','fPerson','fAccount','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'])$(id).value='';
     $('searchBox').value=name;transactionMerchantFilter=name;loadTransactions();
    },
-   openRepayments(){transactionToolTab='shared';renderToolTabs();},
+   openRepayments(){pulseRouter.navigateLedgerTool('shared');},
    parseAmount:parseTransactionAmount,
   });
   await transactionDetail.open(transaction);

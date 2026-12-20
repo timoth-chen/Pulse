@@ -1,3 +1,4 @@
+let activeImport=null;
 let importWizard,importSetup,renderImportSetup;
 let importReviewLoading,importStageFlow,renderImportProgress,renderImportCleanup,renderImportActions,renderImportFileSelection;
 function loadImportWorkspace(){
@@ -157,9 +158,7 @@ function clearImportReview(){
  receiptPreset=undefined;
  importSetup?.write({receiptId:''});
  renderReceiptDestination?.();
- importReviewView?.unmount();
- importReviewView=null;
- clearImportReviewFeatures();
+ importReviewLifecycle?.clear();
  activeImport=null;
  importWizard?.reset();
  ++inspectionRevision;
@@ -170,29 +169,6 @@ function clearImportReview(){
  $('transactionImportReview').replaceChildren();
  renderUploadWizard();
 }
-const wizardRenderImport=renderImport;renderImport=function(){
- if(!activeImport)return;
- if(!importReviewMount){
-  const version=ownerScopeVersion,draft=activeImport.id,profile=signedInUser?.id;
-  $('transactionImportReview').textContent='Loading import review…';
-  loadImportWorkspace().then(module=>{
-   importReviewMount=module.mountImportReview;
-   importDuplicateMount=module.mountDuplicateReview;
-   if(version===ownerScopeVersion&&draft===activeImport?.id&&profile===signedInUser?.id)renderImport();
-  }).catch(error=>{
-   if(version===ownerScopeVersion&&draft===activeImport?.id)$('uploadCenterMessage').textContent=error.message;
-  });
-  return;
- }
- wizardRenderImport();
- if(activePulseView==='import'){
-  let choice=null;
-  try{choice=sessionStorage.getItem('pulse-cleanup-choice:'+activeImport.id);}catch{}
-  importWizard.adoptDraft(activeImport,choice);
-  if(importWizard.state.step===6)$('uploadCenterMessage').textContent=activeImport.providerKind==='investment'?'✓ Investment activity saved separately. Open Investments to review it.':'✓ Import complete. Your transactions have been saved.';
-  renderUploadWizard();
- }
-};
 function completeUploadDestination(kind,message){
  if(!importWizard||activePulseView!=='import'||uploadSelection().kind!==kind)return;
  importWizard.showCompletedDestination();
@@ -271,8 +247,8 @@ function renderCleanupStage(){
    if(!current())return;
    const changed=rows.filter(row=>row.proposals.some(proposal=>proposal.status==='pending')).map(row=>row.id);
    activeImport=result.stage;
-   renderImport();
-   showImportRowUpdate(changed,decision==='accept'?`${result.count} suggestions accepted. Draft rows updated.`:`${result.count} suggestions rejected. Draft values kept.`);
+   importReviewLifecycle.render();
+   importReviewLifecycle.markRows(changed,decision==='accept'?`${result.count} suggestions accepted. Draft rows updated.`:`${result.count} suggestions rejected. Draft values kept.`);
   }
  });
  const editing=importWizard.state.step===4;
@@ -280,7 +256,7 @@ function renderCleanupStage(){
  $('importDuplicateReview')?.classList.toggle('hidden',importWizard.state.step!==3);
  const table=root.querySelector('.import-preview-scroll');if(table)table.classList.toggle('hidden',![4,5].includes(importWizard.state.step));
  $('pendingProposals')?.classList.toggle('hidden',!editing);
- importReviewView?.render(editing);
+ importReviewLifecycle?.setEditing(editing);
  const sourceHeading=[...root.children].find(e=>e.tagName==='H3');if(sourceHeading){sourceHeading.classList.toggle('hidden',importWizard.state.step!==5);sourceHeading.textContent=activeImport.filename;sourceHeading.nextElementSibling?.classList.add('hidden');}
 }
 
@@ -305,7 +281,7 @@ function syncImportFooter(){
     recover:async()=>(await api(endpoint)).stage,
     async saved(submitted){
      activeImport=submitted;
-     renderImport();
+     importReviewLifecycle.render();
      await refreshAccounts();
      if(!current())return;
      loadDashboard();

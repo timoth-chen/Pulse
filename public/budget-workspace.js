@@ -116,7 +116,7 @@ function renderBudgetWorkspace(d){
 function renderBudgetActions(loaded){
  budgetActions?.({
   source:openBudgetSources,reorder:reorderBudgetGroups,
-  categories:()=>{goView('transactions');transactionToolTab='categories';renderToolTabs();},
+  categories:()=>pulseRouter.navigateLedgerTool('categories'),
   allocate:()=>addBudgetInline($('budgetWorkspaceTable')),
   past:$('budgetMonth').value<localToday().slice(0,7),loaded,
  });
@@ -254,7 +254,7 @@ function budgetPoolRow(){
 function bindBudgetCategorySearch(select){
  if(select.dataset.sharedCategorySelect)return;
  select.dataset.sharedCategorySelect='true';
- void loadCategoryGlyphs().then(({mountLegacyCategorySelect})=>{
+ void loadLegacyCategorySelect().then(({mountLegacyCategorySelect})=>{
    if(!select.isConnected){delete select.dataset.sharedCategorySelect;return;}
    mountLegacyCategorySelect(select,()=>select.categoryCatalog||budgetWorkspace?.catalog||transactionCategories);
  }).catch(()=>{delete select.dataset.sharedCategorySelect;});

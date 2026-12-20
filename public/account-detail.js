@@ -77,7 +77,7 @@ async function refreshTransactionAfterEdit(){
  const snapshot=Object.fromEntries(fields.map(id=>[id,$(id).value]));
  const facets=typeof txFacets==='undefined'?null:structuredClone(txFacets),merchant=transactionMerchantFilter;
  const accountKey=accountTransactionVisible()?activeAccountKey:null;
- if(accountKey){await refreshAccounts();await refreshOpenAccountDetail();}else{await loadTransactions();if(['receipt','retail'].includes(transactionToolTab)&&activePulseView==='transactions')await loadPurchaseDetails();loadDashboard();return;}
+ if(accountKey){await refreshAccounts();await refreshOpenAccountDetail();}else{await loadTransactions();if(['receipt','retail'].includes(transactionToolsLifecycle.selected)&&activePulseView==='transactions')await transactionToolsLifecycle.refresh();loadDashboard();return;}
  if(!accountTransactionVisible()||activeAccountKey!==accountKey)return;
  // Rebuilding options and account panels must not reset the user's ledger workspace.
  for(const [id,value]of Object.entries(snapshot)){const el=$(id);if(el.tagName==='SELECT'&&value&&![...el.options].some(o=>o.value===value))el.add(new Option(value,value));el.value=value;}

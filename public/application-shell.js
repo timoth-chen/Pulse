@@ -3,7 +3,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, authLifecycle, pagePaths = {};
+let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, authLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -75,9 +75,40 @@ async function initApplicationShell() {
   $("addActivity").onclick = expenseLifecycle.open;
   ruleLifecycle ||= routes.createRuleLifecycle({
     scope: signedScope, ledgerActive: () => activePulseView === "transactions" || !$("view-account-detail").classList.contains("hidden"),
-    rulesActive: () => transactionToolTab === "rules" && activePulseView === "transactions",
-    status: $("transactionMsg"), read: api, post, put, refreshRules: loadRules,
+    rulesActive: () => transactionToolsLifecycle?.selected === "rules" && activePulseView === "transactions",
+    status: $("transactionMsg"), read: api, post, put, refreshRules: () => transactionToolsLifecycle.refresh(),
     refreshLedger: loadTransactions, refreshDashboard: loadDashboard,
+  });
+  transactionToolsLifecycle ||= routes.createTransactionToolsLifecycle({
+    target: $("transactionTools"), ledger: $("transactionListWorkspace"), manage: $("transactionManage"),
+    exportButton: $("downloadTxCsv"), status: $("transactionMsg"),
+    scope: () => signedScope() ? {...signedScope(), user: signedInUser.name} : undefined,
+    active: () => activePulseView === "transactions",
+    owners: () => scopeOwners, read: api, put, post, remove: del,
+    parameters: transactionFilterParams, recordTab: recordTransactionTab,
+    hideFilters: () => transactionLedgerHost?.hideFilters(),
+    resetLedger() { entityLifecycle.clear(); $("resetTxFilters").click(); },
+    clearRule: ruleLifecycle.clear, editRule: ruleLifecycle.edit, previewRule: ruleLifecycle.preview,
+    openTransaction: openTransactionDetail,
+    setCatalog: categories => { transactionCategories = categories; },
+    refreshLedger: loadTransactions, refreshDashboard: loadDashboard, refreshAccounts,
+  });
+  importReviewLifecycle ||= routes.createImportReviewLifecycle({
+    target: $("transactionImportReview"), status: $("uploadCenterMessage"),
+    scope: () => signedScope() ? {...signedScope(), person: uploadPersonValue()} : undefined,
+    currentStage: () => activeImport, setStage: stage => { activeImport = stage; },
+    step: () => importWizard?.state.step, active: () => activePulseView === "import",
+    loadWorkspace: loadImportWorkspace, optionsUrl: () => uploadScopeUrl("/api/transaction-options"), read: api, put,
+    clearFeatures: clearImportReviewFeatures,
+    renderFeatures(stage, mountDuplicate) { renderImportSourceReview(stage); renderImportDuplicateReview(stage, mountDuplicate); },
+    afterRender(stage) {
+      if(activePulseView !== "import")return;
+      let choice = null;
+      try { choice=sessionStorage.getItem('pulse-cleanup-choice:'+stage.id); } catch {}
+      importWizard.adoptDraft(stage,choice);
+      if(importWizard.state.step===6)$('uploadCenterMessage').textContent=stage.providerKind==='investment'?'✓ Investment activity saved separately. Open Investments to review it.':'✓ Import complete. Your transactions have been saved.';
+      renderUploadWizard();
+    },
   });
   const changedSavings = () => { document.dispatchEvent(new Event("pulse:financial-records-changed")); if(["goals", "tools"].includes(activePulseView))void loadDashboard(); };
   savingsLifecycle ||= routes.createSavingsLifecycle({
@@ -139,16 +170,16 @@ async function initApplicationShell() {
     dashboard: () => window.openModernDashboardLayout(),
   });
   entityLifecycle ||= routes.createEntityInsightLifecycle({
-    scope: signedScope, active: () => activePulseView === "transactions" && transactionToolTab === "all",
+    scope: signedScope, active: () => activePulseView === "transactions" && transactionToolsLifecycle.selected === "all",
     read: api, catalog: () => transactionCategories,
     merchant: value => { transactionMerchantFilter = value; }, resetFacets: () => { txFacets = {}; },
-    activateLedger() { transactionToolTab = "all"; renderToolTabs(); },
+    activateLedger() { void transactionToolsLifecycle.select("all"); },
     withRoute: (restore, configure) => pulseRouter.withEntityRoute(restore, configure),
     record: (kind, name, filters) => pulseRouter.recordEntity(kind, name, filters),
     backToLedger: () => pulseRouter.recordTransactionTab("all"),
     refreshLedger: loadTransactions,
     async openAccount(id) { goView("accounts"); await openAccountDetail("account:"+id); },
-    editCategory(name) { transactionToolTab = "categories"; return renderToolTabs(name); },
+    editCategory: name => transactionToolsLifecycle.select("categories", name),
   });
   reportingLifecycle ||= routes.createReportingLifecycle({
     element: $("reportingRoot"), container: $("reportingWorkspace"), error: $("reportingError"),
@@ -169,11 +200,11 @@ async function initApplicationShell() {
     onSwitch() { ruleLifecycle.clear(); expenseLifecycle.clear(); calendarLifecycle.closeEditor(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     positionHeader: headerControls.position,
-    resetLedger() { entityLifecycle.clear(); transactionToolTab = 'all'; renderToolTabs(); },
+    resetLedger() { entityLifecycle.clear(); void transactionToolsLifecycle.select('all'); },
     features: {
       dashboard: { enter: loadDashboard, scopeRefresh() {} },
       accounts: { enter() { loadCoverage(); return loadAccountsLoans(); }, scopeRefresh: loadAccountsLoans },
-      transactions: { enter: loadTransactions, scopeRefresh: () => transactionToolTab === "all" ? loadTransactions() : renderToolTabs(), leave() { transactionLedgerHost?.hideFilters(); entityLifecycle.clear(); } },
+      transactions: { enter: loadTransactions, scopeRefresh: () => transactionToolsLifecycle.selected === "all" ? loadTransactions() : transactionToolsLifecycle.refresh(), leave() { transactionToolsLifecycle.clear(); transactionLedgerHost?.hideFilters(); entityLifecycle.clear(); } },
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },
@@ -192,7 +223,7 @@ async function initApplicationShell() {
     openAccount: openAccountDetail,
     ledger: {
       resetInsight: entityLifecycle.clear,
-      enter(tab) { pulseRouter.enterLedger(); transactionToolTab = tab; renderToolTabs(); },
+      enter(tab) { pulseRouter.enterLedger(); return transactionToolsLifecycle.select(tab); },
       loadLedger: loadTransactions,
       read: async id => (await api('/api/transactions/' + encodeURIComponent(id))).transaction,
       show: openTransactionDetail,

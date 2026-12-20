@@ -11,6 +11,7 @@ export function createHeaderControls(navigate: (view: Page) => void) {
   }
   const header = element("body > header");
   const topbar = element(".topbar");
+  const ownerSwitcher = element("#ownerSwitcher");
   const heading = element(".page-heading");
   const generalActions = element(".page-actions");
   const context = element(".header-page-context");
@@ -95,6 +96,18 @@ export function createHeaderControls(navigate: (view: Page) => void) {
       topbar.classList.add("measuring-page-actions");
       compact = topbar.scrollWidth > topbar.clientWidth + 1;
       topbar.classList.remove("measuring-page-actions");
+      // A flex row can wrap without reporting horizontal overflow. Move
+      // secondary actions into their existing menu when the profile choice
+      // would otherwise fall onto another desktop row.
+      if (!compact) {
+        const profile = ownerSwitcher.getBoundingClientRect();
+        const actionBounds = actions.getBoundingClientRect();
+        compact =
+          profile.height > 0 &&
+          actionBounds.height > 0 &&
+          (profile.top >= actionBounds.bottom ||
+            profile.bottom <= actionBounds.top);
+      }
     }
     menu.classList.toggle("hidden", !compact);
     if (compact) {

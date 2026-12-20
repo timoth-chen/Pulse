@@ -13,11 +13,12 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
 | `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
 | `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
-| `frontend/src/features/transactions/` | Ledger table, scoped summary, transaction editor fields and expense capture |
+| `frontend/src/features/transactions/` | Ledger table, scoped summary, transaction editor, expense capture, auxiliary tool lifecycle, rules and purchase evidence |
+| `frontend/src/features/categories/` | Category manager, parent and subcategory identity controls and explicit taxonomy changes |
 | `frontend/src/features/budget/` | Monthly controls, summary, sections, direct amount and split editing, and the advanced allocation dialog. The existing Budget model supplies canonical figures. |
 | `frontend/src/features/investments/` | ECharts history and allocation, with recorded value and funding series supplied by the existing portfolio models. |
 | `frontend/src/features/payroll/` | Expected and recorded pay overview and pay history chart. Statements and schedules remain owned by the Payroll domain. |
-| `frontend/src/features/imports/` | Upload History, staged file summary, transaction preview and cleanup proposal comparison |
+| `frontend/src/features/imports/` | Upload History, typed staged review lifecycle, file summary, transaction preview and cleanup proposal comparison |
 | `backend/src/modules/reporting/` | Cash Flow and Reports aggregation, scoped route registration and typed saved configuration validation |
 | `backend/src/modules/categories/` | Category identity resolution, settings, lifecycle and authenticated category routes. The shared classification and signed summary in `lib/categories.js` consume compiled identity when available and retain the source-only Node entry point. |
 | `backend/src/modules/transactions/` | Ledger read and write routes, query, statistics, review, rules, attachments and transaction validation |
@@ -163,3 +164,5 @@ Shared financial presentation and chart consumers now import directly from their
 Calendar uses the typed feature lifecycle for owner and month reads, transfer editor cancellation, explicit bill and transfer writes and iCalendar export. The Bills domain owns Calendar routes and the scheduled-transfer calculation service in `backend/src/modules/bills/`. Bills and the forecast funding model consume the same service for transfer occurrences and linked obligations.
 
 Entity insight evidence and its lazy chart module start concurrently with the ledger read from the same filter snapshot. The insight commits after the scoped ledger catalogue is reconciled, and a superseded or rejected ledger request invalidates the paired evidence presentation.
+
+The Transactions auxiliary lifecycle owns selection, scoped category and rule lists, money owed, transfers, purchase evidence and export. The Manage menu, Categories manager, rule list and movement panels load independently. The Imports review lifecycle owns staged summary and preview mounting, reads and draft patch ordering for the selected importing person. Destination and duplicate/cleanup callbacks remain in the named Imports adapters. The case of concurrent row and proposal changes is verified against one staged snapshot authority. The unused category glyph portal is retired. Budget retains the existing shared native category selector adapter as its only live consumer.

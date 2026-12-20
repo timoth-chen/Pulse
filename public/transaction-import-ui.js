@@ -41,7 +41,7 @@ async function previewCsv(){
   const {requireUploadAccount}=await module.loadUploadRouting();
   if(!current())return;
   requireUploadAccount(importWizard.state.target,stage.rows.map(row=>row.transaction.account));
-  activeImport=stage;renderImport();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
+  activeImport=stage;importReviewLifecycle.render();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
   void loadUnifiedImportHistory();
   return {stage};
  }catch(error){if(current())$('importMsg').textContent=error.message;throw error;}
@@ -64,7 +64,7 @@ $('extractScreenshot').onclick=async()=>{
    filename:file.name,image,account,owner:uploadSelection().owner||(owner==='__everyone__'?'':owner),consent:true,
   });
   if(!current())return;
-  activeImport=stage;renderImport();
+  activeImport=stage;importReviewLifecycle.render();
   $('transactionImportReview').scrollIntoView({block:'start'});
   status('Draft ready. Check the source image before importing.');
   void loadUnifiedImportHistory();
@@ -72,7 +72,7 @@ $('extractScreenshot').onclick=async()=>{
  finally{if(current())button.disabled=false;}
 };
 
-let cleanupIntegrations;
+let cleanupIntegrations,unmountImportDuplicates;
 function clearImportReviewFeatures(){
  cleanupIntegrations?.unmount();
  cleanupIntegrations=null;
@@ -80,18 +80,18 @@ function clearImportReviewFeatures(){
  unmountImportDuplicates=null;
 }
 function renderImportSourceReview(draft){
- const scope=ownerScopeVersion,profile=signedInUser?.id;
+ const scope=ownerScopeVersion,profile=signedInUser?.id,person=uploadPersonValue();
  const root=$('transactionImportReview'),extras=document.createElement('section');
- const current=()=>extras.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&activeImport?.id===draft.id;
+ const current=()=>extras.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&person===uploadPersonValue()&&activePulseView==='import'&&activeImport?.id===draft.id;
  extras.className='import-ai-tools pulse-dashboard-ui';
  root.prepend(extras);
  cleanupIntegrations=importStageFlow.mountCleanupIntegrations(extras,draft,{
   read:api,send:post,current,connectedStage:()=>importWizard.state.step===4,
   rememberBatch:batch=>{activeImport.cleanupBatch=batch;},
-  replace(stage){activeImport=stage;renderImport();},
+  replace(stage){activeImport=stage;importReviewLifecycle.render();},
   redirect(stage){
    activeImport=stage;
-   renderImport();
+   importReviewLifecycle.render();
    importWizard.choose('chat');
    navigateImportStage(4);
    renderUploadWizard();
@@ -99,7 +99,7 @@ function renderImportSourceReview(draft){
    $('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';
    return false;
   },
-  message:text=>showImportRowUpdate([],text),
+  message:text=>importReviewLifecycle.markRows([],text),
  });
 }
 
@@ -126,22 +126,22 @@ async function inspectProviderCsv(known){
  });
  renderImportContext();
 }
-function renderImportDuplicateReview(stage){
+function renderImportDuplicateReview(stage,mountDuplicate){
  const existing=stage.rows.filter(row=>row.existingReviewRequired);
  const captures=stage.rows.filter(row=>row.captureReviewRequired);
  if(!existing.length&&!captures.length)return;
- const host=$('importDuplicateReview'),scope=ownerScopeVersion,profile=signedInUser?.id;
- const stillCurrent=()=>host.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&activeImport?.id===stage.id;
+ const host=$('importDuplicateReview'),scope=ownerScopeVersion,profile=signedInUser?.id,person=uploadPersonValue();
+ const stillCurrent=()=>host.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&person===uploadPersonValue()&&activePulseView==='import'&&activeImport?.id===stage.id;
  const assertCurrent=()=>{if(!stillCurrent())throw Error('The owner or draft changed. Open the matching review again.');};
- unmountImportDuplicates=importDuplicateMount(host,{
+ unmountImportDuplicates=mountDuplicate(host,{
   existing,captures,
-  comparisons:async()=>(await api(`/api/transaction-imports/${stage.id}/matches`)).rows,
+  comparisons:async()=>{assertCurrent();const result=await api(`/api/transaction-imports/${stage.id}/matches`);assertCurrent();return result.rows;},
   async saveExisting(decisions){
    assertCurrent();
    const result=await post(`/api/transaction-imports/${stage.id}/match-existing`,{decisions});
    if(!stillCurrent())return;
    activeImport=result.stage;
-   renderImport();
+   importReviewLifecycle.render();
    const pending=result.stage.rows.filter(row=>row.existingReviewRequired&&!row.existingDecision).length;
    const status=document.querySelector('[data-match-status]');
    if(status)status.textContent=pending?`${result.decided} confirmed. ${pending} still need review.`:'All matching decisions confirmed.';
@@ -153,7 +153,7 @@ function renderImportDuplicateReview(stage){
     if(!stillCurrent())return;
     activeImport=result.stage;
    }
-   renderImport();
+   importReviewLifecycle.render();
   }
  });
 }

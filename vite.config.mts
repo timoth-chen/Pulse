@@ -43,8 +43,8 @@ export default defineConfig({
         "expense-entry": "frontend/src/features/transactions/expense-entry.tsx",
         reporting: "frontend/src/features/reporting/workspace.tsx",
         "entity-insight": "frontend/src/features/reporting/entity-insight.tsx",
-        "category-glyphs":
-          "frontend/src/components/financial/category-glyph-host.tsx",
+        "legacy-category-select":
+          "frontend/src/components/financial/legacy-category-select.tsx",
       },
       preserveEntrySignatures: "strict",
       output: {

@@ -261,6 +261,7 @@ export { createForecastLifecycle } from "../../features/cash-forecast/lifecycle"
 export { createAnalysisLifecycle } from "../../features/financial-tools/analysis-lifecycle";
 export { createToolsLifecycle } from "../../features/financial-tools/lifecycle";
 export { createSavingsForecastLifecycle } from "../../features/financial-tools/savings-forecast-lifecycle";
+export { createImportReviewLifecycle } from "../../features/imports/review-lifecycle";
 export { createEntityInsightLifecycle } from "../../features/reporting/entity-lifecycle";
 export { createReportingLifecycle } from "../../features/reporting/lifecycle";
 export { createTaxDocumentLifecycle } from "../../features/reporting/tax-document-lifecycle";
@@ -269,6 +270,7 @@ export { createAuthLifecycle } from "../../features/settings/auth-lifecycle";
 export { createSettingsLifecycle } from "../../features/settings/lifecycle";
 export { createExpenseLifecycle } from "../../features/transactions/expense-lifecycle";
 export { createRuleLifecycle } from "../../features/transactions/rule-lifecycle";
+export { createTransactionToolsLifecycle } from "../../features/transactions/tool-lifecycle";
 export { createHeaderControls } from "./header-controls";
 export { createOwnerLifecycle } from "./owner-lifecycle";
 export { createRouteController } from "./route-controller";

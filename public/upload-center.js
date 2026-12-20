@@ -249,7 +249,7 @@ async function openUploadHistoryItem(item){
    importSetup.write({kind});
    updateUploadKind();
    activeImport=stage;
-   renderImport();
+   importReviewLifecycle.render();
    $('transactionImportReview').scrollIntoView({block:'start'});
   },
  });

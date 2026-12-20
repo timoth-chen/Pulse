@@ -245,6 +245,36 @@ try {
   );
   assert.ok(await menu.evaluate((button) => document.activeElement === button));
   await page.goto("/budget");
+  await page.locator("#budgetWorkspaceTable > *").first().waitFor();
+  for (const width of [1920, 1440, 1280]) {
+    await page.setViewportSize({ width, height: 950 });
+    await page.waitForFunction(() => {
+      const owner = document
+        .getElementById("ownerSwitcher")
+        .getBoundingClientRect();
+      const header = document.querySelector(".topbar");
+      const topbar = header.getBoundingClientRect();
+      const title = document
+        .querySelector(".page-heading")
+        .getBoundingClientRect();
+      const gutter = Number.parseFloat(getComputedStyle(header).paddingRight);
+      return (
+        Math.abs(owner.right - (topbar.right - gutter)) <= 2 &&
+        owner.top < title.bottom &&
+        owner.bottom > title.top
+      );
+    });
+    await page
+      .getByRole("button", { name: "View Everyone", exact: true })
+      .waitFor();
+    if (width === 1440) {
+      await page.locator("#headerActionsMenu > summary").waitFor();
+      await page.locator("#headerActionsMenu > summary").click();
+      await page.locator("#budgetCategories").waitFor();
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   const shortcut = page.locator("#quickExpense");
   await shortcut.waitFor();
   assert.ok(
@@ -297,6 +327,7 @@ try {
         accountHeaderRouteExit: true,
         sheetClose: true,
         mobileNavigationInert: true,
+        desktopBudgetProfileRightmost: true,
         mobileExpenseShortcut: true,
         mobileBudgetCategoryAction: true,
         ruleDialogClosedOnHistory: true,

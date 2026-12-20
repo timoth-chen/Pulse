@@ -1160,10 +1160,73 @@ try {
   );
   if (output)
     await proposal.screenshot({ path: join(output, "cleanup-proposal.png") });
+  // The review table and proposal list have separate interactive roots.
+  // Hold a saved amount response while the user confirms a proposal.
+  const patchRoute = `**/api/transaction-imports/${cleanup.id}/rows/*`;
+  let patchRequests = 0;
+  let releasePatch;
+  let firstPatchSaved;
+  const heldPatch = new Promise((resolve) => {
+    releasePatch = resolve;
+  });
+  const savedPatch = new Promise((resolve) => {
+    firstPatchSaved = resolve;
+  });
+  await page.route(patchRoute, async (route) => {
+    patchRequests++;
+    if (patchRequests === 1) {
+      const response = await route.fetch();
+      firstPatchSaved();
+      await heldPatch;
+      await route.fulfill({ response });
+      return;
+    }
+    await route.continue();
+  });
+  const cleanupTable = page.getByRole("table", { name: "Import preview" });
+  await cleanupTable
+    .getByRole("button", { name: "Edit amount", exact: true })
+    .click();
+  await cleanupTable
+    .getByRole("textbox", { name: "Edit amount", exact: true })
+    .fill("-12.34");
+  await cleanupTable
+    .locator(".pulse-import-inline")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await savedPatch;
   await proposal.getByRole("button", { name: "Accept", exact: true }).click();
+  await page.waitForTimeout(150);
+  assert.equal(
+    patchRequests,
+    1,
+    "The proposal waits for the complete staged snapshot from the previous row patch.",
+  );
+  releasePatch();
   await page
     .getByText("Suggestion accepted. Draft row updated.", { exact: true })
     .waitFor();
+  assert.equal(patchRequests, 2);
+  await page.unroute(patchRoute);
+  const { stage: simultaneous } = await fetch(main, "GET", cleanupUrl);
+  assert.equal(simultaneous.rows[0].transaction.amount, -12.34);
+  assert.equal(simultaneous.rows[0].transaction.merchant, "Synthetic Label");
+  assert.equal(simultaneous.rows[0].transaction.category, "Coffee Shops");
+  if (output)
+    await writeFile(
+      join(output, "staged-patch-order.json"),
+      JSON.stringify(
+        {
+          queuedUntilFirstSnapshot: true,
+          postedBeforeCommit: 0,
+          amount: simultaneous.rows[0].transaction.amount,
+          merchant: simultaneous.rows[0].transaction.merchant,
+          category: simultaneous.rows[0].transaction.category,
+        },
+        null,
+        2,
+      ),
+    );
   assert.equal(
     (await fetch(main, "GET", "/api/transactions?q=Synthetic%20Label")).total,
     0,
