@@ -120,7 +120,7 @@ async function runDashboardAction(action) {
       break;
     }
     case "expense":
-      await openExpenseCapture();
+      await expenseLifecycle.open();
       break;
     case "review":
       goView("transactions");

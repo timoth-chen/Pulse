@@ -18,6 +18,7 @@
       "scripts/savings-lifecycle-review.mjs",
       "scripts/entity-insight-review.mjs",
       "scripts/owner-scope-review.mjs",
+      "scripts/calendar-expense-review.mjs",
       "scripts/phase23-acceptance.mjs",
       "scripts/phase4-browser.mjs",
       "scripts/phase4-defects.mjs",

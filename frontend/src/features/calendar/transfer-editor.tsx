@@ -19,7 +19,7 @@ import {
 } from "../../components/ui/dialog";
 import { FieldSelect } from "../../components/ui/select";
 
-type Frequency =
+export type Frequency =
   | "once"
   | "weekly"
   | "biweekly"
@@ -38,7 +38,7 @@ export type Transfer = {
   toAccountId?: string;
   category?: string;
   frequency?: Frequency;
-  endDate?: string;
+  endDate?: string | null;
   obligationId?: string;
   note?: string;
   tags?: string;

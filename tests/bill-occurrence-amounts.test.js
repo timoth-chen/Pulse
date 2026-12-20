@@ -9,7 +9,7 @@ const { priority, comparePriority } = require('../backend/src/modules/bills/prio
 const { occurrence } = require('../backend/src/modules/bills/settlements');
 const { prepare } = require('../backend/src/modules/forecast/funds-setup');
 const { project } = require('../backend/src/modules/forecast/cash-plan');
-const calendar = require('../lib/cash-calendar');
+const calendar = require('../backend/src/modules/bills/scheduled-transfers');
 
 const today = '2026-12-13';
 const first = '2026-12-15';
@@ -24,7 +24,7 @@ const routeContext = db => {
     todayStr: () => today, round: value => Math.round(value * 100) / 100,
     addDays: require('../backend/src/modules/forecast/dates').addDays, steps: {} };
   require('../backend/src/modules/bills/routes')(app, deps);
-  calendar.install(app, deps);
+  require('../backend/src/modules/bills/calendar-routes').install(app, deps);
   return (route, body, query={}) => {
     let status = 200;
     let payload;

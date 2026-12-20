@@ -33,7 +33,7 @@ function prepare(db,setup,date,viewer){db=require("../../../../lib/budget-repaym
   if(ambiguous)warnings.push(label+' has an ambiguous chequing match.');
   else input.extra.push({id,date,expectedDate,label,amount,awaitingImport:true,frequency:'once'});
  }
- const scheduled=require('../../../../lib/cash-calendar').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
+ const scheduled=require('../bills/scheduled-transfers').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
  const scheduledObligations=new Map(scheduled.filter(row=>row.obligationId)
   .map(row=>[row.obligationId,Math.abs(row.amount)]));
  const confirmation=require('../bills/confirmation'),settlements=require('../bills/settlements');

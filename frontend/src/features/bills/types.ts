@@ -114,7 +114,7 @@ export type TransferSchedule = {
   fromPerson?: string;
   toPerson?: string;
   contact?: string;
-  frequency: string;
+  frequency: import("../calendar/transfer-editor").Frequency;
   endDate?: string | null;
   fromAccountId?: string;
   toAccountId?: string;

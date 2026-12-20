@@ -256,6 +256,7 @@ export function mountApplicationShell(element: HTMLElement) {
 }
 
 export { createBillsLifecycle } from "../../features/bills/lifecycle";
+export { createCalendarLifecycle } from "../../features/calendar/lifecycle";
 export { createForecastLifecycle } from "../../features/cash-forecast/lifecycle";
 export { createAnalysisLifecycle } from "../../features/financial-tools/analysis-lifecycle";
 export { createToolsLifecycle } from "../../features/financial-tools/lifecycle";
@@ -265,6 +266,7 @@ export { createReportingLifecycle } from "../../features/reporting/lifecycle";
 export { createTaxDocumentLifecycle } from "../../features/reporting/tax-document-lifecycle";
 export { createSavingsLifecycle } from "../../features/savings/lifecycle";
 export { createSettingsLifecycle } from "../../features/settings/lifecycle";
+export { createExpenseLifecycle } from "../../features/transactions/expense-lifecycle";
 export { createHeaderControls } from "./header-controls";
 export { createOwnerLifecycle } from "./owner-lifecycle";
 export { createRouteController } from "./route-controller";

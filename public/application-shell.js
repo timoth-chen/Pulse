@@ -2,7 +2,7 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, pagePaths = {};
+let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
@@ -40,12 +40,31 @@ async function initApplicationShell() {
     } : undefined,
     active: () => activePulseView === "bills",
     repayments: openBudgetRepayments,
-    openTransfer: openCalendarTransfer,
+    openTransfer: row => calendarLifecycle.openTransfer(row),
   });
   const signedScope = () => signedInUser && document.body.classList.contains("signed-in") ? {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  calendarLifecycle ||= routes.createCalendarLifecycle({
+    month: $("cashCalendarMonth"), status: $("cashCalendarStatus"), days: $("cashCalendarDays"),
+    navigation: $("cashCalendarNavigation"), exportButton: $("exportCashCalendar"),
+    addTransfer: $("addCalendarTransfer"), transferHost: $("cashCalendarTransferDialog"),
+    scope: () => signedScope() ? {...signedScope(), name: signedInUser.name} : undefined,
+    view: () => activePulseView, read: api, post, put,
+    changed: () => document.dispatchEvent(new Event("pulse:financial-records-changed")),
+    refreshBills: () => billsLifecycle.enter(),
+  });
+  expenseLifecycle ||= routes.createExpenseLifecycle({
+    scope: signedScope, read: api, post,
+    openTransactionForm() { goView("transactions"); void openNewTransaction(); },
+    changed() {
+      const refreshes = [loadDashboard(), loadTransactions()];
+      if(activePulseView === "budgets")refreshes.push(loadBudgets());
+      void Promise.allSettled(refreshes);
+    },
+  });
+  $("addActivity").onclick = expenseLifecycle.open;
   const changedSavings = () => { document.dispatchEvent(new Event("pulse:financial-records-changed")); if(["goals", "tools"].includes(activePulseView))void loadDashboard(); };
   savingsLifecycle ||= routes.createSavingsLifecycle({
     goals: $("savingsWorkspace"), cushion: $("cushionWorkspace"), error: $("savingsStatus"),
@@ -133,7 +152,7 @@ async function initApplicationShell() {
     closeDetail: closeTransactionDetail,
     currentView: () => activePulseView,
     setView(view) { activePulseView = view; renderApplicationShell({positionHeader:false}); },
-    onSwitch() { clearExpenseCapture(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
+    onSwitch() { expenseLifecycle.clear(); calendarLifecycle.closeEditor(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     positionHeader: headerControls.position,
     resetLedger() { entityLifecycle.clear(); transactionToolTab = 'all'; renderToolTabs(); },
@@ -147,7 +166,7 @@ async function initApplicationShell() {
       tools: { enter() { return Promise.all([toolsLifecycle.enter(), analysisLifecycle.enter("tools")]); }, leave(next) { toolsLifecycle.leave(); if(next !== "forecast") savingsForecastLifecycle.clear(); } },
       forecast: { enter: savingsForecastLifecycle.enter, leave(next) { if(next !== "tools" || toolsLifecycle.selected !== "forecast") savingsForecastLifecycle.clear(); } },
       funds: { enter: () => forecastLifecycle.refresh("dedicated"), scopeRefresh() {} },
-      calendar: { enter: loadCashCalendar },
+      calendar: { enter: calendarLifecycle.enter },
       budgets: { enter: loadBudgets },
       goals: { enter: () => savingsLifecycle.enter(), leave: savingsLifecycle.clear },
       bills: { enter: billsLifecycle.enter },
@@ -186,7 +205,8 @@ async function initApplicationShell() {
       reportingLifecycle.clear();
       analysisLifecycle.clear();
       taxDocumentLifecycle.clear();
-      clearExpenseCapture();
+      expenseLifecycle.clear();
+      calendarLifecycle.clear();
       if(typeof clearAccountsWorkspace === "function")clearAccountsWorkspace();
       if(typeof clearBudgetWorkspace === "function")clearBudgetWorkspace();
       if(typeof clearInvestmentWorkspace === "function")clearInvestmentWorkspace();
@@ -227,7 +247,7 @@ function renderApplicationShell({positionHeader=true} = {}) {
     profile: { owner: selectedOwner, scopes: scopeOwners, onSelect: (owner) => void setOwnerScope(owner) },
     editRequest: shellEditRequest,
     navigate: goView,
-    openExpense: openExpenseCapture,
+    openExpense: expenseLifecycle.open,
     saveSidebar: async (sidebar) => {
       const saved = await put("/api/preferences/layout", { section: "sidebar", layout: { sidebar } });
       applyPersonalLayout(saved.layout, saved);

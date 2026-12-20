@@ -1,0 +1,93 @@
+'use strict';
+const {ownerMatches}=require('../../../../lib/owner-scope');
+const {recurring,addDays}=require('../forecast/dates');
+const cashTypes=['checking','savings','cash'];
+const canSeeTransfer=(row,viewer)=>!row.contact||viewer===(row.fromPerson||row.toPerson);
+const visible=(row,owner,viewer)=>canSeeTransfer(row,viewer)&&(!owner||ownerMatches(row.fromPerson,owner)||ownerMatches(row.toPerson,owner));
+const billSettlements=require('./settlements');
+const claims=require('../transactions/settlements');
+
+function linkedObligation(db,row,today){
+ const reference=row.obligationId;
+ if(!reference)return null;
+ if(reference.startsWith('claim:')){
+  const claim=(db.reimbursements||[]).find(item=>'claim:'+item.id===reference&&item.debtor===row.fromPerson&&item.creditor===row.toPerson);
+  return claim&&{id:reference,label:claim.merchant,outstanding:claims.claimRemaining(db,claim,undefined,today),
+   transactions:(claims.indexClaimPayments(db,{claimId:claim.id}).get(claim.id)||[]).filter(item=>item.date<=today).map(item=>item.transactionId)};
+ }
+ const match=/^bill:([^:]+):(\d{4}-\d{2}-\d{2})$/.exec(reference);
+ if(!match)return null;
+ const [,id,due]=match,bill=db.bills.find(item=>item.id===id);
+ if(!bill||!bill.settlementCounterparty||!billSettlements.isOccurrence(bill,due))return null;
+ const incoming=bill.direction==='incoming';
+ if(row.fromPerson!==(incoming?bill.settlementCounterparty:bill.person)||row.toPerson!==(incoming?bill.person:bill.settlementCounterparty))return null;
+ const state=billSettlements.occurrence(bill,due,billSettlements.splitPayments(db,today),db.billPayments,today);
+ return {id:reference,label:bill.name,outstanding:state.remaining,transactions:state.payments.map(item=>item.transactionId),bill};
+}
+
+function availableObligations(db,owner,today){
+ const ordinary=(db.reimbursements||[]).filter(claim=>!claim.billId).map(claim=>({
+  id:'claim:'+claim.id,name:claim.merchant,from:claim.debtor,to:claim.creditor,
+  remaining:claims.claimRemaining(db,claim,undefined,today),
+ }));
+ const planned=billSettlements.sharedOccurrences(db,today,owner,new Set(),{through:addDays(today,90)}).map(item=>({
+  id:'bill:'+item.billId+':'+item.date,name:item.merchant+' · '+item.date,from:item.debtor,to:item.creditor,
+  remaining:item.outstanding,
+ }));
+ return ordinary.concat(planned).filter(item=>item.remaining>0&&(!owner||ownerMatches(item.from,owner)||ownerMatches(item.to,owner)));
+}
+
+function occurrences(db,from,to,owner='',viewer=''){
+ return (db.scheduledTransfers||[]).filter(row=>row.date&&visible(row,owner,viewer)).flatMap(row=>
+  recurring(row.date,row.frequency,from,row.endDate&&row.endDate<to?row.endDate:to).map(date=>({row,date,paid:(row.paidDates||[]).includes(date)})));
+}
+function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=false}={}){
+ const {matchOccurrence,consumeOccurrence}=require('../forecast/forecast-reconciliation');
+ const used=new Set(db.transactions.filter(item=>item.splits?.some(part=>part.settlement)).map(item=>item.id));
+ const dated=occurrences(db,from,to,owner,viewer);
+ const undated=includeUndated?(db.scheduledTransfers||[]).filter(row=>!row.date&&visible(row,owner,viewer)).map(row=>({row,date:null,paid:false})):[];
+ return dated.concat(undated).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.row.label.localeCompare(b.row.label)).map(({row,date,paid})=>{
+  const selected=owner||(row.contact?viewer:'');
+  const direction=selected&&ownerMatches(row.fromPerson,selected)?'out':selected&&ownerMatches(row.toPerson,selected)?'in':'shared';
+  const obligation=linkedObligation(db,row,today);
+  const accountIds=direction==='out'?[row.fromAccountId]:direction==='in'?[row.toAccountId]:[row.fromAccountId,row.toAccountId];
+  let remaining=obligation?Math.min(row.amount,obligation.outstanding):row.amount;
+  const scopedIds=obligation?.transactions.length?new Set(view.transactions.map(item=>item.id)):null;
+  const posted=obligation?.transactions.filter(id=>scopedIds.has(id))||[];
+  if(date&&!row.obligationId&&!row.cancelledOn){
+   for(const accountId of accountIds){
+    const account=view.accounts.find(item=>item.id===accountId);
+    if(!account)continue;
+    const incoming=accountId===row.toAccountId;
+    const expected={amount:(incoming?1:-1)*row.amount,label:row.label,counterparty:row.contact||(incoming?row.fromPerson:row.toPerson)};
+    const match=matchOccurrence(view,account,date,expected,today,used,{partial:true});
+    if(!match.transaction&&!match.transactions)continue;
+    remaining=Math.min(remaining,Math.abs(consumeOccurrence(match,expected,used)));
+    posted.push(...(match.transactions||[match.transaction]).map(item=>item.id));
+   }
+  }
+  const settled=remaining===0;
+  const recorded=settled&&posted.length>0;
+  return {id:row.id,date, label:row.label, amount:row.amount, remaining, paid:paid||settled,
+   settled,recorded,cancelled:!!row.cancelledOn&&!paid&&!settled,partial:remaining>0&&remaining<row.amount,
+   transactionId:posted[0]||null, category:row.category||'', frequency:row.frequency, direction,
+   fromPerson:row.fromPerson||row.contact,toPerson:row.toPerson||row.contact,
+   kind:row.contact?'Outside e-transfer':'Household e-transfer',obligation:obligation?.label,
+   estimated:!!date&&date<=today&&!recorded,transfer:row};
+ });
+}
+
+function fundingEvents(db,accountId,from,to,viewer,today=from){
+ return occurrences(db,from,to,'',viewer).filter(({row,date,paid})=>(!paid||date<=today)&&
+   (!row.cancelledOn||paid)&&(row.fromAccountId===accountId||row.toAccountId===accountId))
+  .flatMap(({row,date})=>{
+   const incoming=row.toAccountId===accountId;
+   const obligation=linkedObligation(db,row,today);
+   if(row.obligationId&&!obligation||obligation?.bill?.payFromAccountId===accountId)return [];
+   const amount=obligation?Math.min(row.amount,obligation.outstanding):row.amount;
+   return amount?[{id:row.id+':'+date,date,frequency:'once',label:row.label,kind:incoming?'incoming':'custom',
+    amount:(incoming?1:-1)*amount,scheduledTransfer:true,obligationId:row.obligationId,
+    counterparty:row.contact||(incoming?row.fromPerson:row.toPerson)}]:[];
+  });
+}
+module.exports={cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,occurrences,transferEntries,fundingEvents};

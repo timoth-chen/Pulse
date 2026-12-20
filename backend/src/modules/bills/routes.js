@@ -1,7 +1,7 @@
 'use strict';
 
 const businessDays = require('../../../../lib/canadian-business-days');
-const calendar = require('../../../../lib/cash-calendar');
+const calendar = require('./scheduled-transfers');
 const { validDate } = require('../../../../lib/payroll');
 const { providerDate } = require('./charge-dates');
 const cost = require('./cost');

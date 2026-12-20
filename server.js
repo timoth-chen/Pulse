@@ -447,7 +447,7 @@ require('./lib/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,
 require('./lib/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./lib/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
-require('./lib/cash-calendar').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/bills/calendar-routes').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
   quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
 require('./backend/src/modules/bills/routes')(app,{
@@ -835,7 +835,7 @@ app.get('/api/export', requireAuth, (req, res) => {
   const view=readDb(req);
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Disposition', 'attachment; filename="pulse-backup.json"');
-  res.send(JSON.stringify({ exportedAt: nowIso(), viewOwner:String(req.query.scopeOwner||''), ...view, scheduledTransfers:view.scheduledTransfers?.filter(row=>require('./lib/cash-calendar').canSeeTransfer(row,req.user.name)), transactionImports:undefined,payrollImports:undefined,payrollRecords:view.payrollRecords?.filter(r=>!req.query.scopeOwner||r.person===req.query.scopeOwner).map(({sourceText,...r})=>r),savedViews:undefined,transactionEvents:undefined, users: undefined, sessions: undefined }, null, 2));
+  res.send(JSON.stringify({ exportedAt: nowIso(), viewOwner:String(req.query.scopeOwner||''), ...view, scheduledTransfers:view.scheduledTransfers?.filter(row=>require('./backend/src/modules/bills/scheduled-transfers').canSeeTransfer(row,req.user.name)), transactionImports:undefined,payrollImports:undefined,payrollRecords:view.payrollRecords?.filter(r=>!req.query.scopeOwner||r.person===req.query.scopeOwner).map(({sourceText,...r})=>r),savedViews:undefined,transactionEvents:undefined, users: undefined, sessions: undefined }, null, 2));
 });
 app.get('/health', (_req, res) => res.json({ ok: true, version: 3, storage: 'sqlite' }));
 
