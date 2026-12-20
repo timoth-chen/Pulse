@@ -117,6 +117,17 @@ try {
         Math.abs(heights[0] - heights[1]) <= 2,
         `Financial type height ${heights[0]} differs from name ${heights[1]}`,
       );
+      if (width === 1440) {
+        const positions = await Promise.all(
+          [type, name].map((locator) =>
+            locator.evaluate((node) => node.getBoundingClientRect().top),
+          ),
+        );
+        assert.ok(
+          Math.abs(positions[0] - positions[1]) <= 2,
+          `Financial type top ${positions[0]} differs from name ${positions[1]}`,
+        );
+      }
       await editor.screenshot({
         path: join(output, `direct-category-editor-${theme}-${width}.png`),
         animations: "disabled",

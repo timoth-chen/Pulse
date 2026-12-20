@@ -219,6 +219,11 @@ export async function customizeFixture({
 
   await open();
   const order = await entries();
+  assert.deepEqual(order.slice(0, 3), [
+    "Income & spending",
+    "Net worth",
+    "Action Centre",
+  ]);
   await button("Move Net worth up").press("Enter");
   assert.equal((await entries())[0], "Net worth");
   await button("Cancel").press("Enter");
@@ -361,10 +366,34 @@ export async function customizeFixture({
   await button("Reset defaults").click();
   await save();
   const reset = await preferences();
-  assert.deepEqual(reset.layout, start.layout);
+  const expectedDashboard = {
+    ...start.layout.dashboard,
+    order: [
+      "overview",
+      "networth",
+      "attention",
+      "funds",
+      "budgets",
+      "bills",
+      "activity",
+      "outlook",
+      "trend",
+      "spending",
+      "investments",
+      "savings",
+      "largest",
+      "breakdown",
+      "flow",
+      "recap",
+    ],
+  };
+  assert.deepEqual(reset.layout, {
+    ...start.layout,
+    dashboard: expectedDashboard,
+  });
   assert.deepEqual(
     reset.dashboardScopes?.[await page.evaluate(() => selectedOwner)],
-    start.layout.dashboard,
+    expectedDashboard,
   );
   assert.deepEqual(await readRecords(), baseline);
   assert.equal(await widget("funds").locator(".cash-purchase-item").count(), 3);

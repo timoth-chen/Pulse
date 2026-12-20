@@ -1,7 +1,7 @@
 # Technical debt
 
 - Migrate remaining legacy financial charts to ECharts when their pages are updated. Cash Outlook and the Dashboard already share the modular ECharts bundle. See [catalogue](COMPONENT_CATALOG.md).
-- Consolidate SPA load wrappers and owner-scoped reload wiring through feature-level state during migration.
+- The typed shell owns owner transitions and route-scoped refresh dispatch. Move the remaining classic feature load wrappers and shared request state into their corresponding typed features.
 - Expand reconciliation coverage for imported pending-to-posted transitions, overlapping statements and late/partial matches before large backfills. Preserve manual review for ambiguous matches.
 - Synthetic backup and recovery covers SQLite and its four sidecars. Verify the actual deployment’s complete private backup and recovery configuration before any large authorized household import.
 - The typed feature owns both forecast surfaces, their mount and invalidation lifecycle. Retire the remaining classic scope context and balance refresh callback as the shared shell and financial writes migrate. Keep compact/full parity coverage.
@@ -23,9 +23,9 @@ See the [Transactions and Imports boundaries](ARCHITECTURE.md#transactions-and-i
 
 | Classic source | Live consumer and responsibility | Phase owner and retirement condition |
 | --- | --- | --- |
-| `public/transactions.js` | Connects the typed ledger and Sheet to the application globals for scoped requests, navigation, filters and entity insights. | Phase 4 Transactions. Move the top-level route context, entity insights before removing this adapter. Verify rollback, rules, attachments, transfers and shared allocations. |
+| `public/transactions.js` | Connects the typed ledger and Sheet to the application globals for scoped requests, navigation, filters and entity insights. | Phase 4 Transactions. Move the remaining top-level route and shared request context before removing this adapter. Verify rollback, rules, attachments, transfers and shared allocations. |
 | Typed Reporting and entity insight lifecycles | Own scoped reads, entity route state, evidence cancellation, date filters and category editor entry. | Move remaining entity and ledger filter ownership with the shell. |
-| Typed Settings, Tax Documents and Snapshot lifecycles | Own the Settings route and scoped dialog entries; classic route observers and three script hosts are retired. Tax document validation and private sidecar persistence are also in the Reporting backend domain. | Complete typed authentication and owner context so these lifecycles can read and write through the shared request client. |
+| Typed Settings, Tax Documents and Snapshot lifecycles | Own the Settings route and scoped dialog entries; classic route observers and three script hosts are retired. Tax document validation and private sidecar persistence are also in the Reporting backend domain. | Complete typed authentication and the shared request client so these lifecycles can retire the remaining classic state adapter. |
 | `public/application-shell.js` and `public/app.js` | Register the remaining classic feature lifecycle and session callbacks with the typed route controller. Browser history, route matching and header placement use typed shell ownership. | Shared shell. Move each feature’s entry, exit and header controls to its typed route before removing the remaining glue. |
 | `public/import-wizard.js` and `public/upload-center.js` | Connect typed file interpretation, cleanup and upload history to shared destinations. Screenshots, receipt attachment entry and commit refresh still use shell callbacks. | Move the remaining destination entry and refresh with their owning feature routes. |
 | `public/transaction-import-ui.js` | Imports mapping, duplicate decisions, exported cleanup exchange and staged API adapters. | Phase 4 Imports. Move the scoped callbacks and their stage lifecycle after exercising stale mapping, old-draft cleanup and overlapping imports. |
@@ -63,7 +63,7 @@ Paths include direct routes registered in Express and the contextual routes expo
 
 | Route or entry | Implementation | Active frontend and remaining work | Financial or server boundary |
 | --- | --- | --- | --- |
-| `/`, `/signin`, `/settings` | Partial | Typed profile selection, password and PIN prompts, credential setup, invitations, preferences, sidebar editing and snapshot export. `sign-in.js`, `settings.js`, `owner-scope.js` and `personal-layout.js` still connect route and session lifecycle. | Existing authentication, sessions and scoped data export. Password-reset and email-verification services are unavailable; password sign-in remains the PIN fallback. |
+| `/`, `/signin`, `/settings` | Partial | Typed profile selection, password and PIN prompts, credential setup, invitations, preferences, sidebar editing and snapshot export. `sign-in.js`, `owner-scope.js` and `personal-layout.js` still connect route and session lifecycle. | Existing authentication, sessions and scoped data export. Password-reset and email-verification services are unavailable; password sign-in remains the PIN fallback. |
 | `/dashboard` | Core | `features/dashboard/` owns widgets, layouts, alerts and independent periods. Existing shell still wires cross-workspace callbacks. | Dashboard and forecast modules. Existing synthetic layout and forecast coverage. |
 | `/funds-check` | Core | `features/cash-forecast/` owns the typed lifecycle, scenario and purchase builders. The shell supplies the current authenticated scope, and classic writers still publish the shared financial change event. | Forecast modules, setup and dated bills. Compact/full parity is exercised against the same engine. |
 | `/recurring` | Core | `features/bills/` with the typed Bills lifecycle for route, statement and editor handoffs. Dated amount and confirmation share Calendar controls. | Bills modules, occurrence evidence, scheduling and spending partition. |

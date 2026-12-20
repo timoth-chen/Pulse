@@ -266,6 +266,7 @@ export { createTaxDocumentLifecycle } from "../../features/reporting/tax-documen
 export { createSavingsLifecycle } from "../../features/savings/lifecycle";
 export { createSettingsLifecycle } from "../../features/settings/lifecycle";
 export { createHeaderControls } from "./header-controls";
+export { createOwnerLifecycle } from "./owner-lifecycle";
 export { createRouteController } from "./route-controller";
 export {
   accountPath,

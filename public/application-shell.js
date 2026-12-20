@@ -2,13 +2,13 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, pagePaths = {};
+let headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, pagePaths = {};
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
 const recordTransactionTab = tab => pulseRouter?.recordTransactionTab(tab);
 const openCurrentPath = () => pulseRouter.restore();
-function goView(view, billTarget) { pulseRouter?.navigate(view, billTarget); }
+function goView(view, billTarget) { return pulseRouter?.navigate(view, billTarget); }
 
 async function initApplicationShell() {
   shellModule ||= import("/dashboard-assets/shell.js").catch((error) => {
@@ -138,23 +138,23 @@ async function initApplicationShell() {
     positionHeader: headerControls.position,
     resetLedger() { entityLifecycle.clear(); transactionToolTab = 'all'; renderToolTabs(); },
     features: {
-      dashboard: { enter: loadDashboard },
-      accounts: { enter() { loadCoverage(); loadAccountsLoans(); } },
-      transactions: { enter: loadTransactions, leave() { transactionLedgerHost?.hideFilters(); entityLifecycle.clear(); } },
+      dashboard: { enter: loadDashboard, scopeRefresh() {} },
+      accounts: { enter() { loadCoverage(); return loadAccountsLoans(); }, scopeRefresh: loadAccountsLoans },
+      transactions: { enter: loadTransactions, scopeRefresh: () => transactionToolTab === "all" ? loadTransactions() : renderToolTabs(), leave() { transactionLedgerHost?.hideFilters(); entityLifecycle.clear(); } },
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },
-      tools: { enter() { void toolsLifecycle.enter(); void analysisLifecycle.enter("tools"); }, leave(next) { toolsLifecycle.leave(); if(next !== "forecast") savingsForecastLifecycle.clear(); } },
+      tools: { enter() { return Promise.all([toolsLifecycle.enter(), analysisLifecycle.enter("tools")]); }, leave(next) { toolsLifecycle.leave(); if(next !== "forecast") savingsForecastLifecycle.clear(); } },
       forecast: { enter: savingsForecastLifecycle.enter, leave(next) { if(next !== "tools" || toolsLifecycle.selected !== "forecast") savingsForecastLifecycle.clear(); } },
-      funds: { enter: () => forecastLifecycle.refresh("dedicated") },
+      funds: { enter: () => forecastLifecycle.refresh("dedicated"), scopeRefresh() {} },
       calendar: { enter: loadCashCalendar },
       budgets: { enter: loadBudgets },
       goals: { enter: () => savingsLifecycle.enter(), leave: savingsLifecycle.clear },
       bills: { enter: billsLifecycle.enter },
       payoff: { enter: loadPayoff },
       investments: { enter: () => loadInvestments() },
-      import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); loadBalanceImports(); loadImportOptions(); } },
-      settings: { enter() { void settingsLifecycle.enter(); void analysisLifecycle.enter("settings"); }, leave: settingsLifecycle.clear },
+      import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); return Promise.all([loadBalanceImports(), loadImportOptions()]); }, scopeRefresh: () => Promise.all([loadBalanceImports(), loadImportOptions()]) },
+      settings: { enter() { return Promise.all([settingsLifecycle.enter(), analysisLifecycle.enter("settings")]); }, leave: settingsLifecycle.clear },
     },
     openAccount: openAccountDetail,
     ledger: {
@@ -166,6 +166,43 @@ async function initApplicationShell() {
       entity: (kind, name, filters) => entityLifecycle.open(kind, name, '', true, filters),
       error: message => { $('transactionMsg').textContent = message; },
     },
+  });
+  ownerLifecycle ||= routes.createOwnerLifecycle({
+    state: () => ({owner: selectedOwner, version: ownerScopeVersion, owners: scopeOwners, profile: signedInUser, defaultView: defaultOwnerView}),
+    bumpVersion: () => ++ownerScopeVersion,
+    selectOwner: owner => { selectedOwner = owner; },
+    setOwners: owners => { scopeOwners = owners; },
+    setDefault: view => { defaultOwnerView = view; },
+    read: api, applyPreferences: preferences => applyPersonalLayout(preferences.layout, preferences),
+    renderShell: renderApplicationShell,
+    closeEditors() {
+      if(typeof closeTransactionRuleNotice === "function")closeTransactionRuleNotice();
+      closeTransactionDetail();
+    },
+    clearWorkspaces() {
+      accountsCache = [];
+      forecastLifecycle.clear();
+      billsLifecycle.clear();
+      reportingLifecycle.clear();
+      analysisLifecycle.clear();
+      taxDocumentLifecycle.clear();
+      clearExpenseCapture();
+      if(typeof clearAccountsWorkspace === "function")clearAccountsWorkspace();
+      if(typeof clearBudgetWorkspace === "function")clearBudgetWorkspace();
+      if(typeof clearInvestmentWorkspace === "function")clearInvestmentWorkspace();
+      if(typeof clearPayrollMatch === "function")clearPayrollMatch();
+      clearUploadHistory();
+      if(typeof clearImportReview === "function")clearImportReview();
+      clearTransactionWorkspace();
+      savingsLifecycle.clear();
+      savingsForecastLifecycle.clear();
+      renderModernDashboard({immediate:true});
+    },
+    resetEntityScope: entityLifecycle.scopeChanged,
+    refreshDashboard: loadDashboard, refreshForecast: loadCoverage, refreshAccounts,
+    refreshView: () => pulseRouter.refreshScope(),
+    accountOverview: () => goView("accounts"),
+    refreshSettings() { if(activePulseView === "settings")void settingsLifecycle.enter(); },
   });
   const { mountApplicationShell } = routes;
   paintShell ||= mountApplicationShell($("shellRoot"));

@@ -24,7 +24,11 @@ type RouteContext<Transaction> = {
   resetLedger: () => void;
   features: Record<
     Page,
-    { enter: (target?: BillTarget) => void; leave?: (next: Page) => void }
+    {
+      enter: (target?: BillTarget) => undefined | Promise<unknown>;
+      scopeRefresh?: () => undefined | Promise<unknown>;
+      leave?: (next: Page) => void;
+    }
   >;
   openAccount: (key: string) => Promise<void>;
   ledger: Omit<LedgerActions<Transaction>, "current">;
@@ -77,8 +81,9 @@ export function createRouteController<Transaction>(
       );
     context.closeAccountDetail();
     context.positionHeader();
-    if (load) context.features[view].enter(target);
+    const result = load ? context.features[view].enter(target) : undefined;
     window.scrollTo({ top: 0, behavior: "instant" });
+    return result;
   }
 
   async function restore() {
@@ -128,7 +133,11 @@ export function createRouteController<Transaction>(
       context.closeDetail();
       const page = view as Page;
       record(pagePaths[page]);
-      enter(page, target);
+      return enter(page, target);
+    },
+    refreshScope() {
+      const feature = context.features[context.currentView()];
+      return feature.scopeRefresh ? feature.scopeRefresh() : feature.enter();
     },
     enterLedger() {
       enter("transactions", undefined, false);

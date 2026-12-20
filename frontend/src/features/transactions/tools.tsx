@@ -363,10 +363,11 @@ function Categories({
               }}
             >
               {!draft.parent && (
-                <div className="pulse-financial-fields">
-                  <label>
+                <div className="pulse-financial-fields tw:items-start">
+                  <label className="tw:m-0! tw:grid tw:gap-1">
                     Name
                     <input
+                      className="tw:mt-0!"
                       required
                       maxLength={100}
                       value={draft.name}
@@ -375,9 +376,10 @@ function Categories({
                       }
                     />
                   </label>
-                  <label>
+                  <label className="tw:m-0! tw:grid tw:gap-1">
                     Parent category
                     <input
+                      className="tw:mt-0!"
                       list={groupId}
                       required
                       maxLength={100}
