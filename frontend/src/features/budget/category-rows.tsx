@@ -404,13 +404,11 @@ function BudgetPlan({ plan }: { plan: Plan }) {
               plan.onSection(section.kind, event.currentTarget.open)
             }
           >
-            <summary
-              className={`${rowGrid} tw:min-h-8 tw:cursor-pointer tw:list-none tw:[&::-webkit-details-marker]:hidden`}
-            >
-              <strong className="tw:col-span-3 tw:md:col-span-1">
+            <summary className="tw:grid tw:min-h-8 tw:min-w-0 tw:cursor-pointer tw:list-none tw:grid-cols-[repeat(3,minmax(max-content,1fr))] tw:items-center tw:gap-x-2 tw:gap-y-1 tw:lg:grid-cols-[minmax(0,1.7fr)_minmax(4rem,.8fr)_repeat(3,minmax(max-content,1fr))_2.25rem] tw:[&::-webkit-details-marker]:hidden">
+              <strong className="tw:col-span-full tw:max-lg:flex tw:max-lg:min-h-9 tw:max-lg:items-center tw:max-lg:pe-10 tw:lg:col-span-1">
                 {section.kind} expenses
               </strong>
-              <span className="tw:col-span-full tw:row-start-2 tw:md:col-span-1 tw:md:row-start-auto">
+              <span className="tw:col-span-full tw:row-start-2 tw:lg:col-span-1 tw:lg:row-start-auto">
                 <Meter
                   progress={section.progress}
                   kind={section.kind}
@@ -422,7 +420,10 @@ function BudgetPlan({ plan }: { plan: Plan }) {
                 ["Spent", section.actual],
                 ["Remaining", section.remaining],
               ].map(([label, amount]) => (
-                <span key={label} className={`${moneyClass} tw:text-sm`}>
+                <span
+                  key={label}
+                  className={`${moneyClass} tw:row-start-3 tw:text-sm tw:whitespace-nowrap tw:max-sm:text-[13px] tw:lg:row-start-auto`}
+                >
                   <small className="tw:block tw:text-xs tw:text-subtle">
                     {label}
                   </small>

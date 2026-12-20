@@ -490,6 +490,65 @@ try {
             hostScrollWidth: element.scrollWidth,
             viewportHeight: innerHeight,
             documentHeight: document.documentElement.scrollHeight,
+            budgetSectionBounds: [
+              ...element.querySelectorAll("[data-expense-shell]"),
+            ].map((section) => {
+              const summary = section.querySelector(
+                ":scope > details > summary",
+              );
+              const action = section
+                .querySelector(":scope > button")
+                .getBoundingClientRect();
+              const intersects = (a, b) =>
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+              const summaryBounds = summary.getBoundingClientRect();
+              const withinSummary = (bounds) =>
+                bounds.left >= summaryBounds.left - 1 &&
+                bounds.right <= summaryBounds.right + 1;
+              const textBounds = (node, cell) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const text = range.getBoundingClientRect();
+                const bounds = cell.getBoundingClientRect();
+                return {
+                  text: node.textContent.trim(),
+                  lines: range.getClientRects().length,
+                  fits:
+                    text.left >= bounds.left - 1 &&
+                    text.right <= bounds.right + 1 &&
+                    withinSummary(text) &&
+                    text.left >= -1 &&
+                    text.right <= innerWidth + 1,
+                  overlapsMenu: intersects(text, action),
+                };
+              };
+              const title = textBounds(
+                summary.firstElementChild,
+                summary.firstElementChild,
+              );
+              const progress = summary
+                .querySelector("progress")
+                .getBoundingClientRect();
+              const progressOverlapsMenu = intersects(progress, action);
+              const progressFits = withinSummary(progress);
+              const metrics = [
+                ...summary.querySelectorAll(":scope > span > small"),
+              ].map((label) => ({
+                label: textBounds(label, label.parentElement),
+                amount: textBounds(
+                  label.parentElement.lastChild,
+                  label.parentElement,
+                ),
+              }));
+              return {
+                section: title.text,
+                title,
+                progressOverlapsMenu,
+                progressFits,
+                metrics,
+              };
+            }),
             reportMetricBounds: [
               ...element.querySelectorAll("[data-report-metrics] dd"),
             ].map((value) => {
@@ -516,6 +575,26 @@ try {
           if (geometry.reportMetricBounds.some((value) => !value.fits))
             throw new Error(
               `Reporting metric text exceeded its cell at ${theme} ${width}px`,
+            );
+          if (
+            geometry.budgetSectionBounds.some(
+              ({ title, progressOverlapsMenu, progressFits, metrics }) =>
+                !title.fits ||
+                title.overlapsMenu ||
+                progressOverlapsMenu ||
+                !progressFits ||
+                metrics.some(
+                  ({ label, amount }) =>
+                    !label.fits ||
+                    label.overlapsMenu ||
+                    !amount.fits ||
+                    amount.lines !== 1 ||
+                    amount.overlapsMenu,
+                ),
+            )
+          )
+            throw new Error(
+              `Budget section text or progress overlaps its menu or exceeds its cell at ${theme} ${width}px: ${JSON.stringify(geometry.budgetSectionBounds)}`,
             );
           if ([1440, 390].includes(width)) {
             await page.screenshot({

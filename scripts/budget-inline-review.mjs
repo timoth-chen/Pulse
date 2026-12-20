@@ -60,6 +60,19 @@ try {
   const partner = await read(path(morgan));
   await page.goto("/budget");
   await summary.getByText("Expected income").waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileFixed = plan.locator('[data-expense-plan="Fixed"]');
+  await plan.getByRole("button", { name: "Fixed section actions" }).click();
+  await capture("mobile-section-menu");
+  await page.getByRole("menuitem", { name: "Add allocation" }).click();
+  const mobileAllocation = mobileFixed.getByRole("form", { name: "Quick allocation" });
+  await mobileAllocation.waitFor();
+  await capture("mobile-section-allocation");
+  await mobileAllocation.getByRole("button", { name: "Cancel allocation" }).click();
+  await mobileAllocation.waitFor({ state: "hidden" });
+  assert.deepEqual((await read(path())).totals, before.totals);
+  await mobileFixed.locator("summary").first().click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   const edit = (name, category = name) => plan.locator(`[data-budget-category="${category}"]`).getByRole("button", { name: new RegExp(`Edit ${name} planned amount`) });
   async function commit(name, amount, visible) {
     const row = plan.locator(`[data-budget-category="${name}"]`);
