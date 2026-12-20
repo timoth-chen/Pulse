@@ -111,7 +111,7 @@ export function CategorySelect({
                         <Combobox.ItemIndicator>
                           <Check aria-hidden size={15} />
                         </Combobox.ItemIndicator>
-                        <CategoryLabel {...item} />
+                        <CategoryLabel presentation="plain" {...item} />
                       </Combobox.Item>
                     )}
                   </Combobox.Collection>

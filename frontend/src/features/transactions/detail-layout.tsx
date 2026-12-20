@@ -116,7 +116,11 @@ export function mountTransactionDetailLayout(
           </p>
           {!activeSplit && category && (
             <div>
-              <CategoryLabel {...catalog.get(category)} name={category} />
+              <CategoryLabel
+                presentation="plain"
+                {...catalog.get(category)}
+                name={category}
+              />
             </div>
           )}
           <OriginalStatement value={original} />
@@ -139,7 +143,11 @@ export function mountTransactionDetailLayout(
                 key={JSON.stringify([category, index])}
                 className="tw:flex tw:items-start tw:justify-between tw:gap-3"
               >
-                <CategoryLabel {...catalog.get(category)} name={category} />
+                <CategoryLabel
+                  presentation="plain"
+                  {...catalog.get(category)}
+                  name={category}
+                />
                 <strong className="tw:shrink-0 tw:tabular-nums">
                   {signedMoney(amount)}
                 </strong>

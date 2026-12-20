@@ -25,7 +25,7 @@
       "scripts/phase4-reconciliation.mjs",
       "scripts/phase4-volume.mjs",
       "scripts/verify-backup-restore.js",
-      "public/dashboard-shell.js"
+      "scripts/layout-defect-review.mjs"
     ]
   },
   "css": {
@@ -42,37 +42,5 @@
         "organizeImports": "on"
       }
     }
-  },
-  "overrides": [
-    {
-      "includes": ["public/dashboard-shell.js"],
-      "javascript": {
-        "globals": [
-          "$",
-          "PulseLayout",
-          "api",
-          "applyPersonalLayout",
-          "del",
-          "billsLifecycle",
-          "goView",
-          "forecastLifecycle",
-          "loadTransactions",
-          "openAccountDetail",
-          "openAccountEditor",
-          "openExpenseCapture",
-          "savingsLifecycle",
-          "openTransactionDetail",
-          "entityLifecycle",
-          "ownerScopeVersion",
-          "personalLayout",
-          "post",
-          "put",
-          "refreshAccounts",
-          "refreshOwnerChoices",
-          "selectedOwner",
-          "signedInUser"
-        ]
-      }
-    }
-  ]
+  }
 }

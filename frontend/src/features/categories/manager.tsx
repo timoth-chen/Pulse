@@ -182,6 +182,7 @@ function Categories({
               >
                 <ChevronDown size={16} aria-hidden />
                 <CategoryLabel
+                  presentation="plain"
                   name={group}
                   color={items[0].groupColor}
                   resolvedEmoji={items[0].groupEmoji}
@@ -244,7 +245,7 @@ function Categories({
                     key={category.name}
                     className="tw:flex tw:items-center tw:justify-between tw:gap-2"
                   >
-                    <CategoryLabel {...category} />
+                    <CategoryLabel presentation="plain" {...category} />
                     <MenuActions label={`Actions for ${category.name}`}>
                       <Menu.Item
                         className={menuItemClass}
@@ -360,6 +361,7 @@ function Categories({
                   />
                 </label>
                 <CategoryLabel
+                  presentation="plain"
                   name={draft.name || "Preview"}
                   resolvedEmoji={
                     (draft.emoji ?? draft.previousEmoji) || draft.defaultEmoji

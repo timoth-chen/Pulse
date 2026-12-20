@@ -176,7 +176,11 @@ For compact control and overlay composition, use the [shadcn Base Badge](https:/
 | Payroll review summary | `features/payroll/insights.tsx` renders expected and recorded pay evidence using the existing schedule and statement responses and the shared ECharts runtime. | `public/payroll.js` still owns scoped fetching, editing, import review, matching and detailed deduction and contribution evidence. Remove the rendering callback when Payroll owns the complete route. |
 
 
-### Shared category pills, transaction tags and report breakdowns
+### Cash Outlook day details
+
+`features/cash-forecast/chart-tooltip.ts` uses ECharts' supported HTML formatter with native, themed label-and-value rows. It measures the movement preview against available chart height, keeps authoritative totals visible and opens the existing dated Daily balances disclosure for the complete source. A compact native text action is necessary inside the ECharts-managed DOM; chart Enter provides the equivalent keyboard action. The old tooltip CSS was removed.
+
+### Shared category presentation, transaction tags and report breakdowns
 
 | Surface | Implementation | Active consumers and retirement conditions |
 | --- | --- | --- |
@@ -184,7 +188,7 @@ For compact control and overlay composition, use the [shadcn Base Badge](https:/
 | Transaction tags | `features/transactions/tag-picker.tsx` composes Base UI Combobox with Badge and Button, mounted by `editor-fields.tsx` | Transactions and Account Detail write through the same Sheet. The classic tag picker and its styles are retired. |
 | Original statement | `features/transactions/detail-layout.tsx` | Shared Sheet summary owns the read-only presentation and copy feedback. The persisted financial metadata remains server-owned. |
 | Calendar and Bills | `features/calendar/workspace.tsx` and `features/bills/{rows,occurrence-amount,payment}.tsx` | Calendar uses a semantic day button grid and responsive event markers. The existing Calendar adapter owns scoped loading, transfer integration and calendar export. |
-| Category breakdown | `features/reporting/category-breakdown.tsx` | The React component shares semantic lists, category pills and independent horizontal bars. This compact chart uses CSS tracks to keep whole rows keyboard-actionable. Cash Flow and Reports use existing classic chart navigation, filters and drill-down endpoints. |
+| Category breakdown | `features/reporting/category-breakdown.tsx` | The React component shares semantic lists, emoji and category text with independent horizontal bars. This compact chart uses CSS tracks to keep whole rows keyboard-actionable. Cash Flow and Reports use existing classic chart navigation, filters and drill-down endpoints. |
 
 
 ### Budget planning and shared category controls

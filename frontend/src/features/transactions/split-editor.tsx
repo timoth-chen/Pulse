@@ -163,7 +163,7 @@ function SplitEditor(props: EditorProps) {
         value: category.name,
         label: category.name,
         group: category.group,
-        content: <CategoryLabel {...category} />,
+        content: <CategoryLabel presentation="plain" {...category} />,
       })),
     [props.categories],
   );
@@ -367,6 +367,7 @@ function SplitEditor(props: EditorProps) {
                     className="tw:h-auto tw:min-h-8 tw:min-w-0 tw:justify-between tw:whitespace-normal tw:py-1 tw:text-start"
                   >
                     <CategoryLabel
+                      presentation="plain"
                       {...selectedCategory}
                       name={part.category || "Choose category"}
                     />

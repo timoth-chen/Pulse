@@ -85,7 +85,11 @@ function Insight({
           Transactions
         </Button>
         <h3 className="tw:m-0 tw:mr-auto tw:min-w-0 tw:text-lg tw:wrap-anywhere">
-          {category ? <CategoryLabel {...category} /> : name}
+          {category ? (
+            <CategoryLabel presentation="plain" {...category} />
+          ) : (
+            name
+          )}
         </h3>
         {kind === "category" && (
           <Button variant="outline" onClick={edit}>

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Badge } from "../ui/badge";
 import {
+  categoryBar,
   categoryPaint,
   financialColour,
   identityTint,
@@ -76,8 +77,34 @@ export function CategoryGlyph(identity: Omit<CategoryIdentity, "name">) {
   );
 }
 
-export function CategoryLabel({ name, ...identity }: CategoryIdentity) {
+export function CategoryLabel({
+  name,
+  presentation = "pill",
+  ...identity
+}: CategoryIdentity & { presentation?: "pill" | "plain" }) {
   const colour = identity.identityColor || identity.color;
+  if (presentation === "plain")
+    return (
+      <span
+        data-category-presentation="plain"
+        className="tw:inline-flex tw:min-w-0 tw:max-w-full tw:items-center tw:gap-1.5 tw:text-sm"
+      >
+        <CategoryEmoji
+          emoji={identity.resolvedEmoji || identity.defaultEmoji}
+        />
+        {isIdentityColour(colour) && (
+          <span
+            aria-hidden
+            data-slot="category-indicator"
+            className="tw:size-1.5 tw:shrink-0 tw:rounded-full"
+            style={{ backgroundColor: categoryBar(colour) }}
+          />
+        )}
+        <span className="tw:min-w-0 tw:whitespace-normal tw:wrap-anywhere">
+          {name}
+        </span>
+      </span>
+    );
   return (
     <Badge
       appearance="category"

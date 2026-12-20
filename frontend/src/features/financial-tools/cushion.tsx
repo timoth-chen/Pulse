@@ -345,7 +345,10 @@ function CushionForm({
                       />
                       <span className="tw:min-w-0 tw:flex-1">
                         {row.identity ? (
-                          <CategoryLabel {...row.identity} />
+                          <CategoryLabel
+                            presentation="plain"
+                            {...row.identity}
+                          />
                         ) : (
                           row.name
                         )}

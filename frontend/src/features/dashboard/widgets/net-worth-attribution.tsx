@@ -261,7 +261,10 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
                 <li key={row.id} className="tw:py-2">
                   <div className="tw:flex tw:justify-between tw:gap-3">
                     {row.categoryIdentity ? (
-                      <CategoryLabel {...row.categoryIdentity} />
+                      <CategoryLabel
+                        presentation="plain"
+                        {...row.categoryIdentity}
+                      />
                     ) : (
                       <span>{row.label}</span>
                     )}

@@ -81,11 +81,14 @@ export function OpeningBalance({ result }: { result: Forecast }) {
 export function DailyBalances({
   result,
   compare,
+  date,
+  setDate,
 }: {
   result: Forecast;
   compare: boolean;
+  date: string;
+  setDate: (date: string) => void;
 }) {
-  const [date, setDate] = useState("");
   const current =
     result.timeline.find((row) => row.date === date) ?? result.timeline[0];
   if (!current) return null;
@@ -274,11 +277,18 @@ const detailOptions = [
 export function ForecastDetails({
   result,
   compare,
+  active,
+  setActive,
+  date,
+  setDate,
 }: {
   result: Forecast;
   compare: boolean;
+  active: string[];
+  setActive: (values: string[]) => void;
+  date: string;
+  setDate: (date: string) => void;
 }) {
-  const [active, setActive] = useState<string[]>([]);
   const id = useId();
   return (
     <div className="tw:grid tw:gap-3">
@@ -313,7 +323,12 @@ export function ForecastDetails({
       >
         {active[0] === detailOptions[0] && <OpeningBalance result={result} />}
         {active[0] === detailOptions[1] && (
-          <DailyBalances result={result} compare={compare} />
+          <DailyBalances
+            result={result}
+            compare={compare}
+            date={date}
+            setDate={setDate}
+          />
         )}
         {active[0] === detailOptions[2] && <Assumptions result={result} />}
       </section>

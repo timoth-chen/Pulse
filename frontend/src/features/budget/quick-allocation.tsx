@@ -56,6 +56,7 @@ export function AllocationLabel({ option }: { option: Option }) {
   const { catalog, category, targetType } = option;
   return (
     <CategoryLabel
+      presentation="plain"
       {...catalog}
       name={category}
       {...(targetType === "parent"

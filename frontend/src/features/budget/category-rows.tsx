@@ -118,10 +118,12 @@ function BudgetCategoryRow({
   row,
   identity,
   plan,
+  indented = false,
 }: {
   row: Row;
   identity?: Category;
   plan: Plan;
+  indented?: boolean;
 }) {
   const {
     category,
@@ -139,9 +141,12 @@ function BudgetCategoryRow({
   return (
     <div>
       <div className={`${rowGrid} tw:py-1.5`} data-budget-category={category}>
-        <div className="tw:col-span-3 tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1 tw:md:col-span-1">
+        <div
+          className={`tw:col-span-3 tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1 tw:md:col-span-1 ${indented ? "tw:ps-6" : ""}`}
+        >
           {identity ? (
             <CategoryLabel
+              presentation="plain"
               {...identity}
               name={category}
               {...(parent
@@ -273,6 +278,7 @@ function FamilyRows({
         entry.parent ? `parent:${entry.category}` : entry.category,
       )}
       plan={plan}
+      indented
     />
   );
   return (
@@ -293,6 +299,7 @@ function FamilyRows({
           <span className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold">
             {parent ? (
               <CategoryLabel
+                presentation="plain"
                 name={family.name}
                 identityColor={parent.groupColor}
                 resolvedEmoji={parent.groupEmoji}

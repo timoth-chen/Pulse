@@ -1179,14 +1179,25 @@ try {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
     }, theme);
-    const foreground = await healthIcon.evaluate(
-      (icon) => getComputedStyle(icon).color,
-    );
-    const ledger = geometries.find(
-      (entry) => entry.width === 1440 && entry.theme === theme,
-    );
-    assert.equal(foreground, ledger.colours[1].color);
-    budgetIdentity.push({ theme, icon: "🩺", foreground });
+    const appearance = await healthIcon.evaluate((icon) => {
+      const label = icon.closest('[data-category-presentation="plain"]');
+      const indicator = label.querySelector('[data-slot="category-indicator"]');
+      const probe = document.createElement("span");
+      probe.style.backgroundColor =
+        "oklch(from #e11768 var(--category-bar-lightness) clamp(0, calc(c * 1.1), 0.24) h)";
+      label.append(probe);
+      const expected = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {
+        foreground: getComputedStyle(icon).color,
+        background: getComputedStyle(label).backgroundColor,
+        indicator: getComputedStyle(indicator).backgroundColor,
+        expected,
+      };
+    });
+    assert.equal(appearance.background, "rgba(0, 0, 0, 0)");
+    assert.equal(appearance.indicator, appearance.expected);
+    budgetIdentity.push({ theme, icon: "🩺", ...appearance });
     await capture(page, `budget-identity-${theme}`);
   }
   const currentMonth = date.slice(0, 7);

@@ -36,6 +36,7 @@ class CategorySelectHost extends HTMLElement {
               : identity?.group),
           content: identity ? (
             <CategoryLabel
+              presentation="plain"
               {...identity}
               name={name}
               {...(parent

@@ -1,12 +1,9 @@
 import type { EChartsOption, LineSeriesOption, SeriesOption } from "echarts";
 import { useEffect, useRef } from "react";
 import { init } from "../../components/charts/runtime";
-import {
-  dateText,
-  money,
-  signedMoney,
-} from "../../components/financial/format";
+import { dateText, money } from "../../components/financial/format";
 import { type ChartDay, fundsChartData } from "./chart-data.mjs";
+import { forecastTooltip } from "./chart-tooltip";
 import type { Forecast } from "./types";
 
 const shortDate = new Intl.DateTimeFormat("en-CA", {
@@ -25,93 +22,12 @@ const after = "After purchases";
 const impact = "Purchase impact";
 const zero = "Zero balance";
 
-function tooltip(row: ChartDay, compare: boolean) {
-  const node = document.createElement("div");
-  node.className = "cash-outlook-tooltip";
-  const date = document.createElement("b");
-  date.textContent = dateText(row.date);
-  node.append(date);
-  let group: HTMLElement = node;
-  function section() {
-    group = document.createElement("div");
-    group.className = "tw:block tw:mt-[0.45rem]";
-    node.append(group);
-  }
-  function item(
-    label: string,
-    amount: number,
-    signed = false,
-    closing = false,
-  ) {
-    const line = document.createElement("div");
-    const description = document.createElement("span");
-    const value = document.createElement("strong");
-    description.textContent = label;
-    value.textContent = signed ? signedMoney(amount) : money(amount);
-    line.append(description, value);
-    if (closing) line.className = "tw:text-sm tw:font-[650]";
-    group.append(line);
-  }
-  const base = row.baselineDay;
-  if (!base.events.length && !row.events.length && !row.sameDayPurchaseEffect) {
-    if (compare && row.difference) {
-      item("Baseline closing balance", base.balance);
-      item("Simulated closing balance", row.balance, false, true);
-      item("Cumulative difference", row.difference, true);
-    } else {
-      item("Closing balance", row.balance, false, true);
-    }
-    return node;
-  }
-  item(
-    compare ? "Baseline opening balance" : "Opening balance",
-    base.openingBalance,
-  );
-  if (base.events.length) section();
-  for (const event of base.events.slice(0, 4)) {
-    const status =
-      event.estimated ||
-      /estimate|expected|awaiting/i.test(`${event.kind} ${event.label}`)
-        ? " · estimated"
-        : event.kind === "Recorded"
-          ? " · posted"
-          : "";
-    item(event.label + status, event.amount, true);
-  }
-  if (base.events.length > 4) {
-    const hint = document.createElement("p");
-    hint.textContent = `See Daily balances for all ${base.events.length} movements.`;
-    group.append(hint);
-  }
-  section();
-  item("Total incoming", base.incoming, true);
-  item("Total outgoing", -base.outgoing, true);
-  item("Net change", base.netChange, true);
-  item(
-    compare ? "Baseline closing balance" : "Closing balance",
-    base.balance,
-    false,
-    true,
-  );
-  if (base.intradayLow < Math.min(base.openingBalance, base.balance))
-    item("Intraday low", base.intradayLow);
-  if (compare) {
-    section();
-    if (row.openingBalance !== base.openingBalance)
-      item("Simulated opening balance", row.openingBalance);
-    if (row.sameDayPurchaseEffect)
-      item("Purchase effect this day", row.sameDayPurchaseEffect, true);
-    item("Simulated closing balance", row.balance, false, true);
-    item("Cumulative difference", row.difference, true);
-  }
-  return node;
-}
-
 function options(
   element: HTMLElement,
   forecast: Forecast,
   rows: ChartDay[],
   compare: boolean,
+  openDay: (date: string) => void,
 ): EChartsOption {
   const css = getComputedStyle(element);
   const token = (name: string) => css.getPropertyValue(name).trim();
@@ -304,6 +220,7 @@ function options(
       triggerOn: "mousemove|click|mousewheel",
       confine: true,
       enterable: true,
+      padding: [7, 10],
       transitionDuration: 0,
       backgroundColor: surface,
       borderColor: token("--border"),
@@ -319,7 +236,7 @@ function options(
         const row = Array.isArray(value)
           ? byTime.get(Number(value[0]))
           : undefined;
-        return row ? tooltip(row, compare) : "";
+        return row ? forecastTooltip(element, row, compare, openDay) : "";
       },
     },
     series,
@@ -329,9 +246,11 @@ function options(
 export function ForecastChart({
   result,
   compare,
+  openDay,
 }: {
   result: Forecast;
   compare: boolean;
+  openDay: (date: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -346,7 +265,13 @@ export function ForecastChart({
     let index = 0;
     const render = () => {
       narrow = element.clientWidth < 540;
-      chart.setOption(options(element, result, rows, compare), true);
+      chart.setOption(
+        options(element, result, rows, compare, (date) => {
+          hide();
+          openDay(date);
+        }),
+        true,
+      );
     };
     const size = new ResizeObserver(() => {
       chart.resize();
@@ -392,6 +317,12 @@ export function ForecastChart({
       }
     }
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Enter" && event.target === element) {
+        event.preventDefault();
+        hide();
+        openDay(rows[index].date);
+        return;
+      }
       if (event.key === "Escape") {
         hide();
         return;
@@ -412,6 +343,13 @@ export function ForecastChart({
       }
     };
     const onFocus = () => select(index, element.matches(":focus-visible"));
+    const onBlur = (event: FocusEvent) => {
+      if (
+        !(event.relatedTarget instanceof Node) ||
+        !element.contains(event.relatedTarget)
+      )
+        hide();
+    };
     render();
     select(0, false);
     size.observe(element);
@@ -421,7 +359,7 @@ export function ForecastChart({
     });
     element.addEventListener("keydown", onKey);
     element.addEventListener("focus", onFocus);
-    element.addEventListener("blur", hide);
+    element.addEventListener("blur", onBlur);
     chart.on("click", { seriesName: impact }, ({ value }) => {
       if (!Array.isArray(value)) return;
       const point = rows.findIndex((row) => row.time === value[0]);
@@ -432,17 +370,17 @@ export function ForecastChart({
       theme.disconnect();
       element.removeEventListener("keydown", onKey);
       element.removeEventListener("focus", onFocus);
-      element.removeEventListener("blur", hide);
+      element.removeEventListener("blur", onBlur);
       chart.dispose();
     };
-  }, [result, compare]);
+  }, [result, compare, openDay]);
   return (
     <div
       ref={host}
-      className="cash-outlook-chart"
+      className={`cash-outlook-chart ${compare ? "tw:h-72!" : ""}`}
       tabIndex={0}
       role="slider"
-      aria-label="Forecast date. Use arrow keys for days or Page Up and Page Down for purchases"
+      aria-label="Forecast date. Use arrow keys for days, Page Up and Page Down for purchases, or Enter for day details"
       aria-valuemin={1}
       aria-valuemax={result.timeline.length}
       aria-valuenow={1}

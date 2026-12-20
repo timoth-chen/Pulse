@@ -1,3 +1,4 @@
+import { useCallback, useRef, useState } from "react";
 import { Disclosure } from "../../components/financial/display";
 import {
   dateText,
@@ -100,6 +101,18 @@ export function ForecastResult({
   scopeLabel,
   updatePayroll,
 }: Props) {
+  const [details, setDetails] = useState<string[]>([]);
+  const [date, setDate] = useState("");
+  const detailsHost = useRef<HTMLDivElement>(null);
+  const openDay = useCallback((selected: string) => {
+    setDate(selected);
+    setDetails(["Daily balances"]);
+    requestAnimationFrame(() =>
+      detailsHost.current
+        ?.querySelector<HTMLElement>('[role="combobox"]')
+        ?.focus(),
+    );
+  }, []);
   return (
     <section
       className="funds-forecast-panel pulse-dashboard-ui"
@@ -112,9 +125,18 @@ export function ForecastResult({
       </p>
       <ForecastMetrics result={result} compare={compare} />
       <ForecastStatus result={result} compare={compare} />
-      <ForecastChart result={result} compare={compare} />
+      <ForecastChart result={result} compare={compare} openDay={openDay} />
       <div className="cash-forecast-notes tw:border-0!">
-        <ForecastDetails result={result} compare={compare} />
+        <div ref={detailsHost}>
+          <ForecastDetails
+            result={result}
+            compare={compare}
+            active={details}
+            setActive={setDetails}
+            date={date}
+            setDate={setDate}
+          />
+        </div>
         {advanced && (
           <>
             <CashTimeline result={result} />
