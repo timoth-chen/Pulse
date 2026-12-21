@@ -6,7 +6,7 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 
 | Location | Ownership |
 | --- | --- |
-| `frontend/src/app/shell/` | Shared React navigation, page title, theme and sidebar layout. The profile selector lives in `frontend/src/app/`. |
+| `frontend/src/app/shell/` | Shared React navigation, active route, browser session and owner scope, page title, theme and sidebar layout. The profile selector lives in `frontend/src/app/`. |
 | `frontend/src/components/ui/` | Styled library primitives |
 | `frontend/src/components/financial/` | Shared CAD and Toronto calendar formatting, account and category identity, signed monetary fields, date/month controls, category selectors, financial metrics, disclosures and rows |
 | `frontend/src/components/charts/` | Shared modular ECharts runtime, lazy chart presentation, legends, accessible values tables and generic financial chart options |

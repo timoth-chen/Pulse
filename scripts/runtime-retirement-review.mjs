@@ -42,6 +42,12 @@ try {
     data: { userId: "avery-demo" },
   });
   const page = await context.newPage();
+  await page.goto("/health");
+  await page.evaluate(async () => {
+    const previous = await caches.open("household-finance-v293");
+    await previous.put("/transactions.js", new Response("previous shell"));
+    await caches.open("pulse-unrelated-review");
+  });
   await page.goto("/transactions");
   await page
     .getByRole("table", { name: "Transactions", exact: true })
@@ -75,7 +81,9 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v294"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v295"));
+  assert.ok(!cache.some((item) => item.name === "household-finance-v293"));
+  assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(
     cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),
   );

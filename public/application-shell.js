@@ -1,4 +1,3 @@
-let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
@@ -16,6 +15,7 @@ const isTransactionDetailOpen = () => transactionLifecycle?.isDetailOpen() ?? fa
 const openNewTransaction = defaults => transactionLifecycle?.openNew(defaults);
 const clearTransactionWorkspace = () => transactionLifecycle?.clear();
 let layoutLifecycle, dashboardLifecycle, headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
+Object.defineProperty(window, 'activePulseView', {get: () => pulseRouter?.view ?? 'dashboard'});
 const refreshModernDashboard = () => dashboardLifecycle?.refresh();
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
@@ -263,8 +263,7 @@ async function initApplicationShell() {
     signedIn: () => document.body.classList.contains("signed-in"),
     scopeVersion: () => ownerScopeVersion,
     closeDetail() { closeTransactionDetail(); ruleLifecycle.clear(); },
-    currentView: () => activePulseView,
-    setView(view) { activePulseView = view; renderApplicationShell({positionHeader:false}); },
+    renderNavigation: () => renderApplicationShell({positionHeader:false}),
     onSwitch() { ruleLifecycle.clear(); expenseLifecycle.clear(); calendarLifecycle.closeEditor(); billsLifecycle.clear(); taxDocumentLifecycle.clear(); analysisLifecycle.clear(); },
     closeAccountDetail: closeDetailContext,
     positionHeader: headerControls.position,

@@ -16,8 +16,7 @@ type RouteContext<Transaction> = {
   signedIn: () => boolean;
   scopeVersion: () => number;
   closeDetail: () => void;
-  currentView: () => Page;
-  setView: (view: Page) => void;
+  renderNavigation: () => void;
   onSwitch: () => void;
   closeAccountDetail: () => void;
   positionHeader: () => void;
@@ -40,6 +39,7 @@ export function createRouteController<Transaction>(
   let revision = 0;
   let restoring = false;
   let suppressHistory = 0;
+  let activeView: Page = "dashboard";
 
   function record(path: string) {
     if (
@@ -51,13 +51,14 @@ export function createRouteController<Transaction>(
   }
 
   function enter(view: Page, target?: BillTarget, load = true) {
-    const previous = context.currentView();
+    const previous = activeView;
     if (previous !== view) {
       context.onSwitch();
       context.features[previous].leave?.(view);
     }
+    activeView = view;
     document.body.dataset.activeView = view;
-    context.setView(view);
+    context.renderNavigation();
     if (view === "transactions") {
       const summary = document.querySelector<HTMLDetailsElement>(
         ".transaction-statistics",
@@ -122,6 +123,9 @@ export function createRouteController<Transaction>(
 
   return {
     restore,
+    get view() {
+      return activeView;
+    },
     get restoring() {
       return restoring || suppressHistory > 0;
     },
@@ -136,7 +140,7 @@ export function createRouteController<Transaction>(
       return enter(page, target);
     },
     refreshScope() {
-      const feature = context.features[context.currentView()];
+      const feature = context.features[activeView];
       return feature.scopeRefresh ? feature.scopeRefresh() : feature.enter();
     },
     navigateLedgerTool(tab: string) {
@@ -163,6 +167,7 @@ export function createRouteController<Transaction>(
       }
     },
     recordAccount(key: string) {
+      if (activeView !== "accounts") enter("accounts", undefined, false);
       record(accountPath(key));
     },
     recordEntity(

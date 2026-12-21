@@ -11,6 +11,7 @@ import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 
 export { mountAccountActivity } from "./activity";
+export { mountAccountsSummary } from "./summary";
 export const loadBalanceViews = () => import("./balance-history");
 export const loadObservedBalance = () => import("./observed-balance");
 export const loadAssetFacts = () => import("./asset-facts");

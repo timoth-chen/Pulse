@@ -1,6 +1,6 @@
 /* Account workspace. Manual balances are recorded by the server, not inferred from expenses. */
-let accountsOverviewData, summaryInPercent = false, accountRequest = 0;
-let accountsAttribution,accountsModule,accountsList;
+let accountsOverviewData, accountRequest = 0;
+let accountsAttribution,accountsModule,accountsList,accountsSummary;
 function loadAccountsModule(){
  return accountsModule||=import('/dashboard-assets/accounts.js').catch(error=>{accountsModule=null;throw error;});
 }
@@ -15,6 +15,7 @@ function clearAccountsWorkspace(){
  disposeAccountBalanceView($('accountsHistoryPanel'));
  accountsOverviewData=null;
  accountsList?.clear();
+ accountsSummary?.(null);
  closeDetailContext();
 }
 async function readAccountWorkspace(url){
@@ -22,8 +23,6 @@ async function readAccountWorkspace(url){
  return readAccounts({profile:signedInUser?.id||'',owner:selectedOwner,url,get:api});
 }
 const accountTypeNames = { checking:'Chequing', savings:'Savings', cash:'Cash', investment:'Investment', credit:'Credit card', other:'Other asset', loan:'Loan' };
-const accountGroupColors={cash:'var(--finance-income)',investments:'var(--finance-investment)',other:'var(--finance-yield)',credit:'var(--finance-card-charge)',loans:'var(--dash-negative)'};
-const financialSeriesColor=(id,side)=>side==='liabilities'?(id==='loans'?'var(--dash-negative)':'var(--finance-card-charge)'):(id==='credit'||id==='loans'?'var(--finance-income)':accountGroupColors[id]);
 async function loadAccountsOverview() {
   const request = ++accountRequest,scope=ownerScopeVersion;
   const params = new URLSearchParams({ period:$('accountsRange').value,frequency:$('accountsFrequency').value,group:$('accountsGroup').value,account:$('accountsSpecific').value,minAmount:$('accountsMinAmount').value,maxAmount:$('accountsMaxAmount').value,q:$('accountsSearch').value });
@@ -40,7 +39,11 @@ async function loadAccountsOverview() {
     renderBalanceHistory(data.history,'accountsHistoryPanel');
     if(data.attribution)void renderAccountsAttribution(data.attribution,request);
     renderAccountsChart();
-    renderAccountGroups(); renderAccountsSummary();
+    renderAccountGroups();
+    const {mountAccountsSummary}=await loadAccountsModule();
+    if(request!==accountRequest||scope!==ownerScopeVersion)return;
+    accountsSummary||=mountAccountsSummary($('accountsSummary'));
+    accountsSummary(data);
     $('accountsMsg').textContent = '';
   } catch(e) { if(request === accountRequest) $('accountsMsg').textContent = e.message; }
 }
@@ -107,13 +110,6 @@ async function renderAccountGroups() {
 }
 async function setOverviewVisibility(key,include){const [kind,id]=key.split(':');await put('/api/'+(kind==='loan'?'loans':'accounts')+'/'+id,{includeInOverview:include});}
 
-function renderAccountsSummary() {
-  const d=accountsOverviewData;if(!d)return;
-  const display=(value,total)=>summaryInPercent?`${total?(value/total*100).toFixed(1):'0.0'}%`:money(value);
-  const section=(label,total,list)=>`<section class="summary-section"><div class="summary-heading"><strong>${label}</strong><strong>${money(total)}</strong></div><div class="summary-stack" aria-hidden="true">${list.map(g=>`<span style="flex:${g.total};background:${financialSeriesColor(g.id,label==='Liabilities'?'liabilities':'assets')}"></span>`).join('')}</div>${list.map(g=>`<div class="summary-breakdown" data-financial-group="${g.id}" data-financial-side="${label==='Liabilities'?'liabilities':'assets'}"><span><i style="background:${financialSeriesColor(g.id,label==='Liabilities'?'liabilities':'assets')}"></i>${esc(g.label)}</span><strong>${display(g.total,total)}</strong></div>`).join('')||'<p class="muted">Nothing recorded yet.</p>'}</section>`;
-  $('accountsSummary').innerHTML=section('Assets',d.totalAssets,d.assets)+section('Liabilities',d.totalLiabilities,d.liabilities)+`<div class="summary-heading summary-net"><strong>Net worth</strong><strong>${money(d.netWorth)}</strong></div>`;
-  $('summaryTotals').setAttribute('aria-pressed',String(!summaryInPercent));$('summaryPercent').setAttribute('aria-pressed',String(summaryInPercent));
-}
 let balanceEditorRequest=0,closeObservedBalance;
 async function editObservedBalance(account){
  const request=++balanceEditorRequest,scope=ownerScopeVersion,profile=signedInUser?.id,path=location.pathname;
@@ -193,7 +189,6 @@ async function openAccountEditor(account,{updateBalance=false,statement=false}={
 $('newAccountBtn').onclick=()=>openAccountEditor();
 ['accountsSpecific','accountsGroup','accountsRange','accountsFrequency','accountsMinAmount','accountsMaxAmount'].forEach(id=>$(id).onchange=loadAccountsOverview);
 let accountSearchTimer;$('accountsSearch').oninput=()=>{clearTimeout(accountSearchTimer);accountSearchTimer=setTimeout(loadAccountsOverview,180);};$('accountsSort').onchange=renderAccountGroups;
-$('summaryTotals').onclick=()=>{summaryInPercent=false;renderAccountsSummary();};$('summaryPercent').onclick=()=>{summaryInPercent=true;renderAccountsSummary();};
 $('downloadAccounts').onclick=()=>{
   if(!accountsOverviewData)return;
   // Prefix spreadsheet formula markers in text columns; quoting alone doesn't neutralize formulas.

@@ -263,30 +263,13 @@ body:not(.signed-in) header { background:transparent; }
 .worth-heading p { font-size:12px; margin:0; }
 .worth-heading select { margin:0; min-width:112px; }
 .chart-caption { color:var(--text-3); font-size:11px; margin:12px 0 0; line-height:1.6; }
-.chart-data { color:var(--text-2); font-size:12px; margin-top:10px; }
-.chart-data summary { cursor:pointer; padding:10px 0; }
 .accounts-layout { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(285px,1fr); align-items:start; gap:20px; }
 
-.account-group:not([open]) > summary > span::before { content:'›'; }
-
-.accounts-summary { position:sticky; top:112px; padding:20px; }
-.summary-switch { display:flex; gap:2px; background:var(--surface-muted); border-radius:8px; padding:2px; }
-.summary-switch button { border:0; background:transparent; min-height:36px; font-size:11px; padding:7px 9px; border-radius:6px; }
-.summary-switch button[aria-pressed="true"] { background:var(--surface-elevated); box-shadow:0 0 0 1px var(--border); }
-.summary-section { padding:24px 0; border-top:1px solid var(--border); }
-.summary-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:13px; }
-.summary-stack { display:flex; height:8px; border-radius:3px; overflow:hidden; background:var(--surface-muted); margin:16px 0; gap:2px; }
-.summary-stack span { min-width:0; }
-.summary-breakdown { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:12px 0; font-size:12px; }
-.summary-breakdown i { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:8px; vertical-align:2px; }
-.summary-breakdown strong { font-weight:400; }
-.summary-net { border-top:1px solid var(--border); padding-top:20px; }
-@media(max-width:1200px) { .accounts-layout { grid-template-columns:minmax(0,1fr); } .accounts-summary { position:static; } }
+@media(max-width:1200px) { .accounts-layout { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:700px) {
  .accounts-toolbar { flex-wrap:wrap; }
  .accounts-toolbar > button { width:100%; } .worth-heading .wealth-number { font-size:29px; }
- .chart-caption { font-size:11px; } .chart-data summary { min-height:44px; }
- .summary-switch button { min-height:44px; } .summary-breakdown { font-size:13px; }
+ .chart-caption { font-size:11px; }
 }
 .chart-controls { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .chart-controls select { width:auto; }
@@ -417,9 +400,6 @@ input[type="file"]::file-selector-button { height:30px; padding:0 10px; margin-r
 .chart-tabs button:hover { transform:none; }
 .history-panel { padding-top:16px; }
 #accountsChartMetrics > div:nth-child(2) strong { color:var(--money-liability); }
-.summary-breakdown[data-financial-group="cash"][data-financial-side="assets"] strong { color:var(--money-cash); }
-.summary-breakdown[data-financial-group="investments"][data-financial-side="assets"] strong { color:var(--money-investment); }
-.summary-breakdown[data-financial-side="liabilities"] strong { color:var(--money-liability); }
 @media(max-width:700px) {
  .simple-toolbar .search-field { flex-basis:100%; max-width:none; }
  .toolbar-actions { width:100%; margin-left:0; justify-content:flex-end; flex-wrap:wrap; }

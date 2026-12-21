@@ -12,7 +12,7 @@ async function openAccountDetail(key){
  recordAccountPath(key);activeAccountKey=key;detailActiveTab='overview';
  document.querySelectorAll('#appView > div[id^="view-"]').forEach(el=>el.classList.toggle('hidden',el.id!=='view-account-detail'));
  document.querySelector('.page-heading').classList.add('hidden');
- activePulseView = 'accounts';renderApplicationShell();
+ renderApplicationShell();
  $('accountDetailContent').innerHTML='<p class="muted">Loading account…</p>';
  window.scrollTo({top:0,behavior:'instant'});await loadAccountDetail(key);
 }
@@ -60,7 +60,6 @@ async function loadAccountDetail(key,period){
   $('detailOverviewToggle').onchange=async()=>{const box=$('detailOverviewToggle');box.disabled=true;try{await setOverviewVisibility(key,box.checked);loadDashboard();}catch(e){box.checked=!box.checked;$('detailMsg').textContent=e.message;}finally{box.disabled=false;}};
   $('saveDetailNotes').onclick=async()=>{try{await put(`/api/${kind==='loan'?'loans':'accounts'}/${id}`,{note:$('detailNotes').value});$('detailMsg').textContent='Notes saved.';}catch(e){$('detailMsg').textContent=e.message;}};
   $('detailAddTransaction').onclick=()=>{openNewTransaction({account:a.name,person:a.person||''});};
-  if($('detailImportTransactions'))$('detailImportTransactions').onclick=()=>openUploadCenter('transactions',{account:a.name,owner:a.person||'',accountOnly:true});
   if($('detailAddHolding'))$('detailAddHolding').onclick=()=>openHoldingFromAccount(a.id);
   if(a.type==='investment'&&typeof enhanceInvestmentDetail==='function'){
    await enhanceInvestmentDetail(a,key,request);
