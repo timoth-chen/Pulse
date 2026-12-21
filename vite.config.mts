@@ -34,7 +34,6 @@ export default defineConfig({
         "investments-data":
           "frontend/src/features/investments/portfolio-reader.ts",
         investments: "frontend/src/features/investments/history-chart.tsx",
-        payroll: "frontend/src/features/payroll/insights.tsx",
         budget: "frontend/src/features/budget/workspace.tsx",
         "import-history": "frontend/src/features/imports/history.tsx",
         "import-review": "frontend/src/features/imports/review.tsx",

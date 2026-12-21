@@ -3,6 +3,9 @@ let shellModule;
 let paintShell;
 let shellEditRequest = 0;
 let transactionLifecycle;
+let payrollLifecycle;
+const openPayrollReview = stage => payrollLifecycle?.openReview(stage);
+const clearPayrollMatch = () => payrollLifecycle?.clear();
 const loadTransactionWorkspace = () => transactionLifecycle.load();
 const openTransactionDetail = record => transactionLifecycle.openDetail(record);
 const closeTransactionDetail = () => transactionLifecycle?.closeDetail();
@@ -54,6 +57,16 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  payrollLifecycle ||= routes.createPayrollLifecycle({
+    scope: signedScope, view: () => activePulseView, today: localToday,
+    owners: () => scopeOwners.filter(owner => owner.value && !owner.value.startsWith('__')),
+    importingOwner: () => { const selection = uploadSelection(); return selection.kind === 'payroll' ? selection.owner : undefined; },
+    read: api, post, put, remove: del, changeOwner: setOwnerScope,
+    openCpp: record => toolsLifecycle.openCpp(record),
+    saved: id => document.dispatchEvent(new CustomEvent('pulse-payroll-saved',{detail:{id}})),
+    changed: () => document.dispatchEvent(new Event('pulse:financial-records-changed')),
+  });
+  $("manualPayroll").onclick = payrollLifecycle.openManual;
   transactionLifecycle ||= routes.createTransactionLifecycle({
     get: api, post, put, remove: del,
     scopeVersion: () => ownerScopeVersion,
@@ -252,7 +265,7 @@ async function initApplicationShell() {
       transactions: { enter: loadTransactions, scopeRefresh: () => transactionToolsLifecycle.selected === "all" ? loadTransactions() : transactionToolsLifecycle.refresh(), leave() { transactionToolsLifecycle.clear(); transactionLifecycle.hideFilters(); entityLifecycle.clear(); } },
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
-      payroll: { enter: loadPayroll },
+      payroll: { enter: payrollLifecycle.enter, leave: payrollLifecycle.clear },
       tools: { enter() { return Promise.all([toolsLifecycle.enter(), analysisLifecycle.enter("tools")]); }, leave(next) { toolsLifecycle.leave(); if(next !== "forecast") savingsForecastLifecycle.clear(); } },
       forecast: { enter: savingsForecastLifecycle.enter, leave(next) { if(next !== "tools" || toolsLifecycle.selected !== "forecast") savingsForecastLifecycle.clear(); } },
       funds: { enter: () => forecastLifecycle.refresh("dedicated"), scopeRefresh() {} },

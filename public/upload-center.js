@@ -230,11 +230,7 @@ async function openUploadHistoryItem(item){
   investment:openInvestmentImport,payrollDraft:openPayrollReview,
   async payrollSaved(record){
    goView('payroll');
-   payrollSelected=record.id;
-   const year=record.payDate.slice(0,4);
-   if(!Array.from($('payrollYear').options).some(option=>option.value===year))$('payrollYear').add(new Option(year,year));
-   $('payrollYear').value=year;
-   await loadPayroll();
+   await payrollLifecycle.showRecord(record);
   },
   async balances(){
    importSetup.write({kind:'balances'});
