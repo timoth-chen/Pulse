@@ -2,6 +2,13 @@ let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
+let transactionLifecycle;
+const loadTransactionWorkspace = () => transactionLifecycle.load();
+const openTransactionDetail = record => transactionLifecycle.openDetail(record);
+const closeTransactionDetail = () => transactionLifecycle?.closeDetail();
+const isTransactionDetailOpen = () => transactionLifecycle?.isDetailOpen() ?? false;
+const openNewTransaction = defaults => transactionLifecycle?.openNew(defaults);
+const clearTransactionWorkspace = () => transactionLifecycle?.clear();
 let layoutLifecycle, dashboardLifecycle, headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
 const refreshModernDashboard = () => dashboardLifecycle?.refresh();
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
@@ -47,6 +54,22 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  transactionLifecycle ||= routes.createTransactionLifecycle({
+    get: api, post, put, remove: del,
+    scopeVersion: () => ownerScopeVersion,
+    profile: () => signedInUser?.id || "", owner: () => selectedOwner, owners: () => scopeOwners,
+    today: localToday, person: activeOwnerName, accounts: () => accountsCache,
+    view: () => activePulseView, restoring: isRestoringPage,
+    listVisible: () => !$('view-transactions').classList.contains('hidden') && transactionToolsLifecycle.selected === 'all',
+    openImport: () => openUploadCenter('transactions'),
+    refreshAccounts, refreshTransactionAfterEdit,
+    entity: () => entityLifecycle,
+    suggestRule: (record, changes) => ruleLifecycle.suggest(record, changes),
+    editBill(bill) { goView('bills'); return billsLifecycle.edit(bill); },
+    editRule: rule => ruleLifecycle.edit(rule),
+    openRepayments: () => pulseRouter.navigateLedgerTool('shared'),
+    clearRelated() { ruleLifecycle?.clear(); transactionToolsLifecycle?.clear(); },
+  });
   layoutLifecycle ||= routes.createLayoutLifecycle(PulseLayout, put, () => {
     renderApplicationShell();
     dashboardLifecycle?.render();
@@ -102,12 +125,12 @@ async function initApplicationShell() {
     scope: () => signedScope() ? {...signedScope(), user: signedInUser.name} : undefined,
     active: () => activePulseView === "transactions",
     owners: () => scopeOwners, read: api, put, post, remove: del,
-    parameters: transactionFilterParams, recordTab: recordTransactionTab,
-    hideFilters: () => transactionLedgerHost?.hideFilters(),
+    parameters: transactionLifecycle.params, recordTab: recordTransactionTab,
+    hideFilters: transactionLifecycle.hideFilters,
     resetLedger() { entityLifecycle.clear(); $("resetTxFilters").click(); },
     clearRule: ruleLifecycle.clear, editRule: ruleLifecycle.edit, previewRule: ruleLifecycle.preview,
     openTransaction: openTransactionDetail,
-    setCatalog: categories => { transactionCategories = categories; },
+    setCatalog: transactionLifecycle.setCatalog,
     refreshLedger: loadTransactions, refreshDashboard: loadDashboard, refreshAccounts,
   });
   importReviewLifecycle ||= routes.createImportReviewLifecycle({
@@ -193,8 +216,8 @@ async function initApplicationShell() {
   });
   entityLifecycle ||= routes.createEntityInsightLifecycle({
     scope: signedScope, active: () => activePulseView === "transactions" && transactionToolsLifecycle.selected === "all",
-    read: api, catalog: () => transactionCategories,
-    merchant: value => { transactionMerchantFilter = value; }, resetFacets: () => { txFacets = {}; },
+    read: api, catalog: transactionLifecycle.catalog,
+    merchant: transactionLifecycle.setMerchant, resetFacets: transactionLifecycle.resetFacets,
     activateLedger() { void transactionToolsLifecycle.select("all"); },
     withRoute: (restore, configure) => pulseRouter.withEntityRoute(restore, configure),
     record: (kind, name, filters) => pulseRouter.recordEntity(kind, name, filters),
@@ -226,7 +249,7 @@ async function initApplicationShell() {
     features: {
       dashboard: { enter: loadDashboard, scopeRefresh() {} },
       accounts: { enter() { loadCoverage(); return loadAccountsLoans(); }, scopeRefresh: loadAccountsLoans },
-      transactions: { enter: loadTransactions, scopeRefresh: () => transactionToolsLifecycle.selected === "all" ? loadTransactions() : transactionToolsLifecycle.refresh(), leave() { transactionToolsLifecycle.clear(); transactionLedgerHost?.hideFilters(); entityLifecycle.clear(); } },
+      transactions: { enter: loadTransactions, scopeRefresh: () => transactionToolsLifecycle.selected === "all" ? loadTransactions() : transactionToolsLifecycle.refresh(), leave() { transactionToolsLifecycle.clear(); transactionLifecycle.hideFilters(); entityLifecycle.clear(); } },
       cashflow: { enter: () => reportingLifecycle.enter('cashflow'), leave: reportingLifecycle.clear },
       reports: { enter: () => reportingLifecycle.enter('reports'), leave: reportingLifecycle.clear },
       payroll: { enter: loadPayroll },

@@ -269,6 +269,7 @@ export { createTaxDocumentLifecycle } from "../../features/reporting/tax-documen
 export { createSavingsLifecycle } from "../../features/savings/lifecycle";
 export { createSettingsLifecycle } from "../../features/settings/lifecycle";
 export { createExpenseLifecycle } from "../../features/transactions/expense-lifecycle";
+export { createTransactionLifecycle } from "../../features/transactions/lifecycle";
 export { createRuleLifecycle } from "../../features/transactions/rule-lifecycle";
 export { createTransactionToolsLifecycle } from "../../features/transactions/tool-lifecycle";
 export { createHeaderControls } from "./header-controls";

@@ -13,7 +13,7 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `frontend/src/features/dashboard/` | Dashboard composition, widgets, reporting, charts, layout and feature styles |
 | `frontend/src/features/cash-forecast/` | Shared Cash Outlook and Cash Forecast, scenario lifecycle, setup, comparison metrics and ECharts presentation |
 | `frontend/src/features/bills/` | Bills agenda, filters, schedule editor, statement review and payment status |
-| `frontend/src/features/transactions/` | Ledger table, scoped summary, transaction editor, expense capture, auxiliary tool lifecycle, rules and purchase evidence |
+| `frontend/src/features/transactions/` | Ledger lifecycle, saved filter context, scoped summary, transaction editor, direct expense capture, auxiliary tools, rules and purchase evidence |
 | `frontend/src/features/categories/` | Category manager, parent and subcategory identity controls and explicit taxonomy changes |
 | `frontend/src/features/budget/` | Monthly controls, summary, sections, direct amount and split editing, and the advanced allocation dialog. The existing Budget model supplies canonical figures. |
 | `frontend/src/features/investments/` | ECharts history and allocation, with recorded value and funding series supplied by the existing portfolio models. |

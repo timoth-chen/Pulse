@@ -25,6 +25,7 @@ const retired = [
   "/transaction-presentation.js",
   "/category-search-model.js",
   "/owner-scope.js",
+  "/transactions.js",
   "/dashboard-assets/legacy-category-select.js",
 ];
 try {
@@ -71,7 +72,7 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v291"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v292"));
   assert.ok(
     cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),
   );

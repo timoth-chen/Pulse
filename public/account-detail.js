@@ -22,7 +22,7 @@ async function loadAccountDetail(key,period){
  const [kind,id]=key.split(':');period=period||$('detailPeriod')?.value||'6m';
  try{
   const d=await readAccountWorkspace(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
-  accountDetailData=d;const options=await readAccountWorkspace('/api/transaction-options');if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;transactionCategories=options.categories;const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
+  accountDetailData=d;const options=await readAccountWorkspace('/api/transaction-options');if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;transactionLifecycle.setCatalog(options.categories);const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
   $('accountDetailName').textContent=a.name;
   const date=d.lastRecordedAt?shortAccountDate(d.lastRecordedAt.slice(0,10)):'Not yet recorded';
   disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
@@ -80,16 +80,12 @@ $('backToAccounts').onclick=()=>goView('accounts');
 
 function accountTransactionVisible(){return !!activeAccountKey&&!$('view-account-detail').classList.contains('hidden');}
 async function refreshTransactionAfterEdit(){
- const fields=['searchBox','fCategory','fPerson','fAccount','txSort','txMinAmount','txMaxAmount','txFrom','txTo','txReview','txStatus'];
- const snapshot=Object.fromEntries(fields.map(id=>[id,$(id).value]));
- const facets=typeof txFacets==='undefined'?null:structuredClone(txFacets),merchant=transactionMerchantFilter;
+ const restoreFilters=transactionLifecycle.preserveFilters();
  const accountKey=accountTransactionVisible()?activeAccountKey:null;
  if(accountKey){await refreshAccounts();await refreshOpenAccountDetail();}else{await loadTransactions();if(['receipt','retail'].includes(transactionToolsLifecycle.selected)&&activePulseView==='transactions')await transactionToolsLifecycle.refresh();loadDashboard();return;}
  if(!accountTransactionVisible()||activeAccountKey!==accountKey)return;
  // Rebuilding options and account panels must not reset the user's ledger workspace.
- for(const [id,value]of Object.entries(snapshot)){const el=$(id);if(el.tagName==='SELECT'&&value&&![...el.options].some(o=>o.value===value))el.add(new Option(value,value));el.value=value;}
- if(facets!==null)txFacets=facets;transactionMerchantFilter=merchant;
- if(typeof renderActiveTransactionFilters==='function')renderActiveTransactionFilters();
+ restoreFilters();
  loadDashboard();
 }
 async function renderAccountTransactions(){
@@ -106,7 +102,7 @@ async function renderAccountTransactions(){
    open:async id=>{const {transaction}=await api('/api/transactions/'+encodeURIComponent(id));if(current())await openTransactionDetail(transaction);},
    onImport:()=>openUploadCenter('transactions',{account:data.record.name,owner:data.record.person||'',accountOnly:true}),
    edits:{
-    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:transactionCategories,
+    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:transactionLifecycle.catalog(),
     async readOptions(){
      const [options,{items}]=await Promise.all([readAccountWorkspace('/api/transaction-options'),readAccountWorkspace('/api/accounts')]);
      if(!current())throw Error('The account view changed. Reopen the transaction.');

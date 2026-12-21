@@ -49,7 +49,7 @@ type RecordDetails = Omit<EditorProps["transaction"], "splits"> & {
   isTransfer?: boolean;
   chexyFeePercent?: number;
   splitRevision?: string;
-  splits?: SplitPart[];
+  splits?: (Omit<SplitPart, "person"> & { person?: string })[];
 };
 type Context = Parameters<typeof transactionDetailRequests>[3] & {
   scopeVersion: () => number;
@@ -570,7 +570,10 @@ export function connectTransactionSheetHost(context: Context) {
     const editor = mountSplitEditor(
       host,
       {
-        original: t.splits || [],
+        original: (t.splits ?? []).map((part) => ({
+          ...part,
+          person: part.person ?? "",
+        })),
         initial,
         category: $("editTxCategory").value || t.category,
         person: t.person || "",
