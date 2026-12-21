@@ -5,6 +5,8 @@ export type ForecastEvent = {
   amount: number;
   kind: string;
   estimated?: boolean;
+  awaitingImport?: boolean;
+  scheduledTransfer?: boolean;
   cardId?: string;
   parts?: { label: string; amount: number }[];
   balance: number;

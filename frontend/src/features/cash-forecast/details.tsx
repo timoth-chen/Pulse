@@ -1,14 +1,11 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Disclosure } from "../../components/financial/display";
-import {
-  dateText,
-  money,
-  signedMoney,
-} from "../../components/financial/format";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
+import { createDailyBreakdown } from "./daily-breakdown";
 import type { Forecast, PayrollOccurrence } from "./types";
 
 export function OpeningBalance({ result }: { result: Forecast }) {
@@ -89,15 +86,30 @@ export function DailyBalances({
   date: string;
   setDate: (date: string) => void;
 }) {
+  const breakdown = useRef<HTMLDivElement>(null);
   const current =
     result.timeline.find((row) => row.date === date) ?? result.timeline[0];
-  if (!current) return null;
   const baseline =
     (compare &&
-      result.baseline.timeline.find((row) => row.date === current.date)) ||
+      result.baseline.timeline.find((row) => row.date === current?.date)) ||
     current;
+  useLayoutEffect(() => {
+    if (!current || !baseline) return;
+    const { node } = createDailyBreakdown({
+      baseline,
+      scenario: compare ? current : undefined,
+      difference:
+        (Math.round(current.balance * 100) -
+          Math.round(baseline.balance * 100)) /
+        100,
+      buffer: result.buffer,
+    });
+    breakdown.current?.replaceChildren(node);
+    return () => node.remove();
+  }, [baseline, current, compare, result.buffer]);
+  if (!current) return null;
   return (
-    <div className="tw:max-w-2xl">
+    <div className="tw:grid tw:max-w-2xl tw:gap-3">
       <div className="pulse-financial-field tw:max-w-64">
         <span className="tw:text-sm tw:text-subtle">Forecast date</span>
         <FieldSelect
@@ -110,67 +122,7 @@ export function DailyBalances({
           }))}
         />
       </div>
-      <dl className="forecast-breakdown">
-        <div>
-          <dt>{compare ? "Baseline opening balance" : "Opening balance"}</dt>
-          <dd>{money(baseline.openingBalance)}</dd>
-        </div>
-        {baseline.events.map((event) => (
-          <div key={event.id}>
-            <dt>{event.label}</dt>
-            <dd>{signedMoney(event.amount)}</dd>
-          </div>
-        ))}
-        <div>
-          <dt>Total incoming</dt>
-          <dd>{signedMoney(baseline.incoming)}</dd>
-        </div>
-        <div>
-          <dt>Total outgoing</dt>
-          <dd>{signedMoney(-baseline.outgoing)}</dd>
-        </div>
-        <div>
-          <dt>Net change</dt>
-          <dd>{signedMoney(baseline.netChange)}</dd>
-        </div>
-        <div>
-          <dt>{compare ? "Baseline closing balance" : "Closing balance"}</dt>
-          <dd>{money(baseline.balance)}</dd>
-        </div>
-        {baseline.intradayLow <
-          Math.min(baseline.openingBalance, baseline.balance) && (
-          <div>
-            <dt>Intraday low</dt>
-            <dd>{money(baseline.intradayLow)}</dd>
-          </div>
-        )}
-        {compare && (
-          <>
-            <div>
-              <dt>Simulated opening balance</dt>
-              <dd>{money(current.openingBalance)}</dd>
-            </div>
-            <div>
-              <dt>Purchase effect this day</dt>
-              <dd>{signedMoney(current.sameDayPurchaseEffect ?? 0)}</dd>
-            </div>
-            <div>
-              <dt>Simulated closing balance</dt>
-              <dd>{money(current.balance)}</dd>
-            </div>
-            <div>
-              <dt>Cumulative difference</dt>
-              <dd>
-                {signedMoney(
-                  (Math.round(current.balance * 100) -
-                    Math.round(baseline.balance * 100)) /
-                    100,
-                )}
-              </dd>
-            </div>
-          </>
-        )}
-      </dl>
+      <div ref={breakdown} />
     </div>
   );
 }

@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Daily Cash Outlook breakdown · Dec 21, 2026
+
+Dashboard Cash Outlook and full Cash Forecast share the same daily presentation and authoritative totals. The selected date, opening, signed inflow and outflow, net and closing each have their own hierarchy. Dense previews lead to the full day with pointer or keyboard. The synthetic review compares the previous presentation with the current one for quiet, mixed, dense and adverse days, including scheduled transfers, recorded statement payments and estimates.
+
 ## Product acceptance continuation · Dec 20, 2026
 
 Synthetic reproduction of the reported household-like layouts at `bc30974` demonstrated tooltip horizontal overflow in 56 of 56 states and a Budget summary overlapping editable Income rows in 12 of 56 positions. The tooltip's original descendant flex selector laid out entire groups side by side. Cash Outlook now uses individually aligned, measured label and amount rows within ECharts' confined chart, preserves daily opening, closing, movements, totals and intraday evidence, and offers the full selected day through its detail action or keyboard Enter. The first stress comparison also detected excess vertical space needs when a simulated purchase is shown, which the comparison chart now accommodates. Budget removes the obsolete sticky summary and retains ordinary document flow during scrolling and expansion. Shared category presentation uses compact emoji and text with a resolved colour indicator in Budget, Categories and financial selectors, keeping ledger pills and saved overrides. The regression fixture verifies the original saved category colour in both presentations without requiring their foregrounds to match.

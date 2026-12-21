@@ -218,7 +218,34 @@ function options(
     tooltip: {
       trigger: "axis",
       triggerOn: "mousemove|click|mousewheel",
-      confine: true,
+      confine: false,
+      position(
+        point,
+        _parameters,
+        _tooltip,
+        _bounds,
+        { contentSize, viewSize },
+      ) {
+        const [width, height] = contentSize;
+        const elementBounds = element.getBoundingClientRect();
+        const headerBottom =
+          document.querySelector("body > header")?.getBoundingClientRect()
+            .bottom ?? 0;
+        const viewportTop = Math.max(0, headerBottom) + 4 - elementBounds.top;
+        const viewportBottom = innerHeight - 4 - elementBounds.top;
+        const visibleTop = Math.max(4, viewportTop);
+        const visibleBottom = Math.min(viewSize[1] - 4, viewportBottom);
+        const fitsChart = visibleBottom - visibleTop >= height;
+        const minY = fitsChart ? visibleTop : viewportTop;
+        const maxY = (fitsChart ? visibleBottom : viewportBottom) - height;
+        const toRight = point[0] + 10;
+        const x =
+          toRight + width <= viewSize[0] ? toRight : point[0] - width - 10;
+        return [
+          Math.max(2, Math.min(viewSize[0] - width - 2, x)),
+          Math.max(minY, Math.min(maxY, point[1] - height / 2)),
+        ];
+      },
       enterable: true,
       padding: [7, 10],
       transitionDuration: 0,
@@ -236,7 +263,9 @@ function options(
         const row = Array.isArray(value)
           ? byTime.get(Number(value[0]))
           : undefined;
-        return row ? forecastTooltip(element, row, compare, openDay) : "";
+        return row
+          ? forecastTooltip(element, row, compare, forecast.buffer, openDay)
+          : "";
       },
     },
     series,
@@ -377,7 +406,7 @@ export function ForecastChart({
   return (
     <div
       ref={host}
-      className={`cash-outlook-chart ${compare ? "tw:h-72!" : ""}`}
+      className={`cash-outlook-chart ${compare ? "tw:h-84!" : "tw:h-72!"}`}
       tabIndex={0}
       role="slider"
       aria-label="Forecast date. Use arrow keys for days, Page Up and Page Down for purchases, or Enter for day details"

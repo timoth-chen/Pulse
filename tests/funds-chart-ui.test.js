@@ -7,9 +7,10 @@ const source = (filename) => fs.readFileSync(path.join(root, filename), "utf8");
 
 test("shared Cash Forecast delegates plotting and interactions to ECharts", () => {
   const chart = source("frontend/src/features/cash-forecast/chart.tsx");
-  for (const capability of ['step: "end"', 'type: "time"', 'symbol: "diamond"', 'confine: true', "ResizeObserver", "showTip"]) {
+  for (const capability of ['step: "end"', 'type: "time"', 'symbol: "diamond"', "ResizeObserver", "showTip"]) {
     assert.ok(chart.includes(capability), capability);
   }
+  assert.match(chart, /position\s*\(\s*point/);
   assert.match(source("frontend/src/features/cash-forecast/result.tsx"), /<ForecastChart/);
 });
 

@@ -14,6 +14,12 @@ Apply these standards to every page and control during the future overhaul. Use 
 
 Use the same component patterns across compact and full views of a feature. Baseline desktop controls are 40px, with 44px touch targets where space is constrained. Use consistent padding, borders, focus and disabled states. Align financial metric labels and use tabular currency figures. Use indigo solid lines, amber dashed scenario lines, matching diamond purchase markers and a quieter dashed zero reference in cash forecasts.
 
+### Daily cash balance
+
+Cash Outlook and Cash Forecast put the selected date above Opening balance, Money in, Money out, Net change and Closing balance. Use the forecast's daily totals and one right-aligned column of tabular, unbroken currency amounts. Give labels room to wrap and indent movements beneath their corresponding total. Use income and expense colours for signed flow, treat the opening amount as context and give the closing amount the strongest emphasis. Apply the cash-risk colour and a text explanation when the closing amount is negative or below the forecast buffer.
+
+Identify recorded statement payments, estimates, scheduled transfers and other authorized movements with concise text. Preview the most relevant movements on the chart and keep the full day accessible through the detail action and keyboard Enter. At narrow widths, retain the daily equation and keep the preview clear of the fixed navbar. Verify amounts, label bounds and actual detail interactions with empty, mixed, dense and adverse days in both themes.
+
 Display CAD with grouped thousands and two decimal places. Currency inputs keep typing undisturbed and format outside active editing. Keep date values in ISO calendar-day form. Use concise local date labels (for example, Nov 30, 2026) and let native date fields use the browser locale. Use the approved Base UI Select where field width, clear indication or long financial account names benefit. Let long labels wrap within the trigger and options.
 
 Use primary buttons for the main action, outline or ghost buttons for secondary actions, quiet links for navigation and accessible icon buttons for compact repeated actions. Give destructive actions a semantic treatment. Keep essential amounts and warnings visible. Place assumptions and secondary payment details in disclosures; keep chart tooltips compact and amounts unbroken.

@@ -18,13 +18,13 @@ function project(db,account,input){const start=String(input.start||''),end=Strin
  const bridge=recordedActivity.reduce((sum,t)=>sum+cents(t.amount),0);
  const includedThrough=recordedActivity.reduce((latest,t)=>postedDate(t)>latest?postedDate(t):latest,from);
 
- const push=(id,date,label,amount,kind)=>{if(!excluded.has(id))events.push({id,date,label,cents:amount,kind});};
+ const push=(id,date,label,amount,kind,evidence)=>{if(!excluded.has(id))events.push({id,date,label,cents:amount,kind,...evidence});};
  for(const t of activity)if(postedDate(t)>start)push('transaction:'+t.id,postedDate(t),t.displayName||t.merchant||'Recorded activity',cents(t.amount),'Recorded');
  const explicit=settlements.splitPayments(db,input.estimateAsOf||start);
  for(const b of db.bills.filter(b=>b.payFromAccountId===account.id))for(const date of require('../bills/schedule').dates(b,start,end)){
   if(!require('../bills/schedule').active(b,date))continue;
   const amount=settlements.remainingScheduled(db,b,date,explicit,input.estimateAsOf||start);
-  if(amount)push('bill:'+b.id+':'+date,date,b.name,cents(amount)*settlements.direction(b),b.direction==='incoming'?'Scheduled incoming bill':'Bill');
+  if(amount)push('bill:'+b.id+':'+date,date,b.name,cents(amount)*settlements.direction(b),b.direction==='incoming'?'Scheduled incoming bill':'Bill', b.kind==='variable'&&!require('../bills/cost').amounts(b,date).amountConfirmed?{estimated:true}:undefined);
  }
 
  for(const l of db.loans.filter(l=>l.payFromAccountId===account.id&&Number(l.balance)>0))for(const date of recurring(l.nextDueDate,'monthly',start,end))if(!require('../bills/schedule').loanIsScheduled(db,l.id,date))push('loan:'+l.id+':'+date,date,l.name,-cents(l.monthlyPayment||0),'Loan');
@@ -41,7 +41,7 @@ function project(db,account,input){const start=String(input.start||''),end=Strin
    if(row.expectedDate>verifiedCutoff)openingEstimates.push({id:row.id||null,date:row.expectedDate,label,amount:amount/100});
    continue;
   }
-  for(const date of recurring(row.date,row.frequency||'once',start,end))push('extra:'+index+':'+date,date,label,amount,row.kind==='incoming'?'Expected incoming payment':row.scheduledTransfer?'Expected outgoing payment':'Custom');
+  for(const date of recurring(row.date,row.frequency||'once',start,end))push('extra:'+index+':'+date,date,label,amount,row.kind==='incoming'?'Expected incoming payment':row.scheduledTransfer?'Expected outgoing payment':'Custom',{...(row.awaitingImport===true&&{awaitingImport:true}),...(row.scheduledTransfer===true&&{scheduledTransfer:true})});
  }
  const estimatedIncome=openingEstimates.reduce((sum,event)=>sum+Math.max(0,cents(event.amount)),0);
  const estimatedExpenses=openingEstimates.reduce((sum,event)=>sum+Math.max(0,-cents(event.amount)),0);

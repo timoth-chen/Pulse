@@ -14,6 +14,8 @@ Use ECharts for new and migrated financial charts. Evaluate optional entries fro
 
 Cash Outlook and Cash Forecast share React controls, ECharts, purchase rows, and comparison metrics in `frontend/src/features/cash-forecast/`. Bills uses the shared financial rows, disclosures, buttons and form layout.
 
+The [daily cash balance](DESIGN_SYSTEM.md#daily-cash-balance) uses one semantic description-list builder for the shared ECharts tooltip and expanded React details. ECharts requires a native DOM node for its HTML formatter. The builder uses Tailwind utilities and the shared theme tokens. The expanded details use the same row composition with the full day of evidence.
+
 ## Final Dashboard inventory
 
 Feature paths are relative to `frontend/src/features/dashboard/` unless marked otherwise.

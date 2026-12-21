@@ -469,10 +469,9 @@ label:has(> :is(input:not([type=checkbox],[type=radio]),select,textarea):require
  content:"*";position:absolute;right:0;top:0;color:var(--danger,#dc2626);font-weight:700
 }
 #fcBaselineBtn{margin:0 0 12px}
-.cash-outlook-chart{height:244px;min-width:0;width:100%;-webkit-tap-highlight-color:transparent;--cash-outlook-amber:#ce7000;--cash-outlook-amber-text:#954d00}
+.cash-outlook-chart{min-width:0;width:100%;-webkit-tap-highlight-color:transparent;--cash-outlook-amber:#ce7000;--cash-outlook-amber-text:#954d00}
 [data-theme=dark] .cash-outlook-chart{--cash-outlook-amber:#ffb64b;--cash-outlook-amber-text:#ffcc83}
 .cash-outlook-chart:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-@media(max-width:600px){.cash-outlook-chart{height:224px}}
 @media(max-width:1250px){
  .signed-in:has(#view-tools:not(.hidden))>header .topbar{display:flex;flex-wrap:wrap}
  .signed-in:has(#view-tools:not(.hidden))>header .topbar>.header-page-context{display:contents}
