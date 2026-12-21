@@ -1,4 +1,4 @@
-'use strict';const test=require('node:test'),assert=require('node:assert/strict'),layout=require('../public/layout-model');
+'use strict';const test=require('node:test'),assert=require('node:assert/strict'),layout=require('../shared/layout-preferences.mts');
 test('normalization preserves older custom dashboard order and display preferences',()=>{
  const original=layout.defaults();
  original.dashboard.order.reverse();

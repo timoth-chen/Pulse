@@ -57,35 +57,13 @@ type PacePoint = {
   target: number | null;
   projected: number | null;
 };
-export type WidgetId =
-  | "overview"
-  | "networth"
-  | "funds"
-  | "budgets"
-  | "attention"
-  | "bills"
-  | "activity"
-  | "outlook"
-  | "trend"
-  | "spending"
-  | "investments"
-  | "savings"
-  | "largest"
-  | "breakdown"
-  | "flow"
-  | "recap";
-export type WidgetWidth = "normal" | "wide" | "narrow";
-export type WidgetWidths = Record<WidgetId, readonly WidgetWidth[]>;
-export type Layout = {
-  order: WidgetId[];
-  hidden: WidgetId[];
-  sizes: Partial<Record<WidgetId, WidgetWidth>>;
-  views: Partial<Record<WidgetId, "compact" | "detailed">>;
-  v2Order?: boolean;
-  defaultPeriod?: Exclude<Preset, "custom">;
-  worthPeriod?: string;
-  worthAccount?: string;
-};
+
+export type {
+  Layout,
+  WidgetId,
+  WidgetWidth,
+  WidgetWidths,
+} from "../../../../shared/layout-preferences.mjs";
 export type Action =
   | {
       type: "navigate";

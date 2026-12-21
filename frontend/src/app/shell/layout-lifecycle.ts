@@ -1,30 +1,29 @@
-import type { Layout, WidgetWidths } from "../../features/dashboard/types";
+import {
+  dashboardDefaults,
+  defaults,
+  type Layout,
+  normalize,
+  sidebar,
+  widths,
+} from "../../../../shared/layout-preferences.mjs";
 import type { SidebarOrder } from "./sidebar";
 
-type PersonalLayout = { sidebar: SidebarOrder; dashboard: Layout };
 export type LayoutPreferences = {
   layout: unknown;
   dashboardScopes?: Record<string, Layout>;
   hasLegacyDashboard?: boolean;
 };
-type LayoutModel = {
-  defaults: () => PersonalLayout;
-  normalize: (layout: unknown) => PersonalLayout;
-  dashboardDefaults: (owner: string) => Layout;
-  widths: WidgetWidths;
-};
 
 export function createLayoutLifecycle(
-  model: LayoutModel,
   write: (path: string, values: unknown) => Promise<LayoutPreferences>,
   changed: () => void,
 ) {
-  let layout = model.defaults();
+  let layout = defaults();
   let dashboardScopes: Record<string, Layout> = {};
   let hasLegacyDashboard = false;
 
   function apply(preferences: LayoutPreferences) {
-    const next = model.normalize(preferences.layout);
+    const next = normalize(preferences.layout);
     dashboardScopes = preferences.dashboardScopes || {};
     hasLegacyDashboard = Boolean(preferences.hasLegacyDashboard);
     layout = next;
@@ -34,16 +33,17 @@ export function createLayoutLifecycle(
   return {
     apply,
     sidebar: () => layout.sidebar,
+    sidebarLinks: sidebar,
     dashboard(owner: string) {
-      const defaults = model.dashboardDefaults(owner);
+      const recommended = dashboardDefaults(owner);
       return {
         layout: Object.hasOwn(dashboardScopes, owner)
           ? dashboardScopes[owner]
           : hasLegacyDashboard
             ? layout.dashboard
-            : defaults,
-        defaults,
-        widgetWidths: model.widths,
+            : recommended,
+        defaults: recommended,
+        widgetWidths: widths,
       };
     },
     async saveDashboard(dashboard: Layout, owner: string) {

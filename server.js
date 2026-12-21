@@ -23,6 +23,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { captureBalances, overview: accountOverview } = require('./lib/account-overview');
 const { Store } = require('./lib/storage');
+const layouts = require('./shared/layout-preferences.mts');
 const { runStartupMigrations } = require('./backend/src/app/startup');
 const {linkTransfer,balanceChanges,validDate:validMovementDate,claimBalance}=require('./lib/money-movements');
 const {alreadySeparated}=require('./lib/splits');
@@ -336,17 +337,15 @@ app.get('/api/accounts-overview', requireAuth, (req, res) => {
 
 app.get('/api/owners',requireAuth,(_req,res)=>res.json({items:ownerOptions(db)}));
 app.get('/api/preferences', requireAuth, (req, res) => {
- const { normalize } = require('./public/layout-model');
  const dashboardScopes = req.user.preferences?.dashboardScopes || {};
  res.json({
   dashboardScopes,
   hasLegacyDashboard: !!req.user.preferences?.layout?.dashboard,
   defaultView: req.user.preferences?.defaultView === 'everyone' ? 'everyone' : 'me',
-  layout: normalize(req.user.preferences?.layout),
+  layout: layouts.normalize(req.user.preferences?.layout),
  });
 });
 app.put('/api/preferences/layout', requireAuth, (req, res) => {
- const layouts = require('./public/layout-model');
  try {
   const { section, layout: changes, owner } = req.body;
   if (section !== undefined && (!['dashboard', 'sidebar'].includes(section) || !changes?.[section])) {

@@ -4,6 +4,12 @@ let shellEditRequest = 0;
 let transactionLifecycle;
 let payrollLifecycle;
 let budgetLifecycle;
+let portfolioLifecycle;
+let uploadHistoryLifecycle;
+const clearUploadHistory = () => uploadHistoryLifecycle?.clear();
+const loadUnifiedImportHistory = () => uploadHistoryLifecycle?.enter();
+const clearInvestmentWorkspace = () => portfolioLifecycle?.clear();
+const loadInvestments = options => portfolioLifecycle?.enter(options);
 const loadBudgetWorkspace = () => budgetLifecycle?.enter();
 const clearBudgetWorkspace = () => budgetLifecycle?.clear();
 const openPayrollReview = stage => payrollLifecycle?.openReview(stage);
@@ -60,6 +66,18 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  uploadHistoryLifecycle ||= routes.createUploadHistoryLifecycle({
+    scope: signedScope, active: () => activePulseView === 'import', read: api,
+    host: $('unifiedImportHistory'), status: $('uploadCenterMessage'), balances: openBalanceUploadHistory,
+    destinations: {go: goView, investment: openInvestmentImport, payrollDraft: openPayrollReview,
+      async payrollSaved(record){goView('payroll');await payrollLifecycle.showRecord(record);},
+      receipt: openTransactionDetail, review: openTransactionUploadHistory},
+  });
+  portfolioLifecycle ||= routes.createPortfolioLifecycle({
+    scope: signedScope, active: () => activePulseView === 'investments', read: api,
+    paintTotals: writeInvestmentOverview, paintHistory: renderInvestmentPortfolio,
+    clearViews: clearInvestmentViews, status: $('invMarketStatus'),
+  });
   budgetLifecycle ||= routes.createBudgetLifecycle({
     scope: signedScope, active: () => activePulseView === 'budgets', today: localToday, read: api,
     publish: renderBudgetWorkspace, reset: resetBudgetEditors,
@@ -93,7 +111,7 @@ async function initApplicationShell() {
     openRepayments: () => pulseRouter.navigateLedgerTool('shared'),
     clearRelated() { ruleLifecycle?.clear(); transactionToolsLifecycle?.clear(); },
   });
-  layoutLifecycle ||= routes.createLayoutLifecycle(PulseLayout, put, () => {
+  layoutLifecycle ||= routes.createLayoutLifecycle(put, () => {
     renderApplicationShell();
     dashboardLifecycle?.render();
   });
@@ -283,8 +301,8 @@ async function initApplicationShell() {
       goals: { enter: () => savingsLifecycle.enter(), leave: savingsLifecycle.clear },
       bills: { enter: billsLifecycle.enter },
       payoff: { enter: loadPayoff },
-      investments: { enter: () => loadInvestments() },
-      import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); return Promise.all([loadBalanceImports(), loadImportOptions()]); }, scopeRefresh: () => Promise.all([loadBalanceImports(), loadImportOptions()]) },
+      investments: { enter: () => portfolioLifecycle.enter(), leave: portfolioLifecycle.leave },
+      import: { enter() { if (!uploadCenterContext) resetMainImportWizard(); return Promise.all([loadBalanceImports(), loadImportOptions()]); }, scopeRefresh: () => Promise.all([loadBalanceImports(), loadImportOptions()]), leave: uploadHistoryLifecycle.clear },
       settings: { enter() { return Promise.all([settingsLifecycle.enter(), analysisLifecycle.enter("settings")]); }, leave: settingsLifecycle.clear },
     },
     openAccount: openAccountDetail,
@@ -348,7 +366,7 @@ function renderApplicationShell({positionHeader=true} = {}) {
   const themeParent = signedIn ? $("shellSidebarTheme") : headerControls.topbar;
   if (themeHost.parentElement !== themeParent)
     themeParent.insertBefore(themeHost, signedIn ? null : $("ownerSwitcher"));
-  const links = [...PulseLayout.sidebar, ["settings", "Settings"], ["forecast", "Forecast"]]
+  const links = [...layoutLifecycle.sidebarLinks, ["settings", "Settings"], ["forecast", "Forecast"]]
     .map(([id, label]) => ({ id, label, href: pagePaths[id] }));
   if(positionHeader)headerControls.position();
   paintShell({

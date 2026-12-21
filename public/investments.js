@@ -1,14 +1,11 @@
-let investmentData=null,investmentVersion=0,investmentShownScope='',investmentPortfolioModule,updateOtherAssets,closeInvestmentSettings;
+let investmentPortfolioModule,updateOtherAssets,closeInvestmentSettings;
 let investmentSettingsRequest=0;
-const investmentOpenGroups=new Map();
 const loadedInvestmentCharts=new WeakSet();
-let investmentPresentation,disposeInvestmentGroups,disposeInvestmentTotals;
+let disposeInvestmentGroups,disposeInvestmentTotals;
 function loadInvestmentPortfolioModule(){
  return investmentPortfolioModule||=import('/dashboard-assets/investments-data.js').catch(error=>{investmentPortfolioModule=null;throw error;});
 }
-document.addEventListener('pulse:financial-records-changed',()=>{
- if(investmentPortfolioModule)void investmentPortfolioModule.then(module=>module.invalidateInvestmentPortfolios()).catch(()=>{});
-});
+document.addEventListener('pulse:financial-records-changed',()=>portfolioLifecycle?.invalidate());
 const investmentRoot=document.createElement('div');investmentRoot.innerHTML=`<div class="investment-toolbar"><button id="invAddPosition" class="primary">Add holding</button><button id="invUpload">Import investments</button><button id="invSettings" class="icon-button" aria-label="Investment settings" title="Investment settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4 1.5 1.7v2.6L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L19.8 9l-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></div><p id="invMarketStatus" role="status"></p><div id="invOverview"></div><section class="card"><div class="row"><h3>Investments · CAD</h3></div><div id="invAccountHistory"></div></section><div id="invPositions"></div><div id="invOtherInvestments" class="pulse-dashboard-ui"></div>`;$('view-investments').prepend(investmentRoot);
 const investmentScope=()=>selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'';
 const investmentChartSettings=new Map(),investmentChartRows=new Map();
@@ -35,14 +32,13 @@ function bindInvestmentCharts(root=investmentRoot){
   }
  }).catch(()=>{for(const {host} of inputs)if(host.isConnected)host.textContent='Investment chart could not be loaded.';});
 }
-function investmentPortfolioRows(){const d=PulseInvestmentTotals.included(investmentData);return PulseInvestmentChart.portfolio(d.accounts,d.snapshots,d.rebuiltHistory||[]);}
-function renderInvestmentAccountHistory(){
+function investmentPortfolioRows(data){const d=PulseInvestmentTotals.included(data);return PulseInvestmentChart.portfolio(d.accounts,d.snapshots,d.rebuiltHistory||[]);}
+function renderInvestmentAccountHistory(data){
  disposeInvestmentVisuals($('invAccountHistory'));
- $('invAccountHistory').innerHTML=investmentVisualHost('portfolio',investmentChart(investmentPortfolioRows(),'portfolio','Portfolio value'));
+ $('invAccountHistory').innerHTML=investmentVisualHost('portfolio',investmentChart(investmentPortfolioRows(data),'portfolio','Portfolio value'));
 }
-function clearInvestmentWorkspace(){
- investmentVersion++;
- investmentShownScope='';investmentData=null;investmentChartRows.clear();
+function clearInvestmentViews(){
+ investmentChartRows.clear();
  closeInvestmentCash?.();closeInvestmentCash=null;
  cancelInvestmentHolding();
  closeInvestmentImport?.();closeInvestmentImport=null;
@@ -57,7 +53,7 @@ function clearInvestmentWorkspace(){
  closePriceHistory?.();
  investmentSettingsRequest++;
 }
-function writeInvestmentOverview(data){
+function writeInvestmentOverview(data,presentation){
  const included=PulseInvestmentTotals.included(data);
  const cash=included.summaries.filter(summary=>summary.cash);
  const holdings=included.holdings.filter(holding=>Number.isFinite(holding.currentValue));
@@ -67,81 +63,28 @@ function writeInvestmentOverview(data){
   ['Priced holdings',holdings.length?money(holdings.reduce((sum,holding)=>sum+holding.currentValue,0)):'Not entered'],
  ];
  disposeInvestmentTotals?.();
- disposeInvestmentTotals=investmentPresentation.mountInvestmentTotals($('invOverview'),values.map(([label,value])=>({label,value})));
+ disposeInvestmentTotals=presentation.mountInvestmentTotals($('invOverview'),values.map(([label,value])=>({label,value})));
  const observation=included.accounts.map(account=>account.balanceAsOf).filter(Boolean).sort().at(-1);
  $('invOverview').nextElementSibling.querySelector('h3').textContent=observation?'Recorded portfolio · latest observation '+new Date(observation+'T12:00:00Z').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Recorded portfolio · CAD';
 }
 
-async function loadInvestments({fresh=false}={}){
- const version=++investmentVersion,scopeVersion=ownerScopeVersion,profile=signedInUser?.id||'',owner=selectedOwner||'';
- const scope=JSON.stringify([profile,owner]);
- const current=()=>version===investmentVersion&&scopeVersion===ownerScopeVersion&&signedInUser?.id===profile;
- if(investmentShownScope!==scope){
-  investmentShownScope=scope;investmentData=null;investmentChartRows.clear();
-  disposeInvestmentEvidence($('invPositions'));
- disposeInvestmentVisuals($('invAccountHistory'));
- disposeInvestmentGroups?.();disposeInvestmentGroups=null;
- disposeInvestmentTotals?.();disposeInvestmentTotals=null;
- for(const id of ['invOverview','invAccountHistory','invPositions'])$(id).replaceChildren();
-  updateOtherAssets?.(null);
- closeInvestmentSettings?.();
- closePriceHistory?.();
- investmentSettingsRequest++;
- }
- const status=$('invMarketStatus');
- let presentationReady;
- if(!investmentData)status.textContent='Loading recorded portfolio…';
- function show(data){
-  if(!current()||data===investmentData)return;
-  investmentData=data;
-  void presentationReady.then(presentation=>{
-   if(scopeVersion!==ownerScopeVersion||signedInUser?.id!==profile||data!==investmentData)return;
-   investmentPresentation=presentation;
-   writeInvestmentOverview(data);
-   // Let the recorded totals paint before configuring history and account details.
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   if(scopeVersion!==ownerScopeVersion||signedInUser?.id!==profile||data!==investmentData)return;
-   if(!investmentPresentation)return;
-   const accounts=[...data.accounts].sort((a,b)=>Number(b.balance||0)-Number(a.balance||0)||a.name.localeCompare(b.name));
-   renderInvestmentAccountHistory();
-   const openGroups=investmentOpenGroups.get(scope)||new Set(accounts.filter(a=>Math.abs(Number(a.balance)||0)>=.005).slice(0,1).map(a=>a.id));
-   investmentOpenGroups.set(scope,openGroups);
-   disposeInvestmentEvidence($('invPositions'));
-   disposeInvestmentGroups?.();
-   $('invPositions').replaceChildren();
-   disposeInvestmentGroups=investmentPresentation.mountInvestmentGroups($('invPositions'),{
-    accounts,openGroups,
-    toggle(id,open){if(open)openGroups.add(id);else openGroups.delete(id);},
-    async visibility(account){
-     const available=()=>scopeVersion===ownerScopeVersion&&profile===signedInUser?.id&&activePulseView==='investments'&&data===investmentData;
-     if(!available())throw Error('The owner view changed. Reopen Investments.');
-     await put('/api/accounts/'+encodeURIComponent(account.id)+'?'+new URLSearchParams({scopeOwner:owner}),{includeInOverview:account.includeInOverview===false});
-     if(available()){await loadInvestments({fresh:true});void loadDashboard();}
-    },
-    error:message=>{if(scopeVersion===ownerScopeVersion&&profile===signedInUser?.id)status.textContent=message;},
-   });
-   bindCleanInvestmentAccounts(investmentRoot,data);
-   if(data.otherInvestments?.length||updateOtherAssets)void renderInvestmentAssets(data);
-   }));
-  }).catch(error=>{if(current()){investmentData=null;status.textContent=error.message;}});
- }
- try{
-  const module=await loadInvestmentPortfolioModule();
-  if(!current())return;
-  void module.loadAccountEvidence().catch(()=>{});
-  presentationReady=investmentPresentation?Promise.resolve(investmentPresentation):module.loadInvestmentPresentation();
-  void presentationReady.catch(()=>{});
-  const cached=module.cachedInvestmentPortfolio(profile,owner);
-  if(cached&&!fresh){show(cached);status.textContent='';}
-  const data=await module.readInvestmentPortfolio({profile,owner,fresh,fetch:async()=>{
-   const result=await api('/api/investments/portfolio');
-   if(scopeVersion!==ownerScopeVersion||signedInUser?.id!==profile)throw Error('The owner view changed.');
-   return result;
-  }});
-  if(current()){show(data);status.textContent='';}
- }catch(error){
-  if(current())status.textContent=investmentData?'Showing the last recorded portfolio. '+error.message:error.message;
- }
+function renderInvestmentPortfolio(data,presentation,session,groups){
+ renderInvestmentAccountHistory(data);
+ disposeInvestmentEvidence($('invPositions'));
+ disposeInvestmentGroups?.();
+ $('invPositions').replaceChildren();
+ const current=()=>session.current()&&portfolioLifecycle.data===data;
+ disposeInvestmentGroups=presentation.mountInvestmentGroups($('invPositions'),{
+  ...groups,
+  async visibility(account){
+   if(!current())throw Error('The owner view changed. Reopen Investments.');
+   await put('/api/accounts/'+encodeURIComponent(account.id)+'?'+new URLSearchParams({scopeOwner:session.owner}),{includeInOverview:account.includeInOverview===false});
+   if(current()){await loadInvestments({fresh:true});void loadDashboard();}
+  },
+  error:message=>{if(current())$('invMarketStatus').textContent=message;},
+ });
+ bindCleanInvestmentAccounts(investmentRoot,data,presentation);
+ if(data.otherInvestments?.length||updateOtherAssets)void renderInvestmentAssets(data);
 }
 
 async function openHoldingFromAccount(accountId){
@@ -183,7 +126,7 @@ function cancelInvestmentHolding(){
  closeInvestmentHolding?.();
  closeInvestmentHolding=null;
 }
-async function editInvestmentPosition(holding={},accounts=investmentData?.accounts,status=$('invMarketStatus'),trigger=document.activeElement){
+async function editInvestmentPosition(holding={},accounts=portfolioLifecycle.data?.accounts,status=$('invMarketStatus'),trigger=document.activeElement){
  if(!accounts?.length){
   if(status)status.textContent='Create an investment account and assign its owner in Accounts first.';
   return;
@@ -237,12 +180,11 @@ async function openInvestmentImport(stage,scopedUrl=url=>url+investmentScope()){
  }catch(error){if(current())$('uploadCenterMessage').textContent=error.message;}
 }
 
-if(!$('view-investments').classList.contains('hidden')&&signedInUser)loadInvestments();
 
 
 let closeReconstruction,reconstructionRequest=0;
-async function openInvestmentReconstruction(account){
- const summary=investmentData?.summaries.find(entry=>entry.accountId===account.id);
+async function openInvestmentReconstruction(account,data=portfolioLifecycle.data){
+ const summary=data?.summaries.find(entry=>entry.accountId===account.id);
  if(!summary?.review?.rows?.length){
   openUploadCenter('transactions',{accountId:account.id,account:account.name,owner:account.owners?.length===1?account.owners[0]:account.person});
   return;
@@ -290,7 +232,7 @@ async function renderInvestmentAssets(data){
  };
  try{
   const {mountOtherAssets}=await (await loadInvestmentPortfolioModule()).loadOtherAssets();
-  if(!current()||data!==investmentData)return;
+  if(!current()||data!==portfolioLifecycle.data)return;
   updateOtherAssets||=mountOtherAssets($('invOtherInvestments'));
   updateOtherAssets({
    scope:JSON.stringify([profile,owner]),items:data.otherInvestments||[],
@@ -310,7 +252,7 @@ $('invSettings').onclick=async()=>{
   const {openMarketSettings}=await (await loadInvestmentPortfolioModule()).loadMarketSettings();
   if(!current())return;
   closeInvestmentSettings?.();
-  const data=investmentData;
+  const data=portfolioLifecycle.data;
   closeInvestmentSettings=openMarketSettings({
    scope:JSON.stringify([profile,owner]),configured:!!data?.quoteKeyConfigured,
    accounts:(data?.accounts||[]).filter(a=>a.brokerAccountId&&(/IBKR/i.test(a.institution||'')||/IBKR/i.test(a.name))),

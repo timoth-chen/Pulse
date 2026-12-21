@@ -34,6 +34,7 @@ type HistoryItem = {
 type Context = {
   profile: string;
   owner: string;
+  read: (owner: string, signal: AbortSignal) => Promise<HistoryItem[]>;
   open: (item: HistoryItem) => Promise<void>;
 };
 
@@ -43,23 +44,12 @@ const queryClient = new QueryClient({
 const queryKey = (profile: string, owner: string) =>
   ["upload-history", profile, owner] as const;
 
-async function load(owner: string, signal: AbortSignal) {
-  const params = new URLSearchParams({ scopeOwner: owner });
-  const response = await fetch(`/api/import-history?${params}`, { signal });
-  const result = await response.json().catch(() => null);
-  if (!response.ok)
-    throw new Error(
-      result?.error ?? `Could not load upload history (${response.status}).`,
-    );
-  return result.items as HistoryItem[];
-}
-
-function History({ profile, owner, open }: Context) {
+function History({ profile, owner, open, read }: Context) {
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const history = useQuery({
     queryKey: queryKey(profile, owner),
-    queryFn: ({ signal }) => load(owner, signal),
+    queryFn: ({ signal }) => read(owner, signal),
   });
   async function openItem(item: HistoryItem) {
     setError("");

@@ -1,4 +1,4 @@
-async function enhanceInvestmentDetail(account,key,request){const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);investmentPresentation=presentation;if(activeAccountKey!==key||request!==detailRequest)return;disposeInvestmentEvidence($('accountDetailContent'));$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindCleanInvestmentAccounts($('accountDetailContent'),data);}
+async function enhanceInvestmentDetail(account,key,request){const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);if(activeAccountKey!==key||request!==detailRequest)return;disposeInvestmentEvidence($('accountDetailContent'));$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindCleanInvestmentAccounts($('accountDetailContent'),data,presentation);}
 function investmentAccountChartRowsFromData(data,accountId){return data.snapshots.filter(r=>r.kind==='account'&&r.accountId===accountId);}
 
 let closePriceHistory,priceHistoryRevision=0;
@@ -41,8 +41,8 @@ function renderCleanInvestmentAccount(data,account,detail=true){
  const rows=run?run.points.map(point=>({...point,compareFunding:true})):investmentAccountChartRowsFromData(data,account.id);
  return `<section class="pulse-dashboard-ui tw:grid tw:min-w-0 tw:gap-4 ${detail?'':'pulse-panel'}" data-clean-investment="${esc(account.id)}" data-investment-detail="${detail}"><div data-evidence-actions></div><div data-evidence-summary></div><div class="tw:min-w-0">${investmentVisualHost(account.id,investmentChart(rows,chartKey,'Account value'))}</div><div data-evidence-holdings></div></section>`;
 }
-function bindCleanInvestmentAccounts(root,data){
- bindInvestmentVisualizations(root,data);
+function bindCleanInvestmentAccounts(root,data,presentation){
+ bindInvestmentVisualizations(root,data,presentation);
  bindInvestmentCharts(root);
  root.querySelectorAll('[data-investment-account-group]').forEach(group=>{
   if(!group.querySelector('[data-clean-content]')||group.dataset.lazyBound)return;
@@ -52,7 +52,7 @@ function bindCleanInvestmentAccounts(root,data){
    if(!group.open||!placeholder||placeholder.children.length)return;
    const account=data.accounts.find(row=>row.id===group.dataset.investmentAccountGroup);
    placeholder.innerHTML=renderCleanInvestmentAccount(data,account,false);
-   bindCleanInvestmentAccounts(group,data);
+   bindCleanInvestmentAccounts(group,data,presentation);
   };
   group.addEventListener('toggle',show);
   if(group.open)requestAnimationFrame(show);
@@ -69,10 +69,10 @@ function bindCleanInvestmentAccounts(root,data){
     account,detail,
     open:()=>{if(current())void openAccountDetail('account:'+account.id);},
     importRecords:()=>{if(current())openUploadCenter('transactions',{account:account.name,owner:account.person||'',accountOnly:true});},
-    cash:()=>{if(current()){investmentData=data;void editInvestmentCash(account);}},
+    cash:()=>{if(current())void editInvestmentCash(account);},
     add:trigger=>{if(current())void editInvestmentPosition({accountId:account.id},data.accounts,undefined,trigger);},
     prices:()=>{if(current())void openInvestmentHistorySetup(account);},
-    reconcile:()=>{if(current()){investmentData=data;void openInvestmentReconstruction(account);}},
+    reconcile:()=>{if(current())void openInvestmentReconstruction(account,data);},
     editAccount:()=>{if(current())void openAccountEditor(account);},
    },{
     scope:JSON.stringify([profile,owner]),account,
@@ -101,11 +101,11 @@ function disposeInvestmentVisuals(root){
   visualRoots.delete(host);
  }
 }
-function bindInvestmentVisualizations(root,data){
+function bindInvestmentVisualizations(root,data,presentation){
  for(const host of root.querySelectorAll('[data-investment-visual]')){
   if(visualRoots.has(host))continue;
   const key=host.dataset.investmentVisual,account=key==='portfolio'?null:data.accounts.find(row=>row.id===key);
-  visualRoots.set(host,investmentPresentation.mountInvestmentVisual(host,{
+  visualRoots.set(host,presentation.mountInvestmentVisual(host,{
    keyName:key,name:account?.name||'Portfolio',chartKey:host.dataset.investmentChartKey,
    groups:PulseInvestmentAllocation.groups.map(([value,label])=>({value,label})),
    renderAllocation(target,group){

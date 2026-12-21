@@ -63,7 +63,7 @@ Feature paths are relative to `frontend/src/features/dashboard/` unless marked o
 | Budget, Spending pace and outlook, Income & spending over time, By person & account | Standard, Wide | Rich breakdowns use at least half a row when columns are available. |
 | Income & spending, Net worth, Action Centre, Upcoming bills, Recent activity, Spending mix, Investments, Savings, Largest expenses, Getting started | Narrow, Standard, Wide | Narrow uses a third of a row when the layout container reaches 66 rem. Standard uses half from 46 rem. |
 
-Wide uses the full row. The defaults can use grouped compositions. Compact details use existing supported widget settings. Width choices and legacy value handling come from `public/layout-model.js`. Unsupported older values fall back per widget. Saving validates new preferences at the API boundary.
+Wide uses the full row. The defaults can use grouped compositions. Compact details use existing supported widget settings. Width choices and legacy value handling come from `shared/layout-preferences.mts`. Unsupported older values fall back per widget. Saving validates new preferences at the API boundary.
 
 Upload History uses the shared financial row, Base UI Button and a scoped TanStack Query. It wraps file names, keeps actions alongside file status, and uses the existing review handoff. React renders the wizard step indicator, cleanup decisions and final submit, with existing consent and write adapters. [Architecture boundaries](ARCHITECTURE.md#transactions-and-imports-boundaries)
 

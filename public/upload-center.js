@@ -194,61 +194,21 @@ async function reviewReceiptUpload(file,id,current){
 }
 async function openUploadDestination(){const kind=uploadSelection().kind;if(kind==='investments')goView('investments');else if(kind==='payroll')goView('payroll');else if(kind==='balances')goView('accounts');else{const id=kind==='receipt'?uploadSelection().receiptId:'';goView('transactions');if(id){const d=await api('/api/transactions/'+encodeURIComponent(id));openTransactionDetail(d.transaction);}}}
 $('uploadPayroll').onclick=()=>openUploadCenter('payroll',{owner:activeOwnerName()||signedInUser?.name||''});
-let uploadHistoryModule;
-let uploadHistory;
-let uploadHistoryVersion=0;
-
-function clearUploadHistory(){
- uploadHistoryVersion++;
- uploadHistory?.clear();
+async function openBalanceUploadHistory(current){
+ importSetup.write({kind:'balances'});
+ updateUploadKind();
+ importWizard.showDestinationReview();
+ renderUploadWizard();
+ await loadBalanceImports();
+ if(current())$('balanceImportList').scrollIntoView({block:'start'});
 }
 
-async function loadUnifiedImportHistory(){
- if(!signedInUser||$('view-import').classList.contains('hidden'))return;
- const version=uploadHistoryVersion,profile=signedInUser.id,owner=selectedOwner;
- try{
-  uploadHistoryModule||=import('/dashboard-assets/import-history.js').catch(error=>{
-   uploadHistoryModule=null;
-   throw error;
-  });
-  const {mountUploadHistory}=await uploadHistoryModule;
-  if(version!==uploadHistoryVersion||profile!==signedInUser?.id||owner!==selectedOwner||$('view-import').classList.contains('hidden'))return;
-  uploadHistory||=mountUploadHistory($('unifiedImportHistory'));
-  await uploadHistory.render({profile,owner,open:openUploadHistoryItem});
- }catch(error){
-  if(version===uploadHistoryVersion)$('uploadCenterMessage').textContent=error.message;
- }
-}
-
-async function openUploadHistoryItem(item){
- const scope=ownerScopeVersion,profile=signedInUser?.id,view=activePulseView;
- const current=()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&view===activePulseView;
- const {openUploadHistory}=await (await loadImportWorkspace()).loadUploadRouting();
- if(!current())return;
- await openUploadHistory(item,{
-  current,read:api,go:goView,
-  investment:openInvestmentImport,payrollDraft:openPayrollReview,
-  async payrollSaved(record){
-   goView('payroll');
-   await payrollLifecycle.showRecord(record);
-  },
-  async balances(){
-   importSetup.write({kind:'balances'});
-   updateUploadKind();
-   importWizard.showDestinationReview();
-   renderUploadWizard();
-   await loadBalanceImports();
-   if(current())$('balanceImportList').scrollIntoView({block:'start'});
-  },
-  receipt:openTransactionDetail,
-  review(kind,stage){
-   importSetup.write({kind});
-   updateUploadKind();
-   activeImport=stage;
-   importReviewLifecycle.render();
-   $('transactionImportReview').scrollIntoView({block:'start'});
-  },
- });
+function openTransactionUploadHistory(kind,stage){
+ importSetup.write({kind});
+ updateUploadKind();
+ activeImport=stage;
+ importReviewLifecycle.render();
+ $('transactionImportReview').scrollIntoView({block:'start'});
 }
 
 document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){completeUploadDestination('payroll','Pay statement saved. Open Payroll to see your gross-to-net breakdown.');loadUnifiedImportHistory();}});
