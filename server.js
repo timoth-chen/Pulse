@@ -23,6 +23,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { captureBalances, overview: accountOverview } = require('./lib/account-overview');
 const { Store } = require('./lib/storage');
+const { runStartupMigrations } = require('./backend/src/app/startup');
 const {linkTransfer,balanceChanges,validDate:validMovementDate,claimBalance}=require('./lib/money-movements');
 const {alreadySeparated}=require('./lib/splits');
 const {categoryInfo,categoryCatalog,financialSummary,flowKind}=require('./lib/categories');
@@ -36,7 +37,9 @@ const PORT = verification ? 0 : process.env.PORT || 8080;
 const HOST = verification ? '127.0.0.1' : process.env.HOST;
 const DATA_DIR = process.env.HF_DATA_DIR || path.join(__dirname, 'data');
 const SESSION_DAYS = 30;
-const store = new Store(DATA_DIR);
+const requireExisting = process.env.PULSE_REQUIRE_EXISTING_DB === '1';
+const release = /^[0-9a-f]{40}$/.test(process.env.PULSE_BUILD_REVISION || '') ? process.env.PULSE_BUILD_REVISION : undefined;
+const store = new Store(DATA_DIR,{requireExisting});
 let db = store.load();
 function saveDb(confirmedAccountId) {
   syncOwnerProfiles(db);
@@ -248,9 +251,12 @@ function crud(app, route, key, fields) {
 }
 
 // ---------- app ----------
-if(syncOwnerProfiles(db))saveDb();
-if(require('./lib/funds-bills-migration')(db,id))saveDb();
-if(require('./lib/chexy-timing-migration')(db))saveDb();
+try {
+  runStartupMigrations(db,id,saveDb,requireExisting);
+} catch (error) {
+  store.close();
+  throw error;
+}
 const app = express();
 app.use(express.json({ limit: '25mb' }));
 // A command-line import or another server may have committed new records.
@@ -845,7 +851,7 @@ app.get('/api/export', requireAuth, (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="pulse-backup.json"');
   res.send(JSON.stringify({ exportedAt: nowIso(), viewOwner:String(req.query.scopeOwner||''), ...view, scheduledTransfers:view.scheduledTransfers?.filter(row=>require('./backend/src/modules/bills/scheduled-transfers').canSeeTransfer(row,req.user.name)), transactionImports:undefined,payrollImports:undefined,payrollRecords:view.payrollRecords?.filter(r=>!req.query.scopeOwner||r.person===req.query.scopeOwner).map(({sourceText,...r})=>r),savedViews:undefined,transactionEvents:undefined, users: undefined, sessions: undefined }, null, 2));
 });
-app.get('/health', (_req, res) => res.json({ ok: true, version: 3, storage: 'sqlite' }));
+app.get('/health', (_req, res) => res.json({ ok: true, version: 3, storage: 'sqlite', ...(release && { release }) }));
 
 app.get(['/signin','/dashboard','/accounts','/accounts/:id','/accounts/loans/:id','/transactions','/transactions/:tabOrId','/transactions/categories/:name','/transactions/groups/:name','/transactions/merchants/:name','/cash-flow','/reports','/forecast','/payroll','/tools','/funds-check','/calendar','/budget','/savings','/goals','/recurring','/payoff','/investments','/import','/settings'],(_req,res)=>res.sendFile(path.join(__dirname,'public/index.html')));
 
