@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Checkbox } from "../ui/checkbox";
+import { DecimalInput } from "./decimal-input";
 
 export type OwnershipDraft = Record<string, string>;
 export const ownershipDraft = (
@@ -93,11 +94,9 @@ export function OwnershipShares({
         {people.map((person) => (
           <label key={person} className="pulse-financial-field">
             {person} share (%)
-            <input
-              type="number"
+            <DecimalInput
               min="0.01"
               max="100"
-              step="0.01"
               value={draft[person] || ""}
               disabled={disabled}
               onChange={(event) =>

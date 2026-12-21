@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { DecimalInput } from "../../components/financial/decimal-input";
 import { Disclosure } from "../../components/financial/display";
 import { FinancialDate } from "../../components/financial/financial-date";
 import { dateText, money, today } from "../../components/financial/format";
@@ -113,10 +114,8 @@ function FlowEditor({
               </label>
               <label>
                 Amount · CAD
-                <input
-                  type="number"
+                <DecimalInput
                   min=".01"
-                  step=".01"
                   value={Math.abs(row.amount) || ""}
                   required
                   onChange={(event) =>
@@ -161,11 +160,9 @@ function FlowEditor({
                   </label>
                   <label>
                     Processing fee %
-                    <input
-                      type="number"
+                    <DecimalInput
                       min="0"
                       max="100"
-                      step=".01"
                       value={row.feePercent ?? ""}
                       onChange={(event) =>
                         replace({ feePercent: Number(event.target.value) })
@@ -401,10 +398,8 @@ export function ForecastSetup({
             </label>
             <label>
               Cash buffer · CAD
-              <input
-                type="number"
+              <DecimalInput
                 min="0"
-                step=".01"
                 value={setup.buffer}
                 onChange={(event) =>
                   change("buffer", Number(event.target.value))
@@ -499,10 +494,8 @@ export function ForecastSetup({
             <div className="pulse-financial-fields">
               <label>
                 Net pay · CAD
-                <input
-                  type="number"
+                <DecimalInput
                   min="0"
-                  step=".01"
                   value={setup.incomeAmount ?? ""}
                   onChange={(event) =>
                     change("incomeAmount", Number(event.target.value))
@@ -568,10 +561,8 @@ export function ForecastSetup({
               )}
               <label>
                 Additional spending per day · CAD
-                <input
-                  type="number"
+                <DecimalInput
                   min="0"
-                  step=".01"
                   value={setup.dailySpend ?? ""}
                   onChange={(event) =>
                     change("dailySpend", Number(event.target.value))

@@ -3,6 +3,7 @@ import { ListFilter } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { DecimalInput } from "../../components/financial/decimal-input";
 import {
   type CategoryIdentity,
   CategoryLabel,
@@ -261,9 +262,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
                 <div className="pulse-financial-fields">
                   <label>
                     Minimum amount
-                    <input
-                      type="number"
-                      step="0.01"
+                    <DecimalInput
                       min="0"
                       value={extra.min}
                       placeholder="Any"
@@ -274,9 +273,7 @@ function FacetFilter({ count, actions }: { count: string; actions: Actions }) {
                   </label>
                   <label>
                     Maximum amount
-                    <input
-                      type="number"
-                      step="0.01"
+                    <DecimalInput
                       min="0"
                       value={extra.max}
                       placeholder="Any"

@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -12,6 +11,13 @@ import {
 } from "../../components/financial/currency-input";
 import { FinancialDate } from "../../components/financial/financial-date";
 import { Button } from "../../components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { FieldSelect } from "../../components/ui/select";
 
 type Entry = {
   date: string;
@@ -42,7 +48,13 @@ function DirectEntry({
 }) {
   const amountId = useId();
   const accountId = useId();
+  const formId = useId();
+  const firstInput = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(context.today);
+  const [account, setAccount] = useState(
+    () =>
+      context.accounts.find(({ name }) => name === context.account)?.id ?? "",
+  );
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [error, setError] = useState("");
@@ -58,10 +70,12 @@ function DirectEntry({
     busy.current = true;
     setSaving(true);
     try {
+      const selectedAccount = context.accounts.find(({ id }) => id === account);
+      if (!selectedAccount) throw Error("Choose an account.");
       await save({
         date,
         merchant: value("merchant"),
-        account: value("account"),
+        account: selectedAccount.name,
         person: value("person") || context.person,
         notes: value("notes"),
         category: category || "Uncategorized",
@@ -79,108 +93,126 @@ function DirectEntry({
   }
 
   return (
-    <form className="pulse-dashboard-ui tw:grid tw:gap-4" onSubmit={submit}>
-      <div className="tw:flex tw:items-center tw:justify-between">
-        <h2 id="newTxTitle" className="tw:m-0">
-          Add a transaction
-        </h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          type="button"
-          aria-label="Close new transaction"
-          onClick={close}
-          disabled={saving}
-        >
-          <X aria-hidden />
-        </Button>
-      </div>
-      <div className="formgrid">
-        <label>
-          Merchant
-          <input name="merchant" required maxLength={200} />
-        </label>
-        <FinancialDate label="Date" value={date} onChange={setDate} required />
-        <div>
-          <label htmlFor={accountId}>Account</label>
-          <select
-            id={accountId}
-            name="account"
-            required
-            defaultValue={context.account}
-          >
-            <option value="">Choose an account</option>
-            {context.accounts.map(({ id, name }) => (
-              <option key={id} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+    <Dialog
+      open
+      onOpenChange={(next, event) => {
+        if (busy.current) event.cancel();
+        else if (!next) close();
+      }}
+    >
+      <DialogContent initialFocus={firstInput}>
+        <div className="tw:pr-8">
+          <DialogTitle>Add a transaction</DialogTitle>
+          <DialogDescription className="tw:sr-only">
+            Record a posted transaction with its account and amount.
+          </DialogDescription>
         </div>
-        <CategorySelect
-          label="Category"
-          value={category}
-          onChange={setCategory}
-          categories={context.categories}
-        />
-        <label htmlFor={amountId}>
-          Amount (negative = spending)
-          <CurrencyInput
-            id={amountId}
-            value={amount}
-            onChange={setAmount}
-            signed
-          />
-        </label>
-        <label>
-          Person
-          <input name="person" defaultValue={context.person} />
-        </label>
-        <label>
-          Notes
-          <input name="notes" />
-        </label>
-      </div>
-      {error && (
-        <p className="tw:m-0 tw:text-negative" role="alert">
-          {error}
-        </p>
-      )}
-      <div>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Adding…" : "Add transaction"}
-        </Button>
-      </div>
-    </form>
+        <form
+          id={formId}
+          className="pulse-financial-form tw:min-h-0 tw:overflow-y-auto"
+          onSubmit={submit}
+        >
+          <div className="tw:grid tw:gap-3 tw:sm:grid-cols-2">
+            <label className="pulse-financial-field">
+              Merchant
+              <input
+                ref={firstInput}
+                name="merchant"
+                required
+                maxLength={200}
+              />
+            </label>
+            <FinancialDate
+              label="Date"
+              value={date}
+              onChange={setDate}
+              required
+            />
+            <div className="pulse-financial-field">
+              <label htmlFor={accountId}>Account</label>
+              <FieldSelect
+                id={accountId}
+                label="Account"
+                required
+                value={account}
+                onChange={setAccount}
+                options={[
+                  { value: "", label: "Choose an account" },
+                  ...context.accounts.map(({ id, name }) => ({
+                    value: id,
+                    label: name,
+                  })),
+                ]}
+              />
+            </div>
+            <CategorySelect
+              label="Category"
+              value={category}
+              onChange={setCategory}
+              categories={context.categories}
+            />
+            <label htmlFor={amountId} className="pulse-financial-field">
+              Amount (negative = spending)
+              <CurrencyInput
+                id={amountId}
+                value={amount}
+                onChange={setAmount}
+                signed
+              />
+            </label>
+            <label className="pulse-financial-field">
+              Person
+              <input name="person" defaultValue={context.person} />
+            </label>
+            <label className="pulse-financial-field tw:sm:col-span-2">
+              Notes
+              <input name="notes" />
+            </label>
+          </div>
+          {error && (
+            <p className="tw:m-0 tw:text-negative" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+        <div className="tw:flex tw:justify-end">
+          <Button type="submit" form={formId} disabled={saving}>
+            {saving ? "Adding…" : "Add transaction"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function connectDirectTransactionEntry(
-  dialog: HTMLDialogElement,
+  host: HTMLElement,
   create: (entry: Entry) => Promise<unknown>,
   refresh: () => Promise<void>,
 ) {
-  const root = createRoot(dialog);
+  const root = createRoot(host);
   let active: EntryContext | undefined;
-  dialog.addEventListener("close", () => {
-    if (!dialog.open) {
-      active = undefined;
-      root.render(null);
-    }
-  });
-  return (context: EntryContext) => {
-    if (dialog.open || !context.current()) return;
-    active = context;
-    const close = () => dialog.close();
-    async function save(entry: Entry) {
-      await create(entry);
-      if (context.current() && active === context && dialog.open) close();
-      if (context.current()) await refresh();
-    }
-    flushSync(() =>
-      root.render(<DirectEntry context={context} close={close} save={save} />),
-    );
-    dialog.showModal();
-    dialog.querySelector<HTMLInputElement>('[name="merchant"]')?.focus();
+  function close() {
+    if (!active) return;
+    active = undefined;
+    root.render(null);
+  }
+  return {
+    close,
+    isOpen: () => active !== undefined,
+    open(context: EntryContext) {
+      if (active || !context.current()) return;
+      active = context;
+      async function save(entry: Entry) {
+        await create(entry);
+        if (context.current() && active === context) close();
+        if (context.current()) await refresh();
+      }
+      flushSync(() =>
+        root.render(
+          <DirectEntry context={context} close={close} save={save} />,
+        ),
+      );
+    },
   };
 }

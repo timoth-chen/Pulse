@@ -42,6 +42,17 @@
   "formatter": {
     "indentStyle": "space"
   },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["DecimalInput"] }
+        }
+      }
+    }
+  },
   "assist": {
     "actions": {
       "source": {

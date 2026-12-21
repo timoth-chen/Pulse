@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { cadAmount } from "../../components/financial/currency-input";
+import { DecimalInput } from "../../components/financial/decimal-input";
 import { AmountField } from "../../components/financial/financial-fields";
 import { money, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
@@ -132,12 +133,10 @@ function Purchase({ save, active }: Props) {
           </div>
           <div className="pulse-financial-field">
             <label htmlFor={`${id}-tax`}>Tax rate (%)</label>
-            <input
+            <DecimalInput
               id={`${id}-tax`}
-              type="number"
               min="0"
               max="100"
-              step=".01"
               disabled={included}
               value={tax}
               onChange={(event) => setTax(event.currentTarget.value)}

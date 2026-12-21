@@ -14,6 +14,7 @@ import {
   cadAmount,
   positiveCad,
 } from "../../components/financial/currency-input";
+import { DecimalInput } from "../../components/financial/decimal-input";
 import { Disclosure } from "../../components/financial/display";
 import { FinancialDate } from "../../components/financial/financial-date";
 import {
@@ -352,12 +353,10 @@ function GoalDialog({
                             />
                             <label className="pulse-financial-field">
                               Assumed annual rate (%)
-                              <input
+                              <DecimalInput
                                 name="planApr"
-                                type="number"
                                 min="0"
                                 max="100"
-                                step="0.01"
                                 defaultValue={goal?.purchasePlan?.apr ?? ""}
                                 disabled={busy}
                               />

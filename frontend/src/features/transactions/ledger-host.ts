@@ -486,6 +486,10 @@ export function connectTransactionLedger(context: Context) {
     context.filters.clearMerchant();
     void load();
   };
+  for (const id of ["txMinAmount", "txMaxAmount"]) {
+    const input = element<HTMLInputElement>(id);
+    input.addEventListener("blur", () => formatDecimalInput(input));
+  }
 
   return {
     load,
@@ -509,3 +513,5 @@ export function connectTransactionLedger(context: Context) {
     },
   };
 }
+
+import { formatDecimalInput } from "../../components/financial/decimal-input";

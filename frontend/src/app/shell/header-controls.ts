@@ -1,3 +1,4 @@
+import { formatDecimalInput } from "../../components/financial/decimal-input";
 import type { pagePaths } from "./routes";
 
 type Page = keyof typeof pagePaths;
@@ -177,6 +178,24 @@ export function createHeaderControls(navigate: (view: Page) => void) {
 
   accountFilters.addEventListener("toggle", positionAccountFilters);
   accountFilterTrigger.addEventListener("click", scheduleGeometry);
+  document.addEventListener("pointerdown", (event) => {
+    if (
+      accountFilters.open &&
+      event.target instanceof Node &&
+      !accountFilters.contains(event.target)
+    )
+      accountFilters.open = false;
+  });
+  accountFilters.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !accountFilters.open) return;
+    event.preventDefault();
+    accountFilters.open = false;
+    accountFilterTrigger.focus();
+  });
+  for (const id of ["accountsMinAmount", "accountsMaxAmount"]) {
+    const input = element<HTMLInputElement>(`#${id}`);
+    input.addEventListener("blur", () => formatDecimalInput(input));
+  }
   window.addEventListener("resize", scheduleGeometry);
   const geometry = new ResizeObserver(scheduleGeometry);
   geometry.observe(header);

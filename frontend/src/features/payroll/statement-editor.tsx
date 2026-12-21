@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { DecimalInput } from "../../components/financial/decimal-input";
 import { FinancialDate } from "../../components/financial/financial-date";
 import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
@@ -306,13 +307,11 @@ function StatementEditor({
                 </th>
                 {periods.map((period) => (
                   <td key={period} className="tw:w-1/4 tw:p-1">
-                    <input
+                    <DecimalInput
                       name={`${period}-${key}`}
                       aria-label={`${label} ${period === "current" ? "this pay" : "year to date"}`}
                       title={record.evidence?.[`${period}.${key}`]}
-                      type="number"
                       min="0"
-                      step="0.01"
                       required={
                         period === "current" && ["gross", "net"].includes(key)
                       }
@@ -349,12 +348,10 @@ function StatementEditor({
                     </th>
                     {periods.map((period) => (
                       <td key={period} className="tw:w-1/4 tw:p-1">
-                        <input
+                        <DecimalInput
                           name={`detail-${period}-${index}`}
                           aria-label={`${detail.label} ${period === "current" ? "this pay" : "year to date"}`}
-                          type="number"
                           min="0"
-                          step="0.01"
                           required
                           defaultValue={detail[period] ?? ""}
                           disabled={saving}

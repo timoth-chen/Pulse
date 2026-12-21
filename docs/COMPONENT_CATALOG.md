@@ -16,6 +16,10 @@ Cash Outlook and Cash Forecast share React controls, ECharts, purchase rows, and
 
 The [daily cash balance](DESIGN_SYSTEM.md#daily-cash-balance) uses one semantic description-list builder for the shared ECharts tooltip and expanded React details. ECharts requires a native DOM node for its HTML formatter. The builder uses Tailwind utilities and the shared theme tokens. The expanded details use the same row composition with the full day of evidence.
 
+Direct transaction entry uses the shared Dialog, account Select, category picker, financial date and currency field. Account Detail uses the shared Menu for its import destinations. The Accounts overview filter disclosure groups search, account type and amount controls. The typed header owns its positioning, outside dismissal and Escape handling.
+
+`DecimalInput` renders a native number input for cent and share precision, keeps the applicable form bounds, and formats valid values on blur. The typed Accounts and ledger lifecycles use its formatter for the remaining static amount filters. Currency fields that accept grouped CAD text use `CurrencyInput`.
+
 ## Final Dashboard inventory
 
 Feature paths are relative to `frontend/src/features/dashboard/` unless marked otherwise.

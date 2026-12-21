@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { cadAmount } from "../../components/financial/currency-input";
+import { DecimalInput } from "../../components/financial/decimal-input";
 import { Disclosure } from "../../components/financial/display";
 import { FinancialDate } from "../../components/financial/financial-date";
 import {
@@ -177,10 +178,8 @@ export function BillEditor({
             </label>
             <label>
               Base amount
-              <input
-                type="number"
+              <DecimalInput
                 min="0"
-                step=".01"
                 required
                 value={draft.amount || ""}
                 onChange={(e) => change("amount", Number(e.target.value))}
@@ -335,11 +334,9 @@ export function BillEditor({
               </label>
               <label>
                 Processing fee %
-                <input
-                  type="number"
+                <DecimalInput
                   min="0"
                   max="100"
-                  step=".01"
                   value={draft.processingFeePercent ?? ""}
                   onChange={(e) =>
                     change("processingFeePercent", Number(e.target.value))
@@ -537,11 +534,9 @@ export function BillEditor({
                 {people.map((person) => (
                   <label key={person}>
                     {person} share %
-                    <input
-                      type="number"
+                    <DecimalInput
                       min="0"
                       max="100"
-                      step=".01"
                       value={draft.budgetShares?.[person] ?? ""}
                       onChange={(e) =>
                         change("budgetShares", {

@@ -78,6 +78,8 @@ At each meaningful verified implementation boundary, inspect the working tree an
 
 Use the [daily cash balance](docs/DESIGN_SYSTEM.md#daily-cash-balance) composition in Cash Outlook and Cash Forecast. Reuse authoritative forecast totals and verify the complete daily equation, movement evidence, risk text and tooltip bounds in both themes.
 
+Use the shared Dialog and Menu for transaction entry and account import handoffs. Reuse the shared precision fields and validate keyboard dismissal, valid cent formatting and rejected drafts in the actual workflow.
+
 Use the [approved Pulse colour families](docs/DESIGN_SYSTEM.md#expressive-financial-colour) across application-owned defaults in both themes. Exclude hot pink, bright pink, fuchsia and saturated magenta. Preserve explicit saved identity colours, provide default and inherited reset actions, and use golden yellow and orange confidently with readable foregrounds. Keep parent families and deterministic inherited shades, signed financial outcomes, status, ownership and interaction roles distinct.
 
 Use context-specific [category presentation](docs/DESIGN_SYSTEM.md#expressive-financial-colour). Keep rounded pills in the transaction ledger and compact event chips for scheduling. Use the shared plain emoji-and-text variant for Budget, Categories, reporting and compact financial selectors. Test internal summary and row bounds after expanding groups and scrolling. Cash Outlook date detail must fit the chart and preserve opening, movements, totals and closing, with the complete selected day available by an explicit action.

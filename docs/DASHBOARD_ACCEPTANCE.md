@@ -1,5 +1,15 @@
 # Dashboard acceptance review
 
+## December 21 runtime and daily cash review
+
+The Cash Outlook preview and full Cash Forecast daily detail use one breakdown composition. The same synthetic cases ran in Chrome, Firefox and Playwright WebKit, with ten kinds of day across both themes and desktop and mobile. The cases include no movements, income, spending, mixed and dense days, a long credit card label, estimates, transfers and closing-balance risk. Browser assertions reconcile opening, signed flows, net change and closing against the forecast and check label and amount bounds. The review includes matching captures of the prior and current presentation.
+
+The integrated Chrome stress sweep covered 30 workspaces and deep links at all seven widths in both themes. The focused Firefox and WebKit runs covered Dashboard, Accounts, Transactions, Budget, Investments, Payroll and Imports. Customized Dashboard, rejected transaction writes and retry, signed splits through 15 parts, scoped uploads and statement approvals have separate synthetic workflow evidence. The configured Dashboard and sidebar preferences also passed a same-input comparison against the prior model.
+
+At 2,000 loaded rows the final integrated ledger mounted 37 rows and had no observed long tasks in three Chrome traces. The p95 frame intervals were 16.7–16.8 ms. The same-date baseline and integrated samples measured cold Transactions navigation at 202.9 and 203.3 ms, and median warm navigation at 80.8 and 81.6 ms. The 14-account portfolio sent no repeated portfolio request on warm navigation. The single integrated Investment sample took longer to show the cold history chart. Use the raw samples when evaluating further changes.
+
+The [remaining runtime inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage) records live compatibility consumers. Native Safari, assistive technology, live provider tests and independent owner acceptance are separate from this review.
+
 ## December 16 Budget Workspace
 
 The [Budget review ZIP](../outputs/Pulse-Budget-Workspace.zip) covers the planned-month picker, year history, shared category icons and the mobile allocation form. The synthetic allocation changed Avery’s Groceries plan from $560.00 to $600.55. Household planned expenses increased by $40.55 and Morgan’s totals matched their baseline. A negative amount was rejected before the valid write. The amount retained its value when navigating away from the month and back. The year table rendered all 12 months. Chrome, Firefox and Playwright WebKit completed the guarded Bills, Calendar, Accounts and Budget replay at seven widths in both themes. The clean checkpoint passed 485 Node tests, and the working tree passed 488 including the three pre-existing Budget and Payroll tests. The production build, strict TypeScript, Biome, Docker health, served Budget model and synthetic backup recovery were verified.

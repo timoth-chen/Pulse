@@ -61,7 +61,7 @@ function element<T extends HTMLElement>(id: string) {
 
 export function createTransactionLifecycle(options: Options) {
   const message = element("transactionMsg");
-  const dialog = element<HTMLDialogElement>("newTxDialog");
+  const dialog = element("newTxDialog");
   const filter = (id: string) =>
     element<HTMLInputElement | HTMLSelectElement>(id);
   let facets: Record<string, string[]> = {};
@@ -213,7 +213,7 @@ export function createTransactionLifecycle(options: Options) {
   }
 
   async function openNew(defaults: { account?: string; person?: string } = {}) {
-    if (dialog.open) return;
+    if (openEntry?.isOpen()) return;
     const request = ++entryRequest;
     const scope = options.scopeVersion();
     const view = options.view();
@@ -225,9 +225,9 @@ export function createTransactionLifecycle(options: Options) {
       const [{ connectDirectTransactionEntry }, { categories }] =
         await Promise.all([
           import("./direct-entry"),
-          options.get<{ categories: Parameters<Entry>[0]["categories"] }>(
-            "/api/categories",
-          ),
+          options.get<{
+            categories: Parameters<Entry["open"]>[0]["categories"];
+          }>("/api/categories"),
         ]);
       if (!current()) return;
       openEntry ??= connectDirectTransactionEntry(
@@ -244,7 +244,7 @@ export function createTransactionLifecycle(options: Options) {
           await options.refreshTransactionAfterEdit();
         },
       );
-      openEntry({
+      openEntry.open({
         today: options.today(),
         account: defaults.account ?? "",
         person: defaults.person ?? options.person(),
@@ -304,7 +304,7 @@ export function createTransactionLifecycle(options: Options) {
       ledger?.clear();
       options.clearRelated();
       entryRequest++;
-      dialog.close();
+      openEntry?.close();
       closeDetail();
     },
   };
