@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Investment model ownership · Dec 21, 2026
+
+The typed Investments feature owns historical valuation, funding coverage and portfolio allocation. Three public model scripts were retired. Four hundred synthetic portfolios matched the previous models, including every allocation and time-window grouping. The stress browser fixture kept 14 accounts, 505 holdings and 869 snapshots, with no repeated warm portfolio request.
+
 ## Account Detail composition · Dec 21, 2026
 
 The Account Detail frame now uses the shared buttons and Base UI Tabs for Overview and History, and the account actions render in an explicit navbar slot. The route uses the same scoped account records and existing specialists for card, loan, asset and investment evidence. Chrome, Firefox and Playwright WebKit verified keyboard tab navigation and period changes. The verified synthetic property and vehicle cases retained owner totals and linked financing.

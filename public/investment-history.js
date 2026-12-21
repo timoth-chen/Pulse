@@ -43,7 +43,7 @@ function renderCleanInvestmentAccount(data,account,detail=true){
 }
 function bindCleanInvestmentAccounts(root,data,presentation){
  bindInvestmentVisualizations(root,data,presentation);
- bindInvestmentCharts(root);
+ bindInvestmentCharts(root,presentation.investmentHistoryModel);
  root.querySelectorAll('[data-investment-account-group]').forEach(group=>{
   if(!group.querySelector('[data-clean-content]')||group.dataset.lazyBound)return;
   group.dataset.lazyBound='true';
@@ -79,7 +79,7 @@ function bindCleanInvestmentAccounts(root,data,presentation){
     holdings:data.holdings.filter(row=>row.accountId===account.id),
     activity:data.activities.filter(row=>row.accountId===account.id).sort((a,b)=>b.date.localeCompare(a.date)||String(b.raw?.effective_time||'').localeCompare(String(a.raw?.effective_time||''))),
     run:data.rebuiltHistory.find(row=>row.accountId===account.id),
-    selectWindow:PulseInvestmentChart.range,
+    selectWindow:presentation.investmentHistoryModel.range,
     edit:(id,trigger)=>{
      const holding=data.holdings.find(row=>row.id===id&&row.accountId===account.id);
      if(current()&&holding)void editInvestmentPosition(holding,data.accounts,undefined,trigger);
@@ -102,19 +102,20 @@ function disposeInvestmentVisuals(root){
  }
 }
 function bindInvestmentVisualizations(root,data,presentation){
+ const model=presentation.investmentPortfolioModel;
  for(const host of root.querySelectorAll('[data-investment-visual]')){
   if(visualRoots.has(host))continue;
   const key=host.dataset.investmentVisual,account=key==='portfolio'?null:data.accounts.find(row=>row.id===key);
   visualRoots.set(host,presentation.mountInvestmentVisual(host,{
    keyName:key,name:account?.name||'Portfolio',chartKey:host.dataset.investmentChartKey,
-   groups:PulseInvestmentAllocation.groups.map(([value,label])=>({value,label})),
+   groups:model.groups.map(([value,label])=>({value,label})),
    renderAllocation(target,group){
     const chart=document.createElement('pulse-investment-history');
     chart.className='tw:block tw:min-w-0 tw:w-full';
-    const model=PulseInvestmentAllocation.allocation(account?data:PulseInvestmentTotals.included(data),{accountId:account?.id,group});
+    const allocation=model.allocation(account?data:model.included(data),{accountId:account?.id,group});
     target.replaceChildren(chart);
-    const label=PulseInvestmentAllocation.groups.find(([value])=>value===group)[1];
-    void loadInvestmentCharts().then(({mountInvestmentAllocation})=>mountInvestmentAllocation(chart,{model,label,sector:group==='sector'}))
+    const label=model.groups.find(([value])=>value===group)[1];
+    void loadInvestmentCharts().then(({mountInvestmentAllocation})=>mountInvestmentAllocation(chart,{model:allocation,label,sector:group==='sector'}))
      .catch(()=>{if(chart.isConnected)chart.textContent='Investment allocation could not be loaded.';});
    },
   }));

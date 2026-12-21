@@ -7,6 +7,9 @@ import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
 
+export * as investmentHistoryModel from "./history-model.mjs";
+export * as investmentPortfolioModel from "./portfolio-composition.mjs";
+
 type Account = {
   id: string;
   name: string;

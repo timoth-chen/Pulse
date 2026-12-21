@@ -18,13 +18,13 @@ function investmentChart(rows,key='portfolio',label='Value history'){
  if(!investmentChartSettings.has(key))investmentChartSettings.set(key,{range:'180',type:'area'});
  return key;
 }
-function bindInvestmentCharts(root=investmentRoot){
+function bindInvestmentCharts(root,history){
  const hosts=[...root.querySelectorAll('pulse-investment-history[data-inv-chart]')].filter(host=>!loadedInvestmentCharts.has(host));
  if(!hosts.length)return;
  const inputs=hosts.map(host=>{
   const key=host.dataset.invChart;
-  return {host,data:{...investmentChartRows.get(key),config:investmentChartSettings.get(key),ranges:PulseInvestmentChart.ranges,
-   range:PulseInvestmentChart.range,summary:PulseInvestmentChart.summary,performance:PulseInvestmentChart.performance}};
+  return {host,data:{...investmentChartRows.get(key),config:investmentChartSettings.get(key),ranges:history.ranges,
+   range:history.range,summary:history.summary,performance:history.performance}};
  });
  void loadInvestmentCharts().then(({mountInvestmentHistory})=>{
   for(const {host,data} of inputs)if(host.isConnected&&!loadedInvestmentCharts.has(host)){
@@ -32,10 +32,11 @@ function bindInvestmentCharts(root=investmentRoot){
   }
  }).catch(()=>{for(const {host} of inputs)if(host.isConnected)host.textContent='Investment chart could not be loaded.';});
 }
-function investmentPortfolioRows(data){const d=PulseInvestmentTotals.included(data);return PulseInvestmentChart.portfolio(d.accounts,d.snapshots,d.rebuiltHistory||[]);}
-function renderInvestmentAccountHistory(data){
+function renderInvestmentAccountHistory(data,presentation){
+ const included=presentation.investmentPortfolioModel.included(data);
+ const rows=presentation.investmentHistoryModel.portfolio(included.accounts,included.snapshots,included.rebuiltHistory);
  disposeInvestmentVisuals($('invAccountHistory'));
- $('invAccountHistory').innerHTML=investmentVisualHost('portfolio',investmentChart(investmentPortfolioRows(data),'portfolio','Portfolio value'));
+ $('invAccountHistory').innerHTML=investmentVisualHost('portfolio',investmentChart(rows,'portfolio','Portfolio value'));
 }
 function clearInvestmentViews(){
  investmentChartRows.clear();
@@ -54,7 +55,7 @@ function clearInvestmentViews(){
  investmentSettingsRequest++;
 }
 function writeInvestmentOverview(data,presentation){
- const included=PulseInvestmentTotals.included(data);
+ const included=presentation.investmentPortfolioModel.included(data);
  const cash=included.summaries.filter(summary=>summary.cash);
  const holdings=included.holdings.filter(holding=>Number.isFinite(holding.currentValue));
  const values=[
@@ -69,7 +70,7 @@ function writeInvestmentOverview(data,presentation){
 }
 
 function renderInvestmentPortfolio(data,presentation,session,groups){
- renderInvestmentAccountHistory(data);
+ renderInvestmentAccountHistory(data,presentation);
  disposeInvestmentEvidence($('invPositions'));
  disposeInvestmentGroups?.();
  $('invPositions').replaceChildren();
