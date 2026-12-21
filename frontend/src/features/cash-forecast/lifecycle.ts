@@ -63,6 +63,21 @@ export function createForecastLifecycle({
 
   return {
     refresh,
+    async previewDownPayment(
+      preview: import("../savings/workspace").DownPaymentPreview,
+    ) {
+      const original = scope();
+      await refresh("dedicated");
+      const current = scope();
+      if (
+        activeMode() === "dedicated" &&
+        original &&
+        current &&
+        original.profile === current.profile &&
+        original.owner === current.owner
+      )
+        await forecast?.previewDownPayment(preview);
+    },
     clear() {
       generation++;
       clearTimeout(refreshTask);

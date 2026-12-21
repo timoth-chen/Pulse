@@ -276,6 +276,9 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
   let setup: Setup | null = null;
   let result: Forecast | undefined;
   let purchases: Purchase[] = [];
+  let pendingDownPayment:
+    | import("../savings/workspace").DownPaymentPreview
+    | undefined;
   let period = storedPeriod(),
     end = endAfter(60);
   let mode: Mode = "dashboard";
@@ -406,6 +409,54 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
     }
   }
 
+  async function previewDownPayment(
+    draft: import("../savings/workspace").DownPaymentPreview,
+  ) {
+    if (!context) return;
+    const days = Math.round(
+      (Date.parse(draft.date) - Date.parse(today())) / 86400000,
+    );
+    if (
+      !Number.isInteger(days) ||
+      days < 0 ||
+      days > 365 ||
+      !Number.isFinite(draft.amount) ||
+      draft.amount <= 0
+    ) {
+      message = "Choose a down payment within the next 365 days.";
+      draw();
+      return;
+    }
+    if (!setup) {
+      pendingDownPayment = draft;
+      message = "Save your cash-flow setup to preview this down payment.";
+      draw();
+      return;
+    }
+    const id = `goal:${draft.id}`;
+    if (!purchases.some((row) => row.id === id) && purchases.length >= 20) {
+      message = "Remove a saved simulation before adding this down payment.";
+      draw();
+      return;
+    }
+    pendingDownPayment = undefined;
+    purchases = [
+      ...purchases.filter((row) => row.id !== id),
+      {
+        id,
+        label: draft.label,
+        amount: draft.amount,
+        date: draft.date,
+        purchaseAccountId: setup.accountId,
+      },
+    ];
+    const currentEnd = period === "custom" ? end : endAfter(Number(period));
+    if (draft.date > currentEnd) {
+      period = "custom";
+      end = endAfter(Math.max(7, days));
+    }
+    await project();
+  }
   async function saveSetup(draft: Setup) {
     if (!context) return;
     const generation = contextGeneration;
@@ -413,7 +464,8 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
     if (generation !== contextGeneration) return;
     setup = saved;
     financialRevision++;
-    await project();
+    if (pendingDownPayment) await previewDownPayment(pendingDownPayment);
+    else await project();
   }
 
   async function changePayroll(date: string, skip: boolean) {
@@ -436,6 +488,7 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
     ++revision;
     activeRequest = undefined;
     purchases = [];
+    pendingDownPayment = undefined;
     accounts = [];
     setup = null;
     result = undefined;
@@ -510,5 +563,5 @@ export function mountForecast(outlook: HTMLElement, full: HTMLElement) {
     if (context) void refresh(context, mode, true).catch(() => undefined);
   }
 
-  return { refresh, clear, rollDay };
+  return { refresh, clear, rollDay, previewDownPayment };
 }

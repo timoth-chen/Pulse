@@ -52,6 +52,21 @@ db.accounts = [
     balanceAsOf: today,
   },
 ];
+db.fundsSetups.push({
+  id: "forecast-setup",
+  userId: "avery-demo",
+  scope: "",
+  accountId: "avery-cash",
+  days: 30,
+  buffer: 0,
+  incomeSource: "manual",
+  incomeAmount: 0,
+  incomeDate: today,
+  incomeFrequency: "monthly",
+  extra: [],
+  charges: [],
+  updatedAt: `${today}T00:00:00Z`,
+});
 overview.captureBalances(db, `${today}T12:00:00Z`);
 const store = new storage.Store(directory);
 store.save(db);
@@ -68,6 +83,7 @@ const evidence = {
   leases: [],
   scopes: [],
   planning: [],
+  planningGeometry: [],
   geometry: [],
   validation: [],
 };
@@ -208,6 +224,7 @@ try {
     assert.equal(detail.assetPosition.equity, price - principal);
     assert.equal(detail.assetPosition.outstanding, principal);
     assert.equal(detail.assetPosition.loans.length, principal ? 1 : 0);
+    if (fromUI) assert.equal(detail.assetPosition.valuationDate, null);
     if (ownership) {
       for (const [owner, share] of Object.entries(split(ownership))) {
         const personal = await get(
@@ -412,6 +429,18 @@ try {
     ).length,
     expected.length,
   );
+  const afterMaturity = await get(
+    `/api/bills-agenda?date=${dates.addDays(due, 31)}&days=30`,
+  );
+  assert.ok(
+    evidence.leases.every(
+      (lease) => !afterMaturity.upcoming.some((row) => row.id === lease.id),
+    ),
+  );
+  evidence.leaseMaturity = {
+    date: dates.addDays(due, 31),
+    remainingLeaseOccurrences: 0,
+  };
   const budget = [];
   for (const [owner, amount] of [
     ["", 6300],
@@ -452,6 +481,7 @@ try {
     ["Future vehicle", 12000, 32000],
     ["Future property down payment", 100000, 500000],
   ]) {
+    const planDate = name.includes("vehicle") ? due : dates.addDays(today, 300);
     const goal = (
       await post("/api/buckets", {
         name,
@@ -460,7 +490,14 @@ try {
         monthlyContribution: 500,
         accountId: "avery-cash",
         person: avery,
-        targetDate: dates.addDays(today, 300),
+        targetDate: planDate,
+        purchasePlan: {
+          kind: name.includes("vehicle") ? "vehicle" : "property",
+          expectedPrice: scenarioPrice,
+          apr: 4,
+          termMonths: name.includes("vehicle") ? 60 : 300,
+          monthlyPayment: name.includes("vehicle") ? 400 : 2100,
+        },
       })
     ).item;
     const scenario = (
@@ -473,22 +510,147 @@ try {
         years: 5,
       })
     ).item;
+    const planInput = { ...cashInput, end: planDate > end ? planDate : end };
+    const planBaseline = await post("/api/funds-check", planInput);
     const p = await post("/api/funds-check", {
-      ...cashInput,
+      ...planInput,
       amount: target,
-      purchaseDate: due,
+      purchaseDate: planDate,
       priceIncludesTax: true,
     });
     assert.equal(p.purchaseTotal, target);
-    assert.equal(p.endBalance, cash.endBalance - target);
+    assert.equal(p.endBalance, planBaseline.endBalance - target);
     evidence.planning.push({
       name,
       goalId: goal.id,
       scenarioId: scenario.id,
       target,
       scenarioPrice,
+      planDate,
+      plan: goal.purchasePlan,
       forecastEnd: p.endBalance,
     });
+  }
+  await page.goto("/savings");
+  for (const scenario of evidence.planning) {
+    const goal = page.locator(`#goal-${scenario.goalId}`);
+    const panel = goal.getByRole("region", { name: "Future purchase plan" });
+    await panel.waitFor();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem("hf-theme", theme);
+      }, theme);
+      for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 960 });
+        await page.mouse.move(2, 2);
+        await page.waitForTimeout(180);
+        const bounds = await panel.boundingBox();
+        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+        const violations = (
+          await new AxeBuilder({ page })
+            .include(
+              `#goal-${scenario.goalId} [aria-label="Future purchase plan"]`,
+            )
+            .analyze()
+        ).violations;
+        await panel.screenshot({
+          path: join(
+            output,
+            `planning-${scenario.name.includes("vehicle") ? "vehicle" : "property"}-${theme}-${width}.png`,
+          ),
+        });
+        assert.deepEqual(
+          violations.map((row) => ({
+            id: row.id,
+            nodes: row.nodes.map((node) => ({
+              target: node.target,
+              summary: node.failureSummary,
+            })),
+          })),
+          [],
+        );
+        evidence.planningGeometry.push({
+          goal: scenario.name,
+          theme,
+          width,
+          bounds,
+          violations: [],
+        });
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await goal.getByRole("button", { name: "Edit goal", exact: true }).click();
+    const edit = page.getByRole("dialog", { name: "Edit savings goal" });
+    await edit
+      .getByText("Future vehicle or property purchase", { exact: true })
+      .click();
+    await edit
+      .getByLabel("Estimated monthly payment · CAD", { exact: true })
+      .fill(String(scenario.plan.monthlyPayment + 20));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await edit
+      .getByLabel("Estimated monthly payment · CAD", { exact: true })
+      .scrollIntoViewIfNeeded();
+    await edit.screenshot({
+      path: join(
+        output,
+        `planning-${scenario.name.includes("vehicle") ? "vehicle" : "property"}-editor-mobile.png`,
+      ),
+    });
+    await edit.getByRole("button", { name: "Save goal" }).click();
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await edit.waitFor({ state: "hidden" });
+    const saved = (await get("/api/buckets")).items.find(
+      (row) => row.id === scenario.goalId,
+    );
+    assert.equal(
+      saved.purchasePlan.monthlyPayment,
+      scenario.plan.monthlyPayment + 20,
+    );
+    const response = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/funds-setup/check") &&
+        response
+          .request()
+          .postDataJSON()
+          ?.purchases?.some(
+            (purchase) =>
+              purchase.amount === scenario.target &&
+              purchase.date === scenario.planDate,
+          ),
+    );
+    await goal.getByRole("button", { name: "Simulate down payment" }).click();
+    await page.waitForURL("**/funds-check");
+    const purchases = page
+      .locator("#pulse-forecast")
+      .getByRole("region", { name: "Simulate purchases" });
+    await purchases.getByText(scenario.name, { exact: true }).waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#fcQuickStatus")?.textContent !==
+        "Updating forecast…",
+    );
+    await purchases.screenshot({
+      path: join(
+        output,
+        `cash-preview-${scenario.name.includes("vehicle") ? "vehicle" : "property"}.png`,
+      ),
+    });
+    const previewResponse = await response;
+    assert.ok(previewResponse.ok());
+    const projection = await previewResponse.json();
+    assert.equal(projection.purchaseTotal, scenario.target);
+    scenario.cashOutlook = {
+      amount: projection.purchaseTotal,
+      date: scenario.planDate,
+      minimum: projection.minimum,
+      endBalance: projection.endBalance,
+    };
+    scenario.previewed = true;
+    scenario.savedMonthlyPayment = saved.purchasePlan.monthlyPayment;
+    await purchases.getByRole("button", { name: /Remove purchase/ }).click();
+    await page.goto("/savings");
   }
   assert.equal((await get("/api/accounts-overview")).netWorth, 534000);
   assert.equal((await get("/api/transactions?limit=1")).total, 0);
@@ -578,6 +740,13 @@ try {
     .fill("12500");
   await leaseEditor.screenshot({
     path: join(output, "shared-lease-editor.png"),
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await leaseEditor
+    .getByLabel("Optional buyout · CAD", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await leaseEditor.screenshot({
+    path: join(output, "shared-lease-editor-mobile.png"),
   });
   await leaseEditor
     .getByRole("button", { name: "Save bill", exact: true })

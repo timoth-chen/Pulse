@@ -144,6 +144,11 @@ async function initApplicationShell() {
     } : undefined,
     active: () => activePulseView === "goals", read: api, post, put, remove: del,
     openTransaction(transaction) { goView("transactions"); void openTransactionDetail(transaction); },
+    async openForecast(preview) {
+      const scope = ownerScopeVersion, profile = signedInUser?.id;
+      await goView("funds");
+      if (scope === ownerScopeVersion && profile === signedInUser?.id) await forecastLifecycle.previewDownPayment(preview);
+    },
     changed: changedSavings,
   });
   savingsForecastLifecycle ||= routes.createSavingsForecastLifecycle({

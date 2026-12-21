@@ -23,6 +23,7 @@ module.exports = function installSavings(
     "person",
     "targetDate",
     "monthlyContribution",
+    "purchasePlan",
   ]);
   crud(app, "/api/scenarios", "scenarios", [
     "name",

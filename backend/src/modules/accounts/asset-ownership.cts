@@ -255,7 +255,32 @@ function assetPosition(db: AssetDb, account: RecordFields, owner: string) {
     loans,
   };
 }
+function validatePurchasePlan(goal: RecordFields) {
+  if (goal.purchasePlan == null) return;
+  const plan = object(goal.purchasePlan);
+  if (
+    !["vehicle", "property"].includes(String(plan.kind)) ||
+    !amount(plan.expectedPrice) ||
+    plan.expectedPrice < Number(goal.targetAmount) ||
+    !validDate(goal.targetDate)
+  )
+    throw Error(
+      "Choose a purchase type, planned date and expected price at least equal to the down payment.",
+    );
+  if (plan.apr != null && (!amount(plan.apr) || plan.apr > 100))
+    throw Error("Enter a valid annual interest rate.");
+  if (
+    plan.termMonths != null &&
+    (!amount(plan.termMonths) ||
+      !Number.isInteger(plan.termMonths) ||
+      plan.termMonths <= 0)
+  )
+    throw Error("Enter a positive financing term in whole months.");
+  if (plan.monthlyPayment != null && !amount(plan.monthlyPayment))
+    throw Error("Enter a nonnegative estimated monthly payment.");
+}
 module.exports = {
+  validatePurchasePlan,
   assetPosition,
   identityAt,
   validateAccount,

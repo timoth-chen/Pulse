@@ -14,6 +14,7 @@ import {
   cadAmount,
   positiveCad,
 } from "../../components/financial/currency-input";
+import { Disclosure } from "../../components/financial/display";
 import { FinancialDate } from "../../components/financial/financial-date";
 import {
   AmountField,
@@ -34,7 +35,21 @@ import {
 } from "../../components/ui/dialog";
 import type { SelectOption } from "../../components/ui/select";
 
+type PurchasePlan = {
+  kind: "vehicle" | "property";
+  expectedPrice: number;
+  apr: number | null;
+  termMonths: number | null;
+  monthlyPayment: number | null;
+};
+export type DownPaymentPreview = {
+  id: string;
+  label: string;
+  amount: number;
+  date: string;
+};
 type Goal = {
+  purchasePlan?: PurchasePlan | null;
   id: string;
   name: string;
   person?: string;
@@ -63,7 +78,7 @@ type Data = {
   categories: FinancialCategory[];
 };
 type Intent = "edit" | "move" | "spend" | "remove";
-type Command = Record<string, string | number>;
+type Command = Record<string, string | number | PurchasePlan | null>;
 type Props = {
   profile: string;
   owner: string;
@@ -73,6 +88,7 @@ type Props = {
   read: (signal: AbortSignal) => Promise<Data>;
   save: (mode: Intent, id: string | undefined, body: Command) => Promise<void>;
   transaction: (id: string) => void;
+  previewDownPayment: (preview: DownPaymentPreview) => void;
 };
 const client = new QueryClient({
   defaultOptions: {
@@ -122,6 +138,15 @@ function GoalDialog({
   const [monthly, setMonthly] = useState(
     goal?.monthlyContribution?.toString() || "",
   );
+  const [planKind, setPlanKind] = useState<PurchasePlan["kind"] | "">(
+    goal?.purchasePlan?.kind || "",
+  );
+  const [price, setPrice] = useState(
+    String(goal?.purchasePlan?.expectedPrice ?? ""),
+  );
+  const [assumedPayment, setAssumedPayment] = useState(
+    String(goal?.purchasePlan?.monthlyPayment ?? ""),
+  );
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -164,6 +189,17 @@ function GoalDialog({
           monthlyContribution: optionalAmount(monthly),
           accountId: selected,
           note: text("note"),
+          purchasePlan: planKind
+            ? {
+                kind: planKind,
+                expectedPrice: positiveCad(price),
+                apr: text("planApr") ? Number(text("planApr")) : null,
+                termMonths: text("planTerm") ? Number(text("planTerm")) : null,
+                monthlyPayment: assumedPayment.trim()
+                  ? cadAmount(assumedPayment)
+                  : null,
+              }
+            : null,
         };
       } else if (mode === "move") {
         const value = cadAmount(amount);
@@ -289,6 +325,72 @@ function GoalDialog({
                     change={setMonthly}
                     disabled={busy}
                   />
+                  <div className="tw:col-span-full">
+                    <Disclosure label="Future vehicle or property purchase">
+                      <div className="pulse-financial-fields">
+                        <SelectField
+                          label="Purchase type"
+                          value={planKind}
+                          options={[
+                            { value: "", label: "Ordinary savings goal" },
+                            { value: "vehicle", label: "Vehicle" },
+                            { value: "property", label: "Property" },
+                          ]}
+                          change={(value) =>
+                            setPlanKind(value as typeof planKind)
+                          }
+                          disabled={busy}
+                        />
+                        {planKind && (
+                          <>
+                            <AmountField
+                              label="Expected purchase price · CAD"
+                              value={price}
+                              change={setPrice}
+                              disabled={busy}
+                              required
+                            />
+                            <label className="pulse-financial-field">
+                              Assumed annual rate (%)
+                              <input
+                                name="planApr"
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                defaultValue={goal?.purchasePlan?.apr ?? ""}
+                                disabled={busy}
+                              />
+                            </label>
+                            <label className="pulse-financial-field">
+                              Financing term (months)
+                              <input
+                                name="planTerm"
+                                type="number"
+                                min="1"
+                                step="1"
+                                defaultValue={
+                                  goal?.purchasePlan?.termMonths ?? ""
+                                }
+                                disabled={busy}
+                              />
+                            </label>
+                            <AmountField
+                              label="Estimated monthly payment · CAD"
+                              value={assumedPayment}
+                              change={setAssumedPayment}
+                              disabled={busy}
+                            />
+                          </>
+                        )}
+                      </div>
+                      <p className="tw:text-xs tw:text-ink">
+                        Use the goal target as the planned down payment. Enter
+                        lender assumptions or a payment estimate for your
+                        planning records.
+                      </p>
+                    </Disclosure>
+                  </div>
                 </>
               ) : (
                 <>
@@ -569,6 +671,73 @@ function Workspace(props: Props) {
                         " per month by your target date."
                       : ""}
                   </p>
+                )}
+                {goal.purchasePlan && (
+                  <section
+                    className="tw:grid tw:gap-2 tw:border-t tw:border-line tw:pt-3"
+                    aria-label="Future purchase plan"
+                  >
+                    <h4 className="tw:text-sm tw:font-semibold">
+                      {goal.purchasePlan.kind === "vehicle"
+                        ? "Vehicle"
+                        : "Property"}{" "}
+                      purchase plan
+                    </h4>
+                    <dl className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-1 tw:text-sm tw:[&>dd]:text-end tw:[&>dd]:tabular-nums">
+                      <dt>Expected price</dt>
+                      <dd>{money(goal.purchasePlan.expectedPrice)}</dd>
+                      <dt>Down payment target</dt>
+                      <dd>{money(goal.targetAmount)}</dd>
+                      <dt>Estimated financing</dt>
+                      <dd>
+                        {money(
+                          goal.purchasePlan.expectedPrice - goal.targetAmount,
+                        )}
+                      </dd>
+                      {goal.purchasePlan.apr != null && (
+                        <>
+                          <dt>Assumed annual rate</dt>
+                          <dd>{goal.purchasePlan.apr}%</dd>
+                        </>
+                      )}
+                      {goal.purchasePlan.termMonths != null && (
+                        <>
+                          <dt>Financing term</dt>
+                          <dd>{goal.purchasePlan.termMonths} months</dd>
+                        </>
+                      )}
+                      <dt>Estimated monthly payment</dt>
+                      <dd>
+                        {goal.purchasePlan.monthlyPayment == null
+                          ? "Not entered"
+                          : money(goal.purchasePlan.monthlyPayment)}
+                      </dd>
+                    </dl>
+                    <p className="tw:text-xs tw:text-ink">
+                      Planning assumptions. The down payment preview uses your
+                      Cash Outlook funding account and supports dates within one
+                      year.
+                    </p>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        !goal.targetDate ||
+                        goal.targetDate < today() ||
+                        Date.parse(goal.targetDate) - Date.parse(today()) >
+                          365 * 86400000
+                      }
+                      onClick={() =>
+                        props.previewDownPayment({
+                          id: goal.id,
+                          label: goal.name,
+                          amount: goal.targetAmount,
+                          date: goal.targetDate || today(),
+                        })
+                      }
+                    >
+                      Simulate down payment
+                    </Button>
+                  </section>
                 )}
                 <div className="tw:flex tw:flex-wrap tw:gap-2">
                   <Button

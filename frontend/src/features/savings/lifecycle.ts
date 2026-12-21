@@ -26,6 +26,7 @@ export function createSavingsLifecycle<Transaction>({
   put,
   remove,
   openTransaction,
+  openForecast,
   changed,
 }: {
   goals: HTMLElement;
@@ -38,6 +39,7 @@ export function createSavingsLifecycle<Transaction>({
   put: Write;
   remove: (path: string) => Promise<unknown>;
   openTransaction: (transaction: Transaction) => void;
+  openForecast: (preview: import("./workspace").DownPaymentPreview) => void;
   changed: () => void;
 }) {
   let savingsModule: Promise<typeof import("./workspace")> | undefined;
@@ -116,6 +118,9 @@ export function createSavingsLifecycle<Transaction>({
           else if (id) await put(url(path), body);
           else await post(url(path), body);
           changed();
+        },
+        previewDownPayment(preview) {
+          if (current()) openForecast(preview);
         },
         async transaction(id) {
           try {

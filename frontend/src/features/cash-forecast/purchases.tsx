@@ -142,6 +142,7 @@ export function PurchasePanel({
     try {
       const purchase = {
         id: id ?? crypto.randomUUID(),
+        label: id ? purchases.find((row) => row.id === id)?.label : undefined,
         ...draft,
         amount: parseAmount(draft.amount),
       };
@@ -258,8 +259,9 @@ export function PurchasePanel({
                 <Icon aria-hidden />
               </span>
               <span className="cash-purchase-name">
-                <strong>{label}</strong>
+                <strong>{purchase.label || label}</strong>
                 <small>
+                  {purchase.label ? `${label} · ` : ""}
                   {dateText(purchase.date)} · {timing}
                 </small>
               </span>

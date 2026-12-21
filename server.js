@@ -165,6 +165,7 @@ function validPlanning(key,b,res){
  const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
  let error='';
  if(key==='budgets'&&(!String(b.category||'').trim()||!positive(b.monthlyLimit)||b.startMonth&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(b.startMonth)||b.group&&!['Fixed','Flexible','Non-monthly'].includes(b.group)||b.overrides&&Object.entries(b.overrides).some(([m,v])=>!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||!positive(v))))error='Enter a category, nonnegative budget and valid month/group.';
+ if(key==='buckets'){try{assetOwnership.validatePurchasePlan(b);}catch(e){error=e.message;}}
  if(key==='buckets'&&(!String(b.name||'').trim()||!positive(b.targetAmount,false)||!positive(b.currentAmount)||b.targetDate&&!date(b.targetDate)||b.monthlyContribution!==undefined&&!positive(b.monthlyContribution)))error='Enter a goal name, positive target, nonnegative balance/contribution and valid target date.';
  if(key==='bills'&&((b.status&&!['active','paused','cancelled'].includes(b.status))||(b.direction!==undefined&&!['incoming','outgoing'].includes(b.direction))||(b.billGroup&&!['household','personal'].includes(b.billGroup))||(b.startDate&&!date(b.startDate))||(b.endDate&&!date(b.endDate))||(b.startDate&&b.endDate&&b.startDate>b.endDate)))error='Review bill status and start/end dates.';
  if(key==='bills'){try{assetOwnership.validateLease(db,b);require('./lib/budget-shares').validate(db,b);}catch(e){error=e.message;}}

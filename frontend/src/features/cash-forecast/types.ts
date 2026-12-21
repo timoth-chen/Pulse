@@ -145,6 +145,7 @@ export type Setup = {
 
 export type Purchase = {
   id: string;
+  label?: string;
   amount: number;
   date: string;
   purchaseAccountId: string;

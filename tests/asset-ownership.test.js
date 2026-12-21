@@ -163,3 +163,33 @@ test("a matched posted payment reduces shared contractual principal once and pre
   assert.deepEqual(history.reportingShares, { Avery: 60, Morgan: 40 });
   assert.equal(sync(db, "2026-11-15"), false);
 });
+
+test("future purchase assumptions validate a down payment without recording an asset or loan", () => {
+  const db = fixture();
+  const goal = {
+    targetAmount: 12000,
+    targetDate: "2027-01-05",
+    purchasePlan: {
+      kind: "vehicle",
+      expectedPrice: 32000,
+      apr: 4,
+      termMonths: 60,
+      monthlyPayment: 400,
+    },
+  };
+  assets.validatePurchasePlan(goal);
+  assert.throws(
+    () => assets.validatePurchasePlan({ ...goal, targetAmount: 40000 }),
+    /expected price/,
+  );
+  assert.throws(
+    () =>
+      assets.validatePurchasePlan({
+        ...goal,
+        purchasePlan: { ...goal.purchasePlan, termMonths: 0 },
+      }),
+    /whole months/,
+  );
+  assert.equal(db.accounts.length, 1);
+  assert.equal(db.loans.length, 1);
+});
