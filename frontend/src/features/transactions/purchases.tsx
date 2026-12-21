@@ -8,6 +8,7 @@ type Purchase = {
   id: string;
   date: string;
   amount: number;
+  category: string;
   merchant?: string;
   displayName?: string;
   account?: string;

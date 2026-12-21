@@ -158,7 +158,7 @@ function clearImportReview(){
  receiptPreset=undefined;
  importSetup?.write({receiptId:''});
  renderReceiptDestination?.();
- importReviewLifecycle?.clear();
+ pulse.importReviewLifecycle?.clear();
  activeImport=null;
  importWizard?.reset();
  ++inspectionRevision;
@@ -193,7 +193,7 @@ async function loadImportOptions(){
   renderImportProgress||=module.mountImportProgress($('uploadSteps'));
   renderImportCleanup||=module.mountCleanupGuide($('importCleanupGuide'));
   renderUploadWizard();
-  await Promise.all([loadUnifiedImportHistory(),loadUploadHostStatus()]);
+  await Promise.all([pulse.loadUnifiedImportHistory(),loadUploadHostStatus()]);
  }catch(error){
   if(current())$('uploadCenterMessage').textContent=error.message;
  }
@@ -247,8 +247,8 @@ function renderCleanupStage(){
    if(!current())return;
    const changed=rows.filter(row=>row.proposals.some(proposal=>proposal.status==='pending')).map(row=>row.id);
    activeImport=result.stage;
-   importReviewLifecycle.render();
-   importReviewLifecycle.markRows(changed,decision==='accept'?`${result.count} suggestions accepted. Draft rows updated.`:`${result.count} suggestions rejected. Draft values kept.`);
+   pulse.importReviewLifecycle.render();
+   pulse.importReviewLifecycle.markRows(changed,decision==='accept'?`${result.count} suggestions accepted. Draft rows updated.`:`${result.count} suggestions rejected. Draft values kept.`);
   }
  });
  const editing=importWizard.state.step===4;
@@ -256,7 +256,7 @@ function renderCleanupStage(){
  $('importDuplicateReview')?.classList.toggle('hidden',importWizard.state.step!==3);
  const table=root.querySelector('.import-preview-scroll');if(table)table.classList.toggle('hidden',![4,5].includes(importWizard.state.step));
  $('pendingProposals')?.classList.toggle('hidden',!editing);
- importReviewLifecycle?.setEditing(editing);
+ pulse.importReviewLifecycle?.setEditing(editing);
  const sourceHeading=[...root.children].find(e=>e.tagName==='H3');if(sourceHeading){sourceHeading.classList.toggle('hidden',importWizard.state.step!==5);sourceHeading.textContent=activeImport.filename;sourceHeading.nextElementSibling?.classList.add('hidden');}
 }
 
@@ -281,11 +281,11 @@ function syncImportFooter(){
     recover:async()=>(await api(endpoint)).stage,
     async saved(submitted){
      activeImport=submitted;
-     importReviewLifecycle.render();
+     pulse.importReviewLifecycle.render();
      await refreshAccounts();
      if(!current())return;
      loadDashboard();
-     void loadUnifiedImportHistory();
+     void pulse.loadUnifiedImportHistory();
      await importStageFlow.openCommittedDestination(submitted,{
       accountId:accountsCache.find(account=>account.name===target)?.id,
       current:()=>scope===ownerScopeVersion&&profile===signedInUser?.id,

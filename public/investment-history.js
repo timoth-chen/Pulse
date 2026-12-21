@@ -20,7 +20,7 @@ async function openInvestmentHistorySetup(account){
    async refresh(message){
     checked();
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
-    if(view==='investments'){await loadInvestments({fresh:true});if(current())$('invMarketStatus').textContent=message;}
+    if(view==='investments'){await pulse.loadInvestments({fresh:true});if(current())$('invMarketStatus').textContent=message;}
     else await refreshOpenAccountDetail();
    },
   });

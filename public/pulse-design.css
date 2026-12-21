@@ -528,7 +528,7 @@ select:not([multiple],[size]) {
 }
 
 @media(min-width:901px){
- .signed-in:not(.layout-editing-sidebar) main{
+ .signed-in main{
   --workspace-rail:60px;
   --workspace-max:clamp(1600px,80vw,1850px);
   box-sizing:border-box;
@@ -536,7 +536,7 @@ select:not([multiple],[size]) {
   margin-left:max(var(--workspace-rail),calc((100% + var(--workspace-rail) - var(--workspace-max))/2));
   margin-right:auto;
  }
- .signed-in.sidebar-pinned:not(.layout-editing-sidebar) main{--workspace-rail:var(--sidebar-width)}
+ .signed-in.sidebar-pinned main{--workspace-rail:var(--sidebar-width)}
 }
 #view-dashboard #quickAmount{flex:0 1 220px;min-width:110px}
 #quickCheckMsg:empty{display:none}

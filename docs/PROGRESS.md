@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Workspace runtime · Dec 21, 2026
+
+The typed shell now registers feature lifecycles, route entry, scoped refresh and workspace handoffs. Express no longer serves `application-shell.js`. The service worker removes the retired path on update. Synthetic Chromium checks covered navigation, the owner-switch recovery path and the PWA upgrade. The committed-source candidate passed 505 regression tests and strict TypeScript.
+
 ## Daily Cash Outlook breakdown · Dec 21, 2026
 
 Dashboard Cash Outlook and full Cash Forecast share the same daily presentation and authoritative totals. The selected date, opening, signed inflow and outflow, net and closing each have their own hierarchy. Dense previews lead to the full day with pointer or keyboard. The synthetic review compares the previous presentation with the current one for quiet, mixed, dense and adverse days, including scheduled transfers, recorded statement payments and estimates.

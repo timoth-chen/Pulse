@@ -1,5 +1,9 @@
 # Component catalogue
 
+## Component reuse and customization
+
+Inspect the catalogue and the approved shadcn/Base UI implementations before changing any control. Reuse an existing component, customize supported props and variants, compose existing components, then use Tailwind utilities and central tokens. Extend the shared implementation only when necessary. Record any remaining custom component or CSS with its active consumer, the unmet need, its verification and the conditions for safe retirement. This standard applies to buttons, fields, selectors, overlays, badges, tables, tooltips, progress indicators and tabs. Financial compositions may combine the existing primitives.
+
 | Need | Current Pulse components | Approved migration default |
 | --- | --- | --- |
 | Buttons, input, select, disclosure, dialog | Native HTML and shared CSS | shadcn/ui on Base UI |

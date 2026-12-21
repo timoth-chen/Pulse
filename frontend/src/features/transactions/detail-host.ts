@@ -1,3 +1,4 @@
+import type { Bill } from "../bills/types";
 import { mountTransactionAttachments } from "./attachments";
 import { mountTransactionContribution } from "./contribution";
 import { mountTransactionDetailLayout } from "./detail-layout";
@@ -69,7 +70,7 @@ type Context = Parameters<typeof transactionDetailRequests>[3] & {
     value: string,
     id?: string,
   ) => void;
-  editBill: (bill: Record<string, unknown>) => void;
+  editBill: (bill: Bill) => void;
   editRule: (rule: Record<string, unknown>) => void;
   viewMerchant: (name: string) => void;
   openRepayments: () => void;

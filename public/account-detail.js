@@ -10,10 +10,10 @@ async function openAccountDetail(key){
  disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
  accountActivity?.dispose();accountActivity=null;
  document.querySelector('.account-header-controls')?.remove();
- recordAccountPath(key);activeAccountKey=key;detailActiveTab='overview';
+ pulse.recordAccountPath(key);activeAccountKey=key;detailActiveTab='overview';
  document.querySelectorAll('#appView > div[id^="view-"]').forEach(el=>el.classList.toggle('hidden',el.id!=='view-account-detail'));
  document.querySelector('.page-heading').classList.add('hidden');
- renderApplicationShell();
+ pulse.renderApplicationShell();
  $('accountDetailContent').innerHTML='<p class="muted">Loading account…</p>';
  window.scrollTo({top:0,behavior:'instant'});await loadAccountDetail(key);
 }
@@ -23,7 +23,7 @@ async function loadAccountDetail(key,period){
  const [kind,id]=key.split(':');period=period||$('detailPeriod')?.value||'6m';
  try{
   const d=await readAccountWorkspace(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
-  accountDetailData=d;const options=await readAccountWorkspace('/api/transaction-options');if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;transactionLifecycle.setCatalog(options.categories);const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
+  accountDetailData=d;const options=await readAccountWorkspace('/api/transaction-options');if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;pulse.transactionLifecycle.setCatalog(options.categories);const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
   $('accountDetailName').textContent=a.name;
   const date=d.lastRecordedAt?shortAccountDate(d.lastRecordedAt.slice(0,10)):'Not yet recorded';
   disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
@@ -63,7 +63,7 @@ async function loadAccountDetail(key,period){
   $('editDetailAccount').onclick=()=>kind==='loan'?openLoanEditor(a):openAccountEditor(a);
   $('detailOverviewToggle').onchange=async()=>{const box=$('detailOverviewToggle');box.disabled=true;try{await setOverviewVisibility(key,box.checked);loadDashboard();}catch(e){box.checked=!box.checked;$('detailMsg').textContent=e.message;}finally{box.disabled=false;}};
   $('saveDetailNotes').onclick=async()=>{try{await put(`/api/${kind==='loan'?'loans':'accounts'}/${id}`,{note:$('detailNotes').value});$('detailMsg').textContent='Notes saved.';}catch(e){$('detailMsg').textContent=e.message;}};
-  $('detailAddTransaction').onclick=()=>{openNewTransaction({account:a.name,person:a.person||''});};
+  $('detailAddTransaction').onclick=()=>{pulse.openNewTransaction({account:a.name,person:a.person||''});};
   if($('detailAddHolding'))$('detailAddHolding').onclick=()=>openHoldingFromAccount(a.id);
   if(a.type==='investment'&&typeof enhanceInvestmentDetail==='function'){
    await enhanceInvestmentDetail(a,key,request);
@@ -83,9 +83,9 @@ $('backToAccounts').onclick=()=>goView('accounts');
 
 function accountTransactionVisible(){return !!activeAccountKey&&!$('view-account-detail').classList.contains('hidden');}
 async function refreshTransactionAfterEdit(){
- const restoreFilters=transactionLifecycle.preserveFilters();
+ const restoreFilters=pulse.transactionLifecycle.preserveFilters();
  const accountKey=accountTransactionVisible()?activeAccountKey:null;
- if(accountKey){await refreshAccounts();await refreshOpenAccountDetail();}else{await loadTransactions();if(['receipt','retail'].includes(transactionToolsLifecycle.selected)&&activePulseView==='transactions')await transactionToolsLifecycle.refresh();loadDashboard();return;}
+ if(accountKey){await refreshAccounts();await refreshOpenAccountDetail();}else{await loadTransactions();if(['receipt','retail'].includes(pulse.transactionToolsLifecycle.selected)&&activePulseView==='transactions')await pulse.transactionToolsLifecycle.refresh();loadDashboard();return;}
  if(!accountTransactionVisible()||activeAccountKey!==accountKey)return;
  // Rebuilding options and account panels must not reset the user's ledger workspace.
  restoreFilters();
@@ -102,10 +102,10 @@ async function renderAccountTransactions(){
   accountActivity||=mountAccountActivity(host,$('detailTransactionMessage'),$('detailFilteredSummary'),$('accountActivityFilters'));
   accountActivity.render({
    key:JSON.stringify([signedInUser?.id,key,selectedOwner]),rows:data.transactions,owner:data.record.person,
-   open:async id=>{const {transaction}=await api('/api/transactions/'+encodeURIComponent(id));if(current())await openTransactionDetail(transaction);},
+   open:async id=>{const {transaction}=await api('/api/transactions/'+encodeURIComponent(id));if(current())await pulse.openTransactionDetail(transaction);},
    onImport:()=>openUploadCenter('transactions',{account:data.record.name,owner:data.record.person||'',accountOnly:true}),
    edits:{
-    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:transactionLifecycle.catalog(),
+    profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:pulse.transactionLifecycle.catalog(),
     async readOptions(){
      const [options,{items}]=await Promise.all([readAccountWorkspace('/api/transaction-options'),readAccountWorkspace('/api/accounts')]);
      if(!current())throw Error('The account view changed. Reopen the transaction.');
@@ -119,7 +119,7 @@ async function renderAccountTransactions(){
      if(scope===ownerScopeVersion&&key===activeAccountKey&&$('accountActivityNotice'))$('accountActivityNotice').textContent='Transaction updated.';
      if(field==='category'||field==='displayName'){
       const row=data.transactions.find(item=>item.id===id);
-      if(row)void ruleLifecycle.suggest(row,{[field]:value});
+      if(row)void pulse.ruleLifecycle.suggest(row,{[field]:value});
      }
     },
    },

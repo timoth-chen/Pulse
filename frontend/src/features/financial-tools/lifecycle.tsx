@@ -50,8 +50,8 @@ type PayrollRecord = {
   payDate: string;
   employer: string;
   current: { gross: number };
-  ytd: Record<string, number | null>;
-  frequency: number;
+  ytd: Record<string, number | null | undefined>;
+  frequency?: number;
 };
 type Request = <T>(
   path: string,
@@ -309,7 +309,10 @@ export function createToolsLifecycle({
         ["earnings", "pensionableEarnings"],
       ])
         input[field] = String(record.ytd[key] ?? "");
-      if ([12, 26, 52].includes(record.frequency))
+      if (
+        record.frequency !== undefined &&
+        [12, 26, 52].includes(record.frequency)
+      )
         input.frequency = String(record.frequency);
       supplyCppInputs(
         [context.profile, context.owner],

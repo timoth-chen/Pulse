@@ -16,7 +16,7 @@ See [architecture](ARCHITECTURE.md) for the current boundary between migrated an
 
 Review the official shadcn/Base UI examples for anatomy, spacing, states and interaction. Compose the supported trigger, overlay, input, list and footer with shared tokens. The allowed default for a feature is existing components and Tailwind utilities. Inventory handwritten component CSS, specify its active consumer and remove it when shared composition covers the behavior.
 
-Check the catalogue, official library components, supported composition and variants, then maintained third-party and native controls before designing a primitive. Connect components through tokens and stable interfaces. Prefer small, readable boundaries and use comments for business rules and non-obvious constraints.
+Check the catalogue and official library components before implementing or changing a control. Reuse an approved component, configure supported props and variants, compose approved components and use Tailwind utilities with central tokens in that order. Extend a shared component only when its existing options cannot meet the need. A new component or handwritten CSS requires a documented gap in these options. Connect components through tokens and stable interfaces.
 
 Apply this check when revising existing custom controls as well. Compare official supported [Badge](https://ui.shadcn.com/docs/components/base/badge), [Combobox](https://ui.shadcn.com/docs/components/base/combobox), [Sheet](https://ui.shadcn.com/docs/components/base/sheet) and [Base UI Collapsible](https://base-ui.com/react/components/collapsible) patterns for affected compositions. Retain a native or custom composition when it serves a specific financial or compatibility need and record the consumer. Evaluate adoption by keyboard behaviour, financial data integrity, interaction time and maintenance cost.
 
@@ -43,6 +43,8 @@ After a successful financial write, invalidate the signed-in profile’s affecte
 ## Cleanup and bundle measurement
 
 Check imports and legacy consumers before removing code, CSS, dependencies or generated entry points. Keep migration bridges callable through their established consumers. Use comments to explain domain rules and interoperability constraints. Use the smallest stable upstream imports and measure relevant production assets in raw and gzip bytes before and after changes. Record which code is requested by the default route and identify costs paid only by optional views. Prefer shared renderers when consumers have verified equivalent behavior. Reject code-splitting changes that increase the default route payload without a demonstrated benefit.
+
+Remove obsolete selectors and overrides in the checkpoint that retires their last consumer. Audit dynamic classes, focus and other interactive states, responsive states and both themes before deletion. Count authored files, selector entries and bytes before and after a cleanup and compare relevant synthetic screenshots. Keep theme tokens, global foundations and third-party integrations clearly owned. For each retained handwritten component group, document its active consumer, why approved variants or utilities are insufficient, whether the rule is legitimate or legacy and how it can be removed safely.
 
 
 ## Feature migration standards

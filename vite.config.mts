@@ -13,7 +13,7 @@ export default defineConfig({
       input: {
         dashboard: "frontend/src/features/dashboard/main.tsx",
         session: "frontend/src/app/shell/browser-session.ts",
-        shell: "frontend/src/app/shell/application-shell.tsx",
+        shell: "frontend/src/app/shell/workspace-runtime.ts",
         forecast: "frontend/src/features/cash-forecast/workspace.tsx",
         bills: "frontend/src/features/bills/main.tsx",
         calendar: "frontend/src/features/calendar/workspace.tsx",

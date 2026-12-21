@@ -65,7 +65,7 @@ async function applyUploadDestination(current){
 function openUploadCenter(kind='transactions',context={}){
  uploadCenterContext={kind,...context};
  importSetup.write({kind,account:context.account||'',owner:context.owner||'',explicitOwner:!!context.owner});
- if(isTransactionDetailOpen())closeTransactionDetail();
+ if(pulse.isTransactionDetailOpen())pulse.closeTransactionDetail();
  goView('import');
  updateUploadKind();
  history.replaceState({},'','/import?type='+encodeURIComponent(kind));
@@ -115,7 +115,7 @@ async function prepareSelectedUpload(){
     $('balanceImportMsg').textContent='Review the account mapping and confirm the currency below.';
     await loadBalanceImports();
     status(d.item.status==='imported'?'This balance file has already been imported.':`Upload received · ${d.item.mapping.length} accounts found. Review below to save them to Accounts.`);
-    await loadUnifiedImportHistory();
+    await pulse.loadUnifiedImportHistory();
     if(current())$('uploadBalancesPanel').scrollIntoView({block:'start',behavior:'smooth'});
     return current();
    },
@@ -124,9 +124,9 @@ async function prepareSelectedUpload(){
     const d=await post('/api/payroll/imports',payload);
     if(!current())return false;
     d.stage.draft.person=payload.owner;
-    openPayrollReview(d.stage);
+    pulse.openPayrollReview(d.stage);
     status(d.stages?.length>1?d.stages.length+' separate pay statements found. Review each draft in upload history.':'Pay-stub draft ready. Check the figures against the original before saving.');
-    await loadUnifiedImportHistory();
+    await pulse.loadUnifiedImportHistory();
     return current();
    },
    async accountId(name){
@@ -137,7 +137,7 @@ async function prepareSelectedUpload(){
     const d=await post(uploadScopeUrl('/api/investments/imports'),payload);
     if(!current())return false;
     await openInvestmentImport(d.stage,uploadScopeUrl);
-    await loadUnifiedImportHistory();
+    await pulse.loadUnifiedImportHistory();
     return current();
    },
    async attachment(file,id){
@@ -148,7 +148,7 @@ async function prepareSelectedUpload(){
   return current()&&prepared;
  }catch(error){status(error.message);return false;}
 }
-const baseExtractScreenshot=$('extractScreenshot').onclick;$('extractScreenshot').onclick=async()=>{if(!uploadSelection().account){$('screenshotImportMsg').textContent='Choose the account these transaction rows belong to.';return;}if(!$('unifiedUploadFile').files[0]){$('screenshotImportMsg').textContent='Choose a screenshot in the upload area above.';return;}setInternalFile($('screenshotImportFile'),$('unifiedUploadFile').files[0]);await baseExtractScreenshot();loadUnifiedImportHistory();};
+const baseExtractScreenshot=$('extractScreenshot').onclick;$('extractScreenshot').onclick=async()=>{if(!uploadSelection().account){$('screenshotImportMsg').textContent='Choose the account these transaction rows belong to.';return;}if(!$('unifiedUploadFile').files[0]){$('screenshotImportMsg').textContent='Choose a screenshot in the upload area above.';return;}setInternalFile($('screenshotImportFile'),$('unifiedUploadFile').files[0]);await baseExtractScreenshot();pulse.loadUnifiedImportHistory();};
 let receiptPreset,renderReceiptDestination;
 function connectReceiptDestination(module){
  renderReceiptDestination||=module.mountReceiptDestination($('uploadReceiptContext'));
@@ -188,11 +188,11 @@ async function reviewReceiptUpload(file,id,current){
    await post(uploadScopeUrl(endpoint+'/attachments'),{name:file.name,data});
    if(!current())return;
    completeUploadDestination('receipt','Document attached. Open Transactions to see the receipt.');
-   void loadUnifiedImportHistory();
+   void pulse.loadUnifiedImportHistory();
   },
  });
 }
-async function openUploadDestination(){const kind=uploadSelection().kind;if(kind==='investments')goView('investments');else if(kind==='payroll')goView('payroll');else if(kind==='balances')goView('accounts');else{const id=kind==='receipt'?uploadSelection().receiptId:'';goView('transactions');if(id){const d=await api('/api/transactions/'+encodeURIComponent(id));openTransactionDetail(d.transaction);}}}
+async function openUploadDestination(){const kind=uploadSelection().kind;if(kind==='investments')goView('investments');else if(kind==='payroll')goView('payroll');else if(kind==='balances')goView('accounts');else{const id=kind==='receipt'?uploadSelection().receiptId:'';goView('transactions');if(id){const d=await api('/api/transactions/'+encodeURIComponent(id));pulse.openTransactionDetail(d.transaction);}}}
 $('uploadPayroll').onclick=()=>openUploadCenter('payroll',{owner:activeOwnerName()||signedInUser?.name||''});
 async function openBalanceUploadHistory(current){
  importSetup.write({kind:'balances'});
@@ -207,11 +207,11 @@ function openTransactionUploadHistory(kind,stage){
  importSetup.write({kind});
  updateUploadKind();
  activeImport=stage;
- importReviewLifecycle.render();
+ pulse.importReviewLifecycle.render();
  $('transactionImportReview').scrollIntoView({block:'start'});
 }
 
-document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){completeUploadDestination('payroll','Pay statement saved. Open Payroll to see your gross-to-net breakdown.');loadUnifiedImportHistory();}});
+document.addEventListener('pulse-payroll-saved',()=>{if(!$('view-import').classList.contains('hidden')){completeUploadDestination('payroll','Pay statement saved. Open Payroll to see your gross-to-net breakdown.');pulse.loadUnifiedImportHistory();}});
 
 let importBalanceView,balanceReviewVersion=0,balanceReviewScope;
 async function loadBalanceImports(){
@@ -236,7 +236,7 @@ async function loadBalanceImports(){
     completeUploadDestination('balances','Balances saved. Open Accounts to see the imported balances and history.');
     await refreshAccounts();
     await loadBalanceImports();
-    void loadUnifiedImportHistory();
+    void pulse.loadUnifiedImportHistory();
    },
    async showEveryone(){
     if(!current())return;

@@ -5,7 +5,7 @@ let disposeInvestmentGroups,disposeInvestmentTotals;
 function loadInvestmentPortfolioModule(){
  return investmentPortfolioModule||=import('/dashboard-assets/investments-data.js').catch(error=>{investmentPortfolioModule=null;throw error;});
 }
-document.addEventListener('pulse:financial-records-changed',()=>portfolioLifecycle?.invalidate());
+document.addEventListener('pulse:financial-records-changed',()=>pulse?.portfolioLifecycle.invalidate());
 const investmentRoot=document.createElement('div');investmentRoot.innerHTML=`<div class="investment-toolbar"><button id="invAddPosition" class="primary">Add holding</button><button id="invUpload">Import investments</button><button id="invSettings" class="icon-button" aria-label="Investment settings" title="Investment settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4 1.5 1.7v2.6L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L19.8 9l-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button></div><p id="invMarketStatus" role="status"></p><div id="invOverview"></div><section class="card"><div class="row"><h3>Investments · CAD</h3></div><div id="invAccountHistory"></div></section><div id="invPositions"></div><div id="invOtherInvestments" class="pulse-dashboard-ui"></div>`;$('view-investments').prepend(investmentRoot);
 const investmentScope=()=>selectedOwner?'?scopeOwner='+encodeURIComponent(selectedOwner):'';
 const investmentChartSettings=new Map(),investmentChartRows=new Map();
@@ -73,13 +73,13 @@ function renderInvestmentPortfolio(data,presentation,session,groups){
  disposeInvestmentEvidence($('invPositions'));
  disposeInvestmentGroups?.();
  $('invPositions').replaceChildren();
- const current=()=>session.current()&&portfolioLifecycle.data===data;
+ const current=()=>session.current()&&pulse.portfolioLifecycle.data===data;
  disposeInvestmentGroups=presentation.mountInvestmentGroups($('invPositions'),{
   ...groups,
   async visibility(account){
    if(!current())throw Error('The owner view changed. Reopen Investments.');
    await put('/api/accounts/'+encodeURIComponent(account.id)+'?'+new URLSearchParams({scopeOwner:session.owner}),{includeInOverview:account.includeInOverview===false});
-   if(current()){await loadInvestments({fresh:true});void loadDashboard();}
+   if(current()){await pulse.loadInvestments({fresh:true});void loadDashboard();}
   },
   error:message=>{if(current())$('invMarketStatus').textContent=message;},
  });
@@ -113,7 +113,7 @@ async function editInvestmentCash(account){
     if(!current())throw Error('The owner view changed. Reopen the account.');
     await post('/api/investments/accounts/'+encodeURIComponent(account.id)+'/cash'+investmentScope(),values);
     if(current()){
-     await loadInvestments({fresh:true});
+     await pulse.loadInvestments({fresh:true});
      if(typeof refreshOpenAccountDetail==='function')await refreshOpenAccountDetail();
     }
    },
@@ -126,7 +126,7 @@ function cancelInvestmentHolding(){
  closeInvestmentHolding?.();
  closeInvestmentHolding=null;
 }
-async function editInvestmentPosition(holding={},accounts=portfolioLifecycle.data?.accounts,status=$('invMarketStatus'),trigger=document.activeElement){
+async function editInvestmentPosition(holding={},accounts=pulse.portfolioLifecycle.data?.accounts,status=$('invMarketStatus'),trigger=document.activeElement){
  if(!accounts?.length){
   if(status)status.textContent='Create an investment account and assign its owner in Accounts first.';
   return;
@@ -146,7 +146,7 @@ async function editInvestmentPosition(holding={},accounts=portfolioLifecycle.dat
     await post('/api/investments/positions'+investmentScope(),values);
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(!current())return;
-    if(view==='investments')void loadInvestments({fresh:true});
+    if(view==='investments')void pulse.loadInvestments({fresh:true});
     else if(typeof refreshOpenAccountDetail==='function')void refreshOpenAccountDetail();
    },
   });
@@ -173,8 +173,8 @@ async function openInvestmentImport(stage,scopedUrl=url=>url+investmentScope()){
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(!current())return;
     completeUploadDestination('investments','Investment data saved. No trades or cash transactions were created.');
-    void loadUnifiedImportHistory();
-    if(!$('view-investments').classList.contains('hidden'))void loadInvestments({fresh:true});
+    void pulse.loadUnifiedImportHistory();
+    if(!$('view-investments').classList.contains('hidden'))void pulse.loadInvestments({fresh:true});
    },
   });
  }catch(error){if(current())$('uploadCenterMessage').textContent=error.message;}
@@ -183,7 +183,7 @@ async function openInvestmentImport(stage,scopedUrl=url=>url+investmentScope()){
 
 
 let closeReconstruction,reconstructionRequest=0;
-async function openInvestmentReconstruction(account,data=portfolioLifecycle.data){
+async function openInvestmentReconstruction(account,data=pulse.portfolioLifecycle.data){
  const summary=data?.summaries.find(entry=>entry.accountId===account.id);
  if(!summary?.review?.rows?.length){
   openUploadCenter('transactions',{accountId:account.id,account:account.name,owner:account.owners?.length===1?account.owners[0]:account.person});
@@ -212,7 +212,7 @@ async function openInvestmentReconstruction(account,data=portfolioLifecycle.data
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(!current())return;
     $('invMarketStatus').textContent='Applied '+response.applied+' activities to '+account.name+'. Holdings and cash saved.';
-    if(activePulseView==='investments')void loadInvestments({fresh:true});
+    if(activePulseView==='investments')void pulse.loadInvestments({fresh:true});
     else void refreshOpenAccountDetail();
    },
   });
@@ -228,11 +228,11 @@ async function renderInvestmentAssets(data){
   if(!current())throw Error('The investment view changed. Reopen this record.');
   await change();
   document.dispatchEvent(new Event('pulse:financial-records-changed'));
-  if(current()){await loadInvestments({fresh:true});void loadDashboard();}
+  if(current()){await pulse.loadInvestments({fresh:true});void loadDashboard();}
  };
  try{
   const {mountOtherAssets}=await (await loadInvestmentPortfolioModule()).loadOtherAssets();
-  if(!current()||data!==portfolioLifecycle.data)return;
+  if(!current()||data!==pulse.portfolioLifecycle.data)return;
   updateOtherAssets||=mountOtherAssets($('invOtherInvestments'));
   updateOtherAssets({
    scope:JSON.stringify([profile,owner]),items:data.otherInvestments||[],
@@ -252,7 +252,7 @@ $('invSettings').onclick=async()=>{
   const {openMarketSettings}=await (await loadInvestmentPortfolioModule()).loadMarketSettings();
   if(!current())return;
   closeInvestmentSettings?.();
-  const data=portfolioLifecycle.data;
+  const data=pulse.portfolioLifecycle.data;
   closeInvestmentSettings=openMarketSettings({
    scope:JSON.stringify([profile,owner]),configured:!!data?.quoteKeyConfigured,
    accounts:(data?.accounts||[]).filter(a=>a.brokerAccountId&&(/IBKR/i.test(a.institution||'')||/IBKR/i.test(a.name))),
@@ -263,13 +263,13 @@ $('invSettings').onclick=async()=>{
     check();
     const {result}=await post(scoped(endpoint+'/'+encodeURIComponent(id)+'/sync'),{});
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
-    if(current()){await loadInvestments({fresh:true});void loadDashboard();}
+    if(current()){await pulse.loadInvestments({fresh:true});void loadDashboard();}
     return 'IBKR updated through '+shortAccountDate(result.date)+'. '+result.holdings+' holdings · '+money(result.valueCAD)+' CAD.';
    },
    async quotes(){
     check();
     const result=await post('/api/investments/refresh');
-    if(current())await loadInvestments({fresh:true});
+    if(current())await pulse.loadInvestments({fresh:true});
     return result.messages?.join(' ')||'Dated prices and exchange rate refreshed.';
    },
   });

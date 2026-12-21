@@ -9,24 +9,19 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Menu, MenuActions, menuItemClass } from "../../components/ui/menu";
+import type { openRuleEditor } from "./rule-editor";
 
-type RuleValue =
-  | string
-  | number
-  | boolean
-  | {
-      operator: string;
-      value: string | number;
-      upper?: number;
-      direction?: string;
-    };
+type RuleDraft = Parameters<typeof openRuleEditor>[0];
+type Matcher = NonNullable<RuleDraft["match"]>;
+type Actions = NonNullable<RuleDraft["set"]>;
+type RuleValue = Matcher[string] | Actions[string];
 type Rule = {
   id: string;
   name: string;
   enabled: boolean;
-  match: Record<string, RuleValue>;
-  set: Record<string, RuleValue>;
-  split?: { multiplier: number; baseCategory: string; feeCategory: string };
+  match: Matcher;
+  set: Actions;
+  split?: RuleDraft["split"];
 };
 const fieldLabels: Record<string, string> = {
   merchant: "Original statement",
@@ -47,7 +42,13 @@ function describe(fields: Record<string, RuleValue>) {
       const operator = value.operator
         .replace(/([a-z])([A-Z])/g, "$1 $2")
         .toLowerCase();
-      return `${name} ${value.direction && value.direction !== "any" ? `${value.direction} ` : ""}${operator} ${value.value}${value.upper === undefined ? "" : `–${value.upper}`}`;
+      const direction =
+        "direction" in value && value.direction !== "any"
+          ? `${value.direction} `
+          : "";
+      const upper =
+        "upper" in value && value.upper !== undefined ? `–${value.upper}` : "";
+      return `${name} ${direction}${operator} ${value.value}${upper}`;
     })
     .join(" · ");
 }

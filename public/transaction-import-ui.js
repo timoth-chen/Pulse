@@ -41,8 +41,8 @@ async function previewCsv(){
   const {requireUploadAccount}=await module.loadUploadRouting();
   if(!current())return;
   requireUploadAccount(importWizard.state.target,stage.rows.map(row=>row.transaction.account));
-  activeImport=stage;importReviewLifecycle.render();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
-  void loadUnifiedImportHistory();
+  activeImport=stage;pulse.importReviewLifecycle.render();$('importMsg').textContent='Preview ready. Rules and history identified recognized rows.';
+  void pulse.loadUnifiedImportHistory();
   return {stage};
  }catch(error){if(current())$('importMsg').textContent=error.message;throw error;}
 }
@@ -64,10 +64,10 @@ $('extractScreenshot').onclick=async()=>{
    filename:file.name,image,account,owner:uploadSelection().owner||(owner==='__everyone__'?'':owner),consent:true,
   });
   if(!current())return;
-  activeImport=stage;importReviewLifecycle.render();
+  activeImport=stage;pulse.importReviewLifecycle.render();
   $('transactionImportReview').scrollIntoView({block:'start'});
   status('Draft ready. Check the source image before importing.');
-  void loadUnifiedImportHistory();
+  void pulse.loadUnifiedImportHistory();
  }catch(error){status(error.message);}
  finally{if(current())button.disabled=false;}
 };
@@ -88,10 +88,10 @@ function renderImportSourceReview(draft){
  cleanupIntegrations=importStageFlow.mountCleanupIntegrations(extras,draft,{
   read:api,send:post,current,connectedStage:()=>importWizard.state.step===4,
   rememberBatch:batch=>{activeImport.cleanupBatch=batch;},
-  replace(stage){activeImport=stage;importReviewLifecycle.render();},
+  replace(stage){activeImport=stage;pulse.importReviewLifecycle.render();},
   redirect(stage){
    activeImport=stage;
-   importReviewLifecycle.render();
+   pulse.importReviewLifecycle.render();
    importWizard.choose('chat');
    navigateImportStage(4);
    renderUploadWizard();
@@ -99,7 +99,7 @@ function renderImportSourceReview(draft){
    $('uploadCenterMessage').textContent='Opened the matching draft. Resolve its duplicates, then continue to Edit & cleanup.';
    return false;
   },
-  message:text=>importReviewLifecycle.markRows([],text),
+  message:text=>pulse.importReviewLifecycle.markRows([],text),
  });
 }
 
@@ -141,7 +141,7 @@ function renderImportDuplicateReview(stage,mountDuplicate){
    const result=await post(`/api/transaction-imports/${stage.id}/match-existing`,{decisions});
    if(!stillCurrent())return;
    activeImport=result.stage;
-   importReviewLifecycle.render();
+   pulse.importReviewLifecycle.render();
    const pending=result.stage.rows.filter(row=>row.existingReviewRequired&&!row.existingDecision).length;
    const status=document.querySelector('[data-match-status]');
    if(status)status.textContent=pending?`${result.decided} confirmed. ${pending} still need review.`:'All matching decisions confirmed.';
@@ -153,7 +153,7 @@ function renderImportDuplicateReview(stage,mountDuplicate){
     if(!stillCurrent())return;
     activeImport=result.stage;
    }
-   importReviewLifecycle.render();
+   pulse.importReviewLifecycle.render();
   }
  });
 }
