@@ -68,6 +68,10 @@ try {
   const mobileAllocation = mobileFixed.getByRole("form", { name: "Quick allocation" });
   await mobileAllocation.waitFor();
   await capture("mobile-section-allocation");
+  const categorySearch = page.getByRole("combobox", { name: "Search category or subcategory" });
+  await categorySearch.waitFor();
+  await categorySearch.press("Escape");
+  await categorySearch.waitFor({ state: "hidden" });
   await mobileAllocation.getByRole("button", { name: "Cancel allocation" }).click();
   await mobileAllocation.waitFor({ state: "hidden" });
   assert.deepEqual((await read(path())).totals, before.totals);

@@ -1,26 +1,12 @@
 /* Parent caps contain subcategory allocations. Historical amounts are versioned. */
-let budgetWorkspace=null,budgetRenderVersion=0,budgetShowEmpty=false;
-let budgetModule,budgetSummary,budgetYear,budgetMonthView,budgetCategoryRows,quickBudgetAllocation,closeAdvancedBudget,closeBudgetReview,budgetReviewRequest=0,budgetActions;
+let budgetModule,quickBudgetAllocation,closeAdvancedBudget,closeBudgetReview,budgetReviewRequest=0;
 function loadBudgetModule(){
  return budgetModule||=import('/dashboard-assets/budget.js').catch(error=>{budgetModule=null;throw error;});
 }
-function clearBudgetWorkspace(){
- budgetRenderVersion++;
+function resetBudgetEditors(){
  budgetReviewRequest++;closeBudgetReview?.();closeBudgetReview=null;
  closeAdvancedBudget?.();closeAdvancedBudget=null;
  quickBudgetAllocation?.close();quickBudgetAllocation=null;
- budgetWorkspace=null;
- budgetSummary?.(null);
- budgetYear?.(null);
- budgetCategoryRows?.(null);
- renderBudgetActions(false);
-}
-function chooseBudgetMonth(month){
- const input=$('budgetMonth');
- if(input.value===month)return;
- clearBudgetWorkspace();
- input.value=month;
- void loadBudgets();
 }
 
 const budgetRoot=document.createElement('div');budgetRoot.className='budget-workspace';budgetRoot.innerHTML='<div class="budget-workspace-toolbar"><div id="budgetMonthSlot" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div><div id="budgetActions" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div></div><p id="budgetWorkspaceStatus" role="status"></p><div id="budgetWorkspaceSummary" class="pulse-dashboard-ui tw:mb-3"></div><div id="budgetWorkspaceTable" class="pulse-dashboard-ui tw:mb-3"></div><details id="budgetYearReview" class="card"><summary>Year review · planned versus actual</summary><div id="budgetYearTable" class="pulse-dashboard-ui"></div></details><button id="budgetShowEmpty" class="text-action">Show categories with no plan or activity</button><p class="muted">Projected money left is a monthly planning estimate, not your bank balance. Cash Outlook tests card due dates and daily cash. Missing imports can understate actual spending.</p>';$('view-budgets').prepend(budgetRoot);$('budgetMonth').value=localToday().slice(0,7);
@@ -30,8 +16,8 @@ function budgetActualClass(actual,available,type='expense'){
  if(actual<0)return 'amount-pos';
  return available>0&&Math.round(actual*100)>Math.round(available*100)?'amount-neg':'';
 }
-function budgetSections(families=budgetWorkspace.families){const sections=PulseBudgetExpenseSections.sections(combinedBudgetFamilies(families)),flex=sections.find(s=>s.kind==='Flexible');if(budgetWorkspace?.flexPoolSummary)Object.assign(flex,budgetWorkspace.flexPoolSummary);return sections;}
-function budgetPoolFor(person){if(!person&&!activeOwnerName()&&budgetWorkspace.flexPoolSummary)return budgetWorkspace.flexPoolSummary;return budgetWorkspace.flexPools?.find(p=>!p.person)||budgetWorkspace.flexPools?.find(p=>p.person===person);}
+function budgetSections(families=budgetLifecycle.data.families){const sections=PulseBudgetExpenseSections.sections(combinedBudgetFamilies(families)),flex=sections.find(s=>s.kind==='Flexible');if(budgetLifecycle.data?.flexPoolSummary)Object.assign(flex,budgetLifecycle.data.flexPoolSummary);return sections;}
+function budgetPoolFor(person){if(!person&&!activeOwnerName()&&budgetLifecycle.data.flexPoolSummary)return budgetLifecycle.data.flexPoolSummary;return budgetLifecycle.data.flexPools?.find(p=>!p.person)||budgetLifecycle.data.flexPools?.find(p=>p.person===person);}
 
 function budgetPlanRow(row,f,parent=false){
  const category=parent?f.group:row.category,actual=parent?f.actual:row.actual||0,planned=parent?f.planned:row.planned||0;
@@ -44,19 +30,18 @@ function budgetPlanRow(row,f,parent=false){
  const pooled=!income&&kind==='Flexible'&&!!budgetPoolFor(f.person)&&planned===0;
  return {category,key:encodeURIComponent(JSON.stringify(entry)),parent,income,kind,planned,actual,remaining,pooled,
   usesParent:!parent&&!!row.unplanned&&!!(f.parent||f.capMeta),
-  actualTone:budgetActualClass(actual,pooled?0:available,f.type),progress:PulseBudgetProgress.describe(actual,available,f.type),
+  actualTone:budgetActualClass(actual,pooled?0:available,f.type),progress:budgetLifecycle.progress(actual,available,f.type),
   estimate:row.estimated?(row.estimateLabel||'Estimate from scheduled bills or payroll'):undefined,
   reviewCredit:parent||income||actual>=0?undefined:uniqueSharedBill(category),
   funding:parent?[]:budgetFundingNote(category,f.person,kind),shares:parent?[]:budgetShareControls(category,f.person,kind)};
 }
 
 const collapsedBudgetFamilies=new Set();
-function renderBudgetWorkspace(d){
+function renderBudgetWorkspace(d,drawRows){
  quickBudgetAllocation?.close();quickBudgetAllocation=null;
- budgetWorkspace=d;
  const month=$('budgetMonth').value;
- const families=combinedBudgetFamilies(d.families);
- if(budgetShowEmpty){
+ const families=[...combinedBudgetFamilies(d.families)];
+ if(budgetLifecycle.showEmpty){
   const person=activeOwnerName()||'';
   for(const c of d.catalog.filter(c=>c.type!=='transfer')){
    if(!families.some(f=>f.group===c.group&&f.type===c.type&&f.person===person))
@@ -79,7 +64,7 @@ function renderBudgetWorkspace(d){
  };
  const hidden=hiddenBudgetRows();
  const sections=budgetSections(families).map(section=>({...section,
-  open:expenseSectionOpen(section.kind),progress:PulseBudgetProgress.describe(section.actual,section.available,'expense'),
+  open:expenseSectionOpen(section.kind),progress:budgetLifecycle.progress(section.actual,section.available,'expense'),
   canRestore:hidden.some(row=>row.budgetType==='expense'&&row.group===section.kind),
   pool:section.kind==='Flexible'?budgetPoolRow():undefined,
   families:sortBudgetFamilies(section.families,d.order).map(modelFamily),
@@ -87,7 +72,7 @@ function renderBudgetWorkspace(d){
  const scope=ownerScopeVersion,owner=selectedOwner,view=activePulseView;
  const checkScope=()=>{if(scope!==ownerScopeVersion||month!==$('budgetMonth').value||view!==activePulseView)throw Error('The budget month or owner view changed. Reopen the plan to continue.');};
  const refresh=async()=>{document.dispatchEvent(new Event('pulse:financial-records-changed'));if(scope===ownerScopeVersion&&month===$('budgetMonth').value&&view===activePulseView)await loadBudgets();};
- budgetCategoryRows({
+ drawRows({
   key:JSON.stringify([signedInUser?.id,owner,month]),catalogue:d.catalog,sections,
   income:sortBudgetFamilies(families.filter(f=>f.type==='income'),d.order).map(modelFamily),
   canRestoreIncome:hidden.some(row=>row.budgetType==='income'),onRestore:restoreBudgetRows,
@@ -111,39 +96,7 @@ function renderBudgetWorkspace(d){
    await refresh();
   },
  });
- budgetSummary({data:d});
 }
-function renderBudgetActions(loaded){
- budgetActions?.({
-  source:openBudgetSources,reorder:reorderBudgetGroups,
-  categories:()=>pulseRouter.navigateLedgerTool('categories'),
-  allocate:()=>addBudgetInline($('budgetWorkspaceTable')),
-  past:$('budgetMonth').value<localToday().slice(0,7),loaded,
- });
-}
-async function loadBudgetWorkspace(){
- const version=++budgetRenderVersion,scope=ownerScopeVersion,month=$('budgetMonth').value;
- const current=()=>version===budgetRenderVersion&&scope===ownerScopeVersion&&month===$('budgetMonth').value;
- try{
-  const module=await loadBudgetModule();
-  if(!current())return;
-  budgetSummary||=module.mountBudgetSummary($('budgetWorkspaceSummary'));
-  budgetMonthView||=module.mountBudgetMonth($('budgetMonthSlot'));
-  budgetActions||=module.mountBudgetActions($('budgetActions'));
-  budgetCategoryRows||=module.mountBudgetCategoryRows($('budgetWorkspaceTable'));
-  budgetMonthView(month,chooseBudgetMonth);
-  renderBudgetActions(false);
-  $('budgetWorkspaceStatus').textContent='Loading budget…';
-  const query=new URLSearchParams({month,date:localToday()});
-  const data=await module.readBudget(signedInUser?.id||'',selectedOwner,'/api/budget-workspace?'+query,api);
-  if(!current())return;
-  $('budgetWorkspaceStatus').textContent='';
-  renderBudgetWorkspace(data);
-  renderBudgetActions(true);
-  if($('budgetYearReview').open)void loadBudgetYear();
- }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
-}
-$('budgetMonth').onchange=loadBudgets;$('budgetShowEmpty').onclick=()=>{budgetShowEmpty=!budgetShowEmpty;$('budgetShowEmpty').textContent=budgetShowEmpty?'Hide empty categories':'Show categories with no plan or activity';if(budgetWorkspace)renderBudgetWorkspace(budgetWorkspace);};
 async function editBudgetAllocation(row){
  const scope=ownerScopeVersion,month=$('budgetMonth').value,view=activePulseView;
  const current=()=>scope===ownerScopeVersion&&month===$('budgetMonth').value&&view===activePulseView;
@@ -153,9 +106,9 @@ async function editBudgetAllocation(row){
   closeAdvancedBudget?.();
   closeAdvancedBudget=mountAdvancedAllocation({
    row:{...row,person:row.person??(selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'')},
-   month,catalog:budgetWorkspace.catalog.filter(c=>c.type!=='transfer'),
+   month,catalog:budgetLifecycle.data.catalog.filter(c=>c.type!=='transfer'),
    owners:[{value:'',label:'Everyone'},{value:'Household / Joint',label:'Joint account spending'},...scopeOwners.filter(o=>o.value&&!o.value.startsWith('__'))],
-   related:budgetWorkspace.sharedBills.filter(bill=>bill.category===row.category),
+   related:budgetLifecycle.data.sharedBills.filter(bill=>bill.category===row.category),
    async editBill(id){const {bill}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(id));if(current())await billsLifecycle.edit(bill);},
    async save(entry){
     if(!current())throw Error('The budget month or owner view changed. Reopen the allocation.');
@@ -167,18 +120,6 @@ async function editBudgetAllocation(row){
   });
  }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
 }
-async function loadBudgetYear(){
- const scope=ownerScopeVersion,year=$('budgetMonth').value.slice(0,4);
- const current=()=>scope===ownerScopeVersion&&year===$('budgetMonth').value.slice(0,4);
- try{
-  const module=await loadBudgetModule();
-  if(!current())return;
-  budgetYear||=module.mountBudgetYear($('budgetYearTable'));
-  const {months}=await module.readBudget(signedInUser?.id||'',selectedOwner,'/api/budget-workspace/history?year='+year,api);
-  if(current())budgetYear({months,navigate:chooseBudgetMonth});
- }catch(error){if(current())budgetYear?.({error:error.message});}
-}
-$('budgetYearReview').ontoggle=()=>{if($('budgetYearReview').open)loadBudgetYear();};
 async function withBudgetReview(open){
  const request=++budgetReviewRequest,month=$('budgetMonth').value,scope=ownerScopeVersion,profile=signedInUser?.id,owner=selectedOwner,view=activePulseView;
  const current=()=>request===budgetReviewRequest&&month===$('budgetMonth').value&&scope===ownerScopeVersion&&profile===signedInUser?.id&&view===activePulseView;
@@ -204,10 +145,9 @@ function openBudgetSources(){
   save:items=>save('/api/budget-workspace/sources',{month,items}),
  }));
 }
-if(!$('view-budgets').classList.contains('hidden')&&signedInUser)loadBudgets();
 
 function budgetKindRank(kind){return ({Fixed:0,Mixed:1,Flexible:2,'Non-monthly':3})[kind]??2;}
-function sortBudgetFamilies(families,order=budgetWorkspace?.order||[]){return [...families].sort((a,b)=>budgetKindRank(a.parent?.group||a.kind)-budgetKindRank(b.parent?.group||b.kind)||(order.includes(a.key)?order.indexOf(a.key):order.includes(a.originalKey)?order.indexOf(a.originalKey):10000)-(order.includes(b.key)?order.indexOf(b.key):order.includes(b.originalKey)?order.indexOf(b.originalKey):10000)||a.group.localeCompare(b.group)||a.person.localeCompare(b.person));}
+function sortBudgetFamilies(families,order=budgetLifecycle.data?.order||[]){return [...families].sort((a,b)=>budgetKindRank(a.parent?.group||a.kind)-budgetKindRank(b.parent?.group||b.kind)||(order.includes(a.key)?order.indexOf(a.key):order.includes(a.originalKey)?order.indexOf(a.originalKey):10000)-(order.includes(b.key)?order.indexOf(b.key):order.includes(b.originalKey)?order.indexOf(b.originalKey):10000)||a.group.localeCompare(b.group)||a.person.localeCompare(b.person));}
 function openBudgetTransactions(row){
  return withBudgetReview((review,{month,read,check})=>review.openBudgetLedger({
   category:row.category,person:row.person||'',month,
@@ -226,9 +166,9 @@ function openBudgetTransactions(row){
  }));
 }
 function reorderBudgetGroups(){
- if(!budgetWorkspace)return;
- const families=[...sortBudgetFamilies(budgetWorkspace.families.filter(row=>row.type==='income')),
-  ...PulseBudgetExpenseSections.sections(budgetWorkspace.families).flatMap(section=>sortBudgetFamilies(section.families))];
+ if(!budgetLifecycle.data)return;
+ const families=[...sortBudgetFamilies(budgetLifecycle.data.families.filter(row=>row.type==='income')),
+  ...PulseBudgetExpenseSections.sections(budgetLifecycle.data.families).flatMap(section=>sortBudgetFamilies(section.families))];
  const rows=families.map(row=>({
   key:row.key,name:row.group,person:row.person,kind:row.parent?.group||row.kind,
   section:row.type+':'+budgetKindRank(row.parent?.group||row.kind),
@@ -241,12 +181,12 @@ document.addEventListener('pulse-bill-saved',()=>{if(!$('view-budgets').classLis
 function budgetExpenseSectionKey(){return 'pulse-budget-sections:'+(signedInUser?.id||'local')+':'+(selectedOwner||'everyone');}
 function expenseSectionOpen(kind){try{const saved=JSON.parse(localStorage.getItem(budgetExpenseSectionKey())||'{}');if(typeof saved[kind]==='boolean')return saved[kind];}catch{}return false;}
 function budgetPoolRow(){
- const pool=budgetWorkspace.flexPoolSummary;
+ const pool=budgetLifecycle.data.flexPoolSummary;
  if(!pool)return undefined;
  const {planned,actual,remaining}=pool;
  const row={category:'Flexible allowance',key:encodeURIComponent(JSON.stringify({category:'Flexible',targetType:'pool',budgetType:'expense',person:activeOwnerName()||'',group:'Flexible'})),
   parent:false,income:false,kind:'Flexible',planned,actual,remaining,actualTone:budgetActualClass(actual,pool.available),pooled:false,usesParent:false,
-  progress:PulseBudgetProgress.describe(actual,pool.available,'expense'),funding:[],shares:[]};
+  progress:budgetLifecycle.progress(actual,pool.available,'expense'),funding:[],shares:[]};
  const reserved=Math.max(0,pool.available-pool.allocated);
  return {row,reserved,spent:pool.unallocatedSpent,remaining:reserved-pool.unallocatedSpent};
 }
@@ -271,15 +211,15 @@ function budgetPlanEntries({key}){
  if(row.sharedCap)return [sharedCapEditRow(row)];
  if(row.targetType==='pool'){
    const entry=person=>{
-     const pool=budgetWorkspace.flexPools?.find(item=>item.person===person);
+     const pool=budgetLifecycle.data.flexPools?.find(item=>item.person===person);
      return {...row,person,amount:pool?.planned??0,ids:pool?.ids||[]};
    };
-   const combined=budgetWorkspace.flexPools?.some(item=>!item.person);
+   const combined=budgetLifecycle.data.flexPools?.some(item=>!item.person);
    const people=scopeOwners.filter(owner=>owner.value&&!owner.value.startsWith('__')).map(owner=>entry(owner.value));
    return !selectedOwner&&!combined&&people.length?people:[entry(selectedOwner==='__joint__'?'Household / Joint':activeOwnerName()||'')];
  }
  if(selectedOwner||row.person||row.targetType!=='category')return [row];
- const entries=budgetWorkspace.families.flatMap(f=>
+ const entries=budgetLifecycle.data.families.flatMap(f=>
     f.children.filter(c=>c.category===row.category&&c.group===row.group&&(!c.unplanned||c.actual))
       .map(c=>({...row,person:f.person,amount:c.planned,ids:c.ids||[],unplanned:c.unplanned})));
  const planned=entries.filter(entry=>!entry.unplanned);
@@ -289,14 +229,14 @@ function budgetPlanEntries({key}){
 }
 
 function uniqueSharedBill(category){
- const matches=budgetWorkspace.sharedBills.filter(bill=>bill.shared&&bill.category===category);
+ const matches=budgetLifecycle.data.sharedBills.filter(bill=>bill.shared&&bill.category===category);
  return matches.length===1?matches[0].id:undefined;
 }
 
 function budgetBillsForRow(category,person,kind){
- return (budgetWorkspace.sharedBills||[]).filter(bill=>{
+ return (budgetLifecycle.data.sharedBills||[]).filter(bill=>{
    if(bill.category!==category)return false;
-   const fixedOverride=bill.group==='Flexible'&&budgetWorkspace.families.some(family=>
+   const fixedOverride=bill.group==='Flexible'&&budgetLifecycle.data.families.some(family=>
      (!person||family.person===person||!family.person)&&
      family.children.some(child=>child.category===category&&child.group==='Fixed'&&(child.ids?.length||child.sharedCap)));
    return kind===(fixedOverride?'Fixed':bill.group);
@@ -313,7 +253,7 @@ function budgetShareControls(category,person,kind){
    const names=[...new Set([...Object.keys(b.shares),...scopeOwners.filter(o=>o.value&&!o.value.startsWith('__')).map(o=>o.value)])];
    const people=names.map(name=>({name,value:b.shares[name]??0}));
    const rates=person&&b.shares[person]!=null?b.shares[person]+'%':shares.map(([,percent])=>percent+'%').join(' / ');
-   const card=budgetWorkspace.cardShares?.[b.id];
+   const card=budgetLifecycle.data.cardShares?.[b.id];
    const evidence=card?'Your card share '+money(card.own)+(card.unreimbursed?' · '+money(card.unreimbursed)+' awaiting repayment':''):'';
    return {id:b.id,label:'Edit split for '+b.name+': '+rates,description:b.name+' · '+shares.map(([name,percent])=>name+' '+percent+'%').join(', '),rate:rates,amount:b.amount,people,previous:b.shares,evidence};
  });
@@ -342,7 +282,7 @@ function budgetRowActions({key}){
  }
  add('Hide row',()=>{
    saveHiddenBudgetRows([...hiddenBudgetRows(),{category:row.category,person:row.person,budgetType:row.budgetType,group:row.group}]);
-   if(budgetWorkspace)renderBudgetWorkspace(budgetWorkspace);
+   budgetLifecycle.refreshPresentation();
    $('budgetWorkspaceStatus').textContent='Row hidden. Amounts still count in totals.';
  });
  if(row.ids?.length||row.sharedCap&&(!selectedOwner||row.sharedCap.person===activeOwnerName()))add('Remove allocation',()=>confirmBudgetAllocationRemoval(sharedCapEditRow(row)),true);
@@ -368,17 +308,17 @@ function isBudgetRowHidden(row){
 }
 function restoreBudgetRows(type,group){
  saveHiddenBudgetRows(hiddenBudgetRows().filter(row=>row.budgetType!==type||(group&&row.group!==group)));
- if(budgetWorkspace)renderBudgetWorkspace(budgetWorkspace);
+ budgetLifecycle.refreshPresentation();
 }
 
 async function addBudgetInline(host,section){
- if(!budgetWorkspace)return;
+ if(!budgetLifecycle.data)return;
  if(quickBudgetAllocation?.host.isConnected&&quickBudgetAllocation.host.parentElement===host){
   quickBudgetAllocation.focus();
   return;
  }
- const scope=ownerScopeVersion,month=$('budgetMonth').value,data=budgetWorkspace;
- const current=()=>scope===ownerScopeVersion&&month===$('budgetMonth').value&&data===budgetWorkspace;
+ const scope=ownerScopeVersion,month=$('budgetMonth').value,data=budgetLifecycle.data;
+ const current=()=>scope===ownerScopeVersion&&month===$('budgetMonth').value&&data===budgetLifecycle.data;
  try{
   const {mountQuickAllocation}=await loadBudgetModule();
   if(!current()||!host.isConnected)return;

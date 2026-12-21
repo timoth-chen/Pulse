@@ -256,6 +256,7 @@ export function mountApplicationShell(element: HTMLElement) {
 }
 
 export { createBillsLifecycle } from "../../features/bills/lifecycle";
+export { createBudgetLifecycle } from "../../features/budget/lifecycle";
 export { createCalendarLifecycle } from "../../features/calendar/lifecycle";
 export { createForecastLifecycle } from "../../features/cash-forecast/lifecycle";
 export { createDashboardLifecycle } from "../../features/dashboard/lifecycle";

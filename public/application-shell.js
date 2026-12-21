@@ -4,6 +4,9 @@ let paintShell;
 let shellEditRequest = 0;
 let transactionLifecycle;
 let payrollLifecycle;
+let budgetLifecycle;
+const loadBudgetWorkspace = () => budgetLifecycle?.enter();
+const clearBudgetWorkspace = () => budgetLifecycle?.clear();
 const openPayrollReview = stage => payrollLifecycle?.openReview(stage);
 const clearPayrollMatch = () => payrollLifecycle?.clear();
 const loadTransactionWorkspace = () => transactionLifecycle.load();
@@ -57,6 +60,13 @@ async function initApplicationShell() {
     profile: signedInUser.id, owner: selectedOwner,
     person: activeOwnerName() || signedInUser.name, version: ownerScopeVersion,
   } : undefined;
+  budgetLifecycle ||= routes.createBudgetLifecycle({
+    scope: signedScope, active: () => activePulseView === 'budgets', today: localToday, read: api,
+    publish: renderBudgetWorkspace, reset: resetBudgetEditors,
+    actions: {source: openBudgetSources, reorder: reorderBudgetGroups,
+      categories: () => pulseRouter.navigateLedgerTool('categories'),
+      allocate: () => addBudgetInline($('budgetWorkspaceTable'))},
+  });
   payrollLifecycle ||= routes.createPayrollLifecycle({
     scope: signedScope, view: () => activePulseView, today: localToday,
     owners: () => scopeOwners.filter(owner => owner.value && !owner.value.startsWith('__')),
@@ -270,7 +280,7 @@ async function initApplicationShell() {
       forecast: { enter: savingsForecastLifecycle.enter, leave(next) { if(next !== "tools" || toolsLifecycle.selected !== "forecast") savingsForecastLifecycle.clear(); } },
       funds: { enter: () => forecastLifecycle.refresh("dedicated"), scopeRefresh() {} },
       calendar: { enter: calendarLifecycle.enter },
-      budgets: { enter: loadBudgets },
+      budgets: { enter: budgetLifecycle.enter, leave: budgetLifecycle.clear },
       goals: { enter: () => savingsLifecycle.enter(), leave: savingsLifecycle.clear },
       bills: { enter: billsLifecycle.enter },
       payoff: { enter: loadPayoff },
