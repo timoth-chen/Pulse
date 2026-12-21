@@ -25,7 +25,8 @@
       "scripts/phase4-reconciliation.mjs",
       "scripts/phase4-volume.mjs",
       "scripts/verify-backup-restore.js",
-      "scripts/layout-defect-review.mjs"
+      "scripts/layout-defect-review.mjs",
+      "scripts/ledger-scroll-profile.mjs"
     ]
   },
   "css": {

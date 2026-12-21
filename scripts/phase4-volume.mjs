@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import storage from "../lib/storage.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
@@ -131,7 +132,12 @@ try {
   const table = page.getByRole("table", { name: "Transactions", exact: true });
   await table.waitFor();
   const renderMilliseconds = Math.round(performance.now() - started);
-  assert.equal(await table.locator("[data-transaction-row]").count(), 200);
+  assert.equal(await table.getAttribute("data-loaded-row-count"), "200");
+  const initiallyMounted = await table
+    .locator("[data-transaction-row]")
+    .count();
+  assert.ok(initiallyMounted > 0 && initiallyMounted < 200);
+
   const selectedStart = performance.now();
   await table
     .getByRole("checkbox", {
@@ -345,6 +351,132 @@ try {
     .locator('[data-transaction-row="volume-210"]')
     .getByText("Medical", { exact: true })
     .waitFor();
+  // Keyboard traversal can advance beyond the initially mounted range without
+  // losing the native table's logical order or the selected transaction.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await table.locator('[data-transaction-row="volume-1"]').waitFor();
+  const lastRendered = table.locator("[data-transaction-row]").last();
+  const rowId = await lastRendered.getAttribute("data-transaction-row");
+  const open = table.locator(`[data-open-transaction="${rowId}"]`);
+  const order = (
+    await (await context.request.get("/api/transactions?limit=400")).json()
+  ).transactions.map((row) => row.id);
+  const nextRow = order[order.indexOf(rowId) + 1];
+  await open.focus();
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.activeElement.closest("[data-transaction-row]")?.dataset
+          .transactionRow,
+    ),
+    nextRow,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole("button", { name: "Columns", exact: true }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Show all loaded rows" })
+    .click();
+  await page.keyboard.press("Escape");
+  await table.locator('[data-transaction-row="volume-210"]').waitFor();
+  assert.equal(await table.getAttribute("data-windowed"), "false");
+  assert.equal(
+    await table.locator("[data-transaction-row]").count(),
+    Number(await table.getAttribute("data-loaded-row-count")),
+  );
+  await page.getByRole("button", { name: "Columns", exact: true }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Show all loaded rows" })
+    .click();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () => document.querySelector("#txTable table")?.dataset.windowed === "true",
+  );
+  const mountedAfterWindow = await table
+    .locator("[data-transaction-row]")
+    .count();
+  assert.ok(mountedAfterWindow < 200);
+  const geometry = [];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem("hf-theme", theme);
+    }, theme);
+    for (const width of [390, 480, 768, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.evaluate(() => window.scrollTo(0, 1500));
+      await page.waitForTimeout(180);
+      const result = await table.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const rows = [...element.querySelectorAll("[data-ledger-entry]")];
+        const visible = rows.filter((row) => {
+          const rect = row.getBoundingClientRect();
+          return rect.bottom > 0 && rect.top < innerHeight;
+        });
+        const indexes = rows.map((row) =>
+          Number(row.getAttribute("aria-rowindex")),
+        );
+        return {
+          mounted: rows.filter((row) =>
+            row.hasAttribute("data-transaction-row"),
+          ).length,
+          loaded: Number(element.dataset.loadedRowCount),
+          visible: visible.length,
+          ordered: indexes.every(
+            (index, i) => i === 0 || index > indexes[i - 1],
+          ),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          tableOverflow: bounds.right - innerWidth,
+          overlap: visible.some(
+            (row, i) =>
+              i > 0 &&
+              row.getBoundingClientRect().top <
+                visible[i - 1].getBoundingClientRect().bottom - 1,
+          ),
+        };
+      });
+      assert.ok(
+        result.visible > 0 &&
+          result.mounted < result.loaded &&
+          result.ordered &&
+          result.overflow <= 1 &&
+          result.tableOverflow <= 1 &&
+          !result.overlap,
+        JSON.stringify({ theme, width, ...result }),
+      );
+      const accessibility = await new AxeBuilder({ page })
+        .include("#txTable")
+        .analyze();
+      assert.deepEqual(
+        accessibility.violations.map(({ id, nodes }) => ({
+          id,
+          nodes: nodes.map((node) => node.target),
+        })),
+        [],
+      );
+      geometry.push({ theme, width, ...result, accessibility: [] });
+      if (output) {
+        await mkdir(output, { recursive: true });
+        await page.screenshot({
+          path: join(output, `window-${theme}-${width}.png`),
+        });
+      }
+    }
+  }
+  if (output)
+    await writeFile(
+      join(output, "geometry.json"),
+      JSON.stringify(geometry, null, 2),
+    );
+  inline.initiallyMounted = initiallyMounted;
+  inline.mountedAfterWindow = mountedAfterWindow;
   if (output) {
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, "ledger-volume.png") });

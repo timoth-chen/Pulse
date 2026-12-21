@@ -217,6 +217,7 @@ export function connectTransactionLedger(context: Context) {
   const selection = new Set<string>();
   let version = 0;
   let frame = 0;
+  let sentinelNear = false;
 
   function renderBulk() {
     bulkHost.classList.toggle("hidden", selection.size === 0);
@@ -420,7 +421,7 @@ export function connectTransactionLedger(context: Context) {
   }
 
   function scheduleScrollCheck() {
-    if (frame) return;
+    if (!sentinelNear || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       const { top, bottom } = sentinel.getBoundingClientRect();
@@ -459,7 +460,8 @@ export function connectTransactionLedger(context: Context) {
   };
   new IntersectionObserver(
     (entries) => {
-      if (entries.some(({ isIntersecting }) => isIntersecting)) loadMore();
+      sentinelNear = entries.some(({ isIntersecting }) => isIntersecting);
+      if (sentinelNear) loadMore();
     },
     { rootMargin: "600px" },
   ).observe(sentinel);

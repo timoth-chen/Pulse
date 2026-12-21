@@ -1,6 +1,13 @@
 import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useId, useMemo, useRef, useState } from "react";
+import {
+  type ReactElement,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { FinancialCategory } from "../../components/financial/category-select";
 import {
   CurrencyInput,
@@ -38,6 +45,7 @@ export type EditContext = {
   save: (id: string, field: Field, value: string | number) => Promise<void>;
   owners: { value: string; label: string }[];
   categories: EditorOptions["categories"];
+  retainEditor?: (id: string, field: Field, retain: boolean) => void;
 };
 
 const labels = {
@@ -164,6 +172,14 @@ export function InlineEditor({
     mutationFn: (next: string | number) => context.save(id, field, next),
     onSettled: () => setOptimistic(null),
   });
+
+  const retain = requested || mutation.isPending || mutation.isError;
+  const retainEditor = context.retainEditor;
+  useEffect(() => {
+    if (!retain || !retainEditor) return;
+    retainEditor(id, field, true);
+    return () => retainEditor(id, field, false);
+  }, [retainEditor, id, field, retain]);
 
   if (field === "amount")
     return (

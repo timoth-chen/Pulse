@@ -13,7 +13,7 @@ import {
   Tags,
   UsersRound,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { financialColour } from "../../components/financial/financial-colour";
@@ -36,6 +36,7 @@ import {
   InlineEditor,
   scopedEditOptions,
 } from "./inline-editor";
+import { useLedgerWindow } from "./ledger-window";
 
 export { mountTransactionBulk } from "./bulk-actions";
 export { mountTransactionDates } from "./date-filter";
@@ -408,6 +409,24 @@ function readHiddenColumns() {
   }
 }
 
+function LedgerSpacer({
+  height,
+  columns,
+}: {
+  height: number;
+  columns: number;
+}) {
+  return (
+    <tr aria-hidden className="tw:@max-[800px]/ledger:block" style={{ height }}>
+      <td
+        colSpan={columns}
+        className="tw:border-0! tw:p-0! tw:@max-[800px]/ledger:block"
+        style={{ height }}
+      />
+    </tr>
+  );
+}
+
 function Ledger({
   rows,
   categories,
@@ -430,6 +449,59 @@ function Ledger({
   useEffect(() => setSelection(selected), [selected]);
   const [reviewing, setReviewing] = useState<string[]>([]);
   const [reviewError, setReviewError] = useState("");
+  const [allRows, setAllRows] = useState(() => {
+    try {
+      return localStorage.getItem("pulse-ledger-render-all") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [retainedEditors, setRetainedEditors] = useState<
+    Record<string, string>
+  >({});
+  const retainEditor = useCallback(
+    (id: string, field: string, retain: boolean) => {
+      const token = JSON.stringify([id, field]);
+      setRetainedEditors((previous) => {
+        if (retain === Object.hasOwn(previous, token)) return previous;
+        const next = { ...previous };
+        if (retain) next[token] = `row:${id}`;
+        else delete next[token];
+        return next;
+      });
+    },
+    [],
+  );
+  const editorContext = useMemo(
+    () => ({ ...edits, retainEditor }),
+    [edits, retainEditor],
+  );
+  const entries = useMemo(
+    () =>
+      rows.flatMap((row, index) => [
+        ...(groupDates && rows[index - 1]?.date !== row.date
+          ? [{ key: `date:${row.date}`, kind: "date" as const, row }]
+          : []),
+        { key: `row:${row.id}`, kind: "row" as const, row },
+      ]),
+    [rows, groupDates],
+  );
+  const retained = useMemo(
+    () =>
+      new Set([
+        ...Object.values(retainedEditors),
+        ...reviewing.map((id) => `row:${id}`),
+      ]),
+    [retainedEditors, reviewing],
+  );
+  const windowed = rows.length >= 150 && !allRows;
+  const ledgerWindow = useLedgerWindow(entries, windowed, retained);
+  const toggleAllRows = (next: boolean) => {
+    setAllRows(next);
+    try {
+      localStorage.setItem("pulse-ledger-render-all", String(next));
+    } catch {}
+  };
   const catalog = useMemo(
     () =>
       new Map(
@@ -483,6 +555,18 @@ function Ledger({
               Columns
             </Menu.Trigger>
             <MenuPopup>
+              {rows.length >= 150 && (
+                <Menu.CheckboxItem
+                  className={menuItemClass}
+                  checked={allRows}
+                  onCheckedChange={toggleAllRows}
+                >
+                  <Menu.CheckboxItemIndicator>
+                    <Check aria-hidden />
+                  </Menu.CheckboxItemIndicator>
+                  Show all loaded rows
+                </Menu.CheckboxItem>
+              )}
               {columnKeys.map((key) => (
                 <Menu.CheckboxItem
                   className={menuItemClass}
@@ -515,10 +599,23 @@ function Ledger({
           </Menu.Root>,
           columnsHost,
         )}
+      {accountActivity && rows.length >= 150 && (
+        <Button
+          variant="link"
+          size="compact"
+          onClick={() => toggleAllRows(!allRows)}
+        >
+          {allRows ? "Use windowed rows" : "Show all loaded rows"}
+        </Button>
+      )}
       {reviewError && <p role="alert">{reviewError}</p>}
       <table
         className="transaction-table tw:w-full tw:table-fixed! tw:text-sm tw:@max-[800px]/ledger:block tw:@max-[800px]/ledger:min-w-0!"
         aria-label={accountActivity ? "Account transactions" : "Transactions"}
+        aria-rowcount={windowed ? entries.length + 1 : undefined}
+        data-loaded-row-count={rows.length}
+        data-windowed={windowed ? "true" : "false"}
+        onFocusCapture={(event) => ledgerWindow.focus(event.target)}
       >
         <colgroup className="tw:@max-[800px]/ledger:hidden">
           {!accountActivity && (
@@ -579,16 +676,31 @@ function Ledger({
             </th>
           </tr>
         </thead>
-        <tbody className="tw:@max-[800px]/ledger:block tw:@max-[800px]/ledger:w-full">
-          {rows.map((row, index) => {
+        <tbody
+          ref={ledgerWindow.body}
+          className="tw:@max-[800px]/ledger:block tw:@max-[800px]/ledger:w-full"
+        >
+          {ledgerWindow.items.map(({ entry, index, gap }) => {
+            const { row, kind, key } = entry;
+
             const reviewLabel = row.flagged
               ? "Remove review flag"
               : "Flag for review";
             return (
-              <Fragment key={row.id}>
-                {groupDates && rows[index - 1]?.date !== row.date && (
+              <Fragment key={key}>
+                {gap > 0 && (
+                  <LedgerSpacer
+                    height={gap}
+                    columns={(accountActivity ? 7 : 9) - hiddenColumns.length}
+                  />
+                )}
+                {kind === "date" ? (
                   <tr
                     data-ledger-day={row.date}
+                    data-ledger-entry={key}
+                    data-index={index}
+                    ref={ledgerWindow.measure}
+                    aria-rowindex={windowed ? index + 2 : undefined}
                     className="tw:@max-[800px]/ledger:block"
                   >
                     <th
@@ -604,261 +716,278 @@ function Ledger({
                       </span>
                     </th>
                   </tr>
-                )}
-                <tr
-                  className={`transaction-row tw:cursor-pointer tw:hover:bg-quiet tw:@max-[800px]/ledger:grid! tw:@max-[800px]/ledger:items-start tw:@max-[800px]/ledger:gap-x-2! tw:@max-[800px]/ledger:gap-y-1! tw:@max-[800px]/ledger:border-b tw:@max-[800px]/ledger:border-line tw:@max-[800px]/ledger:py-3! ${
-                    accountActivity
-                      ? "tw:@max-[800px]/ledger:grid-cols-[minmax(0,1fr)_6.75rem_2.75rem]!"
-                      : "tw:@max-[800px]/ledger:grid-cols-[1.5rem_minmax(0,1fr)_6.75rem_2.75rem]!"
-                  }`}
-                  data-transaction-row={row.id}
-                  onPointerUp={(event) => {
-                    if (
-                      event.button === 0 &&
-                      event.target instanceof Element &&
-                      event.currentTarget.contains(event.target) &&
-                      !event.target.closest(
-                        "button,input,select,a,[role=checkbox],[data-inline-field]",
+                ) : (
+                  <tr
+                    data-ledger-entry={key}
+                    data-index={index}
+                    ref={ledgerWindow.measure}
+                    aria-rowindex={windowed ? index + 2 : undefined}
+                    className={`transaction-row tw:cursor-pointer tw:hover:bg-quiet tw:@max-[800px]/ledger:grid! tw:@max-[800px]/ledger:items-start tw:@max-[800px]/ledger:gap-x-2! tw:@max-[800px]/ledger:gap-y-1! tw:@max-[800px]/ledger:border-b tw:@max-[800px]/ledger:border-line tw:@max-[800px]/ledger:py-3! ${
+                      accountActivity
+                        ? "tw:@max-[800px]/ledger:grid-cols-[minmax(0,1fr)_6.75rem_2.75rem]!"
+                        : "tw:@max-[800px]/ledger:grid-cols-[1.5rem_minmax(0,1fr)_6.75rem_2.75rem]!"
+                    }`}
+                    data-transaction-row={row.id}
+                    onPointerUp={(event) => {
+                      if (
+                        event.button === 0 &&
+                        event.target instanceof Element &&
+                        event.currentTarget.contains(event.target) &&
+                        !event.target.closest(
+                          "button,input,select,a,[role=checkbox],[data-inline-field]",
+                        )
                       )
-                    )
-                      onOpen(row.id);
-                  }}
-                >
-                  {!accountActivity && (
-                    <>
-                      <td
-                        className={`${ledgerCell} tx-check tw:@max-[800px]/ledger:col-start-1! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:row-span-1! tw:@max-[800px]/ledger:self-center`}
-                      >
-                        <Checkbox
-                          data-select-transaction={row.id}
-                          aria-label={`Select ${row.name}`}
-                          disabled={row.scopePartial}
-                          checked={checked.has(row.id)}
-                          onCheckedChange={(selected) =>
-                            select(
-                              selected
-                                ? [...selection, row.id]
-                                : selection.filter((id) => id !== row.id),
-                            )
-                          }
-                        />
-                      </td>
-                      <td
-                        className={`${ledgerCell} tx-review-flag tw:@max-[800px]/ledger:col-start-1! tw:@max-[800px]/ledger:row-start-2!`}
-                      >
-                        <button
-                          type="button"
-                          className="row-review-flag"
-                          data-review-transaction={row.id}
-                          aria-pressed={row.flagged}
-                          aria-label={reviewLabel}
-                          title={
-                            row.scopePartial
-                              ? "Choose Everyone to change this review flag"
-                              : reviewLabel
-                          }
-                          disabled={
-                            row.scopePartial || reviewing.includes(row.id)
-                          }
-                          onClick={async () => {
-                            setReviewing((ids) => [...ids, row.id]);
-                            setReviewError("");
-                            try {
-                              await onReview(row.id, row.flagged);
-                            } catch (cause) {
-                              setReviewError(
-                                cause instanceof Error
-                                  ? cause.message
-                                  : "The review flag could not be updated.",
-                              );
-                            } finally {
-                              setReviewing((ids) =>
-                                ids.filter((id) => id !== row.id),
-                              );
-                            }
-                          }}
+                        onOpen(row.id);
+                    }}
+                  >
+                    {!accountActivity && (
+                      <>
+                        <td
+                          className={`${ledgerCell} tx-check tw:@max-[800px]/ledger:col-start-1! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:row-span-1! tw:@max-[800px]/ledger:self-center`}
                         >
-                          <Flag aria-hidden />
-                        </button>
-                      </td>
-                    </>
-                  )}
-                  <td
-                    className={`${ledgerCell} tx-merchant tw:@max-[800px]/ledger:row-start-1! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
-                  >
-                    <div className="tw:flex tw:min-w-0">
-                      {row.scopePartial ? (
-                        <span className="tw:flex tw:min-h-8 tw:min-w-0 tw:items-center tw:gap-2 tw:max-sm:min-h-touch">
-                          <MerchantCell
-                            row={row}
-                            name={row.name}
-                            groupDates={groupDates}
+                          <Checkbox
+                            data-select-transaction={row.id}
+                            aria-label={`Select ${row.name}`}
+                            disabled={row.scopePartial}
+                            checked={checked.has(row.id)}
+                            onCheckedChange={(selected) =>
+                              select(
+                                selected
+                                  ? [...selection, row.id]
+                                  : selection.filter((id) => id !== row.id),
+                              )
+                            }
                           />
-                        </span>
-                      ) : (
-                        <InlineEditor
-                          id={row.id}
-                          value={row.name}
-                          field="displayName"
-                          context={edits}
-                          trigger={(name, busy) => (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="compact"
-                              disabled={busy}
-                              className={ledgerEdit}
-                              aria-label={`Edit merchant for ${row.name}`}
-                            >
-                              <MerchantCell
-                                row={row}
-                                name={name}
-                                groupDates={groupDates}
-                              />
-                            </Button>
-                          )}
-                        />
-                      )}
-                    </div>
-                  </td>
-                  <td
-                    className={`${ledgerCell} tx-category tw:@max-[800px]/ledger:col-end-[-2]! tw:@max-[800px]/ledger:row-start-2! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
-                    hidden={hiddenColumns.includes("category")}
-                  >
-                    <Categories row={row} catalog={catalog} edits={edits} />
-                  </td>
-                  <td
-                    className={`${ledgerCell} tx-account tw:@max-[800px]/ledger:col-end-[-2]! tw:@max-[800px]/ledger:row-start-3! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
-                    hidden={hiddenColumns.includes("account")}
-                  >
-                    <div className="tw:flex tw:min-w-0">
-                      {row.locked || row.scopePartial || row.splits?.length ? (
-                        <span className="tw:flex tw:min-w-0 tw:items-center">
-                          <AccountLabel
-                            name={row.accountLabel}
-                            type={row.accountType}
-                          />
-                        </span>
-                      ) : (
-                        <InlineEditor
-                          id={row.id}
-                          field="account"
-                          value={row.account}
-                          context={edits}
-                          trigger={(next, busy) => (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="compact"
-                              disabled={busy}
-                              className={ledgerEdit}
-                              aria-label={`Edit account for ${row.name}`}
-                            >
-                              <AccountLabel
-                                name={next || row.accountLabel}
-                                type={
-                                  next === row.account
-                                    ? row.accountType
-                                    : undefined
-                                }
-                              />
-                            </Button>
-                          )}
-                        />
-                      )}
-                    </div>
-                  </td>
-                  <td
-                    className={`${ledgerCell} tx-owner tw:text-center! tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-2!`}
-                    hidden={hiddenColumns.includes("owner")}
-                  >
-                    {row.locked || row.scopePartial || row.splits?.length ? (
-                      <span className="tw:inline-flex tw:align-middle">
-                        <FinancialAvatar owner name={row.owner} />
-                      </span>
-                    ) : (
-                      <InlineEditor
-                        id={row.id}
-                        field="person"
-                        value={row.person ?? ""}
-                        context={edits}
-                        trigger={(_next, busy) => (
-                          <Button
+                        </td>
+                        <td
+                          className={`${ledgerCell} tx-review-flag tw:@max-[800px]/ledger:col-start-1! tw:@max-[800px]/ledger:row-start-2!`}
+                        >
+                          <button
                             type="button"
-                            variant="ghost"
-                            size="compact"
-                            disabled={busy}
-                            className="tw:px-1"
-                            aria-label={`Edit owner for ${row.name}`}
+                            className="row-review-flag"
+                            data-review-transaction={row.id}
+                            aria-pressed={row.flagged}
+                            aria-label={reviewLabel}
+                            title={
+                              row.scopePartial
+                                ? "Choose Everyone to change this review flag"
+                                : reviewLabel
+                            }
+                            disabled={
+                              row.scopePartial || reviewing.includes(row.id)
+                            }
+                            onClick={async () => {
+                              setReviewing((ids) => [...ids, row.id]);
+                              setReviewError("");
+                              try {
+                                await onReview(row.id, row.flagged);
+                              } catch (cause) {
+                                setReviewError(
+                                  cause instanceof Error
+                                    ? cause.message
+                                    : "The review flag could not be updated.",
+                                );
+                              } finally {
+                                setReviewing((ids) =>
+                                  ids.filter((id) => id !== row.id),
+                                );
+                              }
+                            }}
                           >
-                            <FinancialAvatar owner name={row.owner} />
-                          </Button>
-                        )}
-                      />
+                            <Flag aria-hidden />
+                          </button>
+                        </td>
+                      </>
                     )}
-                  </td>
-                  <td
-                    className={`${ledgerCell} tx-money tw:text-end! tw:@max-[800px]/ledger:col-start-[-3]! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:self-center!`}
-                  >
-                    <div
-                      className="tw:flex tw:flex-col tw:items-end"
-                      style={{ color: amountColour(row) }}
+                    <td
+                      className={`${ledgerCell} tx-merchant tw:@max-[800px]/ledger:row-start-1! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
                     >
-                      <div
-                        className="tw:flex tw:min-h-8 tw:items-center tw:justify-end tw:max-sm:min-h-touch"
-                        data-slot="ledger-amount"
-                      >
-                        {row.locked ||
-                        row.scopePartial ||
-                        row.splits?.length ? (
-                          <span className="tw:text-sm tw:font-medium tw:tabular-nums tw:@max-[800px]/ledger:text-xs">
-                            {signedMoney(row.amount)}
+                      <div className="tw:flex tw:min-w-0">
+                        {row.scopePartial ? (
+                          <span className="tw:flex tw:min-h-8 tw:min-w-0 tw:items-center tw:gap-2 tw:max-sm:min-h-touch">
+                            <MerchantCell
+                              row={row}
+                              name={row.name}
+                              groupDates={groupDates}
+                            />
                           </span>
                         ) : (
                           <InlineEditor
                             id={row.id}
-                            field="amount"
-                            value={row.amount.toFixed(2)}
-                            context={edits}
-                            trigger={() => (
+                            value={row.name}
+                            field="displayName"
+                            context={editorContext}
+                            trigger={(name, busy) => (
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="compact"
-                                className="tw:w-auto! tw:min-w-0! tw:border-0! tw:p-0! tw:font-medium tw:text-inherit tw:tabular-nums tw:@max-[800px]/ledger:text-xs!"
-                                aria-label={`Edit amount for ${row.name}, ${signedMoney(row.amount)}`}
+                                disabled={busy}
+                                className={ledgerEdit}
+                                aria-label={`Edit merchant for ${row.name}`}
                               >
-                                <span>{signedMoney(row.amount)}</span>
+                                <MerchantCell
+                                  row={row}
+                                  name={name}
+                                  groupDates={groupDates}
+                                />
                               </Button>
                             )}
                           />
                         )}
                       </div>
-                    </div>
-                  </td>
-                  <td
-                    className={`${ledgerCell} tw:text-center! tw:h-14 tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-3! tw:@max-[800px]/ledger:h-touch tw:@max-[800px]/ledger:min-h-touch`}
-                  >
-                    <Annotations row={row} />
-                  </td>
-                  <td
-                    className={`${ledgerCell} tx-open tw:text-center! tw:@max-[800px]/ledger:block! tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:self-center`}
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="compact"
-                      data-open-transaction={row.id}
-                      aria-label={`Open ${row.name}`}
-                      onClick={() => onOpen(row.id)}
+                    </td>
+                    <td
+                      className={`${ledgerCell} tx-category tw:@max-[800px]/ledger:col-end-[-2]! tw:@max-[800px]/ledger:row-start-2! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
+                      hidden={hiddenColumns.includes("category")}
                     >
-                      <PanelRightOpen size={16} aria-hidden />
-                    </Button>
-                  </td>
-                </tr>
+                      <Categories
+                        row={row}
+                        catalog={catalog}
+                        edits={editorContext}
+                      />
+                    </td>
+                    <td
+                      className={`${ledgerCell} tx-account tw:@max-[800px]/ledger:col-end-[-2]! tw:@max-[800px]/ledger:row-start-3! ${accountActivity ? "tw:@max-[800px]/ledger:col-start-1!" : "tw:@max-[800px]/ledger:col-start-2!"}`}
+                      hidden={hiddenColumns.includes("account")}
+                    >
+                      <div className="tw:flex tw:min-w-0">
+                        {row.locked ||
+                        row.scopePartial ||
+                        row.splits?.length ? (
+                          <span className="tw:flex tw:min-w-0 tw:items-center">
+                            <AccountLabel
+                              name={row.accountLabel}
+                              type={row.accountType}
+                            />
+                          </span>
+                        ) : (
+                          <InlineEditor
+                            id={row.id}
+                            field="account"
+                            value={row.account}
+                            context={editorContext}
+                            trigger={(next, busy) => (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="compact"
+                                disabled={busy}
+                                className={ledgerEdit}
+                                aria-label={`Edit account for ${row.name}`}
+                              >
+                                <AccountLabel
+                                  name={next || row.accountLabel}
+                                  type={
+                                    next === row.account
+                                      ? row.accountType
+                                      : undefined
+                                  }
+                                />
+                              </Button>
+                            )}
+                          />
+                        )}
+                      </div>
+                    </td>
+                    <td
+                      className={`${ledgerCell} tx-owner tw:text-center! tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-2!`}
+                      hidden={hiddenColumns.includes("owner")}
+                    >
+                      {row.locked || row.scopePartial || row.splits?.length ? (
+                        <span className="tw:inline-flex tw:align-middle">
+                          <FinancialAvatar owner name={row.owner} />
+                        </span>
+                      ) : (
+                        <InlineEditor
+                          id={row.id}
+                          field="person"
+                          value={row.person ?? ""}
+                          context={editorContext}
+                          trigger={(_next, busy) => (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="compact"
+                              disabled={busy}
+                              className="tw:px-1"
+                              aria-label={`Edit owner for ${row.name}`}
+                            >
+                              <FinancialAvatar owner name={row.owner} />
+                            </Button>
+                          )}
+                        />
+                      )}
+                    </td>
+                    <td
+                      className={`${ledgerCell} tx-money tw:text-end! tw:@max-[800px]/ledger:col-start-[-3]! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:self-center!`}
+                    >
+                      <div
+                        className="tw:flex tw:flex-col tw:items-end"
+                        style={{ color: amountColour(row) }}
+                      >
+                        <div
+                          className="tw:flex tw:min-h-8 tw:items-center tw:justify-end tw:max-sm:min-h-touch"
+                          data-slot="ledger-amount"
+                        >
+                          {row.locked ||
+                          row.scopePartial ||
+                          row.splits?.length ? (
+                            <span className="tw:text-sm tw:font-medium tw:tabular-nums tw:@max-[800px]/ledger:text-xs">
+                              {signedMoney(row.amount)}
+                            </span>
+                          ) : (
+                            <InlineEditor
+                              id={row.id}
+                              field="amount"
+                              value={row.amount.toFixed(2)}
+                              context={editorContext}
+                              trigger={() => (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="compact"
+                                  className="tw:w-auto! tw:min-w-0! tw:border-0! tw:p-0! tw:font-medium tw:text-inherit tw:tabular-nums tw:@max-[800px]/ledger:text-xs!"
+                                  aria-label={`Edit amount for ${row.name}, ${signedMoney(row.amount)}`}
+                                >
+                                  <span>{signedMoney(row.amount)}</span>
+                                </Button>
+                              )}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td
+                      className={`${ledgerCell} tw:text-center! tw:h-14 tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-3! tw:@max-[800px]/ledger:h-touch tw:@max-[800px]/ledger:min-h-touch`}
+                    >
+                      <Annotations row={row} />
+                    </td>
+                    <td
+                      className={`${ledgerCell} tx-open tw:text-center! tw:@max-[800px]/ledger:block! tw:@max-[800px]/ledger:col-start-[-2]! tw:@max-[800px]/ledger:row-start-1! tw:@max-[800px]/ledger:self-center`}
+                    >
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="compact"
+                        data-open-transaction={row.id}
+                        aria-label={`Open ${row.name}`}
+                        onClick={() => onOpen(row.id)}
+                      >
+                        <PanelRightOpen size={16} aria-hidden />
+                      </Button>
+                    </td>
+                  </tr>
+                )}
               </Fragment>
             );
           })}
+          {ledgerWindow.remaining > 0 && (
+            <LedgerSpacer
+              height={ledgerWindow.remaining}
+              columns={(accountActivity ? 7 : 9) - hiddenColumns.length}
+            />
+          )}
         </tbody>
       </table>
     </>
