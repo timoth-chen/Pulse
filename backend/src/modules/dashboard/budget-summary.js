@@ -1,4 +1,4 @@
-const { sections } = require("../../../../lib/budget-expense-sections");
+const { sections } = require("../../../../shared/budget-expense-sections.mts");
 const { workspace } = require("../../../../lib/budget-workspace");
 const { parentIdentity } = require("../../../../lib/categories");
 

@@ -21,6 +21,7 @@ import {
 } from "../../components/financial/financial-identity";
 import { Button } from "../../components/ui/button";
 import { type Choice, ChoicePicker } from "../../components/ui/choice-picker";
+import { popupSurface } from "../../components/ui/choice-styles";
 
 export type Field =
   | "displayName"
@@ -279,11 +280,13 @@ function AmountEditor({
       <Popover.Trigger render={trigger} />
       <Popover.Portal>
         <Popover.Positioner
-          className="pulse-select-positioner"
+          className="tw:z-100"
           sideOffset={4}
           collisionPadding={12}
         >
-          <Popover.Popup className="pulse-dashboard-ui pulse-financial-calendar pulse-transaction-cell-editor tw:w-[min(19rem,var(--available-width))]">
+          <Popover.Popup
+            className={`pulse-dashboard-ui ${popupSurface} pulse-transaction-cell-editor tw:w-[min(19rem,var(--available-width))]`}
+          >
             <Popover.Title className="tw:mb-2 tw:font-medium">
               Edit amount
             </Popover.Title>

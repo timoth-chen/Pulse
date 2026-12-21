@@ -213,9 +213,6 @@
 .pulse-widget-composition {
   display: contents;
 }
-.pulse-cash-shortcut {
-  display: none;
-}
 #dashboard-cash-outlook {
   scroll-margin-top: calc(var(--app-header-height, 64px) + 12px);
 }
@@ -439,15 +436,6 @@
   }
 }
 @media (max-width: 640px) {
-  .pulse-cash-shortcut {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    min-height: var(--dash-control-height);
-    color: var(--dash-link);
-    font-size: 0.875rem;
-  }
-
   [data-widget="networth"] .pulse-chart {
     height: 96px;
   }

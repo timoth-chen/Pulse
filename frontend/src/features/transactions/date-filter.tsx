@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { FinancialDate } from "../../components/financial/financial-date";
 import { day, iso, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
+import { popupSurface } from "../../components/ui/choice-styles";
 
 type Range = { from: string; to: string };
 type Props = { range: Range; apply: (range: Range) => void };
@@ -54,9 +55,11 @@ function DateFilter({ range, apply }: Props) {
           align="end"
           sideOffset={6}
           collisionPadding={12}
-          className="pulse-select-positioner"
+          className="tw:z-100"
         >
-          <Popover.Popup className="pulse-dashboard-ui pulse-financial-calendar pulse-transaction-date-filter tw:box-border tw:w-[min(28rem,var(--available-width))] tw:p-3.5!">
+          <Popover.Popup
+            className={`pulse-dashboard-ui ${popupSurface} pulse-transaction-date-filter tw:box-border tw:w-[min(28rem,var(--available-width))] tw:p-3.5!`}
+          >
             <Popover.Title>Date range</Popover.Title>
             <form
               onSubmit={(event) => {

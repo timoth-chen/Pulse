@@ -2,6 +2,11 @@ import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown } from "lucide-react";
 import { type RefObject, useCallback, useId, useState } from "react";
 import { Button } from "../ui/button";
+import {
+  popupSurface,
+  selectItemClass,
+  selectPopupClass,
+} from "../ui/choice-styles";
 import { matches } from "./category-search.mjs";
 import {
   CategoryGlyph,
@@ -79,11 +84,13 @@ export function CategorySelect({
       </div>
       <Combobox.Portal container={portal ?? undefined}>
         <Combobox.Positioner
-          className="pulse-select-positioner"
+          className="tw:z-100"
           sideOffset={4}
           collisionPadding={12}
         >
-          <Combobox.Popup className="pulse-dashboard-ui pulse-select-popup">
+          <Combobox.Popup
+            className={`pulse-dashboard-ui ${popupSurface} ${selectPopupClass}`}
+          >
             <Combobox.Empty className="tw:p-2 tw:text-subtle">
               No matching categories.
             </Combobox.Empty>
@@ -98,7 +105,7 @@ export function CategorySelect({
                       <Combobox.Item
                         key={item.name}
                         value={item}
-                        className="pulse-select-item"
+                        className={selectItemClass}
                       >
                         <Combobox.ItemIndicator>
                           <Check aria-hidden size={15} />

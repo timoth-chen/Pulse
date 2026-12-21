@@ -106,7 +106,7 @@ export function ActivityFilterMenu({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
-          className="pulse-select-positioner"
+          className="tw:z-100"
           sideOffset={6}
           align="end"
           collisionPadding={12}

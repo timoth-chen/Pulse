@@ -40,7 +40,10 @@ export function DashboardHeader({
               onChange={changeReporting}
             />
             {showCashShortcut && (
-              <a href="#dashboard-cash-outlook" className="pulse-cash-shortcut">
+              <a
+                href="#dashboard-cash-outlook"
+                className="tw:hidden tw:h-control tw:items-center tw:gap-1 tw:text-sm tw:text-link tw:max-[640px]:inline-flex"
+              >
                 Cash Outlook <ChevronDown aria-hidden className="tw:size-4" />
               </a>
             )}

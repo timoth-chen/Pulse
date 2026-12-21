@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Shared Budget partition and financial controls · Dec 21, 2026
+
+Budget and the server share one typed expense partition. The browser no longer requests a separate compatibility script. A 1,200-case comparison matched the previous parent-cap, section-total and rollover behavior. Selects, category pickers and financial date popovers reuse shared Tailwind classes for panels and option rows. The catalogue records the retained stylesheet owners.
+
 ## Accounts filters and obsolete styles · Dec 21, 2026
 
 The account search, sort and filter state now belongs to the Accounts feature. The Base UI popover uses shared buttons, a filter count badge and financial number fields. It preserves the active scope, restores keyboard focus and clears the navbar on narrow screens. The cleanup also removed verified obsolete ledger, Budget, investment and forecast rules without changing their financial models.

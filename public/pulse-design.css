@@ -722,9 +722,6 @@ button{transition-duration:var(--motion-feedback)}
  }
 }
 @media (max-width: 640px) {
- .signed-in > header .topbar > #ownerSwitcher {
-  max-width: 48%;
- }
  #ownerSwitcher .pulse-profile-trigger {
   padding-inline: 8px;
  }

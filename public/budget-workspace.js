@@ -16,7 +16,7 @@ function budgetActualClass(actual,available,type='expense'){
  if(actual<0)return 'amount-pos';
  return available>0&&Math.round(actual*100)>Math.round(available*100)?'amount-neg':'';
 }
-function budgetSections(families=pulse.budgetLifecycle.data.families){const sections=PulseBudgetExpenseSections.sections(combinedBudgetFamilies(families)),flex=sections.find(s=>s.kind==='Flexible');if(pulse.budgetLifecycle.data?.flexPoolSummary)Object.assign(flex,pulse.budgetLifecycle.data.flexPoolSummary);return sections;}
+function budgetSections(families=pulse.budgetLifecycle.data.families){const sections=pulse.budgetLifecycle.sections(combinedBudgetFamilies(families)),flex=sections.find(s=>s.kind==='Flexible');if(pulse.budgetLifecycle.data?.flexPoolSummary)Object.assign(flex,pulse.budgetLifecycle.data.flexPoolSummary);return sections;}
 function budgetPoolFor(person){if(!person&&!activeOwnerName()&&pulse.budgetLifecycle.data.flexPoolSummary)return pulse.budgetLifecycle.data.flexPoolSummary;return pulse.budgetLifecycle.data.flexPools?.find(p=>!p.person)||pulse.budgetLifecycle.data.flexPools?.find(p=>p.person===person);}
 
 function budgetPlanRow(row,f,parent=false){
@@ -168,7 +168,7 @@ function openBudgetTransactions(row){
 function reorderBudgetGroups(){
  if(!pulse.budgetLifecycle.data)return;
  const families=[...sortBudgetFamilies(pulse.budgetLifecycle.data.families.filter(row=>row.type==='income')),
-  ...PulseBudgetExpenseSections.sections(pulse.budgetLifecycle.data.families).flatMap(section=>sortBudgetFamilies(section.families))];
+  ...pulse.budgetLifecycle.sections(pulse.budgetLifecycle.data.families).flatMap(section=>sortBudgetFamilies(section.families))];
  const rows=families.map(row=>({
   key:row.key,name:row.group,person:row.person,kind:row.parent?.group||row.kind,
   section:row.type+':'+budgetKindRank(row.parent?.group||row.kind),

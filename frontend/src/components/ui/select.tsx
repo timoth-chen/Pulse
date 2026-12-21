@@ -1,6 +1,11 @@
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { useCallback, useState } from "react";
+import {
+  popupSurface,
+  selectItemClass,
+  selectPopupClass,
+} from "./choice-styles";
 
 export type SelectOption = { value: string; label: string };
 
@@ -53,7 +58,7 @@ export function FieldSelect({
         data-selected-value={value}
       >
         <Select.Value
-          className="pulse-field-select-value"
+          className="pulse-field-select-value tw:wrap-anywhere"
           placeholder={
             value === ""
               ? (options.find((option) => option.value === "")?.label ??
@@ -71,13 +76,15 @@ export function FieldSelect({
           alignItemWithTrigger={false}
           sideOffset={4}
           collisionPadding={12}
-          className="pulse-select-positioner"
+          className="tw:z-100"
         >
-          <Select.Popup className="pulse-dashboard-ui pulse-select-popup">
+          <Select.Popup
+            className={`pulse-dashboard-ui ${popupSurface} ${selectPopupClass}`}
+          >
             <Select.List>
               {options.map(({ value, label }) => (
                 <Select.Item
-                  className="pulse-select-item"
+                  className={selectItemClass}
                   key={value}
                   value={value}
                   data-option-value={value}

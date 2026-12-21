@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../ui/button";
+import { popupSurface } from "../ui/choice-styles";
 import { day, today } from "./format";
 
 const monthName = new Intl.DateTimeFormat("en-CA", {
@@ -63,22 +64,24 @@ export function FinancialMonth({
           align="end"
           sideOffset={4}
           collisionPadding={12}
-          className="pulse-select-positioner"
+          className="tw:z-100"
         >
-          <Popover.Popup className="pulse-dashboard-ui pulse-financial-calendar pulse-financial-month">
+          <Popover.Popup
+            className={`pulse-dashboard-ui ${popupSurface} pulse-financial-month tw:w-52`}
+          >
             <Popover.Title className="tw:sr-only">{label}</Popover.Title>
             <label>
               Year
               <input
                 type="number"
-                className="pulse-field"
+                className="pulse-field tw:box-border"
                 min={1}
                 max={allowFuture ? 9999 : latest.slice(0, 4)}
                 value={year}
                 onChange={(event) => setYear(event.currentTarget.value)}
               />
             </label>
-            <div className="pulse-month-options">
+            <div className="tw:mt-2 tw:grid tw:grid-cols-3 tw:gap-1">
               {months.map(({ month, label }) => {
                 const key = `${year.padStart(4, "0")}-${month}`;
                 return (

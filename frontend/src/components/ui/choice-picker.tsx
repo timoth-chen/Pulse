@@ -110,7 +110,7 @@ export function ChoicePicker({
         <Combobox.Positioner
           sideOffset={4}
           collisionPadding={12}
-          className="pulse-select-positioner"
+          className="tw:z-100"
         >
           <Combobox.Popup
             initialFocus={input}

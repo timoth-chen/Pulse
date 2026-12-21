@@ -280,7 +280,7 @@ export function AmountEditor({
           <Popover.Positioner
             sideOffset={5}
             collisionPadding={12}
-            className="pulse-select-positioner"
+            className="tw:z-100"
           >
             <Popover.Popup className="pulse-dashboard-ui pulse-panel tw:w-[min(19rem,var(--available-width))] tw:shadow-lg">
               <Popover.Title className="tw:text-sm tw:font-semibold">
@@ -340,7 +340,7 @@ export function ShareEditor({
         <Popover.Positioner
           sideOffset={5}
           collisionPadding={12}
-          className="pulse-select-positioner"
+          className="tw:z-100"
         >
           <Popover.Popup className="pulse-dashboard-ui pulse-panel tw:w-[min(21rem,var(--available-width))] tw:shadow-lg">
             <Popover.Title className="tw:mb-2 tw:text-sm tw:font-semibold">

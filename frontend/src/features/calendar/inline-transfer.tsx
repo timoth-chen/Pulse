@@ -121,7 +121,7 @@ export function InlineTransfer({
       <Popover.Trigger render={trigger} />
       <Popover.Portal>
         <Popover.Positioner
-          className="pulse-select-positioner"
+          className="tw:z-100"
           sideOffset={4}
           collisionPadding={12}
         >

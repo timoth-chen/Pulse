@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
 import { Button } from "../ui/button";
+import { popupSurface } from "../ui/choice-styles";
 import { dateText, day, iso, today } from "./format";
 
 export function parseFinancialDate(text: string) {
@@ -111,7 +112,9 @@ export function FinancialDate({
               collisionPadding={12}
               className="tw:z-100"
             >
-              <Popover.Popup className="pulse-dashboard-ui pulse-financial-calendar">
+              <Popover.Popup
+                className={`pulse-dashboard-ui pulse-financial-calendar ${popupSurface}`}
+              >
                 <Popover.Title className="tw:sr-only">{label}</Popover.Title>
                 <DayPicker
                   mode="single"

@@ -1,3 +1,4 @@
+import { sections } from "../../../../shared/budget-expense-sections.mjs";
 import { describe } from "./progress-model.mjs";
 import type * as Budget from "./workspace";
 
@@ -188,6 +189,7 @@ export function createBudgetLifecycle<Data extends Summary>({
     clear,
     enter,
     progress: describe,
+    sections,
     refreshPresentation() {
       if (loaded) render(loaded);
     },
