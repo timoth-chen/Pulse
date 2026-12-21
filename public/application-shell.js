@@ -1,17 +1,14 @@
-window.pulseInviteToken = new URLSearchParams(location.search).get("invite");
 let activePulseView = "dashboard";
 let shellModule;
 let paintShell;
 let shellEditRequest = 0;
-let layoutLifecycle, dashboardLifecycle, headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, authLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
+let layoutLifecycle, dashboardLifecycle, headerControls, pulseRouter, forecastLifecycle, billsLifecycle, reportingLifecycle, analysisLifecycle, taxDocumentLifecycle, settingsLifecycle, toolsLifecycle, savingsLifecycle, savingsForecastLifecycle, entityLifecycle, ownerLifecycle, calendarLifecycle, expenseLifecycle, ruleLifecycle, transactionToolsLifecycle, importReviewLifecycle, pagePaths = {};
 const refreshModernDashboard = () => dashboardLifecycle?.refresh();
 const refreshFundsForecast = () => forecastLifecycle?.refresh("dedicated");
 const isRestoringPage = () => pulseRouter?.restoring ?? false;
 const recordAccountPath = key => pulseRouter?.recordAccount(key);
 const recordTransactionTab = tab => pulseRouter?.recordTransactionTab(tab);
 const openCurrentPath = () => pulseRouter.restore();
-async function completeSignIn(result) { await initApplicationShell(); return authLifecycle.complete(result); }
-async function renderSignInEntry(profiles, enabled) { await initApplicationShell(); return authLifecycle.render(profiles, enabled); }
 function goView(view, billTarget) { return pulseRouter?.navigate(view, billTarget); }
 
 async function initApplicationShell() {
@@ -21,11 +18,6 @@ async function initApplicationShell() {
   });
   const routes = await shellModule;
   pagePaths = routes.pagePaths;
-  authLifecycle ||= routes.createAuthLifecycle({
-    host: $("authEntry"), heading: $("authView").querySelector("h2"), status: $("authMsg"),
-    token: () => window.pulseInviteToken, clearToken: () => { window.pulseInviteToken = null; },
-    read: api, post, showApp, reloadProfiles: loadProfiles,
-  });
   headerControls ||= routes.createHeaderControls(goView);
   forecastLifecycle ||= routes.createForecastLifecycle({
     outlook: $("pulse-outlook"),
@@ -192,7 +184,7 @@ async function initApplicationShell() {
     } : undefined,
     active: () => activePulseView === "settings", read: api, put, post,
     async applyDefault(value) {
-      defaultOwnerView = value;
+      browserSession.ownerScope.defaultView = value;
       await setOwnerScope(value === "everyone" ? "" : signedInUser.name);
     },
     signOut: () => $("logoutBtn").click(),
@@ -262,11 +254,11 @@ async function initApplicationShell() {
     },
   });
   ownerLifecycle ||= routes.createOwnerLifecycle({
-    state: () => ({owner: selectedOwner, version: ownerScopeVersion, owners: scopeOwners, profile: signedInUser, defaultView: defaultOwnerView}),
-    bumpVersion: () => ++ownerScopeVersion,
-    selectOwner: owner => { selectedOwner = owner; },
-    setOwners: owners => { scopeOwners = owners; },
-    setDefault: view => { defaultOwnerView = view; },
+    state: () => ({...browserSession.ownerScope}),
+    bumpVersion: () => ++browserSession.ownerScope.version,
+    selectOwner: owner => { browserSession.ownerScope.owner = owner; },
+    setOwners: owners => { browserSession.ownerScope.owners = owners; },
+    setDefault: view => { browserSession.ownerScope.defaultView = view; },
     read: api, applyPreferences: layoutLifecycle.apply,
     renderShell: renderApplicationShell,
     closeEditors() {

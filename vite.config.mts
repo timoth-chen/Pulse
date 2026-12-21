@@ -12,6 +12,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         dashboard: "frontend/src/features/dashboard/main.tsx",
+        session: "frontend/src/app/shell/browser-session.ts",
         shell: "frontend/src/app/shell/application-shell.tsx",
         forecast: "frontend/src/features/cash-forecast/workspace.tsx",
         bills: "frontend/src/features/bills/main.tsx",

@@ -267,7 +267,6 @@ export { createEntityInsightLifecycle } from "../../features/reporting/entity-li
 export { createReportingLifecycle } from "../../features/reporting/lifecycle";
 export { createTaxDocumentLifecycle } from "../../features/reporting/tax-document-lifecycle";
 export { createSavingsLifecycle } from "../../features/savings/lifecycle";
-export { createAuthLifecycle } from "../../features/settings/auth-lifecycle";
 export { createSettingsLifecycle } from "../../features/settings/lifecycle";
 export { createExpenseLifecycle } from "../../features/transactions/expense-lifecycle";
 export { createRuleLifecycle } from "../../features/transactions/rule-lifecycle";

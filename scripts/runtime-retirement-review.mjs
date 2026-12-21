@@ -24,6 +24,7 @@ let browser;
 const retired = [
   "/transaction-presentation.js",
   "/category-search-model.js",
+  "/owner-scope.js",
   "/dashboard-assets/legacy-category-select.js",
 ];
 try {
@@ -70,7 +71,10 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v290"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v291"));
+  assert.ok(
+    cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),
+  );
   for (const item of cache)
     for (const path of retired) assert.ok(!item.paths.includes(path));
   const observations = [];

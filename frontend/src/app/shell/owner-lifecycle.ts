@@ -1,15 +1,11 @@
+import type {
+  OwnerChoice as Owner,
+  Profile,
+  OwnerScope as State,
+} from "./browser-session";
 import type { LayoutPreferences } from "./layout-lifecycle";
 
-type Owner = { value: string; label: string };
-type Profile = { id: string; name: string };
-type Preference = LayoutPreferences & { defaultView: "me" | "everyone" };
-type State = {
-  owner: string;
-  version: number;
-  owners: Owner[];
-  profile: Profile | null;
-  defaultView: Preference["defaultView"];
-};
+type Preference = LayoutPreferences & Pick<State, "defaultView">;
 type Read = <T>(path: string) => Promise<T>;
 
 const ownerName = (owner: string) =>
