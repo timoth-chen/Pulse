@@ -1,15 +1,31 @@
 let activeAccountKey=null,accountDetailData=null,detailRequest=0,detailActiveTab='overview',accountActivity,disposeDetailLoan,disposeAssetFacts,disposeCardCycles,disposeVehicleValue,disposeCardRewards,closeHistoricalEditor,disposeAccountImport;
-function closeDetailContext(){detailRequest++;disposeAccountImport?.();disposeAccountImport=null;disposeAssetFacts?.();disposeAssetFacts=null;closeHistoricalEditor?.();closeHistoricalEditor=null;disposeCardRewards?.();disposeCardRewards=null;closePriceHistory?.();disposeInvestmentEvidence($('accountDetailContent'));disposeVehicleValue?.();disposeVehicleValue=null;disposeDetailLoan?.();disposeDetailLoan=null;disposeCardCycles?.();disposeCardCycles=null;disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));accountActivity?.dispose();accountActivity=null;document.querySelector('.account-header-controls')?.remove();activeAccountKey=null;detailActiveTab='overview';}
-async function openAccountDetail(key){
- disposeAccountImport?.();disposeAccountImport=null;
+let disposeDetailFrame,disposeDetailControls;
+function clearDetailBody(){
  disposeAssetFacts?.();disposeAssetFacts=null;
- closeHistoricalEditor?.();closeHistoricalEditor=null;
  disposeCardRewards?.();disposeCardRewards=null;
- closePriceHistory?.();
+ disposeVehicleValue?.();disposeVehicleValue=null;
+ disposeDetailLoan?.();disposeDetailLoan=null;
+ disposeCardCycles?.();disposeCardCycles=null;
  disposeInvestmentEvidence($('accountDetailContent'));
- disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
+ disposeAccountBalanceView($('detailBalanceChart'));
+ disposeAccountBalanceView($('detailHistoryPanel'));
  accountActivity?.dispose();accountActivity=null;
- document.querySelector('.account-header-controls')?.remove();
+ disposeDetailFrame?.();disposeDetailFrame=null;
+}
+function clearDetailProjection(){
+ clearDetailBody();
+ disposeAccountImport?.();disposeAccountImport=null;
+ disposeDetailControls?.();disposeDetailControls=null;
+}
+function closeDetailContext(){
+ detailRequest++;
+ closeHistoricalEditor?.();closeHistoricalEditor=null;
+ closePriceHistory?.();
+ clearDetailProjection();
+ activeAccountKey=null;accountDetailData=null;detailActiveTab='overview';
+}
+async function openAccountDetail(key){
+ closeDetailContext();
  pulse.recordAccountPath(key);activeAccountKey=key;detailActiveTab='overview';
  document.querySelectorAll('#appView > div[id^="view-"]').forEach(el=>el.classList.toggle('hidden',el.id!=='view-account-detail'));
  document.querySelector('.page-heading').classList.add('hidden');
@@ -23,26 +39,25 @@ async function loadAccountDetail(key,period){
  const [kind,id]=key.split(':');period=period||$('detailPeriod')?.value||'6m';
  try{
   const d=await readAccountWorkspace(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
-  accountDetailData=d;const options=await readAccountWorkspace('/api/transaction-options');if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;pulse.transactionLifecycle.setCatalog(options.categories);const a=d.record,debt=kind==='loan'||a.type==='credit',delta=d.history.length>1?Math.round((d.history.at(-1).value-d.history[0].value)*100)/100:null,percent=delta!==null&&d.history[0].value?Math.abs(delta/d.history[0].value*100):null,favorable=delta!==null&&(debt?delta<=0:delta>=0);
+  const [options,parts]=await Promise.all([readAccountWorkspace('/api/transaction-options'),loadAccountsModule()]);
+  const {mountAccountDetailFrame}=await parts.loadAccountDetailFrame();
+  if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
+  accountDetailData=d;pulse.transactionLifecycle.setCatalog(options.categories);
+  const a=d.record,debt=kind==='loan'||a.type==='credit';
   $('accountDetailName').textContent=a.name;
-  const date=d.lastRecordedAt?shortAccountDate(d.lastRecordedAt.slice(0,10)):'Not yet recorded';
-  disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
-  accountActivity?.dispose();accountActivity=null;
-  disposeDetailLoan?.();disposeDetailLoan=null;
-  disposeAssetFacts?.();disposeAssetFacts=null;
-  disposeCardCycles?.();disposeCardCycles=null;
-  disposeCardRewards?.();disposeCardRewards=null;
-  disposeVehicleValue?.();disposeVehicleValue=null;
-  disposeInvestmentEvidence($('accountDetailContent'));
-  disposeAccountImport?.();disposeAccountImport=null;
-  $('accountDetailContent').innerHTML=`<div class="card detail-balance"><div class="worth-heading"><div><div class="eyebrow">${debt?'AMOUNT OWED':'CURRENT BALANCE'}</div><strong class="wealth-number">${money(a.balance)}</strong><div class="detail-balance-change">${delta!==null?`<span class="${favorable?'delta-positive':'delta-negative'}">${delta>0?'+':delta<0?'−':''}${money(Math.abs(delta))}${percent!==null?' ('+percent.toFixed(1)+'%)':''}</span><span>${esc(({'1m':'1 month','3m':'3 months','6m':'6 months',ytd:'Year to date','1y':'1 year',all:'All time'})[period])} change</span>`:''}</div><p class="chart-caption">CAD · ${a.transactionBalanceAnchor?'Calculated from posted transactions':'Recorded '+esc(date)}</p></div><div class="chart-controls"><div id="accountImportMenu" class="pulse-dashboard-ui"></div><div id="accountActivityFilters" class="pulse-dashboard-ui"></div><button id="editDetailAccount">Edit ${kind==='loan'?'loan':'account'}</button></div></div><div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2"><div class="chart-tabs" role="tablist" aria-label="Account overview or history"><button id="detailOverviewTab" role="tab" aria-controls="detailOverviewPanel" aria-selected="true">Overview</button><button id="detailHistoryTab" role="tab" aria-controls="detailHistoryPanel" aria-selected="false">History</button></div><div class="tw:ms-auto"><label class="sr-only" for="detailPeriod">Account chart period</label><select id="detailPeriod">${[['1m','1 month'],['3m','3 months'],['6m','6 months'],['ytd','Year to date'],['1y','1 year'],['all','All time']].map(([v,label])=>`<option value="${v}" ${period===v?'selected':''}>${label}</option>`).join('')}</select></div></div><div id="detailOverviewPanel" role="tabpanel" aria-labelledby="detailOverviewTab"><div id="detailBalanceChart" class="account-chart-host"></div></div><div id="detailHistoryPanel" class="hidden history-panel" role="tabpanel" aria-labelledby="detailHistoryTab"></div>${a.type==='credit'?'<div id="detailCardCycles" class="pulse-dashboard-ui"></div>':''}</div><div class="detail-columns"><div>${a.type==='investment'?`<section class="card"><div class="widget-head"><h3>Holdings</h3><button id="detailAddHolding">+ Add holding</button></div>${d.holdings.length?d.holdings.map(h=>`<div class="activity-row"><span class="details"><strong>${esc(h.name)}</strong><small>${esc(h.symbol||h.assetType||'Holding')}</small></span><strong>${money(h.currentValue)}</strong></div>`).join(''):'<div class="detail-empty"><strong>No holdings added yet</strong><p class="muted">The balance CSV contains account totals. Add individual holdings to see the investments inside this account.</p></div>'}</section>`:''}<section class="card account-transaction-card"><div class="widget-head"><h3>Transactions</h3><div class="account-activity-actions"><button id="detailAddTransaction">+ Add transaction</button></div></div><div id="detailTransactionTable" class="detail-transaction-scroll"></div><p id="detailTransactionMessage" class="chart-caption" role="status"></p><p id="accountActivityNotice" class="pulse-dashboard-ui tw:text-sm tw:text-positive tw:empty:hidden" role="status"></p></section></div><aside class="account-detail-aside"><section class="card account-filter-summary hidden" id="detailFilteredSummary"></section>${a.type==='credit'?'<div id="detailCreditDetails" class="pulse-dashboard-ui"></div><div id="detailCardRewards" class="pulse-dashboard-ui"></div>':''}<section class="card"><h3>Summary</h3><dl class="account-metadata"><dt>Institution</dt><dd>${esc(a.institution||a.lender||'Not set')}</dd><dt>Type</dt><dd>${esc(accountTypeNames[a.type]||(kind==='loan'?'Loan':'Account'))}</dd><dt>Owner</dt><dd>${esc(accountOwnerLabel(a))}</dd><dt>Data source</dt><dd>Manual / CSV</dd>${d.uploads?.length?`<dt>Latest upload</dt><dd>${esc(d.uploads[0].filename)}<small>${esc(d.uploads[0].kind)} · ${esc(new Date(d.uploads[0].uploadedAt).toLocaleString('en-CA'))}${d.uploads[0].through?' · Records through '+esc(d.uploads[0].through):''}</small></dd>`:'<dt>Latest upload</dt><dd>No uploaded file for this account</dd>'}</dl><label class="overview-setting"><input id="detailOverviewToggle" type="checkbox" ${a.includeInOverview!==false?'checked':''}/>Include in overview charts</label><p class="chart-caption">Hiding affects the overview totals and charts. The account and its history stay available here.</p></section>${kind==='loan'?`<section class="card"><h3>Payoff plan</h3><p class="wealth-number">${a.maturityDate?shortAccountDate(a.maturityDate):d.payoff.monthsToPayoff?d.payoff.monthsToPayoff+' months':'—'}</p><p class="muted">${esc(a.maturityDate?'Contract maturity':d.payoff.payoffDate?'Estimated '+shortAccountDate(d.payoff.payoffDate):d.payoff.estimateReason)}</p><button id="detailPayoffPlan">Manage in Payoff</button></section>`:''}<section class="card"><h3>Notes</h3><label class="sr-only" for="detailNotes">Account notes</label><textarea id="detailNotes" placeholder="What would you like to remember about this account?">${esc(a.note||'')}</textarea><button id="saveDetailNotes">Save notes</button><p id="detailMsg" role="status"></p></section></aside></div>`;
-  const controls=$('accountDetailContent').querySelector('.detail-balance .chart-controls');
-  document.querySelector('.account-header-controls')?.remove();
-  controls.classList.add('account-header-controls');
-  $('ownerSwitcher').before(controls);
-  const {mountAccountImportMenu}=await loadAccountsModule();
-  if(request!==detailRequest||scope!==ownerScopeVersion)return;
-  disposeAccountImport=mountAccountImportMenu($('accountImportMenu'),a.type,kind=>openUploadCenter(kind,{account:a.name,owner:a.person||'',accountOnly:true}));
+  clearDetailProjection();
+  $('accountDetailContent').replaceChildren();
+  const setTab=tab=>{
+   detailActiveTab=tab;
+   if(tab==='overview'&&a.type!=='investment')renderNetWorthChart(d.history,'detailBalanceChart',debt?'Amount owed':'Balance');
+  };
+  const mounted=mountAccountDetailFrame($('accountDetailContent'),$('accountDetailHeaderTools'),{
+   data:d,loan:kind==='loan',owner:accountOwnerLabel(a),accountType:accountTypeNames[a.type]||(kind==='loan'?'Loan':'Account'),
+   tab:detailActiveTab,period,onTab:setTab,onPeriod:period=>loadAccountDetail(key,period),
+   onEdit:()=>kind==='loan'?openLoanEditor(a):openAccountEditor(a),
+  });
+  disposeDetailFrame=mounted.frame;disposeDetailControls=mounted.controls;
+  disposeAccountImport=parts.mountAccountImportMenu($('accountImportMenu'),a.type,kind=>openUploadCenter(kind,{account:a.name,owner:a.person||'',accountOnly:true}));
   if(a.type==='other'&&kind==='account'&&a.assetDetails?.kind!=='property')void mountScopedVehicleValue(a,key,request,scope);
   if(d.assetPosition||d.financedAsset||a.reportingShares&&Object.keys(a.reportingShares).length||a.renewalDate||a.amortizationMonths||a.mortgageTermMonths){
    const host=document.createElement('div');host.className='pulse-dashboard-ui tw:my-3';$('detailOverviewPanel').prepend(host);
@@ -56,11 +71,8 @@ async function loadAccountDetail(key,period){
    observations:d.observations||[],
    editObservation:observation=>openHistoricalObservation(a,key,observation),
   });
-  const setTab=history=>{detailActiveTab=history?'history':'overview';$('detailOverviewTab').setAttribute('aria-selected',String(!history));$('detailHistoryTab').setAttribute('aria-selected',String(history));$('detailOverviewPanel').classList.toggle('hidden',history);$('detailHistoryPanel').classList.toggle('hidden',!history);if(!history&&a.type!=='investment')renderNetWorthChart(d.history,'detailBalanceChart',debt?'Amount owed':'Balance');};
-  $('detailOverviewTab').onclick=()=>setTab(false);$('detailHistoryTab').onclick=()=>setTab(true);setTab(detailActiveTab==='history');
-  $('detailPeriod').onchange=()=>loadAccountDetail(key,$('detailPeriod').value);
+  setTab(detailActiveTab);
   if(a.type==='credit')void mountScopedCardCycles(a,d,request,scope);
-  $('editDetailAccount').onclick=()=>kind==='loan'?openLoanEditor(a):openAccountEditor(a);
   $('detailOverviewToggle').onchange=async()=>{const box=$('detailOverviewToggle');box.disabled=true;try{await setOverviewVisibility(key,box.checked);loadDashboard();}catch(e){box.checked=!box.checked;$('detailMsg').textContent=e.message;}finally{box.disabled=false;}};
   $('saveDetailNotes').onclick=async()=>{try{await put(`/api/${kind==='loan'?'loans':'accounts'}/${id}`,{note:$('detailNotes').value});$('detailMsg').textContent='Notes saved.';}catch(e){$('detailMsg').textContent=e.message;}};
   $('detailAddTransaction').onclick=()=>{pulse.openNewTransaction({account:a.name,person:a.person||''});};
@@ -71,13 +83,11 @@ async function loadAccountDetail(key,period){
   }
   if($('detailPayoffPlan')){
    $('detailPayoffPlan').onclick=()=>{goView('payoff');openLoanEditor(a);};
-   const host=document.createElement('div');
-   host.className='pulse-dashboard-ui tw:mt-3';
-   $('detailPayoffPlan').before(host);
+   const host=$('detailLoanHistory');
    const {renderLoanHistory}=await loadLoansModule();
    if(request===detailRequest&&scope===ownerScopeVersion&&host.isConnected)disposeDetailLoan=renderLoanHistory(host,d.payoff);
   }
- }catch(e){if(request===detailRequest)$('accountDetailContent').innerHTML=`<div class="card"><p>${esc(e.message)}</p></div>`;}
+ }catch(e){if(request===detailRequest){clearDetailProjection();$('accountDetailContent').innerHTML=`<div class="card"><p>${esc(e.message)}</p></div>`;}}
 }
 $('backToAccounts').onclick=()=>goView('accounts');
 

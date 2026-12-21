@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Account Detail composition · Dec 21, 2026
+
+The Account Detail frame now uses the shared buttons and Base UI Tabs for Overview and History, and the account actions render in an explicit navbar slot. The route uses the same scoped account records and existing specialists for card, loan, asset and investment evidence. Chrome, Firefox and Playwright WebKit verified keyboard tab navigation and period changes. The verified synthetic property and vehicle cases retained owner totals and linked financing.
+
 ## Shared Budget partition and financial controls · Dec 21, 2026
 
 Budget and the server share one typed expense partition. The browser no longer requests a separate compatibility script. A 1,200-case comparison matched the previous parent-cap, section-total and rollover behavior. Selects, category pickers and financial date popovers reuse shared Tailwind classes for panels and option rows. The catalogue records the retained stylesheet owners.

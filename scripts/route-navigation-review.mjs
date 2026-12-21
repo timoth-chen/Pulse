@@ -222,6 +222,28 @@ try {
   assert.equal(count("/api/account-detail/account/visa"), 1);
   assert.equal(count("/api/accounts-overview"), 0);
   assert.equal(await page.locator("#accountHeaderTools").isVisible(), false);
+  const overviewTab = page.getByRole("tab", { name: "Overview", exact: true });
+  const historyTab = page.getByRole("tab", { name: "History", exact: true });
+  await overviewTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  assert.equal(await historyTab.getAttribute("aria-selected"), "true");
+  await page.getByRole("tabpanel", { name: "History" }).waitFor();
+  const periodChange = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === "/api/account-detail/account/visa" &&
+      url.searchParams.get("period") === "1m" &&
+      response.ok()
+    );
+  });
+  await page.getByLabel("Account chart period").selectOption("1m");
+  await periodChange;
+  await page.getByRole("tabpanel", { name: "History" }).waitFor();
+  await page.screenshot({
+    path: join(output, "account-detail-history.png"),
+    animations: "disabled",
+  });
   await go("/accounts/broker");
   await page
     .locator("[data-clean-investment] [data-evidence-summary] > *")

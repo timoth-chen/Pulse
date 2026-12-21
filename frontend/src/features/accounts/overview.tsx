@@ -276,3 +276,5 @@ export function mountAccountsOverview(host: HTMLElement) {
     clear: () => root.render(null),
   };
 }
+
+export const loadAccountDetailFrame = () => import("./detail-frame");

@@ -1,4 +1,4 @@
-async function enhanceInvestmentDetail(account,key,request){const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);if(activeAccountKey!==key||request!==detailRequest)return;disposeInvestmentEvidence($('accountDetailContent'));$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindCleanInvestmentAccounts($('accountDetailContent'),data,presentation);}
+async function enhanceInvestmentDetail(account,key,request){const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);if(activeAccountKey!==key||request!==detailRequest)return;clearDetailBody();$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindCleanInvestmentAccounts($('accountDetailContent'),data,presentation);}
 function investmentAccountChartRowsFromData(data,accountId){return data.snapshots.filter(r=>r.kind==='account'&&r.accountId===accountId);}
 
 let closePriceHistory,priceHistoryRevision=0;

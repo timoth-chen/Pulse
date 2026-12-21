@@ -370,7 +370,6 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 
 .signed-in>header .topbar>.account-header-controls{display:flex;align-items:center;gap:6px;margin:0;flex:0 0 auto}
 .account-header-controls>button,.account-header-controls>select{height:36px;min-height:36px;padding:0 9px;white-space:nowrap;font-size:13px}
-.account-header-controls>#detailPeriod{width:auto;min-width:0}
 @media(max-width:700px){
  .signed-in>header .topbar>.account-header-controls{order:3;flex:1 1 100%;justify-content:flex-end}
 }
