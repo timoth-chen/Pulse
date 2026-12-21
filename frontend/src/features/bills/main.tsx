@@ -610,6 +610,8 @@ function BillsWorkspace({ context }: { context: Context }) {
           bill={editor}
           accounts={accounts}
           people={people}
+          owner={owner}
+          profile={profile}
           save={(change) =>
             editor.id
               ? write(

@@ -16,6 +16,13 @@ export type Projection = {
   totalPaid: number;
 };
 export type Loan = {
+  type?: string;
+  owners?: string[];
+  reportingShares?: Record<string, number>;
+  assetAccountId?: string;
+  renewalDate?: string;
+  amortizationMonths?: number | null;
+  mortgageTermMonths?: number | null;
   id: string;
   name: string;
   person?: string;
@@ -47,6 +54,13 @@ export type Loan = {
 };
 export type Terms = { monthlyPayment: number; apr: number };
 export type LoanWrite = {
+  type?: string;
+  owners?: string[];
+  reportingShares?: Record<string, number>;
+  assetAccountId?: string;
+  renewalDate?: string;
+  amortizationMonths?: number | null;
+  mortgageTermMonths?: number | null;
   name: string;
   person: string;
   lender: string;

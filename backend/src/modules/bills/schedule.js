@@ -1,7 +1,7 @@
 'use strict';
 function active(b,date){return !['paused','cancelled'].includes(b.status)&&(!b.startDate||date>=b.startDate)&&(!b.endDate||date<=b.endDate);}
 function dates(b,from,to){if(b.paymentMethod==='chexy')return require('./charge-dates').occurrences(b,from,to).filter(r=>!b.nextDueDate||r.date>=b.nextDueDate).map(r=>r.date);return require('../forecast/dates').recurring(b.scheduleAnchorDate||b.nextDueDate,b.frequency||'monthly',b.nextDueDate&&b.nextDueDate>from?b.nextDueDate:from,to);}
-function loanIsScheduled(db,id,date){return db.bills.some(b=>b.linkedLoanId===id&&active(b,date));}
+function loanIsScheduled(db,id,date){return (db.linkedBillSchedules||db.bills).some(b=>b.linkedLoanId===id&&active(b,date));}
 function agenda(db,date,days=30){const {recurring}=require('../forecast/dates'),cost=require('./cost');const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days-1);const end=d.toISOString().slice(0,10),upcoming=[],inactive=[];
  const settlements=require('./settlements'),explicit=settlements.splitPayments(db,date);
  const paymentState=(bill,on)=>settlements.occurrence(bill,on,explicit,db.billPayments,date);

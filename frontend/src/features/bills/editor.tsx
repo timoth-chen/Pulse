@@ -1,8 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { cadAmount } from "../../components/financial/currency-input";
 import { Disclosure } from "../../components/financial/display";
 import { FinancialDate } from "../../components/financial/financial-date";
+import {
+  AmountField,
+  SelectField,
+} from "../../components/financial/financial-fields";
 import { dateText, money } from "../../components/financial/format";
+import { ParticipantChoices } from "../../components/financial/ownership-shares";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -28,6 +34,8 @@ export function BillEditor({
   bill,
   accounts,
   people,
+  owner,
+  profile,
   save,
   close,
   remove,
@@ -36,6 +44,8 @@ export function BillEditor({
   bill: Bill;
   accounts: Account[];
   people: string[];
+  owner: string;
+  profile: string;
   save: Save;
   close: () => void;
   remove: () => Promise<void>;
@@ -55,6 +65,21 @@ export function BillEditor({
   const [sharing, setSharing] = useState(
     Object.keys(bill.budgetShares ?? {}).length > 0,
   );
+  const [leaseOpen, setLeaseOpen] = useState(Boolean(bill.lease));
+  const [financingOpen, setFinancingOpen] = useState(
+    Boolean(bill.linkedLoanId),
+  );
+  const [buyout, setBuyout] = useState(String(bill.lease?.buyoutAmount ?? ""));
+  const loanOptions = useQuery({
+    queryKey: ["bill-linked-loans", profile, owner],
+    enabled: financingOpen,
+    queryFn: ({ signal }) =>
+      billsRequest<{ items: { id: string; name: string }[] }>(
+        "/api/loans",
+        owner,
+        { signal },
+      ),
+  });
   const chexy = draft.paymentMethod === "chexy";
   const oneTime = draft.frequency === "one-time";
   const preview = useQuery({
@@ -88,6 +113,20 @@ export function BillEditor({
     void finish(() =>
       save({
         ...draft,
+        ...(leaseOpen
+          ? {
+              lease: {
+                provider: draft.lease?.provider || "",
+                identity: draft.lease?.identity || "",
+                lessees: draft.lease?.lessees || [],
+                buyoutAmount: buyout.trim() ? cadAmount(buyout) : null,
+              },
+              linkedLoanId: "",
+            }
+          : {
+              lease: null,
+              linkedLoanId: financingOpen ? draft.linkedLoanId || "" : "",
+            }),
         nextDueDate: chexy
           ? preview.data?.chargeDate || draft.nextDueDate
           : draft.nextDueDate,
@@ -373,6 +412,115 @@ export function BillEditor({
                   )}
                 </span>
               </p>
+            )}
+          </Disclosure>
+          <Disclosure label="Financing or lease contract">
+            <SelectField
+              label="Commitment type"
+              value={leaseOpen ? "lease" : financingOpen ? "loan" : ""}
+              options={[
+                { value: "", label: "Ordinary bill" },
+                { value: "loan", label: "Linked loan payment" },
+                { value: "lease", label: "Vehicle lease" },
+              ]}
+              change={(value) => {
+                setLeaseOpen(value === "lease");
+                setFinancingOpen(value === "loan");
+              }}
+              disabled={busy}
+            />
+            {financingOpen && (
+              <>
+                <SelectField
+                  label="Linked loan"
+                  value={draft.linkedLoanId || ""}
+                  options={[
+                    { value: "", label: "Select a loan" },
+                    ...(loanOptions.data?.items || []).map((loan) => ({
+                      value: loan.id,
+                      label: loan.name,
+                    })),
+                    ...(draft.linkedLoanId &&
+                    !loanOptions.data?.items.some(
+                      (loan) => loan.id === draft.linkedLoanId,
+                    )
+                      ? [
+                          {
+                            value: draft.linkedLoanId,
+                            label: "Current linked loan",
+                          },
+                        ]
+                      : []),
+                  ]}
+                  change={(value) => change("linkedLoanId", value)}
+                  disabled={busy || loanOptions.isPending}
+                />
+                {loanOptions.isError && (
+                  <p role="alert">
+                    Unable to load loans. Reopen the editor to retry.
+                  </p>
+                )}
+              </>
+            )}
+            {leaseOpen && (
+              <>
+                <p className="tw:text-xs tw:text-subtle">
+                  Set the first and last charge dates under More options. Lease
+                  payments remain contractual commitments. The buyout is a
+                  possible future purchase.
+                </p>
+                <div className="pulse-financial-fields">
+                  <label>
+                    Lease provider
+                    <input
+                      value={draft.lease?.provider || ""}
+                      maxLength={250}
+                      required
+                      onChange={(event) =>
+                        change("lease", {
+                          provider: event.target.value,
+                          identity: draft.lease?.identity || "",
+                          lessees: draft.lease?.lessees || [],
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Leased vehicle or contract
+                    <input
+                      value={draft.lease?.identity || ""}
+                      maxLength={250}
+                      required
+                      onChange={(event) =>
+                        change("lease", {
+                          provider: draft.lease?.provider || "",
+                          identity: event.target.value,
+                          lessees: draft.lease?.lessees || [],
+                        })
+                      }
+                    />
+                  </label>
+                  <AmountField
+                    label="Optional buyout · CAD"
+                    value={buyout}
+                    change={setBuyout}
+                    disabled={busy}
+                  />
+                </div>
+                <ParticipantChoices
+                  label="Contractual lessees"
+                  people={people}
+                  selected={draft.lease?.lessees || []}
+                  change={(lessees) =>
+                    change("lease", {
+                      provider: draft.lease?.provider || "",
+                      identity: draft.lease?.identity || "",
+                      lessees,
+                    })
+                  }
+                  disabled={busy}
+                />
+              </>
             )}
           </Disclosure>
           <Disclosure label="Budget ownership">

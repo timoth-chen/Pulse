@@ -13,6 +13,7 @@ import { Button } from "../../components/ui/button";
 export { mountAccountActivity } from "./activity";
 export const loadBalanceViews = () => import("./balance-history");
 export const loadObservedBalance = () => import("./observed-balance");
+export const loadAssetFacts = () => import("./asset-facts");
 export const loadAccountEditor = () => import("./account-editor");
 export const loadCardCycles = () => import("./card-cycles");
 export const loadCardRewards = () => import("./rewards");
@@ -22,6 +23,7 @@ type Account = {
   key: string;
   name: string;
   balance: number;
+  reportingBalance?: number;
   type?: string;
   kind?: "account" | "loan";
   person?: string;
@@ -142,7 +144,13 @@ function AccountRow({
           />
         </span>
         <strong className="tw:text-right tw:font-semibold tw:tabular-nums tw:wrap-anywhere">
-          {money(account.balance)}
+          {money(account.reportingBalance ?? account.balance)}
+          {account.reportingBalance !== undefined &&
+            account.reportingBalance !== account.balance && (
+              <span className="tw:block tw:text-xs tw:font-normal tw:text-subtle">
+                of {money(account.balance)}
+              </span>
+            )}
         </strong>
       </Button>
       <Button
@@ -204,7 +212,11 @@ function Overview({ groups, search, sort, open, show }: Props) {
           <strong className="tw:ms-auto tw:text-end tw:tabular-nums">
             {money(
               items.reduce(
-                (sum, account) => sum + Math.round(account.balance * 100),
+                (sum, account) =>
+                  sum +
+                  Math.round(
+                    (account.reportingBalance ?? account.balance) * 100,
+                  ),
                 0,
               ) / 100,
             )}

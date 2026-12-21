@@ -321,7 +321,7 @@ async function openLoanEditor(loan){
   };
   const check=()=>{if(!current())throw Error('The owner view changed. Reopen the loan.');};
   closeLoanEditor=openLoanForm({
-   loan,owner:activeOwnerName(),accounts,owners,
+   loan,owner:activeOwnerName(),accounts,owners,assets:items.filter(account=>account.type==='other'&&!account.archived).map(account=>({value:account.id,label:account.name})),
    async save(values){check();await (loan?put(endpoint,values):post(endpoint,values));after(false);},
    remove:loan?async()=>{check();await del(endpoint);after(true);}:null,
   });

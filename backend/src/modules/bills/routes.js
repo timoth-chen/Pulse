@@ -17,7 +17,7 @@ const fields = [
   'matchMerchant', 'providerDueDate', 'paymentMethod',
   'providerScheduleAnchorDate', 'chargeLeadBusinessDays', 'providerEndOfMonth',
   'providerDueDayRule', 'linkedLoanId', 'statementDate',
-  'amountReviewedStatementDate', 'budgetShares', 'budgetFeePerson', 'direction', 'settlementCounterparty',
+  'amountReviewedStatementDate', 'budgetShares', 'budgetFeePerson', 'direction', 'settlementCounterparty', 'lease',
 ];
 
 module.exports = (app, {

@@ -135,6 +135,7 @@ function ensureAccount(name, person) {
   if (!accountByName(name)) db.accounts.push({ id: id(), name, type: 'other', person: person || '', institution: '', balance: 0, source: 'import', createdAt: nowIso() });
 }
 
+const assetOwnership = require('./backend/src/modules/accounts/asset-ownership.cts');
 function validAccount(a, res) {
   if(a.owners!==undefined&&(!Array.isArray(a.owners)||new Set(a.owners).size!==a.owners.length||a.owners.some(name=>typeof name!=='string'||!db.users.some(u=>u.name===name)))){res.status(400).json({error:'Choose owners from the existing household profiles.'});return false;}
   if (typeof a.name !== 'string' || !a.name.trim() || !['checking','savings','credit','investment','cash','other'].includes(a.type) ||
@@ -147,7 +148,7 @@ function validAccount(a, res) {
     (offer.deadline!==''&&!validMovementDate(offer.deadline)))){
     res.status(400).json({error:'Check the welcome offer terms, date and status.'});return false;
   }
-  try{require('./backend/src/modules/forecast/card-cash-plan').validate(a);}catch(error){res.status(400).json({error:error.message});return false;}
+  try{assetOwnership.validateAccount(db,a);require('./backend/src/modules/forecast/card-cash-plan').validate(a);}catch(error){res.status(400).json({error:error.message});return false;}
   return true;
 }
 
@@ -155,6 +156,7 @@ function validLoan(loan,res){
   const numeric=['originalAmount','apr','monthlyPayment'];
   if(typeof loan.name!=='string'||!loan.name.trim()||!Number.isFinite(Number(loan.balance))||numeric.some(k=>loan[k]!==undefined&&loan[k]!==null&&loan[k]!==''&&(!Number.isFinite(Number(loan[k]))||Number(loan[k])<0))){res.status(400).json({error:'Enter a loan name, finite balance, and nonnegative APR, payment and original principal when known.'});return false;}
   if(['balanceAsOf','startDate','repaymentStartDate','maturityDate','nextDueDate'].some(k=>loan[k]&&!require('./lib/payroll').validDate(loan[k]))){res.status(400).json({error:'Enter valid loan dates.'});return false;}
+  try{assetOwnership.validateLoan(db,loan);}catch(error){res.status(400).json({error:error.message});return false;}
   if(loan.includeInOverview!==undefined&&typeof loan.includeInOverview!=='boolean'){res.status(400).json({error:'Overview visibility must be on or off.'});return false;}
   return true;
 }
@@ -165,10 +167,11 @@ function validPlanning(key,b,res){
  if(key==='budgets'&&(!String(b.category||'').trim()||!positive(b.monthlyLimit)||b.startMonth&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(b.startMonth)||b.group&&!['Fixed','Flexible','Non-monthly'].includes(b.group)||b.overrides&&Object.entries(b.overrides).some(([m,v])=>!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||!positive(v))))error='Enter a category, nonnegative budget and valid month/group.';
  if(key==='buckets'&&(!String(b.name||'').trim()||!positive(b.targetAmount,false)||!positive(b.currentAmount)||b.targetDate&&!date(b.targetDate)||b.monthlyContribution!==undefined&&!positive(b.monthlyContribution)))error='Enter a goal name, positive target, nonnegative balance/contribution and valid target date.';
  if(key==='bills'&&((b.status&&!['active','paused','cancelled'].includes(b.status))||(b.direction!==undefined&&!['incoming','outgoing'].includes(b.direction))||(b.billGroup&&!['household','personal'].includes(b.billGroup))||(b.startDate&&!date(b.startDate))||(b.endDate&&!date(b.endDate))||(b.startDate&&b.endDate&&b.startDate>b.endDate)))error='Review bill status and start/end dates.';
- if(key==='bills'){try{require('./lib/budget-shares').validate(db,b);}catch(e){error=e.message;}}
+ if(key==='bills'){try{assetOwnership.validateLease(db,b);require('./lib/budget-shares').validate(db,b);}catch(e){error=e.message;}}
  if(key==='bills'&&['statementDate','amountReviewedStatementDate'].some(k=>b[k]&&!date(b[k])))error='Choose a valid statement date.';
  if(key==='bills'&&(b.providerDueDate&&!date(b.providerDueDate)||b.matchMerchant!==undefined&&(typeof b.matchMerchant!=='string'||b.matchMerchant.length>200)))error='Check the merchant match and provider payment date.';
  if(key==='bills'&&(b.paymentMethod&&!['direct','chexy'].includes(b.paymentMethod)||b.paymentMethod==='chexy'&&(!date(b.providerDueDate)||b.chargeLeadBusinessDays!==undefined&&(!Number.isInteger(Number(b.chargeLeadBusinessDays))||Number(b.chargeLeadBusinessDays)<1||Number(b.chargeLeadBusinessDays)>15))||b.providerScheduleAnchorDate&&!date(b.providerScheduleAnchorDate)||b.providerDueDayRule&&!['calendar','next-business-day'].includes(b.providerDueDayRule)))error='Check the payment method, provider date and business-day lead time.';
+ if(key==='bills'&&b.linkedLoanId&&(!db.loans.some(loan=>loan.id===b.linkedLoanId)||db.bills.some(bill=>bill.id!==b.id&&bill.linkedLoanId===b.linkedLoanId&&(!bill.endDate||!b.startDate||bill.endDate>=b.startDate)&&(!b.endDate||!bill.startDate||b.endDate>=bill.startDate)&&!['paused','cancelled'].includes(bill.status)&&!['paused','cancelled'].includes(b.status))))error='Choose one active payment schedule per linked loan.';
  if(key==='bills'&&b.settlementCounterparty&&(!b.nextDueDate||b.paymentMethod==='chexy'||!b.payFromAccountId||!b.category||b.person===b.settlementCounterparty||![b.person,b.settlementCounterparty].every(name=>db.users.some(user=>user.name===name))))error='Choose two household people, a category, due date and funding account for a shared settlement.';
  if(key==='bills'&&b.processingFeePercent!==undefined&&(!Number.isFinite(Number(b.processingFeePercent))||Number(b.processingFeePercent)<0||Number(b.processingFeePercent)>100))error='Enter a processing fee from 0 to 100%.';
  if(key==='bills'&&(!String(b.name||'').trim()||!positive(b.amount)||!['weekly','biweekly','monthly','quarterly','semiannual','yearly','one-time'].includes(b.frequency||'monthly')||(!date(b.nextDueDate)&&!(b.frequency==='one-time'&&b.paymentMethod!=='chexy'&&!b.nextDueDate))))error='Enter a bill name, nonnegative amount, frequency and valid due date.';
@@ -185,8 +188,9 @@ function hasBillAllocations(billId) {
 // ---------- generic CRUD helper ----------
 function crud(app, route, key, fields) {
   const available = (item, scope) =>
-    !scope || !['accounts','bills','buckets','scenarios'].includes(key) || ownerMatches(recordOwners(item, db), scope) ||
+    !scope || !['accounts','loans','bills','buckets','scenarios'].includes(key) || ownerMatches(recordOwners(item, db), scope) ||
     (key === 'bills' && (
+      (item.lease&&ownerMatches(item.lease.lessees,scope)) ||
       Object.entries(item.budgetShares || {}).some(([person, amount]) => amount > 0 && ownerMatches(person, scope)) ||
       (item.budgetFeePerson && ownerMatches(item.budgetFeePerson, scope))));
   app.get(route, requireAuth, (req, res) => res.json({ items: key==='accounts'?readDb(req)[key].map(a=>require('./lib/account-names').identity(a)):readDb(req)[key] }));
@@ -226,13 +230,14 @@ function crud(app, route, key, fields) {
     if(key==='accounts'&&req.body.name!==undefined){try{req.body.name=req.body.name.trim();require('./lib/account-names').rename(db,item,req.body.name,{actor:req.user.name,id});}catch(e){return res.status(400).json({error:e.message});}}
     for (const f of fields) if (req.body && req.body[f] !== undefined) item[f] = req.body[f];
     if(key==='bills'&&item.paymentMethod==='chexy')item.nextDueDate=require('./lib/canadian-business-days').shift(item.providerDueDate,-Number(item.chargeLeadBusinessDays??3));
-    if(key==='loans'&&req.body.balanceAsOf&&Number(item.balance)!==previousLoanBalance){db.balanceHistory.push({id:id(),key:'loan:'+item.id,at:item.balanceAsOf+'T12:00:00.000Z',balanceCents:Math.round(Number(item.balance)*100),person:item.person||'',group:'loans',deleted:false,source:'loan-document-update'});}
+    if(key==='loans'&&req.body.balanceAsOf&&Number(item.balance)!==previousLoanBalance){db.balanceHistory.push({id:id(),key:'loan:'+item.id,at:item.balanceAsOf+'T12:00:00.000Z',balanceCents:Math.round(Number(item.balance)*100),...assetOwnership.identityAt(db.balanceHistory,item,'loan:'+item.id,item.balanceAsOf+'T12:00:00.000Z'),group:'loans',deleted:false,source:'loan-document-update'});}
     if(key==='buckets'&&Number(item.currentAmount)!==previousGoalAmount)db.goalEvents.push({id:id(),goalId:item.id,person:item.person||'',date:todayStr(),amount:round(Number(item.currentAmount)-previousGoalAmount),kind:'balance-adjustment',note:'Goal balance edited'});
     saveDb(confirmBalance?item.id:undefined); res.json({ item });
   });
   app.delete(route + '/:id', requireAuth, (req, res) => {
     const item = db[key].find(x => x.id === req.params.id);
     if (!item || !available(item, String(req.query.scopeOwner || ''))) return res.status(404).json({ error: 'Not found' });
+    if(key==='accounts'&&db.loans.some(loan=>loan.assetAccountId===item.id))return res.status(409).json({error:'Unlink financing before deleting the owned asset.'});
     if(key==='bills'&&hasBillAllocations(item.id))return res.status(409).json({error:'Pause this bill to retain its linked payment history.'});
     const before = db[key].length;
     db[key] = db[key].filter(x => x.id !== req.params.id);
@@ -376,7 +381,7 @@ const historicalObservations = require('./backend/src/modules/accounts/historica
 app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
   if(!['account','loan'].includes(req.params.kind))return res.status(404).json({error:'Account not found.'});
   const kind=req.params.kind,collection=kind==='loan'?'loans':'accounts',view=readDb(req);
-  const record=view[collection].find(a=>a.id===req.params.id);
+  const record=view[collection].find(a=>a.id===req.params.id) || (kind==='loan' ? db.loans.find(a=>a.id===req.params.id&&assetOwnership.reportingMatch(a,String(req.query.scopeOwner||''))) : undefined);
   if(!record)return res.status(404).json({error:'This account is not in the selected owner view.'});
   const key=kind+':'+record.id;
   const period=['1m','3m','6m','ytd','1y','all'].includes(req.query.period)?req.query.period:'6m';
@@ -392,6 +397,8 @@ app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
     uploads:accountUploads(db,record,kind),
     statement:record.type==='credit'?require('./lib/card-statement').estimate(db,record):null,
     lastRecordedAt:db.balanceHistory.filter(h=>h.key===key).at(-1)?.at||null,
+    assetPosition:kind==='account'&&record.type==='other'&&(record.assetDetails||db.loans.some(loan=>loan.assetAccountId===record.id))?assetOwnership.assetPosition(db,record,String(req.query.scopeOwner||'')):null,
+    financedAsset:kind==='loan'&&record.assetAccountId?view.accounts.find(account=>account.id===record.assetAccountId)?.name||null:null,
     payoff:kind==='loan'?loanProgress(record):null});
 });
 
@@ -421,7 +428,7 @@ app.post('/api/balance-imports/:id/commit', requireAuth, (req,res)=>{
 });
 
 // accounts / budgets / buckets / bills / holdings / loans
-crud(app, '/api/accounts', 'accounts', ['name','type','person','owners','institution','balance','creditLimit','creditLimitType','minimumPayment','dueDay','payFromAccountId','statementCloseDate','statementIssueDate','paymentDueDate','statementBalance','statementBalanceAsOf','balanceAsOf','includeInOverview','note','welcomeOffer']);
+crud(app, '/api/accounts', 'accounts', ['name','type','person','owners','institution','balance','creditLimit','creditLimitType','minimumPayment','dueDay','payFromAccountId','statementCloseDate','statementIssueDate','paymentDueDate','statementBalance','statementBalanceAsOf','balanceAsOf','includeInOverview','note','welcomeOffer','assetDetails','ownershipShares']);
 app.post('/api/accounts/:id/reward-history',requireAuth,(req,res)=>{
  const account=readDb(req).accounts.find(a=>a.id===req.params.id&&a.type==='credit');
  if(!account)return res.status(404).json({error:'Choose a credit card.'});
@@ -440,7 +447,7 @@ app.post('/api/accounts/:id/reward-history',requireAuth,(req,res)=>{
 crud(app, '/api/budgets', 'budgets', ['category','monthlyLimit','note','person','group','rollover','startMonth','overrides']);
 require('./backend/src/modules/savings/routes')(app,{crud,requireAuth,getDb:()=>db,readDb,saveDb,id,nowIso});
 crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','shares','currentValue','costBasis','person']);
-crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth']);
+crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth','owners','reportingShares','assetAccountId','amortizationMonths','mortgageTermMonths','renewalDate']);
 
 require('./lib/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./lib/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
@@ -659,7 +666,7 @@ function coverageFor(account, days = 30) {
   const firstChecking = db.accounts.find(a => a.type === 'checking');
   const billsUnassigned = account.id === (firstChecking && firstChecking.id)
     ? db.bills.filter(b => !b.payFromAccountId).flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill (unassigned — counted here)', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b,d) }))) : [];
-  const loanDue = db.loans.filter(l => (l.payFromAccountId || '') === account.id && l.nextDueDate && l.nextDueDate <= addDays(from, days))
+  const loanDue = db.loans.filter(l => (l.payFromAccountId || '') === account.id && l.nextDueDate && l.nextDueDate <= addDays(from, days) && !require('./backend/src/modules/bills/schedule').loanIsScheduled(db,l.id,l.nextDueDate))
     .map(l => ({ kind: 'Loan payment', name: l.name, date: l.nextDueDate, amount: Number(l.monthlyPayment) || 0 }));
   const creditDue = db.accounts.filter(a => a.type === 'credit' && a.payFromAccountId === account.id && a.minimumPayment)
     .map(a => ({ kind: 'Credit card minimum', name: a.name, date: from, amount: Number(a.minimumPayment) || 0 }));

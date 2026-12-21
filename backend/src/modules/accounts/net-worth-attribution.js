@@ -4,6 +4,7 @@ const { belongsToAccount, postedDate } = require('../../../../lib/account-ledger
 const { activities, holdingPrice, stale } = require('../../../../lib/investment-history');
 const { categoryInfo, expand, flowKind } = require('../../../../lib/categories');
 const { ownerMatches, scopedDb } = require('../../../../lib/owner-scope');
+const { identityAt, reportingCents, reportingMatch } = require('./asset-ownership.cts');
 const { personalClaimPositions } = require('../transactions/settlements');
 
 const cents = value => Math.round(Number(value) * 100);
@@ -163,7 +164,7 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
   };
 }
 
-function attribution(db, { owner, records, opening, closing, openingDate, closingDate, observations, coverageEntries, revaluations, includeShared }) {
+function attribution(db, { owner, records, opening, closing, openingDate, closingDate, observations, coverageEntries, revaluations, allocationChanges = [], includeShared }) {
   const position = { opening, closing, openingDate, closingDate,
     change: opening === null || closing === null ? null : dollars(cents(closing) - cents(opening)),
     changePercent: opening > 0 && closing !== null ? Math.round((closing - opening) / opening * 1000) / 10 : null };
@@ -202,6 +203,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     claims.set(claim.transactionId, (claims.get(claim.transactionId) || 0) + cents(claim.amount));
   }
   for (const entry of coverageEntries) add('coverage', entry.cents, { date: entry.date, account: entry.key, name: entry.name });
+  for (const row of allocationChanges) add('balanceAdjustment',row.cents,{date:row.date,account:row.key,name:recordNames.get(row.key)||'Recorded ownership allocation'},'Ownership allocation changes');
   for (const row of revaluations) add('revaluation', row.cents, {
     date: row.date, account: row.key, name: recordNames.get(row.key) || 'Recorded asset valuation',
   });
@@ -216,7 +218,16 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     if (!account && !loanIncluded) continue;
     for (const key of [transaction.investmentActivityId, transaction.providerKey].filter(Boolean)) importedLedgerIds.add(key);
     if (loanMovement) {
-      const { payment } = loanMovement;
+      const { payment,loan } = loanMovement;
+      const identity=identityAt(db.balanceHistory||[],loan,'loan:'+loan.id,payment.date+'T23:59:59.999Z');
+      if (owner && owner !== '__joint__' && Object.keys(identity.reportingShares||{}).length) {
+        if (account) {
+          if(payment.interest)add('expenses',-cents(payment.interest),source,'Loan interest');
+          if(payment.fee)add('fees',-cents(payment.fee),source);
+          add('boundary',cents(transaction.bankAmount??transaction.amount)+cents(payment.interest)+cents(payment.fee),source);
+        }
+        continue;
+      }
       if (account && loanIncluded) {
         if (payment.interest) add('expenses', -cents(payment.interest), source, 'Loan interest');
         if (payment.fee) add('fees', -cents(payment.fee), source);
@@ -262,6 +273,14 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       else if (kind === 'income') add(['Paychecks', 'Salary'].includes(category) ? 'employment' : 'otherIncome', value, { ...source, name });
       else add('expenses', value, { ...source, name }, category);
     }
+  }
+  if(owner && owner !== '__joint__')for(const {loan,payment} of loans.values()){
+    const key='loan:'+loan.id;
+    if(!included.has(key)||payment.date<=openingDate||payment.date>closingDate)continue;
+    const identity=identityAt(db.balanceHistory||[],loan,key,payment.date+'T23:59:59.999Z');
+    if(!Object.keys(identity.reportingShares||{}).length||!reportingMatch(identity,owner))continue;
+    const principal=reportingCents(identity,cents(payment.balance)+cents(payment.principal),owner)-reportingCents(identity,cents(payment.balance),owner);
+    add('boundary',principal,{date:payment.date,transactionId:payment.transactionId,name:loan.name,account:key});
   }
   const investments = selectedAccounts.filter(account => account.type === 'investment');
   const marketSeries = new Map((db.historicalSeries || []).map(item => [item.id, item]));

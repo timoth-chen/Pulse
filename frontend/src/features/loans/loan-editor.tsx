@@ -6,6 +6,12 @@ import {
   AmountField,
   SelectField,
 } from "../../components/financial/financial-fields";
+import {
+  OwnershipShares,
+  ownershipDraft,
+  ownershipValues,
+  ParticipantChoices,
+} from "../../components/financial/ownership-shares";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -21,6 +27,7 @@ type Props = {
   owner: string;
   owners: SelectOption[];
   accounts: SelectOption[];
+  assets?: SelectOption[];
   save: (write: LoanWrite) => Promise<void>;
   remove: (() => Promise<void>) | null;
   close: () => void;
@@ -30,12 +37,24 @@ function LoanEditor({
   owner,
   owners,
   accounts,
+  assets = [],
   save,
   remove,
   close,
 }: Props) {
   const id = useId();
+  const [loanType, setLoanType] = useState(loan?.type || "other");
   const [person, setPerson] = useState(loan?.person || owner);
+  const [borrowers, setBorrowers] = useState(loan?.owners || []);
+  const [shares, setShares] = useState(ownershipDraft(loan?.reportingShares));
+  const [asset, setAsset] = useState(loan?.assetAccountId || "");
+  const [renewal, setRenewal] = useState(loan?.renewalDate || "");
+  const participants = owners
+    .map((choice) => choice.value)
+    .filter(
+      (value) =>
+        value && value !== "Household / Joint" && !value.startsWith("__"),
+    );
   const [balance, setBalance] = useState(String(loan?.balance ?? ""));
   const [original, setOriginal] = useState(String(loan?.originalAmount ?? ""));
   const [amount, setAmount] = useState(String(loan?.monthlyPayment ?? ""));
@@ -75,6 +94,7 @@ function LoanEditor({
       await save({
         name,
         person,
+        type: loanType,
         lender: String(fields.get("lender") ?? "").trim(),
         balance: observedBalance,
         balanceAsOf: observed,
@@ -83,6 +103,16 @@ function LoanEditor({
         apr: apr === "" ? null : Number(apr),
         nextDueDate: nextDue,
         payFromAccountId: funding,
+        owners: borrowers,
+        reportingShares: ownershipValues(shares, participants),
+        assetAccountId: asset,
+        renewalDate: renewal,
+        amortizationMonths: fields.get("amortization")
+          ? Number(fields.get("amortization"))
+          : null,
+        mortgageTermMonths: fields.get("mortgageTerm")
+          ? Number(fields.get("mortgageTerm"))
+          : null,
       });
     });
   }
@@ -137,6 +167,28 @@ function LoanEditor({
                 disabled={busy}
               />
             </div>
+            <SelectField
+              label="Loan type"
+              value={loanType}
+              options={[
+                { value: "auto", label: "Vehicle financing" },
+                { value: "mortgage", label: "Mortgage" },
+                { value: "student", label: "Student loan" },
+                { value: "personal", label: "Personal loan" },
+                { value: "other", label: "Other loan" },
+                ...(![
+                  "auto",
+                  "mortgage",
+                  "student",
+                  "personal",
+                  "other",
+                ].includes(loanType)
+                  ? [{ value: loanType, label: loanType }]
+                  : []),
+              ]}
+              change={setLoanType}
+              disabled={busy}
+            />
             <SelectField
               label="Owner"
               value={person}
@@ -194,6 +246,64 @@ function LoanEditor({
               change={setFunding}
               disabled={busy}
             />
+          </div>
+          <div className="tw:mt-3 tw:grid tw:gap-3">
+            <ParticipantChoices
+              label="Contractual borrowers"
+              people={participants}
+              selected={borrowers}
+              change={setBorrowers}
+              disabled={busy}
+            />
+            <OwnershipShares
+              label="Liability reporting percentages"
+              people={participants}
+              draft={shares}
+              change={setShares}
+              disabled={busy}
+            />
+            <fieldset className="tw:min-w-0 tw:rounded-lg tw:border tw:border-line tw:p-3">
+              <legend className="tw:px-1 tw:text-sm tw:font-medium">
+                Asset financing
+              </legend>
+              <div className="pulse-financial-fields">
+                <SelectField
+                  label="Financed asset"
+                  value={asset}
+                  options={[{ value: "", label: "None" }, ...assets]}
+                  change={setAsset}
+                  disabled={busy}
+                />
+                <label className="pulse-financial-field">
+                  Amortization (months)
+                  <input
+                    name="amortization"
+                    type="number"
+                    min="1"
+                    step="1"
+                    defaultValue={loan?.amortizationMonths ?? ""}
+                    disabled={busy}
+                  />
+                </label>
+                <label className="pulse-financial-field">
+                  Mortgage term (months)
+                  <input
+                    name="mortgageTerm"
+                    type="number"
+                    min="1"
+                    step="1"
+                    defaultValue={loan?.mortgageTermMonths ?? ""}
+                    disabled={busy}
+                  />
+                </label>
+                <FinancialDate
+                  label="Renewal date"
+                  value={renewal}
+                  onChange={setRenewal}
+                  disabled={busy}
+                />
+              </div>
+            </fieldset>
           </div>
         </form>
         <div className="tw:grid tw:gap-2">

@@ -1,6 +1,7 @@
-let activeAccountKey=null,accountDetailData=null,detailRequest=0,detailActiveTab='overview',accountActivity,disposeDetailLoan,disposeCardCycles,disposeVehicleValue,disposeCardRewards,closeHistoricalEditor;
-function closeDetailContext(){detailRequest++;closeHistoricalEditor?.();closeHistoricalEditor=null;disposeCardRewards?.();disposeCardRewards=null;closePriceHistory?.();disposeInvestmentEvidence($('accountDetailContent'));disposeVehicleValue?.();disposeVehicleValue=null;disposeDetailLoan?.();disposeDetailLoan=null;disposeCardCycles?.();disposeCardCycles=null;disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));accountActivity?.dispose();accountActivity=null;document.querySelector('.account-header-controls')?.remove();activeAccountKey=null;detailActiveTab='overview';}
+let activeAccountKey=null,accountDetailData=null,detailRequest=0,detailActiveTab='overview',accountActivity,disposeDetailLoan,disposeAssetFacts,disposeCardCycles,disposeVehicleValue,disposeCardRewards,closeHistoricalEditor;
+function closeDetailContext(){detailRequest++;disposeAssetFacts?.();disposeAssetFacts=null;closeHistoricalEditor?.();closeHistoricalEditor=null;disposeCardRewards?.();disposeCardRewards=null;closePriceHistory?.();disposeInvestmentEvidence($('accountDetailContent'));disposeVehicleValue?.();disposeVehicleValue=null;disposeDetailLoan?.();disposeDetailLoan=null;disposeCardCycles?.();disposeCardCycles=null;disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));accountActivity?.dispose();accountActivity=null;document.querySelector('.account-header-controls')?.remove();activeAccountKey=null;detailActiveTab='overview';}
 async function openAccountDetail(key){
+ disposeAssetFacts?.();disposeAssetFacts=null;
  closeHistoricalEditor?.();closeHistoricalEditor=null;
  disposeCardRewards?.();disposeCardRewards=null;
  closePriceHistory?.();
@@ -27,6 +28,7 @@ async function loadAccountDetail(key,period){
   disposeAccountBalanceView($('detailBalanceChart'));disposeAccountBalanceView($('detailHistoryPanel'));
   accountActivity?.dispose();accountActivity=null;
   disposeDetailLoan?.();disposeDetailLoan=null;
+  disposeAssetFacts?.();disposeAssetFacts=null;
   disposeCardCycles?.();disposeCardCycles=null;
   disposeCardRewards?.();disposeCardRewards=null;
   disposeVehicleValue?.();disposeVehicleValue=null;
@@ -37,7 +39,12 @@ async function loadAccountDetail(key,period){
   controls.classList.add('account-header-controls');
   $('ownerSwitcher').before(controls);
   document.querySelectorAll('[data-account-import]').forEach(b=>b.onclick=()=>openUploadCenter(b.dataset.accountImport,{account:a.name,owner:a.person||'',accountOnly:true}));
-  if(a.type==='other'&&kind==='account')void mountScopedVehicleValue(a,key,request,scope);
+  if(a.type==='other'&&kind==='account'&&a.assetDetails?.kind!=='property')void mountScopedVehicleValue(a,key,request,scope);
+  if(d.assetPosition||d.financedAsset||a.reportingShares&&Object.keys(a.reportingShares).length||a.renewalDate||a.amortizationMonths||a.mortgageTermMonths){
+   const host=document.createElement('div');host.className='pulse-dashboard-ui tw:my-3';$('detailOverviewPanel').prepend(host);
+   const {loadAssetFacts}=await loadAccountsModule();const {mountAssetFacts}=await loadAssetFacts();
+   if(request!==detailRequest||scope!==ownerScopeVersion||!host.isConnected)return;disposeAssetFacts=mountAssetFacts(host,d,openAccountDetail);
+  }
   await renderAccountTransactions();
   if(request!==detailRequest||scope!==ownerScopeVersion)return;
   if(a.type==='credit')void mountScopedCardRewards(a,d,key,request,scope);

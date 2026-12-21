@@ -7,6 +7,11 @@ import {
   SelectField,
 } from "../../components/financial/financial-fields";
 import { dateText, today } from "../../components/financial/format";
+import {
+  OwnershipShares,
+  ownershipDraft,
+  ownershipValues,
+} from "../../components/financial/ownership-shares";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -17,7 +22,17 @@ import {
 } from "../../components/ui/dialog";
 import type { SelectOption } from "../../components/ui/select";
 
+type AssetDetails = {
+  kind: "vehicle" | "property";
+  identity: string;
+  purchaseDate?: string;
+  purchasePrice?: number | null;
+  propertyType?: string;
+  valuationEvidence?: string;
+};
 type Account = {
+  assetDetails?: AssetDetails | null;
+  ownershipShares?: Record<string, number>;
   id: string;
   name: string;
   sourceName?: string;
@@ -37,6 +52,8 @@ type Account = {
   statementBalanceAsOf?: string;
 };
 type Write = {
+  assetDetails?: AssetDetails | null;
+  ownershipShares?: Record<string, number>;
   displayName: string;
   name: string;
   type: string;
@@ -97,6 +114,18 @@ function AccountEditor({
   const id = useId();
   const [owners, setOwners] = useState(initialOwners);
   const [type, setType] = useState(account?.type || "checking");
+  const [assetKind, setAssetKind] = useState<AssetDetails["kind"] | "">(
+    account?.assetDetails?.kind || "",
+  );
+  const [purchaseDate, setPurchaseDate] = useState(
+    account?.assetDetails?.purchaseDate || "",
+  );
+  const [purchasePrice, setPurchasePrice] = useState(
+    String(account?.assetDetails?.purchasePrice ?? ""),
+  );
+  const [shares, setShares] = useState(
+    ownershipDraft(account?.ownershipShares),
+  );
   const [balance, setBalance] = useState(String(account?.balance ?? ""));
   const [balanceDate, setBalanceDate] = useState(account?.balanceAsOf || "");
   const [limitType, setLimitType] = useState(
@@ -169,6 +198,27 @@ function AccountEditor({
             ? nonnegative(minimum, "Minimum payment")
             : 0,
         payFromAccountId: credit ? funding : "",
+        ...(type === "other"
+          ? {
+              assetDetails: assetKind
+                ? {
+                    kind: assetKind,
+                    identity: String(data.get("assetIdentity") ?? "").trim(),
+                    purchaseDate,
+                    purchasePrice: purchasePrice.trim()
+                      ? nonnegative(purchasePrice, "Purchase price")
+                      : null,
+                    propertyType: String(data.get("propertyType") ?? "").trim(),
+                    valuationEvidence: String(
+                      data.get("valuationEvidence") ?? "",
+                    ).trim(),
+                  }
+                : null,
+              ownershipShares: ownershipValues(shares, owners),
+            }
+          : account?.assetDetails || account?.ownershipShares
+            ? { assetDetails: null, ownershipShares: {} }
+            : {}),
         ...(credit
           ? {
               creditLimitType: limitType,
@@ -308,6 +358,85 @@ function AccountEditor({
               ))}
             </div>
           </fieldset>
+          {type === "other" && (
+            <>
+              <fieldset className="tw:min-w-0 tw:rounded-lg tw:border tw:border-line tw:p-3">
+                <legend className="tw:px-1 tw:text-sm tw:font-medium">
+                  Owned asset details
+                </legend>
+                <div className="pulse-financial-fields">
+                  <SelectField
+                    label="Asset kind"
+                    value={assetKind}
+                    options={[
+                      { value: "", label: "Other asset" },
+                      { value: "vehicle", label: "Vehicle" },
+                      { value: "property", label: "Property" },
+                    ]}
+                    change={(value) => setAssetKind(value as typeof assetKind)}
+                    disabled={saving}
+                  />
+                  {assetKind && (
+                    <>
+                      <label className="pulse-financial-field">
+                        Asset identity
+                        <input
+                          name="assetIdentity"
+                          defaultValue={
+                            account?.assetDetails?.identity || account?.name
+                          }
+                          required
+                          maxLength={250}
+                        />
+                      </label>
+                      {assetKind === "property" && (
+                        <label className="pulse-financial-field">
+                          Property type
+                          <input
+                            name="propertyType"
+                            defaultValue={account?.assetDetails?.propertyType}
+                            maxLength={250}
+                          />
+                        </label>
+                      )}
+                      <FinancialDate
+                        label="Purchase date"
+                        value={purchaseDate}
+                        onChange={setPurchaseDate}
+                        disabled={saving}
+                      />
+                      <AmountField
+                        label="Purchase price · CAD"
+                        value={purchasePrice}
+                        change={setPurchasePrice}
+                        disabled={saving}
+                      />
+                      <label className="pulse-financial-field">
+                        Valuation evidence
+                        <input
+                          name="valuationEvidence"
+                          defaultValue={
+                            account?.assetDetails?.valuationEvidence
+                          }
+                          maxLength={250}
+                          placeholder="Appraisal, provider or estimate source"
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+              </fieldset>
+              {owners.length > 0 && (
+                <OwnershipShares
+                  label="Ownership percentages"
+                  people={owners}
+                  draft={shares}
+                  change={setShares}
+                  disabled={saving}
+                />
+              )}
+            </>
+          )}
           {credit && (
             <details
               open={creditOpen}

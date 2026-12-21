@@ -21,6 +21,13 @@ export type Candidate = {
   lastAmount?: number;
 };
 export type Bill = {
+  linkedLoanId?: string;
+  lease?: {
+    provider: string;
+    identity: string;
+    lessees: string[];
+    buyoutAmount?: number | null;
+  } | null;
   id?: string;
   name: string;
   amount: number;
