@@ -103,7 +103,6 @@ async function renderAccountTransactions(){
   accountActivity||=mountAccountActivity(host,$('detailTransactionMessage'),$('detailFilteredSummary'),$('accountActivityFilters'));
   accountActivity.render({
    key:JSON.stringify([signedInUser?.id,key,selectedOwner]),rows:data.transactions,owner:data.record.person,
-   describe:row=>({merchantBrand:merchantBrand(row),annotations:transactionAnnotationData(row)}),
    open:async id=>{const {transaction}=await api('/api/transactions/'+encodeURIComponent(id));if(current())await openTransactionDetail(transaction);},
    onImport:()=>openUploadCenter('transactions',{account:data.record.name,owner:data.record.person||'',accountOnly:true}),
    edits:{

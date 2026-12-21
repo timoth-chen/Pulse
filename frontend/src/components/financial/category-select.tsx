@@ -1,8 +1,8 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown } from "lucide-react";
 import { type RefObject, useCallback, useId, useState } from "react";
-
 import { Button } from "../ui/button";
+import { matches } from "./category-search.mjs";
 import {
   CategoryGlyph,
   type CategoryIdentity,
@@ -55,15 +55,7 @@ export function CategorySelect({
       itemToStringLabel={({ name }) => name}
       itemToStringValue={({ name }) => name}
       isItemEqualToValue={(item, selected) => item.name === selected.name}
-      filter={({ name, group }, query) =>
-        query
-          .trim()
-          .toLocaleLowerCase("en-CA")
-          .split(/\s+/)
-          .every((word) =>
-            `${name} ${group}`.toLocaleLowerCase("en-CA").includes(word),
-          )
-      }
+      filter={matches}
       onValueChange={(selected) => {
         if (selected) onChange(selected.name);
       }}

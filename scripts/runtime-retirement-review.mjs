@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { chromium } from "playwright";
+import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
+import {
+  createVerificationDirectory,
+  removeVerificationDirectory,
+  startVerificationServer,
+  verificationServerURL,
+} from "./verification-browser.mjs";
+
+const directory = createVerificationDirectory("retired-category-pwa");
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+}).format(new Date());
+seedAcceptance(directory, today, false);
+const server = startVerificationServer(directory, [
+  "avery-demo",
+  "morgan-demo",
+]);
+let browser;
+const retired = [
+  "/transaction-presentation.js",
+  "/category-search-model.js",
+  "/dashboard-assets/legacy-category-select.js",
+];
+try {
+  browser = await chromium.launch({ channel: "chrome" });
+  const baseURL = await verificationServerURL(server);
+  const context = await browser.newContext({
+    baseURL,
+    serviceWorkers: "allow",
+  });
+  await context.request.post("/api/profiles/select", {
+    data: { userId: "avery-demo" },
+  });
+  const page = await context.newPage();
+  await page.goto("/transactions");
+  await page
+    .getByRole("table", { name: "Transactions", exact: true })
+    .waitFor();
+  await page.evaluate(() =>
+    Promise.race([
+      navigator.serviceWorker.ready.then(() => true),
+      new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Service worker did not activate.")),
+          15000,
+        ),
+      ),
+    ]),
+  );
+  await page.reload();
+  await page.waitForFunction(
+    () => navigator.serviceWorker.controller !== null,
+    undefined,
+    { timeout: 30000 },
+  );
+  const cache = await page.evaluate(async () => {
+    const names = await caches.keys();
+    const entries = await Promise.all(
+      names.map(async (name) => ({
+        name,
+        paths: (await (await caches.open(name)).keys()).map(
+          (request) => new URL(request.url).pathname,
+        ),
+      })),
+    );
+    return entries;
+  });
+  assert.ok(cache.some((item) => item.name === "household-finance-v290"));
+  for (const item of cache)
+    for (const path of retired) assert.ok(!item.paths.includes(path));
+  const observations = [];
+  for (const path of [
+    "/transactions",
+    "/budget",
+    "/accounts",
+    "/payroll",
+    "/recurring",
+    "/calendar",
+    "/import",
+    "/settings",
+  ]) {
+    await page.goto(path);
+    await page.locator("body.signed-in").waitFor();
+    await page.waitForTimeout(300);
+    const result = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          'select[name="category"],select[name="replacement"],#feeBaseCategory,#fCategory,#blCategory,#bulkTxCategory,input[name="splitBase"],input[name="splitFee"]',
+        ),
+      ].map((element) => ({
+        id: element.id,
+        name: element.name,
+        visible: element.checkVisibility(),
+      })),
+    );
+    assert.ok(result.every((row) => !row.visible));
+    assert.equal(await page.locator("pulse-legacy-category-select").count(), 0);
+    observations.push({ path, formerTargets: result });
+  }
+  for (const path of retired) {
+    const response = await context.request.get(path);
+    assert.equal(response.status(), 404);
+  }
+  await mkdir(dirname(process.argv[2]), { recursive: true });
+  await writeFile(
+    process.argv[2],
+    JSON.stringify({ caches: cache, observations, retired }, null, 2),
+  );
+  console.log(
+    "Service worker installed, all former selector targets hidden, retired static URLs return 404.",
+  );
+} finally {
+  await browser?.close();
+  if (server.exitCode === null) {
+    server.kill();
+    await once(server, "exit");
+  }
+  removeVerificationDirectory(directory);
+}

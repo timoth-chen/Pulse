@@ -251,14 +251,6 @@ function budgetPoolRow(){
  return {row,reserved,spent:pool.unallocatedSpent,remaining:reserved-pool.unallocatedSpent};
 }
 
-function bindBudgetCategorySearch(select){
- if(select.dataset.sharedCategorySelect)return;
- select.dataset.sharedCategorySelect='true';
- void loadLegacyCategorySelect().then(({mountLegacyCategorySelect})=>{
-   if(!select.isConnected){delete select.dataset.sharedCategorySelect;return;}
-   mountLegacyCategorySelect(select,()=>select.categoryCatalog||budgetWorkspace?.catalog||transactionCategories);
- }).catch(()=>{delete select.dataset.sharedCategorySelect;});
-}
 // Everyone combines household categories. Individual views retain recorded ownership.
 function combinedBudgetFamilies(families){if(activeOwnerName())return families;const map=new Map(),other=[];for(const f of families){if(f.parent){other.push(f);continue;}const key=f.type+'\0'+f.group;if(!map.has(key))map.set(key,{...f,key:'combined\0'+key,person:'',children:[],actual:0,planned:0,available:0,carry:0,remaining:0,unallocated:0});const out=map.get(key);for(const field of ['actual','planned','available','carry','remaining','unallocated'])out[field]=Math.round((out[field]+Number(f[field]||0))*100)/100;for(const c of f.children){let child=out.children.find(r=>r.category===c.category&&r.group===c.group);if(!child){child={...c,person:'',ids:[],planned:0,actual:0,available:0,carry:0,remaining:0};out.children.push(child);}for(const field of ['actual','planned','available','carry','remaining'])child[field]=Math.round((child[field]+Number(c[field]||0))*100)/100;child.ids.push(...(c.ids||[]));child.unplanned=child.unplanned&&c.unplanned;}}return [...map.values(),...other];}
 
@@ -405,47 +397,3 @@ async function addBudgetInline(host,section){
   quickBudgetAllocation.focus();
  }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
 }
-
-const nativeCategoryControls='select[name="category"],select[name="replacement"],#feeBaseCategory,#fCategory';
-const categoryValueFields='#blCategory,#bulkTxCategory,input[name="splitBase"],input[name="splitFee"]';
-
-function bindCategoryValueField(field){
- if(field.categoryValuePicker)return;
- const select=document.createElement('select');
- select.setAttribute('aria-label','Category');
- field.before(select);
- field.classList.add('sr-only');field.tabIndex=-1;field.setAttribute('aria-hidden','true');
- bindBudgetCategorySearch(select);
- const refresh=(catalog=[])=>{
-   const current=field.value;
-   if(catalog.length)select.categoryCatalog=catalog;
-   select.replaceChildren(new Option(current||'Choose category',current));
-   for(const category of catalog)if(category.name!==current)select.add(new Option(category.name,category.name));
-   select.value=current;
- };
- field.categoryValuePicker={refresh};
- select.onchange=()=>{
-   field.value=select.value;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
- };
- field.addEventListener('change',()=>refresh(select.categoryCatalog));
- select.addEventListener('pulse-category-open',async()=>{
-   try{refresh((await api('/api/categories')).categories);}catch{ /* Keep the current choice available. */ }
- });
- refresh();
-}
-function enhanceNativeCategoryControls(root){
- if(root.nodeType!==Node.ELEMENT_NODE)return;
- if(root.matches(nativeCategoryControls))bindBudgetCategorySearch(root);
- if(root.matches(categoryValueFields))bindCategoryValueField(root);
- root.querySelectorAll(nativeCategoryControls).forEach(bindBudgetCategorySearch);
- root.querySelectorAll(categoryValueFields).forEach(bindCategoryValueField);
-}
-enhanceNativeCategoryControls(document.body);
-new MutationObserver(records=>{
- for(const record of records){
-   if(record.type==='attributes'&&record.target.open){
-     record.target.querySelectorAll(categoryValueFields).forEach(field=>field.categoryValuePicker?.refresh());
-   }
-   for(const node of record.addedNodes)enhanceNativeCategoryControls(node);
- }
-}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});

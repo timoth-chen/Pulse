@@ -4,6 +4,10 @@ import { mountTransactionDetailLayout } from "./detail-layout";
 import { transactionDetailRequests } from "./detail-requests";
 import { connectTransactionDetail } from "./detail-session";
 import { mountTransactionEditor } from "./editor-fields";
+import {
+  needsTransactionReview,
+  parseTransactionAmount,
+} from "./presentation.mjs";
 import { mountTransactionRelationship } from "./relationships";
 import { mountTransactionSheetActions } from "./sheet";
 import { mountSplitEditor, type SplitPart } from "./split-editor";
@@ -53,7 +57,6 @@ type Context = Parameters<typeof transactionDetailRequests>[3] & {
   owner: () => string;
   restoring: () => boolean;
   owners: () => EditorProps["owners"];
-  flagged: (record: RecordDetails) => boolean;
   catalog: () => Catalog;
   setCatalog: (catalog: Catalog) => void;
   suggestRule: (
@@ -70,7 +73,6 @@ type Context = Parameters<typeof transactionDetailRequests>[3] & {
   editRule: (rule: Record<string, unknown>) => void;
   viewMerchant: (name: string) => void;
   openRepayments: () => void;
-  parseAmount: (value: string) => number;
 };
 
 function $<T extends HTMLElement = HTMLInputElement>(id: string) {
@@ -131,7 +133,7 @@ export function connectTransactionSheetHost(context: Context) {
         !!t.sharedClaimId;
     const name = t.displayName || t.merchant || "Unknown",
       original = t.bankOriginalStatement || t.originalStatement || "",
-      flagged = context.flagged(t);
+      flagged = needsTransactionReview(t);
     detail.own("layout", () =>
       mountTransactionDetailLayout(
         $("transactionDetail"),
@@ -288,7 +290,7 @@ export function connectTransactionSheetHost(context: Context) {
           const initial = await previewTransactionChexy(
             t,
             detailCurrent,
-            context.parseAmount($("editTxAmount").value),
+            parseTransactionAmount($("editTxAmount").value),
             feeRate,
             $("editTxCategory").value || t.category,
           );
@@ -564,7 +566,7 @@ export function connectTransactionSheetHost(context: Context) {
     const quickPreset =
       document.querySelector<HTMLElement>("[data-chexy-quick]");
     if (quickPreset) quickPreset.hidden = true;
-    const amount = () => context.parseAmount($("editTxAmount").value);
+    const amount = () => parseTransactionAmount($("editTxAmount").value);
     const editor = mountSplitEditor(
       host,
       {

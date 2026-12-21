@@ -83,7 +83,6 @@ function renderPayrollOverview(data,current){
   },
  });
 }
-function payrollDialog(title){const d=document.createElement('dialog');d.className='payroll-dialog';d.innerHTML=`<div class="payroll-modal-heading"><h2>${esc(title)}</h2><button class="icon-button" aria-label="Close payroll dialog">×</button></div><div class="payroll-dialog-body"></div>`;document.body.append(d);d.querySelector('button').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return d;}
 let closePayrollStatement,payrollStatementRequest=0;
 async function openPayrollReview(stage){
  const request=++payrollStatementRequest,scope=ownerScopeVersion,profile=signedInUser?.id,view=activePulseView;

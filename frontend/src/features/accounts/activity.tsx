@@ -5,6 +5,7 @@ import {
   type LedgerTransaction,
   mountTransactionLedger,
 } from "../transactions/ledger";
+import { transactionPresentation } from "../transactions/presentation.mjs";
 import {
   ActivityFilterMenu,
   type ActivityFilters,
@@ -32,9 +33,6 @@ type Activity = {
   rows: AccountTransaction[];
   owner?: string;
   edits: LedgerProps["edits"];
-  describe: (
-    row: AccountTransaction,
-  ) => Pick<LedgerTransaction, "annotations" | "merchantBrand">;
   open: LedgerProps["onOpen"];
   onImport: LedgerProps["onImport"];
 };
@@ -123,15 +121,7 @@ export function mountAccountActivity(
   const root = createRoot(status);
   const ledger = mountTransactionLedger(host);
   function render(activity: Activity) {
-    const {
-      key,
-      rows: transactions,
-      owner,
-      edits,
-      describe,
-      open,
-      onImport,
-    } = activity;
+    const { key, rows: transactions, owner, edits, open, onImport } = activity;
     const filters = savedFilters.get(key) ?? defaultActivityFilters;
     const choices = (values: (string | undefined)[]) =>
       [...new Set(values.filter((value): value is string => Boolean(value)))]
@@ -184,7 +174,7 @@ export function mountAccountActivity(
       accountActivity: true,
       rows: rows.map((row) => ({
         ...row,
-        ...describe(row),
+        ...transactionPresentation(row),
         name: row.displayName || row.merchant || "Unknown",
         owner: row.personResolved || row.person || owner || "Account owner",
         accountLabel: row.account,

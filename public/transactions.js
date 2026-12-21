@@ -11,12 +11,9 @@ function clearTransactionWorkspace(){
  transactionLedgerHost?.clear();
  ruleLifecycle?.clear();
  transactionToolsLifecycle?.clear();
- if(typeof activeTransactionSearch==='function')activeTransactionSearch();
  $('newTxDialog').close();
  closeTransactionDetail();
 }
-const txDateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
-const ledgerRows=()=>transactionLedgerHost?.rows()||[];
 function transactionFilterParams(){return transactionLedgerHost?.params()||new URLSearchParams();}
 function renderActiveTransactionFilters(){transactionLedgerHost?.renderFilterChips();}
 async function loadTransactionWorkspace(){
@@ -35,7 +32,6 @@ async function loadTransactionWorkspace(){
     accounts:()=>accountsCache,
     catalog:()=>transactionCategories,
     setCatalog:catalog=>{transactionCategories=catalog;},
-    describe:row=>({flagged:needsTransactionReview(row),merchantBrand:merchantBrand(row),annotations:transactionAnnotationData(row)}),
     openDetail:openTransactionDetail,
     openImport:()=>openUploadCenter('transactions'),
     refreshAfterEdit:refreshTransactionAfterEdit,
@@ -80,8 +76,6 @@ async function openNewTransaction(defaults={}){
 let transactionCategories=[],detailOpenRequest=0,transactionDetail;
 const isTransactionDetailOpen=()=>transactionDetail?.isOpen()??false;
 const closeTransactionDetail=()=>{detailOpenRequest++;transactionDetail?.close();};
-function categoryOptions(selected,query=''){const groups=new Map();for(const c of transactionCategories.filter(c=>!query||PulseCategorySearch.matches(c,query))){if(!groups.has(c.group))groups.set(c.group,[]);groups.get(c.group).push(c);}if(selected&&!transactionCategories.some(c=>c.name===selected)){groups.set('Other',[...(groups.get('Other')||[]),{name:selected}]);}return (query&&!transactionCategories.some(c=>c.name===selected&&PulseCategorySearch.matches(c,query))?`<option value="${esc(selected)}" selected hidden>${esc(selected)}</option>`:'')+[...groups].map(([g,items])=>`<optgroup label="${esc(g)}">${items.map(c=>`<option value="${esc(c.name)}" ${c.name===selected?'selected':''}>${esc(c.resolvedEmoji||'')} ${esc(c.name)}</option>`).join('')}</optgroup>`).join('');}
-function personOptions(selected,empty=true){return (empty?'<option value="">Use account owner</option>':'')+scopeOwners.map(o=>{const value=o.value==='__joint__'?'Household / Joint':o.value;return `<option value="${esc(value)}" ${value===selected?'selected':''}>${esc(o.label)}</option>`;}).join('');}
 async function openTransactionDetail(transaction){
  if(!transaction)return;
  const request=++detailOpenRequest,scope=ownerScopeVersion,view=activePulseView;
@@ -92,7 +86,7 @@ async function openTransactionDetail(transaction){
   transactionDetail||=connectTransactionSheetHost({
    read:api,send:post,change:put,remove:del,
    scopeVersion:()=>ownerScopeVersion,view:()=>activePulseView,owner:()=>selectedOwner,restoring:isRestoringPage,
-   owners:()=>scopeOwners,flagged:needsTransactionReview,catalog:()=>transactionCategories,
+   owners:()=>scopeOwners,catalog:()=>transactionCategories,
    setCatalog:catalog=>{transactionCategories=catalog;},
    suggestRule:ruleLifecycle.suggest,refreshTransactionAfterEdit,
    openEntity:entityLifecycle.open,
@@ -103,7 +97,6 @@ async function openTransactionDetail(transaction){
     $('searchBox').value=name;transactionMerchantFilter=name;loadTransactions();
    },
    openRepayments(){pulseRouter.navigateLedgerTool('shared');},
-   parseAmount:parseTransactionAmount,
   });
   await transactionDetail.open(transaction);
  }catch(error){if(current())$('transactionMsg').textContent=error.message;}

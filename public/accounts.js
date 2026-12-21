@@ -105,7 +105,6 @@ async function renderAccountGroups() {
     });
   }catch(error){if(scope===ownerScopeVersion)$('accountsMsg').textContent=error.message;}
 }
-function overviewEye(shown){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>${shown?'':'<path d="m3 3 18 18"/>'}</svg>`;}
 async function setOverviewVisibility(key,include){const [kind,id]=key.split(':');await put('/api/'+(kind==='loan'?'loans':'accounts')+'/'+id,{includeInOverview:include});}
 
 function renderAccountsSummary() {
@@ -239,11 +238,6 @@ function setAccountsChartTab(history){
 }
 $('accountsOverviewTab').onclick=()=>setAccountsChartTab(false);$('accountsHistoryTab').onclick=()=>setAccountsChartTab(true);
 
-function accountOwnerBadges(account){
- const owners=account.owners?.length?account.owners:[account.person].filter(Boolean);
- const profiles=[...new Set(owners.map(name=>/^qifan(?: luo)?$/i.test(name.trim())?'Rebekah':name))];
- return profiles.map(name=>`<span class="account-owner-badge" data-profile="${esc(name.toLowerCase())}"><span class="account-owner-circle" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span>${esc(name)}</span>`).join('');
-}
 function accountOwnerLabel(a){return a.owners?.length?a.owners.join(', '):a.person||'Owner not set';}
 
 let loansModule,renderLoans,loanLoadRequest=0,loanEditorRequest=0,closeLoanEditor;

@@ -69,7 +69,7 @@ function writeInvestmentOverview(data){
  disposeInvestmentTotals?.();
  disposeInvestmentTotals=investmentPresentation.mountInvestmentTotals($('invOverview'),values.map(([label,value])=>({label,value})));
  const observation=included.accounts.map(account=>account.balanceAsOf).filter(Boolean).sort().at(-1);
- $('invOverview').nextElementSibling.querySelector('h3').textContent=observation?'Recorded portfolio · latest observation '+txDateLabel(observation):'Recorded portfolio · CAD';
+ $('invOverview').nextElementSibling.querySelector('h3').textContent=observation?'Recorded portfolio · latest observation '+new Date(observation+'T12:00:00Z').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Recorded portfolio · CAD';
 }
 
 async function loadInvestments({fresh=false}={}){

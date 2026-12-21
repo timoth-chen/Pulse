@@ -23,6 +23,7 @@ export function ChoicePicker({
   onClose,
   choose,
   newNameLimit,
+  matches,
 }: {
   label: string;
   value: string;
@@ -35,6 +36,7 @@ export function ChoicePicker({
   onClose?: () => void;
   choose: (value: string) => void;
   newNameLimit?: number;
+  matches?: (item: Choice, query: string) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -81,16 +83,18 @@ export function ChoicePicker({
       isItemEqualToValue={(left, right) =>
         left.value === right.value && left.create === right.create
       }
-      filter={(item, query) =>
-        query
-          .trim()
-          .toLocaleLowerCase("en-CA")
-          .split(/\s+/)
-          .every((word) =>
-            `${item.label} ${item.group ?? ""} ${item.detail ?? ""}`
-              .toLocaleLowerCase("en-CA")
-              .includes(word),
-          )
+      filter={
+        matches ??
+        ((item, query) =>
+          query
+            .trim()
+            .toLocaleLowerCase("en-CA")
+            .split(/\s+/)
+            .every((word) =>
+              `${item.label} ${item.group ?? ""} ${item.detail ?? ""}`
+                .toLocaleLowerCase("en-CA")
+                .includes(word),
+            ))
       }
       onInputValueChange={newNameLimit ? setSearch : undefined}
       onValueChange={(item) => {

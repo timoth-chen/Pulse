@@ -3,6 +3,7 @@ import { mountTransactionDates } from "./date-filter";
 import { mountTransactionFacets } from "./facet-filter";
 import { mountTransactionLedger } from "./ledger";
 import { connectLedgerFilters } from "./ledger-filters";
+import { transactionPresentation } from "./presentation.mjs";
 import { mountTransactionSummary } from "./summary";
 import { createLedgerWorkspace } from "./workspace";
 
@@ -61,9 +62,6 @@ type Context = {
   catalog: () => Catalog;
   setCatalog: (catalog: Catalog) => void;
   filters: Parameters<typeof connectLedgerFilters>[3];
-  describe: (
-    row: RawTransaction,
-  ) => Pick<Transaction, "annotations" | "merchantBrand" | "flagged">;
   openDetail: (row: RawTransaction) => void;
   openImport: () => void;
   refreshAfterEdit: () => Promise<void>;
@@ -273,7 +271,7 @@ export function connectTransactionLedger(context: Context) {
     ledger.render({
       rows: model.state.rows.map((row) => ({
         ...row,
-        ...context.describe(row),
+        ...transactionPresentation(row),
         name: row.displayName || row.merchant || "Unknown",
         owner: row.personResolved || "Account owner",
         accountLabel: row.account || "No account",

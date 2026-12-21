@@ -245,6 +245,10 @@ try {
   const openMilliseconds = Math.round(performance.now() - categoryOpen);
   const openPaintMilliseconds = await openingPaint();
   const afterOpen = await sampleBrowser();
+  await search.fill("kitchen cookware");
+  await page
+    .getByRole("option", { name: "Furniture & Housewares", exact: true })
+    .waitFor();
   const searchStart = performance.now();
   await search.fill("groceries");
   const choice = page.getByRole("option", { name: "Groceries", exact: true });

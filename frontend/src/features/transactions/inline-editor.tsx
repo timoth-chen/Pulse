@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { matches as matchesCategory } from "../../components/financial/category-search.mjs";
 import type { FinancialCategory } from "../../components/financial/category-select";
 import {
   CurrencyInput,
@@ -217,6 +218,12 @@ export function InlineEditor({
           if (!pending && next !== value) commit(next);
         }}
         newNameLimit={field === "displayName" ? 200 : undefined}
+        matches={
+          field === "category"
+            ? (item, query) =>
+                matchesCategory({ name: item.label, group: item.group }, query)
+            : undefined
+        }
       />
       {pending && (
         <span role="status" className="tw:sr-only">

@@ -380,9 +380,6 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 [data-chart-detail]:focus-visible{outline:2px solid var(--accent)}
 #view-account-detail .account-transaction-card{overflow:visible}
 
-.account-owner-badge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.account-owner-circle{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:9px;font-weight:700}
-.account-owner-badge[data-profile=rebekah] .account-owner-circle{background:color-mix(in srgb,var(--close) 22%,var(--surface-elevated));color:var(--close)}
 #view-account-detail .account-transaction-card>.widget-head{display:flex;align-items:center;justify-content:space-between}
 .account-activity-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .account-activity-actions #detailAddTransaction{white-space:nowrap}
@@ -397,7 +394,6 @@ body>header .header-actions-content>.header-page-tools{display:flex;flex-directi
 @media(max-width:350px){
  .account-header-controls>button,.account-header-controls>select,.account-header-controls>.account-import-menu>summary{padding-inline:6px;font-size:12px}
 }
-.account-owner-circle{width:22px;height:22px;font-size:12px}
 .signed-in>header .topbar>#accountHeaderTools:not(.hidden){display:flex;flex:0 0 auto;width:auto;min-width:0;margin:0;gap:6px}
 #accountHeaderTools #accountsSort{width:auto;min-width:0;max-width:145px}
 #accountHeaderTools #accountsFilterPanel .search-field{width:100%;margin-bottom:12px}
@@ -506,7 +502,6 @@ select:not([multiple],[size]) {
  #newAccountBtn{min-width:36px;justify-content:center}
 }
 #view-accounts>.accounts-toolbar{display:none}
-.payroll-dialog .formgrid label[hidden]{display:none}
 #view-calendar .calendar-toolbar{display:none}
 
 /* Keep the page title and profile controls on the same rail across workspaces. */

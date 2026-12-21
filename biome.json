@@ -28,6 +28,7 @@
       "scripts/layout-defect-review.mjs",
       "scripts/ledger-scroll-profile.mjs",
       "scripts/asset-ownership-review.mjs",
+      "scripts/runtime-retirement-review.mjs",
       "tests/asset-ownership.test.js"
     ]
   },
