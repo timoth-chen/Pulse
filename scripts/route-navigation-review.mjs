@@ -147,9 +147,9 @@ try {
   await page.locator("#accountList [data-open-account]").first().waitFor();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 950 });
-    const filters = page.locator("#accountsFilterPanel > summary");
+    const filters = page.locator("#accountsFilterTrigger");
     await filters.click();
-    const panel = page.locator("#accountsFilterPanel .filter-fields");
+    const panel = page.locator("#accountsFilterPanel");
     await panel.waitFor();
     await page.evaluate(
       () =>
@@ -173,10 +173,48 @@ try {
         bounds.right <= bounds.width &&
         bounds.top >= bounds.header,
     );
-    await page.locator("#accountsSearch").fill("Harbour");
-    await page.locator("#accountsSearch").fill("");
-    await filters.click();
+    const filtered = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/accounts-overview" &&
+        url.searchParams.get("q") === "Harbour" &&
+        response.ok()
+      );
+    });
+    await panel
+      .getByRole("searchbox", { name: "Search accounts" })
+      .fill("Harbour");
+    await filtered;
+    const scoped = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/accounts-overview" &&
+        url.searchParams.get("group") === "cash" &&
+        response.ok()
+      );
+    });
+    await panel.getByLabel("Account type").selectOption("cash");
+    await scoped;
+    const reset = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/api/accounts-overview" &&
+        url.searchParams.get("group") === "" &&
+        url.searchParams.get("q") === "" &&
+        response.ok()
+      );
+    });
+    await panel.getByRole("button", { name: "Clear filters" }).click();
+    await reset;
+    await page.screenshot({
+      path: join(output, `accounts-filters-${width}.png`),
+    });
+    await page.keyboard.press("Escape");
     await panel.waitFor({ state: "hidden" });
+    assert.equal(
+      await filters.evaluate((node) => document.activeElement === node),
+      true,
+    );
   }
   await page.setViewportSize({ width: 1440, height: 950 });
   await go("/accounts/visa");

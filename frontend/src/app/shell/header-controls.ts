@@ -1,9 +1,11 @@
-import { formatDecimalInput } from "../../components/financial/decimal-input";
 import type { pagePaths } from "./routes";
 
 type Page = keyof typeof pagePaths;
 
-export function createHeaderControls(navigate: (view: Page) => void) {
+export function createHeaderControls(
+  navigate: (view: Page) => void,
+  showAccountControls: (visible: boolean) => void,
+) {
   function element<T extends HTMLElement = HTMLElement>(selector: string) {
     const node = document.querySelector<T>(selector);
     if (!node)
@@ -52,40 +54,7 @@ export function createHeaderControls(navigate: (view: Page) => void) {
   );
 
   const accountTools = element("#accountHeaderTools");
-  const accountSort = element<HTMLSelectElement>("#accountsSort");
-  const accountSearch = element<HTMLInputElement>("#accountsSearch");
-  const accountFilters = element<HTMLDetailsElement>("#accountsFilterPanel");
-  const accountFilterFields = element("#accountsFilterPanel .filter-fields");
-  const accountFilterTrigger = element("#accountsFilterPanel > summary");
-  const newAccount = element("#newAccountBtn");
-  const searchField = accountSearch.closest<HTMLElement>(".search-field");
-  if (searchField) accountFilterFields.prepend(searchField);
-  accountTools.append(accountSort, accountFilters, newAccount);
-  newAccount.innerHTML =
-    '<span aria-hidden="true">+</span><span class="account-add-label">Add account</span>';
-  newAccount.setAttribute("aria-label", "Add account");
-  for (const option of accountSort.options)
-    option.textContent = option.textContent
-      .replace(" ↓", " (high to low)")
-      .replace(" ↑", " (low to high)");
   const search = element<HTMLInputElement>("#searchBox");
-
-  function positionAccountFilters() {
-    if (!accountFilters.open) return;
-    const anchor = accountFilterTrigger.getBoundingClientRect();
-    const top = header.getBoundingClientRect().bottom + 8;
-    const width = Math.min(350, window.innerWidth - 24);
-    Object.assign(accountFilterFields.style, {
-      position: "fixed",
-      top: `${top}px`,
-      left: `${Math.max(12, Math.min(anchor.right - width, window.innerWidth - width - 12))}px`,
-      right: "auto",
-      width: `${width}px`,
-      maxHeight: `${Math.max(180, window.innerHeight - top - 16)}px`,
-      overflowY: "auto",
-      marginTop: "0",
-    });
-  }
 
   function layoutActions() {
     const hasActions = actions.children.length > 0;
@@ -129,8 +98,6 @@ export function createHeaderControls(navigate: (view: Page) => void) {
     );
     const narrow = window.innerWidth <= 700;
     search.placeholder = narrow ? "Search…" : "Search transactions";
-    accountSearch.placeholder = narrow ? "Search…" : "Search accounts";
-    positionAccountFilters();
   }
   const scheduleGeometry = () => {
     if (frame === undefined) frame = requestAnimationFrame(updateGeometry);
@@ -156,7 +123,7 @@ export function createHeaderControls(navigate: (view: Page) => void) {
       transactionsHome.after(transactionTabs);
     const accountOverview = signed && visible("accounts");
     accountTools.classList.toggle("hidden", !accountOverview);
-    if (!accountOverview) accountFilters.open = false;
+    showAccountControls(accountOverview);
     for (const { view, node, home, destination } of entries) {
       if (signed && visible(view)) {
         if (node.parentElement !== destination) destination.append(node);
@@ -176,26 +143,6 @@ export function createHeaderControls(navigate: (view: Page) => void) {
     scheduleGeometry();
   }
 
-  accountFilters.addEventListener("toggle", positionAccountFilters);
-  accountFilterTrigger.addEventListener("click", scheduleGeometry);
-  document.addEventListener("pointerdown", (event) => {
-    if (
-      accountFilters.open &&
-      event.target instanceof Node &&
-      !accountFilters.contains(event.target)
-    )
-      accountFilters.open = false;
-  });
-  accountFilters.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !accountFilters.open) return;
-    event.preventDefault();
-    accountFilters.open = false;
-    accountFilterTrigger.focus();
-  });
-  for (const id of ["accountsMinAmount", "accountsMaxAmount"]) {
-    const input = element<HTMLInputElement>(`#${id}`);
-    input.addEventListener("blur", () => formatDecimalInput(input));
-  }
   window.addEventListener("resize", scheduleGeometry);
   const geometry = new ResizeObserver(scheduleGeometry);
   geometry.observe(header);

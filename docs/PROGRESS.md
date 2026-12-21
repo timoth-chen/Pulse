@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Accounts filters and obsolete styles · Dec 21, 2026
+
+The account search, sort and filter state now belongs to the Accounts feature. The Base UI popover uses shared buttons, a filter count badge and financial number fields. It preserves the active scope, restores keyboard focus and clears the navbar on narrow screens. The cleanup also removed verified obsolete ledger, Budget, investment and forecast rules without changing their financial models.
+
 ## Workspace runtime · Dec 21, 2026
 
 The typed shell now registers feature lifecycles, route entry, scoped refresh and workspace handoffs. Express no longer serves `application-shell.js`. The service worker removes the retired path on update. Synthetic Chromium checks covered navigation, the owner-switch recovery path and the PWA upgrade. The committed-source candidate passed 505 regression tests and strict TypeScript.

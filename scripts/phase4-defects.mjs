@@ -824,9 +824,9 @@ try {
     })
     .first()
     .click();
-  assert.equal(await page.locator("#accountsGroup").inputValue(), "cash");
   await capture(page, "accounts-allocation");
-  await page.locator("#accountsFilterPanel > summary").click();
+  await page.locator("#accountsFilterTrigger").click();
+  assert.equal(await page.locator("#accountsGroup").inputValue(), "cash");
   await page.locator("#resetAccountFilters").click();
   assert.equal(await page.locator("#accountsGroup").inputValue(), "");
   await page

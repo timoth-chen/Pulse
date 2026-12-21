@@ -180,12 +180,7 @@ export function createOwnerLifecycle({
         });
       selectOwner(owner);
       clearWorkspaces();
-      for (const id of [
-        "fPerson",
-        "fAccount",
-        "fCategory",
-        "accountsSpecific",
-      ]) {
+      for (const id of ["fPerson", "fAccount", "fCategory"]) {
         const control = document.getElementById(id) as
           | HTMLInputElement
           | HTMLSelectElement

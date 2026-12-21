@@ -1,4 +1,5 @@
 import { today as localToday } from "../../components/financial/format";
+import { mountAccountControls } from "../../features/accounts/overview-controls";
 import type { connectTransactionSheetHost } from "../../features/transactions/detail-host";
 import * as routes from "./application-shell";
 import {
@@ -55,10 +56,11 @@ type LegacyWorkspaces = {
   refreshTransactionAfterEdit: () => Promise<void>;
   openAccountDetail: (key: string) => Promise<void>;
   openAccountEditor: (
-    record: Parameters<DashboardOptions["updateBalance"]>[0],
+    record: Parameters<DashboardOptions["updateBalance"]>[0] | undefined,
     options: { updateBalance: boolean },
   ) => Promise<void>;
   loadAccountsOverview: () => Promise<void>;
+  renderAccountGroups: () => Promise<void>;
   refreshOpenAccountDetail: () => Promise<void>;
   loadPayoff: () => Promise<void>;
   closeDetailContext: () => void;
@@ -145,7 +147,16 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
   const clearPayrollMatch = () => payrollLifecycle.clear();
   const clearUploadHistory = () => uploadHistoryLifecycle.clear();
 
-  const headerControls = routes.createHeaderControls(goView);
+  const accountControls = mountAccountControls($("accountHeaderTools"), {
+    reload: () => void legacy.loadAccountsOverview(),
+    resort: () => void legacy.renderAccountGroups(),
+    add: () =>
+      void legacy.openAccountEditor(undefined, { updateBalance: false }),
+  });
+  const headerControls = routes.createHeaderControls(
+    goView,
+    accountControls.show,
+  );
   const forecastLifecycle = routes.createForecastLifecycle({
     outlook: $("pulse-outlook"),
     dedicated: $("pulse-forecast"),
@@ -755,6 +766,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       taxDocumentLifecycle.clear();
       expenseLifecycle.clear();
       calendarLifecycle.clear();
+      accountControls.clearScope();
       legacy.clearAccountsWorkspace();
       clearBudgetWorkspace();
       clearInvestmentWorkspace();
@@ -825,6 +837,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       return view();
     },
     recordAccountPath: pulseRouter.recordAccount,
+    accountControls,
     renderApplicationShell,
     refreshAccounts,
     get accounts() {
@@ -858,6 +871,8 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       void loadCoverage();
     },
     leave() {
+      accountControls.clearScope();
+      accountControls.show(false);
       clearTransactionWorkspace();
       clearInvestmentWorkspace();
       clearPayrollMatch();

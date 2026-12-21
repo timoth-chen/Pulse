@@ -42,7 +42,7 @@ function legacyWorkspaces(){
   const refreshImports=()=>Promise.all([loadBalanceImports(),loadImportOptions()]);
   return {
     read:api,write:post,update:put,remove:del,
-    openAccountDetail,openAccountEditor,loadAccountsOverview,refreshOpenAccountDetail,loadPayoff,
+    openAccountDetail,openAccountEditor,loadAccountsOverview,renderAccountGroups,refreshOpenAccountDetail,loadPayoff,
     closeDetailContext,clearAccountsWorkspace,refreshTransactionAfterEdit,
     openBudgetRepayments,renderBudgetWorkspace,resetBudgetEditors,openBudgetSources,reorderBudgetGroups,addBudgetInline,
     openInvestmentImport,writeInvestmentOverview,renderInvestmentPortfolio,clearInvestmentViews,

@@ -25,17 +25,14 @@ async function readAccountWorkspace(url){
 const accountTypeNames = { checking:'Chequing', savings:'Savings', cash:'Cash', investment:'Investment', credit:'Credit card', other:'Other asset', loan:'Loan' };
 async function loadAccountsOverview() {
   const request = ++accountRequest,scope=ownerScopeVersion;
-  const params = new URLSearchParams({ period:$('accountsRange').value,frequency:$('accountsFrequency').value,group:$('accountsGroup').value,account:$('accountsSpecific').value,minAmount:$('accountsMinAmount').value,maxAmount:$('accountsMaxAmount').value,q:$('accountsSearch').value });
+  const params = new URLSearchParams({ period:$('accountsRange').value,frequency:$('accountsFrequency').value,...pulse.accountControls.filters });
   try {
     const data = await readAccountWorkspace('/api/accounts-overview?' + params);
     if (request !== accountRequest||scope!==ownerScopeVersion) return;
     accountsOverviewData = data;
-    const selected=$('accountsSpecific').value;
-    $('accountsSpecific').innerHTML='<option value="">All accounts</option>'+data.accountOptions.map(a=>`<option value="${esc(a.value)}">${esc(a.label)}</option>`).join('');
-    $('accountsSpecific').value=selected;
+    pulse.accountControls.setOptions(data.accountOptions);
     $('accountsNetWorth').textContent = money(data.netWorth);
     $('accountsChange').textContent = data.change === null ? 'No earlier balance available for this period.' : `${data.change>=0?'+':'−'}${money(Math.abs(data.change))}${data.changePercent!==null?` (${data.changePercent>0?'+':''}${data.changePercent}%)`:''} since ${shortAccountDate(data.history[0].date)}`;
-    $('accountFilterCount').textContent=[params.get('account'),params.get('group'),params.get('minAmount'),params.get('maxAmount')].filter(Boolean).length||'';
     renderBalanceHistory(data.history,'accountsHistoryPanel');
     if(data.attribution)void renderAccountsAttribution(data.attribution,request);
     renderAccountsChart();
@@ -98,7 +95,7 @@ async function renderAccountGroups() {
     $('accountsEmpty').classList.add('hidden');
     accountsList.render({
       scope:JSON.stringify([signedInUser?.id,selectedOwner]),
-      groups:accountsOverviewData.groups,search:$('accountsSearch').value,sort:$('accountsSort').value,
+      groups:accountsOverviewData.groups,search:pulse.accountControls.filters.q,sort:pulse.accountControls.sort,
       open:openAccountDetail,
       async show(key,include){
         if(scope!==ownerScopeVersion)return;
@@ -186,9 +183,7 @@ async function openAccountEditor(account,{updateBalance=false,statement=false}={
   });
  }catch(error){if(current())$('accountsMsg').textContent=error.message;}
 }
-$('newAccountBtn').onclick=()=>openAccountEditor();
-['accountsSpecific','accountsGroup','accountsRange','accountsFrequency','accountsMinAmount','accountsMaxAmount'].forEach(id=>$(id).onchange=loadAccountsOverview);
-let accountSearchTimer;$('accountsSearch').oninput=()=>{clearTimeout(accountSearchTimer);accountSearchTimer=setTimeout(loadAccountsOverview,180);};$('accountsSort').onchange=renderAccountGroups;
+['accountsRange','accountsFrequency'].forEach(id=>$(id).onchange=loadAccountsOverview);
 $('downloadAccounts').onclick=()=>{
   if(!accountsOverviewData)return;
   // Prefix spreadsheet formula markers in text columns; quoting alone doesn't neutralize formulas.
@@ -215,7 +210,7 @@ $('accountsChartMode').onchange=renderAccountsChart;
 async function renderAccountComposition(data,mode){
  const host=$('accountsChart'),version=(accountGraphVersions.get(host)||0)+1;
  accountGraphVersions.set(host,version);
- const filter=group=>{$('accountsGroup').value=group;void loadAccountsOverview();};
+ const filter=pulse.accountControls.filterGroup;
  try{
   accountBalanceViews||=await (await loadAccountsModule()).loadBalanceViews();
   if(!host.isConnected||version!==accountGraphVersions.get(host))return;
@@ -223,8 +218,6 @@ async function renderAccountComposition(data,mode){
   else accountBalanceViews.renderAccountAllocation(host,{data,filter});
  }catch(error){if(host.isConnected&&version===accountGraphVersions.get(host))host.textContent=error.message;}
 }
-
-$('resetAccountFilters').onclick=()=>{for(const id of ['accountsSearch','accountsSpecific','accountsGroup','accountsMinAmount','accountsMaxAmount'])$(id).value='';$('accountsSort').value='balance';loadAccountsOverview();};
 
 function setAccountsChartTab(history){
  $('accountsOverviewTab').setAttribute('aria-selected',String(!history));$('accountsHistoryTab').setAttribute('aria-selected',String(history));
