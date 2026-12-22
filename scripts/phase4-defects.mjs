@@ -779,9 +779,8 @@ try {
     .fill("Groceries");
   await entry.getByRole("option", { name: "Groceries", exact: true }).click();
   await entry.getByLabel("Amount (negative = spending)").fill("-14.32");
-  await entry
-    .getByLabel("Account", { exact: true })
-    .selectOption("Juniper Chequing");
+  await entry.getByRole("combobox", { name: "Account", exact: true }).click();
+  await page.getByRole("option", { name: /^Juniper Chequing\b/ }).click();
   const saved = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/transactions" &&
