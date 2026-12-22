@@ -73,7 +73,7 @@ function bindCleanInvestmentAccounts(root,data,presentation){
     add:trigger=>{if(current())void editInvestmentPosition({accountId:account.id},data.accounts,undefined,trigger);},
     prices:()=>{if(current())void openInvestmentHistorySetup(account);},
     reconcile:()=>{if(current())void openInvestmentReconstruction(account,data);},
-    editAccount:()=>{if(current())void openAccountEditor(account);},
+    editAccount:()=>{if(current())void pulse.accountsWorkspace.edit(account);},
    },{
     scope:JSON.stringify([profile,owner]),account,
     holdings:data.holdings.filter(row=>row.accountId===account.id),

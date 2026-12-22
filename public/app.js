@@ -10,7 +10,6 @@ const sessionRuntime=import('/dashboard-assets/session.js');
 let browserSession;
 const activeOwnerName=()=>browserSession?.activeOwnerName()??'';
 const setOwnerScope=(owner,options)=>pulse.setOwnerScope(owner,options);
-const refreshOwnerChoices=()=>pulse.refreshOwnerChoices();
 for(const [name,key] of Object.entries({selectedOwner:'owner',ownerScopeVersion:'version',scopeOwners:'owners',signedInUser:'profile',defaultOwnerView:'defaultView'})){
   Object.defineProperty(window,name,{get:()=>browserSession?.ownerScope[key]});
 }
@@ -35,14 +34,13 @@ const refreshAccounts=()=>pulse?.refreshAccounts();
 const loadDashboard=()=>pulse?.loadDashboard();
 const loadCoverage=()=>pulse?.loadCoverage();
 const loadTransactions=()=>pulse?.loadTransactions();
-const loadAccountsLoans=()=>pulse?.loadAccountsLoans();
 
 function legacyWorkspaces(){
   const refreshImports=()=>Promise.all([loadBalanceImports(),loadImportOptions()]);
   return {
     read:api,write:post,update:put,remove:del,
-    openAccountDetail,openAccountEditor,loadAccountsOverview,renderAccountGroups,refreshOpenAccountDetail,loadPayoff,
-    closeDetailContext,clearAccountsWorkspace,refreshTransactionAfterEdit,
+    openAccountDetail,refreshOpenAccountDetail,currentAccountDetail:()=>activeAccountKey,
+    closeDetailContext,refreshTransactionAfterEdit,
     openInvestmentImport,writeInvestmentOverview,renderInvestmentPortfolio,clearInvestmentViews,
     openUploadCenter,openBalanceUploadHistory,openTransactionUploadHistory,uploadPersonValue,clearImportReview,
     importingOwner(){const selection=uploadSelection();return selection.kind==='payroll'?selection.owner:undefined;},

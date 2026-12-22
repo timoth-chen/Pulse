@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Accounts and Payoff runtime · Dec 22, 2026
+
+Accounts and Payoff now own scoped reads, account and loan editors, balance tabs and visibility. The classic Accounts script and dedicated chart tab styles were retired. Synthetic Chromium, Firefox and WebKit navigation passed, as did the seven-width Accounts and Payoff matrix and the linked property, vehicle and lease checks.
+
 ## Typed Budget plan and allocation · Dec 21, 2026
 
 The Budget feature now owns its plan projection, allocation editors, saved group order and row preferences. The source uses one typed allocation contract and keeps owner, profile and month attached to drafts. Express and the service worker no longer serve the old Budget script.

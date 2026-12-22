@@ -111,7 +111,7 @@ The Calendar React workspace renders month navigation, dated lists and unschedul
 
 ## Accounts and Account Detail boundaries
 
-Scoped Accounts, Account Detail and activity options are read through one profile-and-owner TanStack Query client. Accounts renders groups and visibility controls in React. Account Detail shares the semantic transaction table, anchored inline editors, category identities and Sheet with Transactions. Account-specific filters are stored per profile, owner view and account. Balance performance and history render as an ECharts series and an accessible table over existing dated balance records. Group breakdown, allocation charts, specialized investment and credit views, Notes and account editing still use their existing adapters.
+Scoped Accounts, Account Detail and activity options are read through one profile-and-owner TanStack Query client. Accounts renders groups and visibility controls in React. Account Detail shares the semantic transaction table, anchored inline editors, category identities and Sheet with Transactions. Account-specific filters are stored per profile, owner view and account. Balance performance and history render as an ECharts series and an accessible table over existing dated balance records. The typed Accounts lifecycle owns overview reads, chart switching, net worth export and account editing. The typed Payoff lifecycle owns loan reads, previews and editing. Account Detail and Investments still coordinate their specialized evidence through feature handoffs.
 
 ## Budget Workspace boundaries
 

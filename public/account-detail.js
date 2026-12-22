@@ -7,8 +7,8 @@ function clearDetailBody(){
  disposeDetailLoan?.();disposeDetailLoan=null;
  disposeCardCycles?.();disposeCardCycles=null;
  disposeInvestmentEvidence($('accountDetailContent'));
- disposeAccountBalanceView($('detailBalanceChart'));
- disposeAccountBalanceView($('detailHistoryPanel'));
+ pulse.accountsWorkspace.disposeBalance($('detailBalanceChart'));
+ pulse.accountsWorkspace.disposeBalance($('detailHistoryPanel'));
  accountActivity?.dispose();accountActivity=null;
  disposeDetailFrame?.();disposeDetailFrame=null;
 }
@@ -38,8 +38,8 @@ async function loadAccountDetail(key,period){
  const request=++detailRequest,scope=ownerScopeVersion;
  const [kind,id]=key.split(':');period=period||$('detailPeriod')?.value||'6m';
  try{
-  const d=await readAccountWorkspace(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
-  const [options,parts]=await Promise.all([readAccountWorkspace('/api/transaction-options'),loadAccountsModule()]);
+  const d=await pulse.accountsWorkspace.scopedRead(`/api/account-detail/${kind}/${id}?period=${encodeURIComponent(period)}`);if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
+  const [options,parts]=await Promise.all([pulse.accountsWorkspace.scopedRead('/api/transaction-options'),pulse.accountsWorkspace.parts()]);
   const {mountAccountDetailFrame}=await parts.loadAccountDetailFrame();
   if(request!==detailRequest||key!==activeAccountKey||scope!==ownerScopeVersion)return;
   accountDetailData=d;pulse.transactionLifecycle.setCatalog(options.categories);
@@ -49,42 +49,42 @@ async function loadAccountDetail(key,period){
   $('accountDetailContent').replaceChildren();
   const setTab=tab=>{
    detailActiveTab=tab;
-   if(tab==='overview'&&a.type!=='investment')renderNetWorthChart(d.history,'detailBalanceChart',debt?'Amount owed':'Balance');
+   if(tab==='overview'&&a.type!=='investment')pulse.accountsWorkspace.chart($('detailBalanceChart'),{points:d.history,label:debt?'Amount owed':'Balance'});
   };
   const mounted=mountAccountDetailFrame($('accountDetailContent'),$('accountDetailHeaderTools'),{
-   data:d,loan:kind==='loan',owner:accountOwnerLabel(a),accountType:accountTypeNames[a.type]||(kind==='loan'?'Loan':'Account'),
+   data:d,loan:kind==='loan',owner:pulse.accountsWorkspace.ownerLabel(a),accountType:pulse.accountsWorkspace.typeNames[a.type]||(kind==='loan'?'Loan':'Account'),
    tab:detailActiveTab,period,onTab:setTab,onPeriod:period=>loadAccountDetail(key,period),
-   onEdit:()=>kind==='loan'?openLoanEditor(a):openAccountEditor(a),
+   onEdit:()=>kind==='loan'?pulse.loansWorkspace.edit(a):pulse.accountsWorkspace.edit(a),
   });
   disposeDetailFrame=mounted.frame;disposeDetailControls=mounted.controls;
   disposeAccountImport=parts.mountAccountImportMenu($('accountImportMenu'),a.type,kind=>openUploadCenter(kind,{account:a.name,owner:a.person||'',accountOnly:true}));
   if(a.type==='other'&&kind==='account'&&a.assetDetails?.kind!=='property')void mountScopedVehicleValue(a,key,request,scope);
   if(d.assetPosition||d.financedAsset||a.reportingShares&&Object.keys(a.reportingShares).length||a.renewalDate||a.amortizationMonths||a.mortgageTermMonths){
    const host=document.createElement('div');host.className='pulse-dashboard-ui tw:my-3';$('detailOverviewPanel').prepend(host);
-   const {loadAssetFacts}=await loadAccountsModule();const {mountAssetFacts}=await loadAssetFacts();
+   const {loadAssetFacts}=await pulse.accountsWorkspace.parts();const {mountAssetFacts}=await loadAssetFacts();
    if(request!==detailRequest||scope!==ownerScopeVersion||!host.isConnected)return;disposeAssetFacts=mountAssetFacts(host,d,openAccountDetail);
   }
   await renderAccountTransactions();
   if(request!==detailRequest||scope!==ownerScopeVersion)return;
   if(a.type==='credit')void mountScopedCardRewards(a,d,key,request,scope);
-  renderBalanceHistory(d.history,'detailHistoryPanel',debt?'Amount owed':'Balance',{
+  pulse.accountsWorkspace.history($('detailHistoryPanel'),{points:d.history,label:debt?'Amount owed':'Balance',
    observations:d.observations||[],
    editObservation:observation=>openHistoricalObservation(a,key,observation),
   });
   setTab(detailActiveTab);
   if(a.type==='credit')void mountScopedCardCycles(a,d,request,scope);
-  $('detailOverviewToggle').onchange=async()=>{const box=$('detailOverviewToggle');box.disabled=true;try{await setOverviewVisibility(key,box.checked);loadDashboard();}catch(e){box.checked=!box.checked;$('detailMsg').textContent=e.message;}finally{box.disabled=false;}};
+  $('detailOverviewToggle').onchange=async()=>{const box=$('detailOverviewToggle');box.disabled=true;try{await pulse.accountsWorkspace.setVisibility(key,box.checked);loadDashboard();}catch(e){box.checked=!box.checked;$('detailMsg').textContent=e.message;}finally{box.disabled=false;}};
   $('saveDetailNotes').onclick=async()=>{try{await put(`/api/${kind==='loan'?'loans':'accounts'}/${id}`,{note:$('detailNotes').value});$('detailMsg').textContent='Notes saved.';}catch(e){$('detailMsg').textContent=e.message;}};
   $('detailAddTransaction').onclick=()=>{pulse.openNewTransaction({account:a.name,person:a.person||''});};
   if($('detailAddHolding'))$('detailAddHolding').onclick=()=>openHoldingFromAccount(a.id);
   if(a.type==='investment'&&typeof enhanceInvestmentDetail==='function'){
    await enhanceInvestmentDetail(a,key,request);
-   if(request===detailRequest&&scope===ownerScopeVersion&&$('detailBalanceChart')&&!$('detailBalanceChart').dataset.investmentEnhanced&&detailActiveTab!=='history')renderNetWorthChart(d.history,'detailBalanceChart','Balance');
+   if(request===detailRequest&&scope===ownerScopeVersion&&$('detailBalanceChart')&&!$('detailBalanceChart').dataset.investmentEnhanced&&detailActiveTab!=='history')pulse.accountsWorkspace.chart($('detailBalanceChart'),{points:d.history,label:'Balance'});
   }
   if($('detailPayoffPlan')){
-   $('detailPayoffPlan').onclick=()=>{goView('payoff');openLoanEditor(a);};
+   $('detailPayoffPlan').onclick=()=>{goView('payoff');pulse.loansWorkspace.edit(a);};
    const host=$('detailLoanHistory');
-   const {renderLoanHistory}=await loadLoansModule();
+   const {renderLoanHistory}=await import('/dashboard-assets/loans.js');
    if(request===detailRequest&&scope===ownerScopeVersion&&host.isConnected)disposeDetailLoan=renderLoanHistory(host,d.payoff);
   }
  }catch(e){if(request===detailRequest){clearDetailProjection();$('accountDetailContent').innerHTML=`<div class="card"><p>${esc(e.message)}</p></div>`;}}
@@ -106,7 +106,7 @@ async function renderAccountTransactions(){
  if(!host||!data)return;
  const current=()=>scope===ownerScopeVersion&&key===activeAccountKey&&host.isConnected&&accountDetailData===data;
  try{
-  const {mountAccountActivity}=await loadAccountsModule();
+  const {mountAccountActivity}=await pulse.accountsWorkspace.parts();
   if(!current())return;
   host.classList.add('transaction-table-wrap','pulse-dashboard-ui');
   accountActivity||=mountAccountActivity(host,$('detailTransactionMessage'),$('detailFilteredSummary'),$('accountActivityFilters'));
@@ -117,7 +117,7 @@ async function renderAccountTransactions(){
    edits:{
     profile:signedInUser?.id||'',scope:selectedOwner,owners:scopeOwners,categories:pulse.transactionLifecycle.catalog(),
     async readOptions(){
-     const [options,{items}]=await Promise.all([readAccountWorkspace('/api/transaction-options'),readAccountWorkspace('/api/accounts')]);
+     const [options,{items}]=await Promise.all([pulse.accountsWorkspace.scopedRead('/api/transaction-options'),pulse.accountsWorkspace.scopedRead('/api/accounts')]);
      if(!current())throw Error('The account view changed. Reopen the transaction.');
      return {...options,accounts:items.filter(account=>!account.archived)};
     },
@@ -145,7 +145,7 @@ async function mountScopedVehicleValue(account,key,request,scope){
  const path='/api/accounts/'+encodeURIComponent(account.id)+'/vehicle';
  const scoped=url=>url+'?'+new URLSearchParams({scopeOwner:owner});
  try{
-  const {loadVehicleValue}=await loadAccountsModule();
+  const {loadVehicleValue}=await pulse.accountsWorkspace.parts();
   const {mountVehicleValue}=await loadVehicleValue();
   const holder=$('accountDetailContent').querySelector('.detail-columns>div');
   if(!current()||!holder)return;
@@ -164,14 +164,14 @@ async function mountScopedVehicleValue(account,key,request,scope){
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(current())void refreshAccounts().then(()=>{if(current())return refreshOpenAccountDetail();}).catch(error=>{if(current()&&$('detailMsg'))$('detailMsg').textContent=error.message;});
    },
-   record:()=>openAccountEditor(account,{updateBalance:true}),
+   record:()=>pulse.accountsWorkspace.edit(account,{updateBalance:true}),
   });
  }catch(error){if(current()&&$('detailMsg'))$('detailMsg').textContent=error.message;}
 }
 
 async function mountScopedCardCycles(card,data,request,scope){
  try{
-  const {loadCardCycles}=await loadAccountsModule();
+  const {loadCardCycles}=await pulse.accountsWorkspace.parts();
   const {mountCardCycles}=await loadCardCycles();
   if(request!==detailRequest||scope!==ownerScopeVersion||activeAccountKey!=='account:'+card.id)return;
   const cycles=$('detailCardCycles'),details=$('detailCreditDetails');
@@ -179,7 +179,7 @@ async function mountScopedCardCycles(card,data,request,scope){
   disposeCardCycles=mountCardCycles(cycles,details,{
    card,statement:data.statement,transactions:data.transactions,
    funding:accountsCache.find(item=>item.id===card.payFromAccountId)?.name,
-   edit:()=>openAccountEditor(card,{statement:true}),
+   edit:()=>pulse.accountsWorkspace.edit(card,{statement:true}),
   });
  }catch(error){if(request===detailRequest&&$('detailMsg'))$('detailMsg').textContent=error.message;}
 }
@@ -192,7 +192,7 @@ async function mountScopedCardRewards(account,data,key,request,scope){
  const scoped=path=>path+'?'+new URLSearchParams({scopeOwner:owner});
  const checked=()=>{if(!current())throw Error('Reopen this account in the selected owner view.');};
  try{
-  const {loadCardRewards}=await loadAccountsModule();
+  const {loadCardRewards}=await pulse.accountsWorkspace.parts();
   const {mountCardRewards}=await loadCardRewards();
   if(!current())return;
   disposeCardRewards=mountCardRewards(host,{
@@ -207,7 +207,7 @@ async function openHistoricalObservation(account,key,observation){
  const scope=ownerScopeVersion,profile=signedInUser?.id,owner=selectedOwner;
  const current=()=>scope===ownerScopeVersion&&profile===signedInUser?.id&&key===activeAccountKey;
  try{
-  const {loadObservedBalance}=await loadAccountsModule();
+  const {loadObservedBalance}=await pulse.accountsWorkspace.parts();
   const {openObservedBalance}=await loadObservedBalance();
   if(!current())return;
   closeHistoricalEditor?.();

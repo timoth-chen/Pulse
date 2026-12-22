@@ -265,7 +265,7 @@ $('invSettings').onclick=async()=>{
     const {result}=await post(scoped(endpoint+'/'+encodeURIComponent(id)+'/sync'),{});
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(current()){await pulse.loadInvestments({fresh:true});void loadDashboard();}
-    return 'IBKR updated through '+shortAccountDate(result.date)+'. '+result.holdings+' holdings · '+money(result.valueCAD)+' CAD.';
+    return 'IBKR updated through '+new Date(result.date+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})+'. '+result.holdings+' holdings · '+money(result.valueCAD)+' CAD.';
    },
    async quotes(){
     check();

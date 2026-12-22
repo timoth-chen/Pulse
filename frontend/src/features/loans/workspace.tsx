@@ -19,7 +19,6 @@ import { LoanHistory } from "./history";
 import type { Loan, Projection, Terms } from "./types";
 
 export { renderLoanHistory } from "./history";
-export const loadLoanEditor = () => import("./loan-editor");
 
 type Scope = readonly [string, string];
 type Props = {

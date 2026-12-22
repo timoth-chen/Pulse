@@ -365,10 +365,12 @@ export function mountDashboard(element: HTMLElement) {
 
 export function mountWorthAttribution(element: HTMLElement) {
   const root = createRoot(element);
-  return (result: NetWorthAttribution) =>
+  return (result: NetWorthAttribution | null) =>
     root.render(
-      <div className="pulse-dashboard-ui">
-        <WorthAttribution result={result} />
-      </div>,
+      result && (
+        <div className="pulse-dashboard-ui">
+          <WorthAttribution result={result} />
+        </div>
+      ),
     );
 }

@@ -188,7 +188,7 @@ async function loadBalanceImports(){
   importBalanceView||=mountBalanceReview($('balanceImportList'));
   importBalanceView({
    items,scope:key,
-   accountTypes:Object.entries({...accountTypeNames,loan:'Loan / credit line'}).map(([value,label])=>({value,label})),
+   accountTypes:Object.entries({...pulse.accountsWorkspace.typeNames,loan:'Loan / credit line'}).map(([value,label])=>({value,label})),
    owners:scopeOwners.filter(owner=>owner.value&&!owner.value.startsWith('__')),
    async commit(id,approval){
     if(!current())throw Error('The balance review changed. Reopen the draft.');
