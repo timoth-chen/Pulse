@@ -89,10 +89,11 @@ try {
     });
   }
   await measure("cold", () => page.goto("/investments", { waitUntil: "domcontentloaded" }));
-  await page.evaluate(() => window.goView("accounts"));
+  const navigate = (path) => page.locator(`#mainNavigation a[href="${path}"]`).evaluate((link) => link.click());
+  await navigate("/accounts");
   await page.locator("#view-investments").waitFor({ state: "hidden" });
   await page.evaluate(() => performance.clearResourceTimings());
-  await measure("warm", () => page.evaluate(() => window.goView("investments")));
+  await measure("warm", () => navigate("/investments"));
   const group = page.locator("[data-investment-account-group]").nth(1);
   if (await group.evaluate((element) => element.open)) await group.locator("summary").first().click();
   const accountStart = performance.now();

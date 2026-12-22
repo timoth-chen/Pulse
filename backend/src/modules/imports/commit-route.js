@@ -169,7 +169,7 @@ module.exports = (
     s.status = 'committed';
     s.committedAt = new Date().toISOString();
     const investmentReconciliation =
-      require('../../../../lib/investment-reconcile').applyNew(
+      require('../investments/investment-reconcile').applyNew(
         db,
         activities.map((a) => a.accountId),
         { id, actor: req.user.name },

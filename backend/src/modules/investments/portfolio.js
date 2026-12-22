@@ -1,8 +1,8 @@
 "use strict";
 
-const { accountSummary } = require("../../../../lib/investment-review");
-const { stale } = require("../../../../lib/investment-history");
-const { present } = require("../../../../lib/other-investments");
+const { accountSummary } = require("./investment-review");
+const { stale } = require("./investment-history");
+const { present } = require("./other-investments");
 const { matches } = require("../../../../lib/account-names");
 
 function groupByAccount(rows) {

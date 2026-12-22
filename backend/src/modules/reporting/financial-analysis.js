@@ -39,7 +39,7 @@ function snapshot(
       ...(r.kind === "pension"
         ? {
             payroll:
-              require("../../../../lib/other-investments").pensionSummary(
+              require("../investments/other-investments").pensionSummary(
                 db,
                 r,
               ),

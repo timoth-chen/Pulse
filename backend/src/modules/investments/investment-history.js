@@ -1,5 +1,5 @@
 'use strict';
-const crypto=require('node:crypto'),{validDate}=require('./payroll'),{parseCsv}=require('./csv');
+const crypto=require('node:crypto'),{validDate}=require('../../../../lib/payroll'),{parseCsv}=require('../../../../lib/csv');
 const round=n=>Math.round(n*100)/100,day=n=>new Date(n).toISOString().slice(0,10),time=d=>Date.parse(d+'T12:00:00Z'),noncash=a=>['SecurityTransfer','LegacyCorporateAction','OptionExpiry','NonCashDistribution'].includes(a.activityType)||/Adjusted Cost Base Entry Only/i.test(a.raw?.description||a.merchant||'');
 const tradeTypes=['Trade','Buy','Sell','SecurityTransfer','LegacyCorporateAction','OptionExpiry'],cashTypes=['MoneyMovement','Deposit','Withdrawal','CashDeposit','CashWithdrawal','Contribution','Trade','Buy','Sell','Dividend','Distribution','Interest','Fee','Tax','WithholdingTax','AdministrativePayment','ReturnOfCapital'];
 const seriesKey=m=>m.providerSymbol+'|'+m.currency;

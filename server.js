@@ -29,9 +29,10 @@ const {linkTransfer,balanceChanges,validDate:validMovementDate,claimBalance}=req
 const {alreadySeparated}=require('./lib/splits');
 const {categoryInfo,categoryCatalog,financialSummary,flowKind}=require('./lib/categories');
 const {budgetMonth,portions}=require('./lib/planning');
-const {loanPlan,loanScenario}=require('./lib/loan-plan');
+const { registerLoanRoutes, loanProgress } = require('./backend/src/modules/loans/routes');
+const { sync: syncLoanLedger } = require('./backend/src/modules/loans/loan-ledger');
 const {syncOwnerProfiles}=require('./lib/profiles');
-const { scopedDb, ownerOptions, ownerKey, ownerMatches, recordOwners } = require('./lib/owner-scope');
+const { scopedDb, ownerOptions, ownerMatches, recordOwners } = require('./lib/owner-scope');
 
 const PORT = verification ? 0 : process.env.PORT || 8080;
 const HOST = verification ? '127.0.0.1' : process.env.HOST;
@@ -47,11 +48,11 @@ function saveDb(confirmedAccountId) {
   require('./lib/account-ledger').sync(db, undefined, confirmedAccountId);
   require('./lib/account-ledger').recordHistory(db);
   require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
-  require('./lib/loan-ledger').sync(db);
+  syncLoanLedger(db);
   captureBalances(db);
   try { store.save(db); } catch(e) { db=store.load(); throw e; }
 }
-const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(require('./lib/loan-ledger').sync(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
+const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(syncLoanLedger(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
 const markContributions = require('./lib/budget-repayments').markContributions;
 function readFinancialDb(req) {
   const view = readDb(req);
@@ -93,37 +94,7 @@ function requireAuth(req, res, next) {
 }
 const publicUser = u => ({ id: u.id, name: u.name, email: u.email });
 
-// ---------- dates / periods ----------
-function addDays(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
-function addMonths(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); return x.toISOString().slice(0, 10); }
-const periodDateLabel=date=>new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(date+'T12:00:00Z'));
-function periodFor(range, anchor, customFrom='', customTo='') {
-  const a = anchor || todayStr();
-  if(range==='custom'){
-    const fromTime=Date.parse(customFrom+'T12:00:00Z'),toTime=Date.parse(customTo+'T12:00:00Z');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(customFrom)||!/^\d{4}-\d{2}-\d{2}$/.test(customTo)||!Number.isFinite(fromTime)||!Number.isFinite(toTime)||customFrom>customTo)throw Error('Choose a valid custom date range.');
-    if((toTime-fromTime)/86400000>3660)throw Error('Custom dashboard ranges can cover at most ten years.');
-    return {range,start:customFrom,end:customTo,label:periodDateLabel(customFrom)+'–'+periodDateLabel(customTo)};
-  }
-  if (range === 'day') return { range, start: a, end: a, label: periodDateLabel(a) };
-  if (range === 'week') {
-    const dow = new Date(a + 'T00:00:00Z').getUTCDay(); // 0 Sun
-    const mondayOffset = (dow + 6) % 7;
-    const start = addDays(a, -mondayOffset), end = addDays(start, 6);
-    return { range, start, end, label: `${periodDateLabel(start)}–${periodDateLabel(end)}` };
-  }
-  if(range==='quarter'){const month=Number(a.slice(5,7)),quarter=Math.ceil(month/3),start=`${a.slice(0,4)}-${String((quarter-1)*3+1).padStart(2,'0')}-01`,end=addDays(addMonths(start,3),-1);return {range,start,end,label:`Q${quarter} ${a.slice(0,4)}`};}
-  if (range === 'year') return { range, start: a.slice(0, 4) + '-01-01', end: a.slice(0, 4) + '-12-31', label: a.slice(0, 4) };
-  const start=a.slice(0,7)+'-01';return {range:'month',start,end:addDays(addMonths(start,1),-1),label:new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(start+'T12:00:00Z'))};
-}
-function shiftAnchor(range, anchor, dir) {
-  const a = anchor || todayStr();
-  if (range === 'day') return addDays(a, dir);
-  if (range === 'week') return addDays(a, dir * 7);
-  if (range === 'quarter') return addMonths(a, dir * 3);
-  if (range === 'year') return addMonths(a, dir * 12);
-  return addMonths(a, dir);
-}
+const { addDays, addMonths } = require('./backend/src/modules/dashboard/period.cts');
 
 // ---------- CSV ----------
 const isTransferTx=tx=>tx.splits?.length?tx.splits.every(s=>flowKind({...tx,...s,splits:undefined},db.categories)==='transfer'):flowKind(tx,db.categories)==='transfer';
@@ -327,7 +298,7 @@ app.post('/api/logout', (req, res) => {
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user), householdUsers: db.users.map(publicUser) }));
 
 require('./backend/src/modules/accounts/routes').registerAccountRoutes(app, {
-  requireAuth, getDb: () => db, readDb, saveDb, today: todayStr, loanProgress, assetOwnership,
+  requireAuth, getDb: () => db, readDb, saveDb, today: todayStr, loanProgress: (loan) => loanProgress(loan, todayStr()), assetOwnership,
   saveObservation: () => store.save(db),
   reload: () => { db = store.load(); },
 });
@@ -404,10 +375,10 @@ crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','s
 crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth','owners','reportingShares','assetAccountId','amortizationMonths','mortgageTermMonths','renewalDate']);
 
 require('./lib/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
-require('./lib/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
-require('./lib/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
+require('./backend/src/modules/investments/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
+require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
+require('./backend/src/modules/investments/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
 require('./backend/src/modules/bills/calendar-routes').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
   quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
@@ -491,65 +462,12 @@ function summarise(list,options={}){
  const byAccount=new Map();for(const t of list)if(!t.hidden&&!t.pending&&flowKind(t,db.categories)!=='transfer')byAccount.set(t.account||'No account',(byAccount.get(t.account||'No account')||0)+Math.abs(t.amount));
  return {...summary,byCategory:summary.byCategory.map(c=>({...c,color:categoryInfo(c.label,db.categories).color})),count:list.length,byAccount:[...byAccount].map(([label,total])=>({label,total:round(total)})).sort((a,b)=>b.total-a.total),largest:list.filter(t=>!t.pending&&!t.hidden&&flowKind(t,db.categories)==='expense').sort((a,b)=>a.amount-b.amount).slice(0,5)};
 }
-const { dashboardReport, dashboardHome, torontoDay } = require('./backend/src/modules/dashboard/report');
-const { alertUpdate, dashboardAttention } = require('./backend/src/modules/dashboard/attention');
-const dashboardAlertScope = (req) => req.query.scopeOwner ? ownerKey(req.query.scopeOwner) : '';
-app.get('/api/dashboard', requireAuth, (req, res) => {
-  const { range: requestedRange, date, from, to } = req.query;
-  const today = torontoDay.format(new Date());
-  const range = ['day', 'week', 'month', 'quarter', 'year', 'custom'].includes(requestedRange) ? requestedRange : 'month';
-  const anchor = date === undefined ? today : String(date);
-  if (!validMovementDate(anchor)) return res.status(400).json({ error: 'Choose a valid reporting date.' });
-  if (range === 'custom' && (!validMovementDate(from) || !validMovementDate(to))) {
-    return res.status(400).json({ error: 'Choose a valid custom date range.' });
-  }
-  let period;
-  try { period = periodFor(range, anchor, String(from || ''), String(to || '')); }
-  catch (error) { return res.status(400).json({ error: error.message }); }
-  const grouping=String(req.query.grouping||'auto');
-  const budgetMonth=String(req.query.budgetMonth||today.slice(0,7));
-  const worthPeriod=String(req.query.worthPeriod||'1m');
-  const worthAccount=String(req.query.worthAccount||'');
-  if(worthAccount.length>200)return res.status(400).json({error:'Choose a valid net worth account.'});
-  if(!validMovementDate(budgetMonth+'-01')||budgetMonth>today.slice(0,7))
-    return res.status(400).json({error:'Choose a budget month through the current month.'});
-  if(!['1m','3m','6m','ytd','1y','all','reporting'].includes(worthPeriod))
-    return res.status(400).json({error:'Choose a net worth history period.'});
-  if((Date.parse(period.end)-Date.parse(period.start))/86400000>366*120)
-    return res.status(400).json({error:'Choose a reporting range of at most 120 years.'});
-  return res.json(dashboardReport({
-    db, view: readFinancialDb(req), owner: String(req.query.scopeOwner || ''), range, anchor, period, today,
-    viewer:req.user,grouping,budgetMonth,worthPeriod,worthAccount,
-    periodFor, shiftAnchor, summarise, round, addDays, addMonths, isTransferTx, partnerBalances,
-    alertStates: store.dashboardAlertStates(req.user.id, dashboardAlertScope(req)),
-  }));
+require('./backend/src/modules/dashboard/routes').registerDashboardRoutes(app, {
+  requireAuth, getDb: () => db, readFinancialDb, summarise, round, isTransferTx, partnerBalances,
+  alertStates: (viewer, scope) => store.dashboardAlertStates(viewer, scope),
+  saveAlertState: (viewer, scope, key, condition, state) => store.setDashboardAlertState(viewer, scope, key, condition, state),
 });
-app.get('/api/dashboard/home', requireAuth, (req, res) => {
-  res.json(dashboardHome(readFinancialDb(req), torontoDay.format(new Date())));
-});
-app.get('/api/dashboard/investment-history', requireAuth, (req, res) => {
-  const period=String(req.query.period||'3m');
-  if(!['1m','3m','6m','ytd','1y','all'].includes(period))
-    return res.status(400).json({error:'Choose an investment history period.'});
-  const result=accountOverview(db,{group:'investments',owner:String(req.query.scopeOwner||''),period});
-  res.json({period,history:result.history.map(({date,value})=>({date,value})),coverage:result.accountCoverage});
-});
-app.put('/api/dashboard/alert-state', requireAuth, (req, res) => {
-  const { key, condition, action } = req.body || {};
-  if (typeof key !== 'string' || typeof condition !== 'string' ||
-      !['acknowledge', 'snooze', 'restore'].includes(action)) {
-    return res.status(400).json({ error: 'Choose a valid Action Centre update.' });
-  }
-  const scope = dashboardAlertScope(req);
-  const today = torontoDay.format(new Date());
-  const view = scopedDb(db, String(req.query.scopeOwner || ''));
-  const states = store.dashboardAlertStates(req.user.id, scope);
-  const attention = dashboardAttention(view, today, addDays, isTransferTx, states);
-  const state = alertUpdate(attention, { key, condition, action }, today, addDays);
-  if (state === undefined) return res.status(409).json({ error: 'This item has changed or is unavailable in this view. Refresh the Dashboard.' });
-  store.setDashboardAlertState(req.user.id, scope, key, condition, state);
-  res.json({ ok: true });
-});
+const { torontoDay } = require('./backend/src/modules/dashboard/report');
 require('./backend/src/modules/reporting/routes')(app,{requireAuth,readFinancialDb,getDb:()=>db,saveDb,id});
 // Backwards-compatible monthly summary (v1)
 app.get('/api/summary', requireAuth, (req, res) => {
@@ -598,19 +516,7 @@ app.get('/api/investments-overview', requireAuth, (req, res) => {
     byAccount: toList(byAccountMap), byType: toList(byTypeMap),
     investmentAccountsTotal: round(view.accounts.filter(a => a.type === 'investment').reduce((s, a) => s + (Number(a.balance) || 0), 0)) });
 });
-function loanProgress(loan){return loanPlan(loan,todayStr());}
-app.post('/api/loans/:id/preview',requireAuth,(req,res)=>{
-  const loan=readDb(req).loans.find(l=>l.id===req.params.id);
-  if(!loan)return res.status(404).json({error:'Loan not found in this owner view.'});
-  try{res.json(loanScenario(loan,req.body.monthlyPayment,req.body.apr,todayStr()));}
-  catch(e){res.status(400).json({error:e.message});}
-});
-app.get('/api/loans-overview', requireAuth, (req, res) => {
-  const view=readDb(req);
-  const loans = view.loans.map(loanProgress);
-  res.json({ loans, totalOwed: round(loans.reduce((s, l) => s + (Number(l.balance) || 0), 0)),
-    totalMonthlyPayments: round(loans.reduce((s, l) => s + (Number(l.monthlyPayment) || 0), 0)) });
-});
+registerLoanRoutes(app, { requireAuth, readDb, today: todayStr, round });
 
 // ---------- checking coverage / who I owe / funds check ----------
 function coverageFor(account, days = 30) {

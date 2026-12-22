@@ -1,5 +1,5 @@
 'use strict';
-const crypto=require('node:crypto'),values=require('./investment-values'),{validDate}=require('./payroll');
+const crypto=require('node:crypto'),values=require('./investment-values'),{validDate}=require('../../../../lib/payroll');
 const quantity=n=>Math.round(n*1e8)/1e8,hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const activityKey=a=>String(a.providerKey||a.id||'');
 const activityHash=a=>hash([a.date,a.activityType,a.subType,a.currency,a.netCashAmount,a.raw||{}]);

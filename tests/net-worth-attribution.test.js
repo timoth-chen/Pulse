@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { emptyDb } = require('../lib/storage');
 const { overview } = require('../backend/src/modules/accounts/overview');
-const { build, storeSeries } = require('../lib/investment-history');
+const { build, storeSeries } = require('../backend/src/modules/investments/investment-history');
 
 const row = (id, date, shares, netCashAmount, extra = {}) => ({
   id, accountId: 'portfolio', date, activityType: 'Trade', currency: 'CAD', netCashAmount,

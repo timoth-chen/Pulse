@@ -142,3 +142,7 @@ Thirty authored important declarations remain. The generated Tailwind `tw:sr-onl
 | `pulse-design.css`, three forecast declarations | Compact/full Cash Outlook card padding and heading size preserve their local hierarchy against generic card/header rules. |
 
 The four stylesheets and their formula-independent financial compositions remain in production. The source audit traced selectors, library-generated classes and responsive branches. Browser coverage used synthetic scenarios and cannot establish that every remaining selector is needed in every state. Keep the listed compatibility groups open for removal after their specific consumers migrate.
+
+### Scoped server ownership
+
+Dashboard route registration now lives beside its calculations and strict reporting-period helpers. The Express entry supplies the existing scope, summary and storage callbacks. Loan payoff and ledger replay share a Loans domain. Investments owns its portfolio route, evidence, reconciliation and market/provider adapters. These existing CommonJS financial engines retain their established data contracts and direct Node execution. Type new transport and validation boundaries incrementally where the underlying data contract has been verified. Keep Payroll and Budget patches isolated from these relocations.

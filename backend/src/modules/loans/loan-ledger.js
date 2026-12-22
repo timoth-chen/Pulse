@@ -1,6 +1,6 @@
 'use strict';
 // Derive balances from a reported baseline and uniquely matched, posted bill payments.
-const {identityAt}=require('../backend/src/modules/accounts/asset-ownership.cts');
+const {identityAt}=require('../accounts/asset-ownership.cts');
 const cents=n=>Math.round(Number(n)*100),valid=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
 function sync(db,today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date())){
  const before=JSON.stringify([db.loans,db.balanceHistory]);
@@ -12,9 +12,9 @@ function sync(db,today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toront
   for(const p of db.billPayments||[]){
    const b=(db.bills||[]).find(b=>b.id===p.billId&&b.linkedLoanId===l.id),t=(db.transactions||[]).find(t=>t.id===p.transactionId);
    if(!b||!t||t.pending||t.hidden||!(t.amount<0)||t.date>today||b.person&&b.person!==l.person&&!l.owners?.includes(b.person))continue;
-   const date=b.paymentMethod==='chexy'?p.providerDueDate||require('../backend/src/modules/bills/charge-dates').providerDate(b,p.dueDate):p.dueDate;
+   const date=b.paymentMethod==='chexy'?p.providerDueDate||require('../bills/charge-dates').providerDate(b,p.dueDate):p.dueDate;
    if(!valid(date)||date<=a.asOf||date>today)continue;
-   const amount=cents(b.amount);if(!(amount>0)||Math.abs(cents(-t.amount)-cents(require('../backend/src/modules/bills/cost')(b)))>1)continue;
+   const amount=cents(b.amount);if(!(amount>0)||Math.abs(cents(-t.amount)-cents(require('../bills/cost')(b)))>1)continue;
    candidates.push({date,transactionId:t.id,amount,fee:Math.max(0,cents(-t.amount)-amount)});
   }
   // Never apply ambiguous matches or reuse one charge for more than one installment.
@@ -23,7 +23,7 @@ function sync(db,today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toront
   for(const p of rows){if(balance<=0)break;const interest=Math.round(balance*Number(l.apr)/1200),paid=Math.min(p.amount,balance+interest),principal=paid-interest;if(principal<=0)continue;balance-=principal;payments.push({...p,amount:paid/100,fee:p.fee/100,interest:interest/100,principal:principal/100,balance:balance/100,estimated:Number(l.apr)>0});}
   l.balance=balance/100;l.balanceAsOf=payments.at(-1)?.date||a.asOf;a.computedCents=balance;a.computedAsOf=l.balanceAsOf;l.detectedPayments=payments;
   l.nextDueDate=a.nextDueDate;
-  if(payments.length&&a.nextDueDate){const from=payments.at(-1).date,until=new Date(from+'T12:00:00Z');until.setUTCMonth(until.getUTCMonth()+2);const dueDates=require('../backend/src/modules/forecast/dates').recurring(a.nextDueDate,'monthly',a.nextDueDate,until.toISOString().slice(0,10)),paidInstallment=dueDates.find(d=>d.slice(0,7)===from.slice(0,7))||from;l.nextDueDate=dueDates.find(d=>d>paidInstallment)||a.nextDueDate;if(l.paymentEndOfMonth){const d=new Date(l.nextDueDate+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1,0);l.nextDueDate=d.toISOString().slice(0,10);}}
+  if(payments.length&&a.nextDueDate){const from=payments.at(-1).date,until=new Date(from+'T12:00:00Z');until.setUTCMonth(until.getUTCMonth()+2);const dueDates=require('../forecast/dates').recurring(a.nextDueDate,'monthly',a.nextDueDate,until.toISOString().slice(0,10)),paidInstallment=dueDates.find(d=>d.slice(0,7)===from.slice(0,7))||from;l.nextDueDate=dueDates.find(d=>d>paidInstallment)||a.nextDueDate;if(l.paymentEndOfMonth){const d=new Date(l.nextDueDate+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1,0);l.nextDueDate=d.toISOString().slice(0,10);}}
   db.balanceHistory=(db.balanceHistory||[]).filter(h=>!(h.key==='loan:'+l.id&&h.source==='loan-payment-ledger'));
   for(const p of payments)db.balanceHistory.push({id:'loan-payment:'+l.id+':'+p.date,key:'loan:'+l.id,at:p.date+'T23:59:59.999Z',balanceCents:cents(p.balance),...identityAt(db.balanceHistory,l,'loan:'+l.id,p.date+'T23:59:59.999Z'),group:'loans',deleted:false,source:'loan-payment-ledger'});
  }

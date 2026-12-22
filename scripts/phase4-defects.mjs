@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
-import investment from "../lib/investment-history.js";
+import investment from "../backend/src/modules/investments/investment-history.js";
 import payroll from "../lib/payroll.js";
 import storage from "../lib/storage.js";
 import {

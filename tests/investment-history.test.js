@@ -1,4 +1,4 @@
-'use strict';const test=require('node:test'),assert=require('node:assert/strict'),h=require('../lib/investment-history');
+'use strict';const test=require('node:test'),assert=require('node:assert/strict'),h=require('../backend/src/modules/investments/investment-history');
 const row=(id,date,type,amount,raw={},subType='')=>({id,providerKey:id,accountId:'a',date,activityType:type,subType,currency:'CAD',netCashAmount:amount,raw});
 const db=()=>({accounts:[{id:'a',name:'TFSA',type:'investment',investmentActivityBaseline:{openingCash:0}}],holdings:[],investmentActivities:[row('d','2026-01-01','MoneyMovement',1000,{},'EFT'),row('b','2026-01-02','Trade',-500,{symbol:'ABC',quantity:'5'},'BUY')],historicalSeries:[{id:'ABC.TRT|CAD',kind:'price',points:[{date:'2026-01-01',close:100},{date:'2026-01-03',close:120}]}]});
 const input={end:'2026-01-05',mappings:[{symbol:'ABC',providerSymbol:'ABC.TRT',currency:'CAD',from:'',to:''}]};

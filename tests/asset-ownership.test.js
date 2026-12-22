@@ -6,7 +6,7 @@ const {
   overview,
 } = require("../backend/src/modules/accounts/overview");
 const assets = require("../backend/src/modules/accounts/asset-ownership.cts");
-const { sync } = require("../lib/loan-ledger");
+const { sync } = require("../backend/src/modules/loans/loan-ledger");
 function fixture() {
   const db = emptyDb();
   db.users = ["Avery", "Morgan", "Taylor"].map((name) => ({ name }));

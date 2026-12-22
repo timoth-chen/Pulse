@@ -25,7 +25,10 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `backend/src/modules/imports/` | File inspection, CSV staging, cleanup and AI routes, reconciliation, commit and upload history |
 | `backend/src/modules/forecast/` and `backend/src/modules/bills/` | Forecast and bill routes, scheduling, projection and reconciliation |
 | `backend/src/modules/dashboard/` | Dashboard reports, budget projection of Workspace data, spending pace and Action Centre conditions |
-| `server.js` | Express composition, authentication, legacy route registration and static serving |
+| `server.js` | Express composition, shared request and persistence bindings, remaining cross-domain routes and static serving |
+| `backend/src/modules/loans/` | Scoped payoff and comparison routes, amortization plan and posted-payment ledger replay |
+| `backend/src/modules/investments/` | Portfolio projection, holdings and document history, valuation and reconstruction, Flex imports, quote and silver provider adapters |
+| `backend/src/modules/dashboard/` | Dashboard route registration, reporting periods, financial projections and scoped Action Centre updates |
 | `lib/storage.js` | SQLite migrations, persistence, alert preferences and backups |
 | `lib/*.js` | Existing shared server domains including account and card ledgers, Calendar, Budget, payroll and import reconciliation |
 | `frontend/public/` | Source-owned logos, merchant marks, local fonts, background artwork and the review prompt served at stable URLs |
