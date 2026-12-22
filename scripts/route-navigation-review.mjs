@@ -140,6 +140,51 @@ try {
   );
   await page.keyboard.press("Escape");
   await billEditor.waitFor({ state: "hidden" });
+  async function openBudgetAction(id) {
+    const action = page.locator(id);
+    if (!(await action.isVisible()))
+      await page.locator(".header-actions-menu:not(.hidden) > summary").click();
+    await action.click();
+  }
+  const sourcesRead = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/budget-workspace/sources" &&
+      response.request().method() === "GET" &&
+      response.ok(),
+  );
+  await openBudgetAction("#budgetFillSources");
+  const sources = page.getByRole("dialog", {
+    name: "Review automatic planning sources",
+  });
+  await sources.waitFor();
+  await sourcesRead;
+  await mkdir(output, { recursive: true });
+  await sources.screenshot({
+    path: join(output, "budget-source-review.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await sources.waitFor({ state: "hidden" });
+  await openBudgetAction("#budgetReorder");
+  const order = page.getByRole("dialog", { name: "Reorder budget groups" });
+  await order.waitFor();
+  const move = order
+    .locator(
+      "button[aria-label^='Move '][aria-label$=' down'][aria-disabled='false']",
+    )
+    .first();
+  await move.waitFor();
+  await move.click();
+  const saveOrder = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/budget-workspace/order" &&
+      response.request().method() === "PUT" &&
+      response.ok(),
+  );
+  await order.getByRole("button", { name: "Save order" }).click();
+  const savedOrder = await saveOrder;
+  assert.ok(savedOrder.request().postDataJSON().order.length > 1);
+  await order.waitFor({ state: "hidden" });
   await go("/transactions/categories");
   await page.locator("#transactionTools button").first().waitFor();
   assert.equal(count("/api/transactions"), 0);
@@ -228,7 +273,16 @@ try {
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   assert.equal(await historyTab.getAttribute("aria-selected"), "true");
-  await page.getByRole("tabpanel", { name: "History" }).waitFor();
+  const historyPanel = page.getByRole("tabpanel", { name: "History" });
+  await historyPanel.waitFor();
+  assert.equal(
+    await historyTab.getAttribute("aria-controls"),
+    await historyPanel.getAttribute("id"),
+  );
+  assert.equal(
+    await historyPanel.getAttribute("aria-labelledby"),
+    await historyTab.getAttribute("id"),
+  );
   const periodChange = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
@@ -360,12 +414,13 @@ try {
   await page.locator("#addActivity").waitFor();
   assert.equal(await page.locator("#quickExpense").count(), 0);
   await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/transactions/rules");
   await page.getByRole("button", { name: "Create rule", exact: true }).click();
   const rule = page.getByRole("dialog", { name: "New rule", exact: true });
   await rule.waitFor();
   await page.goBack();
   await rule.waitFor({ state: "hidden" });
-  await page.waitForURL("**/transactions");
+  await page.waitForURL((url) => url.pathname === "/transactions");
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, "verified.json"),
@@ -383,6 +438,8 @@ try {
         supersededReportingModule: true,
         transactionBillHandoff: true,
         budgetBillHandoff: true,
+        budgetSourceReview: true,
+        budgetOrderSave: true,
         accountFilterBounds: true,
         accountHeaderRouteExit: true,
         sheetClose: true,

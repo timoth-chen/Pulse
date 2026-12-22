@@ -8,7 +8,6 @@ import { Button } from "../../components/ui/button";
 export { mountAdvancedAllocation } from "./advanced-allocation";
 export { mountBudgetCategoryRows } from "./category-rows";
 export { mountQuickAllocation } from "./quick-allocation";
-export const loadBudgetReviews = () => import("./review-dialogs");
 
 type Totals = {
   projectedLeft: number;

@@ -1,5 +1,6 @@
 import { today as localToday } from "../../components/financial/format";
 import { mountAccountControls } from "../../features/accounts/overview-controls";
+import { createBudgetReviewLifecycle } from "../../features/budget/review-lifecycle";
 import type { connectTransactionSheetHost } from "../../features/transactions/detail-host";
 import * as routes from "./application-shell";
 import {
@@ -38,7 +39,6 @@ type LegacyWorkspaces = {
   write: <T>(path: string, value?: unknown) => Promise<T>;
   update: <T>(path: string, value: unknown) => Promise<T>;
   remove: <T>(path: string) => Promise<T>;
-  openBudgetRepayments: (billId?: string) => void;
   openBalanceUploadHistory: (current: () => boolean) => Promise<void>;
   openInvestmentImport: ImportDestinations["investment"];
   openTransactionUploadHistory: ImportDestinations["review"];
@@ -47,7 +47,6 @@ type LegacyWorkspaces = {
   clearInvestmentViews: () => void;
   renderBudgetWorkspace: BudgetOptions["publish"];
   resetBudgetEditors: () => void;
-  openBudgetSources: BudgetOptions["actions"]["source"];
   reorderBudgetGroups: BudgetOptions["actions"]["reorder"];
   addBudgetInline: (target: HTMLElement) => void;
   openUploadCenter: (kind: "transactions") => void;
@@ -157,6 +156,21 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     goView,
     accountControls.show,
   );
+  const budgetReviews = createBudgetReviewLifecycle<Transaction>({
+    scope: signedScope,
+    view,
+    month: () => $<HTMLInputElement>("budgetMonth").value,
+    today: localToday,
+    status: $("budgetWorkspaceStatus"),
+    read: api,
+    write: post,
+    update: put,
+    refresh: loadBudgets,
+    async openTransaction(transaction) {
+      goView("transactions");
+      await openTransactionDetail(transaction);
+    },
+  });
   const forecastLifecycle = routes.createForecastLifecycle({
     outlook: $("pulse-outlook"),
     dedicated: $("pulse-forecast"),
@@ -195,7 +209,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
           }
         : undefined,
     active: () => view() === "bills",
-    repayments: legacy.openBudgetRepayments,
+    repayments: budgetReviews.repayments,
     openTransfer: (row) => calendarLifecycle.openTransfer(row),
   });
   const uploadHistoryLifecycle = routes.createUploadHistoryLifecycle<
@@ -236,9 +250,12 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     today: localToday,
     read: api,
     publish: legacy.renderBudgetWorkspace,
-    reset: legacy.resetBudgetEditors,
+    reset() {
+      budgetReviews.clear();
+      legacy.resetBudgetEditors();
+    },
     actions: {
-      source: legacy.openBudgetSources,
+      source: budgetReviews.sources,
       reorder: legacy.reorderBudgetGroups,
       categories: () => pulseRouter.navigateLedgerTool("categories"),
       allocate: () => legacy.addBudgetInline($("budgetWorkspaceTable")),
@@ -862,6 +879,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     ruleLifecycle,
     billsLifecycle,
     budgetLifecycle,
+    budgetReviews,
     portfolioLifecycle,
     importReviewLifecycle,
     async enter() {

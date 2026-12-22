@@ -1,10 +1,9 @@
 /* Parent caps contain subcategory allocations. Historical amounts are versioned. */
-let budgetModule,quickBudgetAllocation,closeAdvancedBudget,closeBudgetReview,budgetReviewRequest=0;
+let budgetModule,quickBudgetAllocation,closeAdvancedBudget;
 function loadBudgetModule(){
  return budgetModule||=import('/dashboard-assets/budget.js').catch(error=>{budgetModule=null;throw error;});
 }
 function resetBudgetEditors(){
- budgetReviewRequest++;closeBudgetReview?.();closeBudgetReview=null;
  closeAdvancedBudget?.();closeAdvancedBudget=null;
  quickBudgetAllocation?.close();quickBudgetAllocation=null;
 }
@@ -80,8 +79,8 @@ function renderBudgetWorkspace(d,drawRows){
   onSection:(kind,open)=>{
    try{const key=budgetExpenseSectionKey();localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),[kind]:open}));}catch{}
   },
-  onTransactions:key=>openBudgetTransactions(JSON.parse(decodeURIComponent(key))),
-  onAdd:(kind,host)=>addBudgetInline(host,kind),actions:budgetRowActions,onReviewCredit:openBudgetRepayments,
+  onTransactions:key=>pulse.budgetReviews.ledger(JSON.parse(decodeURIComponent(key))),
+  onAdd:(kind,host)=>addBudgetInline(host,kind),actions:budgetRowActions,onReviewCredit:pulse.budgetReviews.repayments,
   onAllowance:()=>editBudgetAllocation({targetType:'pool',category:'Flexible',budgetType:'expense',group:'Flexible',amount:0}),
   fields(row){return budgetPlanEntries(row).map(entry=>({label:entry.householdAmount?'Household planned amount':(entry.person?entry.person+' ':'')+'planned amount',value:Number(entry.amount??0),entry}));},
   async save(_row,fields,values){
@@ -120,51 +119,8 @@ async function editBudgetAllocation(row){
   });
  }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
 }
-async function withBudgetReview(open){
- const request=++budgetReviewRequest,month=$('budgetMonth').value,scope=ownerScopeVersion,profile=signedInUser?.id,owner=selectedOwner,view=activePulseView;
- const current=()=>request===budgetReviewRequest&&month===$('budgetMonth').value&&scope===ownerScopeVersion&&profile===signedInUser?.id&&view===activePulseView;
- const check=()=>{if(!current())throw Error('The budget month or owner view changed. Reopen the review.');};
- const url=(path,params={})=>path+'?'+new URLSearchParams({...params,scopeOwner:owner});
- const read=async(path,params,signal)=>{check();const result=await api(url(path,params),{signal});check();return result;};
- const save=async(path,values,method=post)=>{
-  check();await method(url(path),values);
-  if(current())void loadBudgets();
- };
- try{
-  const {loadBudgetReviews}=await loadBudgetModule();
-  const reviews=await loadBudgetReviews();
-  if(!current())return;
-  closeBudgetReview?.();
-  closeBudgetReview=open(reviews,{month,read,save,check});
- }catch(error){if(current())$('budgetWorkspaceStatus').textContent=error.message;}
-}
-function openBudgetSources(){
- return withBudgetReview((review,{month,read,save})=>review.openSourceReview({
-  month,
-  read:(employer,signal)=>read('/api/budget-workspace/sources',{month,employer,date:localToday()},signal),
-  save:items=>save('/api/budget-workspace/sources',{month,items}),
- }));
-}
-
 function budgetKindRank(kind){return ({Fixed:0,Mixed:1,Flexible:2,'Non-monthly':3})[kind]??2;}
 function sortBudgetFamilies(families,order=pulse.budgetLifecycle.data?.order||[]){return [...families].sort((a,b)=>budgetKindRank(a.parent?.group||a.kind)-budgetKindRank(b.parent?.group||b.kind)||(order.includes(a.key)?order.indexOf(a.key):order.includes(a.originalKey)?order.indexOf(a.originalKey):10000)-(order.includes(b.key)?order.indexOf(b.key):order.includes(b.originalKey)?order.indexOf(b.originalKey):10000)||a.group.localeCompare(b.group)||a.person.localeCompare(b.person));}
-function openBudgetTransactions(row){
- return withBudgetReview((review,{month,read,check})=>review.openBudgetLedger({
-  category:row.category,person:row.person||'',month,
-  read:(signal)=>read('/api/budget-workspace/transactions',{
-   month,category:row.category,level:row.targetType,person:row.person||'',planSection:row.planSection||'',
-   ...(Array.isArray(row.categories)?{categories:JSON.stringify(row.categories)}:{}),
-  },signal),
-  async prepareOpen(id){
-   const result=await read('/api/transactions/'+encodeURIComponent(id));
-   return ()=>{
-    try{check();}catch{return;}
-    goView('transactions');
-    void pulse.openTransactionDetail(result.transaction);
-   };
-  },
- }));
-}
 function reorderBudgetGroups(){
  if(!pulse.budgetLifecycle.data)return;
  const families=[...sortBudgetFamilies(pulse.budgetLifecycle.data.families.filter(row=>row.type==='income')),
@@ -173,7 +129,7 @@ function reorderBudgetGroups(){
   key:row.key,name:row.group,person:row.person,kind:row.parent?.group||row.kind,
   section:row.type+':'+budgetKindRank(row.parent?.group||row.kind),
  }));
- return withBudgetReview((review,{save})=>review.openOrderReview({rows,save:order=>save('/api/budget-workspace/order',{order},put)}));
+ return pulse.budgetReviews.order(rows);
 }
 
 document.addEventListener('pulse-bill-saved',()=>{if(!$('view-budgets').classList.contains('hidden'))loadBudgets();});
@@ -193,13 +149,6 @@ function budgetPoolRow(){
 
 // Everyone combines household categories. Individual views retain recorded ownership.
 function combinedBudgetFamilies(families){if(activeOwnerName())return families;const map=new Map(),other=[];for(const f of families){if(f.parent){other.push(f);continue;}const key=f.type+'\0'+f.group;if(!map.has(key))map.set(key,{...f,key:'combined\0'+key,person:'',children:[],actual:0,planned:0,available:0,carry:0,remaining:0,unallocated:0});const out=map.get(key);for(const field of ['actual','planned','available','carry','remaining','unallocated'])out[field]=Math.round((out[field]+Number(f[field]||0))*100)/100;for(const c of f.children){let child=out.children.find(r=>r.category===c.category&&r.group===c.group);if(!child){child={...c,person:'',ids:[],planned:0,actual:0,available:0,carry:0,remaining:0};out.children.push(child);}for(const field of ['actual','planned','available','carry','remaining'])child[field]=Math.round((child[field]+Number(c[field]||0))*100)/100;child.ids.push(...(c.ids||[]));child.unplanned=child.unplanned&&c.unplanned;}}return [...map.values(),...other];}
-
-function openBudgetRepayments(billId){
- return withBudgetReview((review,{read,save})=>review.openContributionReview({
-  read:signal=>read('/api/budget-workspace/repayments/'+encodeURIComponent(billId),{},signal),
-  save:link=>save('/api/budget-workspace/repayment',{billId,...link}),
- }));
-}
 
 function sharedCapEditRow(row){
  const cap=row.sharedCap;
@@ -274,7 +223,7 @@ function budgetRowActions({key}){
      try{await put('/api/bills/'+encodeURIComponent(bill.id)+budgetScope(),{budgetShares});await loadBudgets();}
      catch(error){$('budgetWorkspaceStatus').textContent=error.message;}
    });
-   if(bill.shared)add('Manage shared contributions'+suffix,()=>openBudgetRepayments(bill.id));
+   if(bill.shared)add('Manage shared contributions'+suffix,()=>pulse.budgetReviews.repayments(bill.id));
    add('Edit bill'+suffix,async()=>{
      try{const {bill:record}=await api('/api/budget-workspace/shared-bills/'+encodeURIComponent(bill.id));await pulse.billsLifecycle.edit(record);}
      catch(error){$('budgetWorkspaceStatus').textContent=error.message;}
@@ -289,11 +238,8 @@ function budgetRowActions({key}){
  return actions;
 }
 
-function confirmBudgetAllocationRemoval(row){
- return withBudgetReview((review,{month,save})=>review.openAllocationRemoval({
-  category:row.category,month,
-  remove:()=>save('/api/budget-workspace/remove',{ids:row.ids,month,confirm:true}),
- }));
+function confirmBudgetAllocationRemoval({category,ids}){
+ return pulse.budgetReviews.remove(category,ids);
 }
 
 function budgetHiddenRowsKey(){

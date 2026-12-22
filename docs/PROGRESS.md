@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Scoped Budget reviews · Dec 21, 2026
+
+The typed Budget feature owns source approval, transaction drill-down, group-order writes, contribution linking and confirmed allocation removal. It discards superseded reads when the profile, owner view, month or route changes. Retired summary, rule editor and import draft selectors were removed from the public stylesheet.
+
 ## Scoped import destinations · Dec 21, 2026
 
 The typed Imports destination lifecycle resolves the importing person, scoped account choices and receipt lookup. The wizard has one entry and one file-change handler. An isolated Chrome, Firefox and Playwright WebKit workflow resumes an older account lookup after an owner switch and stages a CSV for the current person. It verifies the original filename, signed amount and unchanged posted ledger.

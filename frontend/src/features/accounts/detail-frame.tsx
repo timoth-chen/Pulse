@@ -172,14 +172,12 @@ function DetailFrame({
               className="tw:inline-flex tw:gap-1"
             >
               <Tabs.Tab
-                id="detailOverviewTab"
                 value="overview"
                 className={`${tabClass} tw:data-active:bg-quiet! tw:data-active:text-primary`}
               >
                 Overview
               </Tabs.Tab>
               <Tabs.Tab
-                id="detailHistoryTab"
                 value="history"
                 className={`${tabClass} tw:data-active:bg-quiet! tw:data-active:text-primary`}
               >
@@ -201,15 +199,14 @@ function DetailFrame({
               </select>
             </label>
           </div>
-          <Tabs.Panel value="overview" id="detailOverviewPanel" keepMounted>
-            <div id="detailBalanceChart" className="account-chart-host" />
+          <Tabs.Panel value="overview" keepMounted>
+            <div id="detailOverviewPanel">
+              <div id="detailBalanceChart" className="account-chart-host" />
+            </div>
           </Tabs.Panel>
-          <Tabs.Panel
-            value="history"
-            id="detailHistoryPanel"
-            className="history-panel"
-            keepMounted
-          />
+          <Tabs.Panel value="history" keepMounted>
+            <div id="detailHistoryPanel" className="history-panel" />
+          </Tabs.Panel>
         </Tabs.Root>
         {credit && <div id="detailCardCycles" className="pulse-dashboard-ui" />}
       </div>

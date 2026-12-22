@@ -44,7 +44,7 @@ function legacyWorkspaces(){
     read:api,write:post,update:put,remove:del,
     openAccountDetail,openAccountEditor,loadAccountsOverview,renderAccountGroups,refreshOpenAccountDetail,loadPayoff,
     closeDetailContext,clearAccountsWorkspace,refreshTransactionAfterEdit,
-    openBudgetRepayments,renderBudgetWorkspace,resetBudgetEditors,openBudgetSources,reorderBudgetGroups,addBudgetInline,
+    renderBudgetWorkspace,resetBudgetEditors,reorderBudgetGroups,addBudgetInline,
     openInvestmentImport,writeInvestmentOverview,renderInvestmentPortfolio,clearInvestmentViews,
     openUploadCenter,openBalanceUploadHistory,openTransactionUploadHistory,uploadPersonValue,clearImportReview,
     importingOwner(){const selection=uploadSelection();return selection.kind==='payroll'?selection.owner:undefined;},
