@@ -11,7 +11,7 @@
 | Boundary | Current limitation | Retirement or follow-up |
 | --- | --- | --- |
 | Backend migration | Root Express composition and shared CommonJS domains remain. The ledger page, ordering and CSV serialization are strict runtime TypeScript. | Type further route boundaries as their ownership and integration tests stabilize. |
-| Static serving | Root `public/` hosts the HTML entry, static resources, authored foundation styles, the PWA worker and Vite output. | Move actual static assets after tracing legacy URLs, build output and the PWA cache. Retire each renderer after its last consumer migrates. |
+| Static serving | Root `public/` hosts the HTML entry, authored foundation styles, the PWA manifest and worker, and Vite output. Express separately serves `frontend/public/` at the same asset URLs. | Retain stable URLs for installed PWA clients. Retire remaining public styles when their shared layout consumers migrate. |
 | Action Centre | The historical unusual-expense heuristic has no learned feedback across different transactions. Routine stale balances keep the existing 14-day criterion. | Revisit only if ordinary household use shows repeated low-value issues. Delivery to other surfaces and general notification history are deferred. |
 | Deployment and assistive technology | Docker requires a reachable local engine. Automated Axe, keyboard and browser smoke checks provide partial accessibility evidence. | Verify container startup, VoiceOver or equivalent, and switch control when available. |
 
@@ -114,3 +114,31 @@ The Reporting module now owns the existing Cash Flow and Reports aggregations, a
 The ledger now reserves a stable metadata column for relationships, notes, tags and attachments. Its Base UI Popover mounts only for rows with metadata and uses the same trigger in Transactions and account activity. The classic annotation tooltip and document-level listeners are retired. The compact ledger geometry is determined by the actual ledger container, including the tablet width and narrow embedded ledgers.
 
 Shared financial components and ECharts ownership have moved out of Dashboard-specific imports. The remaining shared financial form stylesheet is `frontend/src/components/financial/form.css` and the shared Dashboard foundation styles are still imported by the existing build entry.
+
+## Authored stylesheet ownership after classic runtime retirement
+
+| File and group | Active consumer and purpose | Disposition |
+| --- | --- | --- |
+| `public/styles.css` typography, form defaults, state, native table and shared page geometry | Express document and React mounted hosts share base fonts, row/column geometry, hidden-state behavior and native file, select and input styling. Responsive and reduced-motion rules apply across all routes. | Shared foundations. Remove a default when the remaining native hosts adopt the matching shared primitive or token. |
+| `public/styles.css` nav, sticky toolbar, dashboard placement and profile entry | Shared navbar owns the DOM, keyboard state and rehoming. These selectors keep existing sidebar positioning, action placement and entry feedback across breakpoints. | Compatibility CSS. Remove once React owns contextual toolbar placement end to end. |
+| `public/styles.css` chart, panel, planning, budget, accounts, transactions, calendar and payroll layout | Active financial frames, account metadata and observed balance chart, compact forecast and Budget display, transaction statistics, receipt panels and calendar/payroll mount hosts. Table alignment, chart overflow and amounts rely on the native DOM. | Some rules are legitimate cross-route frame styles. Remaining feature selectors can move to existing utility compositions after geometry and keyboard parity. |
+| `public/styles.css` and `public/pulse-design.css` Imports mapping, approval, comparison and cleanup | Native file semantics, source tables, before/after comparison, row updates, duplicate/receipt review, and evidence in the dedicated upload wizard. Shared Buttons, Checkboxes and staged row choices own standard controls. | Comparison and scroll behavior remain active. Existing layout rules can retire after table, viewport and explicit-approval equivalence. |
+| `public/pulse-design.css` shell theme, brand and contextual state | Indirection between shared theme variables, the page header and profile/sidebar state. The background artwork is a source asset. | Legitimate global styling and shell compatibility. Maintain stable theme and motion semantics while consolidating shell layout. |
+| `public/pulse-design.css` financial card geometry and Cash Outlook | Ledger widths, table evidence, cash event legs, scenario controls, colour contrast and container-responsive composition on Dashboard and the dedicated Cash Forecast. | Legitimate financial compositions where native table semantics and ECharts need external sizing. Remove duplicate host declarations after both surface states agree across supported widths. |
+| `frontend/src/features/dashboard/theme.css` token and shared React foundations | Tailwind theme bridge, light/dark and category identity tokens, portal option token inheritance, financial typography, common UI styles, Dashboard grid and Forecast mount sizing. | Legitimate shared theme and chart/shell integration. A utility alone cannot set inherited values on portal content or configure the Dashboard grid. |
+| `frontend/src/components/financial/form.css` adornment, focus, invalid state and date integration | Shared financial fields, currency inputs, Base UI trigger sizing and React DayPicker. The adorned surface has a shared focus ring and invalid/disabled border state. The picker adapts library CSS variables to Pulse tokens. | Legitimate shared customization. Native wrappers or upstream variants can replace the CSS when they preserve these states. |
+
+Thirty authored important declarations remain. The generated Tailwind `tw:sr-only!` accessibility utility is tracked separately.
+
+| File and declarations | Consumer and reason |
+| --- | --- |
+| `styles.css`, three visibility declarations and three motion declarations | Explicit hidden, conditional Dashboard hiding and the global OS reduced-motion preference override visible host layouts and shared motion. |
+| `styles.css`, six shell declarations | Narrow-screen sidebar transform and profile relocation, compact navbar brand visibility, owner alignment and current theme visibility depend on header state. |
+| `styles.css`, one native file declaration | Keeps native file padding usable against generic input sizing. |
+| `styles.css`, seven ledger declarations | Search height/padding, facet labels and review column insets override native or shared field/table geometry. They remain compatibility rules. |
+| `styles.css`, two contextual declarations | Cleanup response button spacing and the mobile Add Activity shortcut visibility on investment account detail override shared shell layout. |
+| `pulse-design.css`, four shell declarations | Collapsed header content, active sidebar link and icon display, and the single Dashboard Add Activity entry override static shell presentation. |
+| `pulse-design.css`, one profile declaration | Shares deliberate profile arrival timing with the signed-in navbar; the global reduced-motion rule suppresses the transition. |
+| `pulse-design.css`, three forecast declarations | Compact/full Cash Outlook card padding and heading size preserve their local hierarchy against generic card/header rules. |
+
+The four stylesheets and their formula-independent financial compositions remain in production. The source audit traced selectors, library-generated classes and responsive branches. Browser coverage used synthetic scenarios and cannot establish that every remaining selector is needed in every state. Keep the listed compatibility groups open for removal after their specific consumers migrate.

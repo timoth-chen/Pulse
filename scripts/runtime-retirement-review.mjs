@@ -58,14 +58,28 @@ try {
     baseURL,
     serviceWorkers: "allow",
   });
+  for (const path of [
+    "/assets/ledger-contours.svg",
+    "/assets/pulse-icon.svg",
+    "/assets/merchants/amazon.svg",
+    "/fonts/ibm-plex-sans-latin-400-normal.woff2",
+    "/pulse-chatgpt-transaction-review.txt",
+    "/manifest.webmanifest",
+    "/dashboard-assets/bootstrap.js",
+  ]) {
+    const asset = await context.request.get(path);
+    assert.ok(asset.ok() && (await asset.body()).length, path);
+  }
   await context.request.post("/api/profiles/select", {
     data: { userId: "avery-demo" },
   });
   const page = await context.newPage();
   await page.goto("/health");
   await page.evaluate(async () => {
-    const previous = await caches.open("household-finance-v309");
-    await previous.put("/app.js", new Response("previous shell"));
+    for (const name of ["household-finance-v305", "household-finance-v310"]) {
+      const previous = await caches.open(name);
+      await previous.put("/app.js", new Response("previous shell"));
+    }
     await caches.open("pulse-unrelated-review");
   });
   await page.goto("/transactions");
@@ -101,8 +115,12 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v310"));
-  assert.ok(!cache.some((item) => item.name === "household-finance-v309"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v311"));
+  assert.ok(
+    !cache.some(({ name }) =>
+      ["household-finance-v305", "household-finance-v310"].includes(name),
+    ),
+  );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(
     cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),

@@ -257,6 +257,8 @@ export function createImportsWorkspace<
     });
   }
   async function changeImportSetup(patch: Partial<Fields>) {
+    if (uploadSelection().kind === "screenshot" && patch.account !== undefined)
+      resetScreenshot();
     if (patch.account !== undefined && uploadSelection().kind === "receipt") {
       receiptPreset = undefined;
       patch = { ...patch, receiptId: "" };

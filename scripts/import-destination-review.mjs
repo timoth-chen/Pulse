@@ -65,12 +65,15 @@ try {
   const delay = new Promise((resolve) => {
     release = resolve;
   });
-  let served = false;
+  let delivered;
+  const delivery = new Promise((resolve) => {
+    delivered = resolve;
+  });
   await page.route(destinationAccounts, async (route) => {
     const response = await route.fetch();
     await delay;
     await route.fulfill({ response });
-    served = true;
+    delivered();
   });
   const stale = page.waitForRequest((request) =>
     destinationAccounts(new URL(request.url())),
@@ -88,8 +91,8 @@ try {
   } finally {
     release();
   }
+  await delivery;
   await page.waitForLoadState("networkidle");
-  assert.ok(served);
   assert.equal(await person.inputValue(), avery);
   await page.unroute(destinationAccounts);
   await page.screenshot({
@@ -141,16 +144,107 @@ try {
     path: join(output, "import-staged.png"),
     animations: "disabled",
   });
+  const balanceURL = `/api/balance-imports?${new URLSearchParams({ importOwner: avery, scopeOwner: avery })}`;
+  const balanceSource = {
+    filename: "synthetic-balance-history.csv",
+    csvText: `Date,Balance,Account\n${day(-9)},321.09,Juniper Chequing\n`,
+    owner: avery,
+  };
+  const balanceResponse = await context.request.post(balanceURL, {
+    data: balanceSource,
+  });
+  assert.ok(balanceResponse.ok(), await balanceResponse.text());
+  const { item: balance } = await balanceResponse.json();
+  const commitURL = `/api/balance-imports/${balance.id}/commit`;
+  const prematureBalance = await context.request.post(commitURL, {
+    data: { mapping: balance.mapping },
+  });
+  assert.equal(prematureBalance.status(), 400);
+  const approvedBalance = await context.request.post(commitURL, {
+    data: {
+      mapping: balance.mapping,
+      currencyBasis: "CAD",
+      reviewed: true,
+      acknowledgeStale: true,
+    },
+  });
+  assert.ok(approvedBalance.ok(), await approvedBalance.text());
+  const { result: balanceResult } = await approvedBalance.json();
+  assert.equal(balanceResult.accountsMatched, 1);
+  assert.equal(balanceResult.snapshotsAdded, 1);
+  const repeatBalanceResponse = await context.request.post(balanceURL, {
+    data: balanceSource,
+  });
+  assert.ok(repeatBalanceResponse.ok());
+  const { item: repeatBalance } = await repeatBalanceResponse.json();
+  assert.equal(repeatBalance.id, balance.id);
+  assert.equal(repeatBalance.status, "imported");
+
+  let screenshotRequests = 0;
+  await page.route("**/api/import-ai/status", (route) =>
+    route.fulfill({ json: { configured: true, model: "synthetic reader" } }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/screenshot-imports",
+    async (route) => {
+      screenshotRequests++;
+      const payload = route.request().postDataJSON();
+      assert.equal(payload.consent, true);
+      assert.equal(payload.account, "Juniper Chequing");
+      assert.equal(payload.filename, "synthetic-screenshot.png");
+      assert.match(payload.image, /^data:image\/png;base64,/);
+      await route.fulfill({
+        status: 400,
+        json: { error: "Synthetic extraction failed. Try again." },
+      });
+    },
+  );
+  await page.goto("/import?type=screenshot");
+  await page.waitForFunction(
+    () => document.getElementById("uploadKind")?.value === "screenshot",
+  );
+  await page.locator("#unifiedUploadFile").setInputFiles({
+    name: "synthetic-screenshot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await next.click();
+  await page.locator("#bankImportAccount").selectOption("Juniper Chequing");
+  const extract = page.getByRole("button", { name: "Extract to preview" });
+  await extract.click();
+  await page.getByText("Confirm sending this image to OpenAI.").waitFor();
+  assert.equal(screenshotRequests, 0);
+  const consent = page.getByRole("checkbox", {
+    name: "Send this transaction screenshot to OpenAI for extraction",
+  });
+  await consent.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await consent.getAttribute("aria-checked"), "true");
+  await extract.click();
+  await page.getByText("Synthetic extraction failed. Try again.").waitFor();
+  assert.equal(screenshotRequests, 1);
+  assert.equal(await extract.isEnabled(), true);
+  assert.deepEqual(postedTransactions(), before);
+  await page.screenshot({
+    path: join(output, "screenshot-extraction-retry.png"),
+    animations: "disabled",
+  });
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, "verified.json"),
     JSON.stringify(
       {
         engine,
-        supersededAccountLookup: served,
+        supersededAccountLookup: true,
         originalFile: stage.filename,
         stagedAmount: stage.rows[0].transaction.amount,
         financialPosting: false,
+        balanceExplicitApproval: true,
+        balanceDuplicateKeptOriginal: true,
+        screenshotConsentAndFailureRecovery: true,
         errors,
       },
       null,

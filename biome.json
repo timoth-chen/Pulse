@@ -2,6 +2,7 @@
   "files": {
     "includes": [
       "frontend/**",
+      "!frontend/public",
       "shared/**",
       "vite.config.mts",
       "backend/src/modules/dashboard/**",

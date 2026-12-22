@@ -32,7 +32,6 @@ const {budgetMonth,portions}=require('./lib/planning');
 const {loanPlan,loanScenario}=require('./lib/loan-plan');
 const {syncOwnerProfiles}=require('./lib/profiles');
 const { scopedDb, ownerOptions, ownerKey, ownerMatches, recordOwners } = require('./lib/owner-scope');
-const { stageBalances, importBalances, publicBalanceImport } = require('./lib/balance-import');
 
 const PORT = verification ? 0 : process.env.PORT || 8080;
 const HOST = verification ? '127.0.0.1' : process.env.HOST;
@@ -262,6 +261,7 @@ const app = express();
 app.use(express.json({ limit: '25mb' }));
 // A command-line import or another server may have committed new records.
 app.use('/api', (_req,_res,next)=>{try{if(store.getRevision()!==store.revision)db=store.load();next();}catch(e){next(e);}});
+app.use(express.static(path.join(__dirname, 'frontend/public'), { index: false }));
 app.use(express.static(path.join(__dirname, 'public'),{setHeaders:(res,file)=>{if(/\.(?:js|css|html)$/.test(file))res.setHeader('Cache-Control','no-cache');}}));
 
 require('./backend/src/modules/authentication/routes').install(app,{getDb:()=>db,saveDb,requireAuth,currentUser,hashPassword,verifyPassword,publicUser});
@@ -374,17 +374,11 @@ app.put('/api/preferences',requireAuth,(req,res)=>{
 });
 
 
-// Balance CSVs are a separate import from transaction CSVs.
-app.get('/api/balance-imports', requireAuth, (req,res)=>{
- res.json({items:require('./lib/balance-import').listBalanceImports(db,String(req.query.scopeOwner||''))});
-});
-app.post('/api/balance-imports', requireAuth, (req,res)=>{
-  try { if(req.body.account&&!db.accounts.some(a=>a.name===req.body.account)&&!db.loans.some(a=>a.name===req.body.account))throw Error('Choose an existing account for missing account names.');if(req.body.owner&&!db.users.some(u=>u.name===req.body.owner))throw Error('Choose an existing owner.');const item=stageBalances(db,String(req.body.csvText||''),req.body.filename,{account:String(req.body.account||''),owner:String(req.body.owner||'')});require('./backend/src/modules/imports/owner').assertAccounts(db,item.mapping.map(m=>({transaction:{account:m.name},excluded:m.include===false})),req.query.importOwner);const staged=db.balanceImports.find(i=>i.id===item.id);if(staged)staged.importOwner=req.query.importOwner||null;store.save(db);res.json({item}); }
-  catch(e){db=store.load();res.status(400).json({error:e.message});}
-});
-app.post('/api/balance-imports/:id/commit', requireAuth, (req,res)=>{
-  try { const staged=db.balanceImports.find(i=>i.id===req.params.id);require('./backend/src/modules/imports/owner').assertAccounts(db,(req.body.mapping||staged?.mapping||[]).map(m=>({transaction:{account:m.name},excluded:m.include===false})),staged?.importOwner);const result=importBalances(db,req.params.id,req.body);store.save(db);res.json({result}); }
-  catch(e){db=store.load();res.status(400).json({error:e.message});}
+require('./backend/src/modules/imports/balance-routes')(app, {
+  requireAuth,
+  getDb:()=>db,
+  save:()=>store.save(db),
+  restore:()=>{db=store.load();},
 });
 
 // accounts / budgets / buckets / bills / holdings / loans

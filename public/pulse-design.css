@@ -119,9 +119,6 @@ button:hover {transform:none}
   .chat-response-actions>* {flex:1 1 100%}
   .filter-fields {max-width:calc(100vw - 32px)}
 }
-@media(prefers-reduced-motion:reduce) {
-  *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-}
 /* Final redline: quiet summaries and consistent small-screen grouping. */
 .card.highlight {background:var(--surface-elevated);border-color:var(--border)}
 #view-dashboard .card.highlight {padding:20px 24px}
@@ -664,7 +661,6 @@ button{transition-duration:var(--motion-feedback)}
  .funds-forecast-panel{margin-inline:-8px;border-radius:12px}
 }
 @media(prefers-reduced-motion:reduce){
- .profile-arrival,.profile-arrival-avatar,.profile-arrival-words{transition:none!important}
  .profile-arrival.is-active .profile-arrival-avatar{transform:none}
  .profile-arrival-words{opacity:1;transform:translate(-50%,0)}
 }

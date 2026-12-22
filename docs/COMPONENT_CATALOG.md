@@ -289,3 +289,14 @@ Savings Goals offers the existing Disclosure and shared financial controls for o
 Investments uses shared Button variants for holdings, uploads and quote/provider settings. The portfolio and individual account disclosures share Base UI tabs, recorded-value tables and ECharts. Account evidence mounts when the account is opened and the current profile and owner still match. The navbar retains the shared contextual toolbar placement rules. The retired Investments toolbar overrides are removed.
 
 Imports reuses the shared Button and Checkbox for screenshot extraction and the remembered CSV format. File selection stays native for file picker, drag-and-drop, MIME filtering and access to the original File object. Upload progress and preparation remain in the existing wizard controls. The comparison table and native upload-history disclosure serve review and source evidence.
+
+### Standard control reuse after runtime retirement
+
+| Control group | Active standard | Remaining native or composed cases |
+| --- | --- | --- |
+| Buttons, switches and checkboxes | Shared shadcn-style Button, Base UI Switch and Checkbox. Investments actions, screenshot consent and remembered CSV mapping use them. | Native document hooks still serve shell mount actions and browser file selection. Common financial confirmations stay in the owning form. |
+| Text, signed amounts, date and period entry | Shared financial fields, CurrencyInput, FinancialDate and FinancialMonth. | Native credential and file fields retain browser input, autofill and file picker behavior. CSV mapping and short period pickers retain bounded native selects. |
+| Selects, comboboxes and menus | Shared Select, ChoicePicker, CategorySelect and MenuActions. | Existing native mapping cells preserve source/destination association and labels. |
+| Popovers, dialogs and sheets | Base UI overlays and shared financial compositions. | Account, Budget, import review and Transaction Sheet use the same focus and dismissal model. Financial commit buttons stay explicit. |
+| Badges, tabs, tooltips and progress | Shared badge states, Base UI Tabs and Tooltip, native progress information and shared visual tokens. | Account and portfolio tabs use generated relationships. Plan and wizard progress communicate amounts or stage in text. Distinct financial categories keep their saved visual identities. |
+| Tables, disclosures and evidence | Semantic native React financial tables, existing financial disclosure, ECharts where visualization adds information. | Native transaction and review tables retain header navigation, native row associations and explicit context. The ledger windows loaded rows with TanStack Virtual. Native details exposes compact history and focused financial evidence. |

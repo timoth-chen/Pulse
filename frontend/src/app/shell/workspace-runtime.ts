@@ -4,7 +4,7 @@ import { createAccountsLifecycle } from "../../features/accounts/lifecycle";
 import { mountAccountControls } from "../../features/accounts/overview-controls";
 import { createBudgetReviewLifecycle } from "../../features/budget/review-lifecycle";
 import type { ImportStage } from "../../features/imports/review-lifecycle";
-import { createImportsWorkspace } from "../../features/imports/workspace-lifecycle";
+import type { createImportsWorkspace } from "../../features/imports/workspace-lifecycle";
 import { createInvestmentsWorkspace } from "../../features/investments/workspace-lifecycle";
 import { createLoansLifecycle } from "../../features/loans/lifecycle";
 import type { connectTransactionSheetHost } from "../../features/transactions/detail-host";
@@ -32,6 +32,11 @@ type PayrollStage = Extract<
 type PayrollRecord = Parameters<
   ReturnType<typeof routes.createPayrollLifecycle>["showRecord"]
 >[0];
+type InvestmentStage = Parameters<InvestmentWorkspace["openImport"]>[0];
+type Imports = ReturnType<
+  typeof createImportsWorkspace<Transaction, PayrollStage, InvestmentStage>
+>;
+
 function $<T extends HTMLElement = HTMLElement>(id: string) {
   const element = document.getElementById(id);
   if (!element) throw Error(`Pulse is missing ${id}.`);
@@ -211,7 +216,7 @@ export function createWorkspaceRuntime() {
       document.querySelector(".page-heading")?.classList.add("hidden");
       renderApplicationShell();
     },
-    importFile: (...args) => imports.openUpload(...args),
+    importFile: openUpload,
     editLoan: loansWorkspace.edit,
     enhanceInvestment: (...args) => investments.showAccount(...args),
     addHolding: (id) => investments.addFromAccount(id),
@@ -290,7 +295,9 @@ export function createWorkspaceRuntime() {
     read: api,
     host: $("unifiedImportHistory"),
     status: $("uploadCenterMessage"),
-    balances: (current): Promise<void> => imports.showBalance(current),
+    balances: async (current) => {
+      await imports?.showBalance(current);
+    },
     destinations: {
       go: goView,
       investment: (stage) => void investments.openImport(stage),
@@ -300,7 +307,7 @@ export function createWorkspaceRuntime() {
         await payrollLifecycle.showRecord(record);
       },
       receipt: openTransactionDetail,
-      review: (kind, stage): void => imports.showTransaction(kind, stage),
+      review: (kind, stage) => imports?.showTransaction(kind, stage),
     },
   });
   const investments = createInvestmentsWorkspace({
@@ -316,9 +323,9 @@ export function createWorkspaceRuntime() {
     editAccount: (account) => accountsWorkspace.edit(account),
     refreshDetail: accountDetail.refresh,
     refreshDashboard: loadDashboard,
-    upload: (...args) => imports.openUpload(...args),
-    importingPerson: () => imports.importingPerson(),
-    importSaved: (message) => imports.investmentSaved(message),
+    upload: openUpload,
+    importingPerson: () => imports?.importingPerson() ?? "",
+    importSaved: (message) => imports?.investmentSaved(message),
     refreshUploadHistory: uploadHistoryLifecycle.enter,
   });
   const budgetLifecycle = routes.createBudgetLifecycle({
@@ -345,7 +352,7 @@ export function createWorkspaceRuntime() {
       ownerScope.owners.filter(
         (owner) => owner.value && !owner.value.startsWith("__"),
       ),
-    importingOwner: () => imports.importingOwner(),
+    importingOwner: () => imports?.importingOwner(),
     read: api,
     post,
     put,
@@ -377,7 +384,7 @@ export function createWorkspaceRuntime() {
     listVisible: () =>
       !$("view-transactions").classList.contains("hidden") &&
       transactionToolsLifecycle.selected === "all",
-    openImport: () => imports.openUpload("transactions"),
+    openImport: () => openUpload("transactions"),
     refreshAccounts,
     refreshTransactionAfterEdit: refreshTransactionAfterEdit,
     entity: () => entityLifecycle,
@@ -516,29 +523,72 @@ export function createWorkspaceRuntime() {
     refreshDashboard: loadDashboard,
     refreshAccounts,
   });
-  const imports = createImportsWorkspace<
-    Transaction,
-    PayrollStage,
-    Parameters<InvestmentWorkspace["openImport"]>[0]
-  >({
-    view,
-    goView,
-    refreshAccounts,
-    loadDashboard,
-    setOwnerScope,
-    read: api,
-    write: post,
-    update: put,
-    history: uploadHistoryLifecycle.enter,
-    accountTypes: accountsWorkspace.typeNames,
-    accounts: () => accounts,
-    openAccount: (id) => accountDetail.open(`account:${id}`),
-    transactionOpen: transactionLifecycle.isDetailOpen,
-    closeTransaction: closeTransactionDetail,
-    openTransaction: openTransactionDetail,
-    openPayroll: payrollLifecycle.openReview,
-    openInvestment: investments.openImport,
-  });
+  let imports: Imports | undefined;
+  let importsLoading: Promise<Imports> | undefined;
+
+  function loadImports() {
+    importsLoading ??= import("../../features/imports/workspace-lifecycle")
+      .then(({ createImportsWorkspace }) => {
+        imports = createImportsWorkspace<
+          Transaction,
+          PayrollStage,
+          InvestmentStage
+        >({
+          view,
+          goView,
+          refreshAccounts,
+          loadDashboard,
+          setOwnerScope,
+          read: api,
+          write: post,
+          update: put,
+          history: uploadHistoryLifecycle.enter,
+          accountTypes: accountsWorkspace.typeNames,
+          accounts: () => accounts,
+          openAccount: (id) => accountDetail.open(`account:${id}`),
+          transactionOpen: transactionLifecycle.isDetailOpen,
+          closeTransaction: closeTransactionDetail,
+          openTransaction: openTransactionDetail,
+          openPayroll: payrollLifecycle.openReview,
+          openInvestment: investments.openImport,
+        });
+        return imports;
+      })
+      .catch((error: unknown) => {
+        importsLoading = undefined;
+        throw error;
+      });
+    return importsLoading;
+  }
+
+  async function openUpload(...args: Parameters<Imports["openUpload"]>) {
+    const version = ownerScope.version;
+    const path = location.pathname;
+    const current = () =>
+      version === ownerScope.version && path === location.pathname;
+    try {
+      const workspace = await loadImports();
+      if (current()) await workspace.openUpload(...args);
+    } catch {
+      if (current()) goView("import");
+    }
+  }
+
+  async function enterImports(refresh = false) {
+    const version = ownerScope.version;
+    const current = () => view() === "import" && version === ownerScope.version;
+    try {
+      const workspace = await loadImports();
+      if (current()) {
+        if (refresh) await workspace.refresh();
+        else await workspace.enter();
+      }
+    } catch {
+      if (current())
+        $("uploadCenterMessage").textContent =
+          "Could not open Imports. Choose Imports to retry.";
+    }
+  }
   const changedSavings = () => {
     document.dispatchEvent(new Event("pulse:financial-records-changed"));
     if (["goals", "tools"].includes(view())) void loadDashboard();
@@ -808,8 +858,8 @@ export function createWorkspaceRuntime() {
         leave: investments.leave,
       },
       import: {
-        enter: imports.enter,
-        scopeRefresh: imports.refresh,
+        enter: () => enterImports(),
+        scopeRefresh: () => enterImports(true),
         leave: uploadHistoryLifecycle.clear,
       },
       settings: {
@@ -881,7 +931,7 @@ export function createWorkspaceRuntime() {
       clearInvestmentWorkspace();
       clearPayrollMatch();
       clearUploadHistory();
-      imports.clear();
+      imports?.clear();
       clearTransactionWorkspace();
       savingsLifecycle.clear();
       savingsForecastLifecycle.clear();
@@ -954,7 +1004,7 @@ export function createWorkspaceRuntime() {
       clearTransactionWorkspace();
       clearInvestmentWorkspace();
       clearPayrollMatch();
-      imports.clear();
+      imports?.clear();
     },
   };
 }

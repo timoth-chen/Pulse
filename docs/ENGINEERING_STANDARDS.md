@@ -47,6 +47,8 @@ Check imports and legacy consumers before removing code, CSS, dependencies or ge
 Remove obsolete selectors and overrides in the checkpoint that retires their last consumer. Audit dynamic classes, focus and other interactive states, responsive states and both themes before deletion. Count authored files, selector entries and bytes before and after a cleanup and compare relevant synthetic screenshots. Keep theme tokens, global foundations and third-party integrations clearly owned. For each retained handwritten component group, document its active consumer, why approved variants or utilities are insufficient, whether the rule is legitimate or legacy and how it can be removed safely.
 
 
+`frontend/public/` owns source asset bytes. Express serves these files at stable URLs. Keep the Express HTML document and PWA manifest and worker in `public/`. Vite owns `public/dashboard-assets/`. Review service-worker cache entries and preserved static URLs from an isolated production build, and keep synthetic artifacts outside the source tree.
+
 ## Feature migration standards
 
 Use `frontend/src/features/` and `backend/src/modules/` for active feature migrations. Move dependencies with their real owners, keep related calculations in one domain and use shared contracts only across genuine boundaries. Preserve legacy consumers until their parity checks pass. Record exceptions and retirement conditions in the catalogue and test directory moves through direct startup, packaged builds and the affected operational scripts.
