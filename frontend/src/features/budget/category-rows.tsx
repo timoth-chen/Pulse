@@ -9,11 +9,14 @@ import {
 import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { MenuPopup, menuItemClass } from "../../components/ui/menu";
+import type { BudgetEntry } from "./plan";
 import { AmountEditor, type PlanField, ShareEditor } from "./plan-editor";
+import type { LedgerRow } from "./review-lifecycle";
 
 type Category = CategoryIdentity & { groupColor?: string; groupEmoji?: string };
 type Progress = { fill: number; label: string; state: string };
 type Share = {
+  previous: Record<string, number>;
   id: string;
   label: string;
   description: string;
@@ -22,7 +25,8 @@ type Share = {
   amount: number;
   people: { name: string; value: number }[];
 };
-type Row = {
+export type Row = {
+  entry: BudgetEntry;
   category: string;
   key: string;
   parent: boolean;
@@ -47,7 +51,7 @@ type Family = {
   person: string;
   planned: number;
   actual: number;
-  transactions: string;
+  transactions: LedgerRow;
   open: boolean;
   rows: Row[];
   empty: Row[];
@@ -64,7 +68,8 @@ type Section = {
   pool?: { row: Row; reserved: number; spent: number; remaining: number };
   families: Family[];
 };
-type Plan = {
+type AllocationField = PlanField & { entry: BudgetEntry };
+export type Plan = {
   key: string;
   catalogue: Category[];
   income: Family[];
@@ -73,13 +78,13 @@ type Plan = {
   onRestore: (type: string, section?: string) => void;
   onFamily: (key: string, open: boolean) => void;
   onSection: (kind: string, open: boolean) => void;
-  onTransactions: (key: string) => void;
+  onTransactions: (row: LedgerRow) => void;
   onAdd: (kind: string, host: HTMLElement) => void;
   actions: (row: Row) => { label: string; danger?: boolean; run: () => void }[];
   onAllowance: () => void;
   onReviewCredit: (billId: string) => void;
-  fields: (row: Row) => PlanField[];
-  save: (row: Row, fields: PlanField[], values: number[]) => Promise<void>;
+  fields: (row: Row) => AllocationField[];
+  save: (fields: AllocationField[], values: number[]) => Promise<void>;
   saveShare: (share: Share, values: number[]) => Promise<void>;
 };
 const rowGrid =
@@ -197,7 +202,7 @@ function BudgetCategoryRow({
             display={pooled ? "—" : money(planned)}
             evidence={row.estimate}
             getFields={() => plan.fields(row)}
-            save={(fields, values) => plan.save(row, fields, values)}
+            save={plan.save}
           />
         </div>
         <div className={moneyClass}>

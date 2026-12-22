@@ -220,7 +220,7 @@ function Editor({
   );
 }
 
-export function AmountEditor({
+export function AmountEditor<Field extends PlanField>({
   label,
   display,
   getFields,
@@ -229,12 +229,12 @@ export function AmountEditor({
 }: {
   label: string;
   display: string;
-  getFields: () => PlanField[];
-  save: (fields: PlanField[], values: number[]) => Promise<void>;
+  getFields: () => Field[];
+  save: (fields: Field[], values: number[]) => Promise<void>;
   evidence?: string;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [fields, setFields] = useState<PlanField[] | null>(null);
+  const [fields, setFields] = useState<Field[] | null>(null);
   function close() {
     setFields(null);
     requestAnimationFrame(() =>

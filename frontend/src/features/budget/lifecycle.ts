@@ -1,20 +1,18 @@
-import { sections } from "../../../../shared/budget-expense-sections.mjs";
-import { describe } from "./progress-model.mjs";
+import type { BudgetSnapshot } from "./plan";
 import type * as Budget from "./workspace";
 
-type Summary = NonNullable<
-  Parameters<ReturnType<typeof Budget.mountBudgetSummary>>[0]
->["data"];
 type History = Extract<
   NonNullable<Parameters<ReturnType<typeof Budget.mountBudgetYear>>[0]>,
   { months: unknown }
 >["months"];
 type DrawRows = ReturnType<typeof Budget.mountBudgetCategoryRows>;
-type Actions = Omit<
-  Parameters<ReturnType<typeof Budget.mountBudgetActions>>[0],
-  "past" | "loaded"
->;
-type Scope = { profile: string; owner: string; version: number };
+type PlanOptions = Parameters<typeof Budget.createBudgetPlanController>[0];
+type Scope = {
+  profile: string;
+  owner: string;
+  person: string;
+  version: number;
+};
 
 function element<Node extends HTMLElement = HTMLElement>(id: string) {
   const node = document.getElementById(id);
@@ -22,28 +20,25 @@ function element<Node extends HTMLElement = HTMLElement>(id: string) {
   return node as Node;
 }
 
-export function createBudgetLifecycle<Data extends Summary>({
+export function createBudgetLifecycle({
   scope,
   active,
   today,
-  read,
-  actions,
-  publish,
-  reset,
-}: {
+  categories,
+  ...controls
+}: Omit<PlanOptions, "session" | "status" | "refresh"> & {
   scope: () => Scope | undefined;
   active: () => boolean;
   today: () => string;
-  read: <Response>(url: string) => Promise<Response>;
-  actions: Actions;
-  publish: (data: Data, draw: DrawRows) => void;
-  reset: () => void;
+  categories: () => void;
 }) {
   const monthField = element<HTMLInputElement>("budgetMonth");
+  monthField.value = today().slice(0, 7);
   const status = element("budgetWorkspaceStatus");
   const yearDisclosure = element<HTMLDetailsElement>("budgetYearReview");
   const showEmpty = element<HTMLButtonElement>("budgetShowEmpty");
-  let loaded: Data | undefined;
+  let loaded: BudgetSnapshot | undefined;
+  let plan: ReturnType<typeof Budget.createBudgetPlanController> | undefined;
   let rowView: DrawRows | undefined;
   let summaryView: ReturnType<typeof Budget.mountBudgetSummary> | undefined;
   let monthView: ReturnType<typeof Budget.mountBudgetMonth> | undefined;
@@ -67,22 +62,26 @@ export function createBudgetLifecycle<Data extends Summary>({
           active() &&
           now?.profile === ownerScope.profile &&
           now.version === ownerScope.version &&
+          now.owner === ownerScope.owner &&
           monthField.value === month
         );
       },
     };
   }
 
-  function render(data: Data) {
+  function render(data: BudgetSnapshot) {
     if (!rowView) return;
     loaded = data;
-    publish(data, rowView);
+    plan?.render(data, rowView, showEmptyCategories);
     summaryView?.({ data });
   }
 
   function renderActions(loaded: boolean) {
     actionsView?.({
-      ...actions,
+      source: controls.reviews.sources,
+      reorder: () => plan?.reorder(),
+      categories,
+      allocate: () => plan?.add(element("budgetWorkspaceTable")),
       loaded,
       past: monthField.value < today().slice(0, 7),
     });
@@ -92,7 +91,8 @@ export function createBudgetLifecycle<Data extends Summary>({
     request++;
     yearRequest++;
     loaded = undefined;
-    reset();
+    controls.reviews.clear();
+    plan?.clear();
     rowView?.(null);
     summaryView?.(null);
     yearView?.(null);
@@ -120,6 +120,12 @@ export function createBudgetLifecycle<Data extends Summary>({
       status.textContent = "Loading budget…";
       const module = await import("./workspace");
       if (!current()) return;
+      plan ??= module.createBudgetPlanController({
+        ...controls,
+        status,
+        session,
+        refresh: enter,
+      });
       summaryView ??= module.mountBudgetSummary(
         element("budgetWorkspaceSummary"),
       );
@@ -131,11 +137,11 @@ export function createBudgetLifecycle<Data extends Summary>({
       monthView(month, chooseMonth);
       renderActions(false);
       const query = new URLSearchParams({ month, date: today() });
-      const data = await module.readBudget<Data>(
+      const data = await module.readBudget<BudgetSnapshot>(
         profile,
         owner,
         `/api/budget-workspace?${query}`,
-        read,
+        controls.read,
       );
       if (!current()) return;
       status.textContent = "";
@@ -164,7 +170,7 @@ export function createBudgetLifecycle<Data extends Summary>({
         capture.profile,
         capture.owner,
         `/api/budget-workspace/history?year=${year}`,
-        read,
+        controls.read,
       );
       if (current()) yearView({ months, navigate: chooseMonth });
     } catch (error) {
@@ -185,19 +191,9 @@ export function createBudgetLifecycle<Data extends Summary>({
     if (loaded) render(loaded);
   };
 
-  return {
-    clear,
-    enter,
-    progress: describe,
-    sections,
-    refreshPresentation() {
-      if (loaded) render(loaded);
-    },
-    get data() {
-      return loaded;
-    },
-    get showEmpty() {
-      return showEmptyCategories;
-    },
-  };
+  document.addEventListener("pulse-bill-saved", () => {
+    if (active()) void enter();
+  });
+
+  return { clear, enter };
 }

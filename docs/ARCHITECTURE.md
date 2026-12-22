@@ -115,7 +115,7 @@ Scoped Accounts, Account Detail and activity options are read through one profil
 
 ## Budget Workspace boundaries
 
-React owns planning month selection, scoped monthly and yearly reads, the summary, year history and the inline allocation and share forms. Inline changes keep the owner and month active at the start of the edit and write through the existing atomic endpoints. Multiple allocations and bill shares use an explicit confirmation. The category family rows, advanced allocation dialog, source review, repayments and reorder controls still use the classic workspace adapter. The budget figures remain authoritative in the existing Express and SQLite contracts.
+React owns planning month selection, scoped monthly and yearly reads, the summary, year history and the inline allocation and share forms. Inline changes keep the owner and month active at the start of the edit and write through the existing atomic endpoints. Multiple allocations and bill shares use an explicit confirmation. The typed Budget feature owns the category plan projection, quick and advanced allocation, source review, repayments and scoped group ordering. The Budget route uses the shared server partition model and existing API contracts. The budget figures remain authoritative in the existing Express and SQLite contracts.
 
 The Investments feature owns its historical valuation, funding and portfolio-allocation models in `history-model.mts` and `portfolio-composition.mts`. The lazy portfolio presentation uses the same models for portfolio and account views. The server remains responsible for recorded balances, financial activity and provider provenance.
 

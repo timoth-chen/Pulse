@@ -3,7 +3,7 @@ import type * as Review from "./review-dialogs";
 type Reviews = typeof Review;
 type Scope = { profile: string; owner: string; version: number };
 type OrderRows = Parameters<Reviews["openOrderReview"]>[0]["rows"];
-type LedgerRow = {
+export type LedgerRow = {
   category: string;
   person?: string;
   targetType: string;

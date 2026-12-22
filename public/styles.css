@@ -518,7 +518,6 @@ nav.tabs:has([data-view=forecast].active) [data-view=tools]{background:var(--acc
 
 @media(min-width:701px){#view-funds .formgrid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}}
 
-.budget-workspace-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}.budget-workspace-toolbar .row{gap:8px}.budget-workspace-toolbar input[type=month]{width:175px}#budgetYearReview{margin-top:20px}#budgetYearReview>summary{cursor:pointer;font-size:14px;font-weight:600}#budgetYearTable{margin-top:18px}@media(max-width:700px){.budget-workspace-toolbar{align-items:stretch}.budget-workspace-toolbar>.row{flex-wrap:wrap}.budget-workspace-toolbar button{font-size:12px}}
 
 #budgetWorkspaceTable{min-width:0;width:100%}
 

@@ -108,7 +108,20 @@
     </div>
     <div id="view-forecast" class="hidden tw:mx-auto tw:w-full tw:max-w-6xl"><button id="backToTools" class="text-action">← Financial tools</button><div id="savingsForecastContainer" class="pulse-dashboard-ui"><div id="savingsForecastRoot"></div><p id="savingsForecastStatus" role="alert"></p></div></div>
     <!-- BUDGETS & BUCKETS -->
-    <div id="view-budgets" class="hidden"><input id="budgetMonth" type="month" hidden></div>
+    <div id="view-budgets" class="hidden">
+      <input id="budgetMonth" type="month" hidden>
+      <div id="budgetMonthSlot" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div>
+      <div id="budgetActions" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div>
+      <p id="budgetWorkspaceStatus" role="status"></p>
+      <div id="budgetWorkspaceSummary" class="pulse-dashboard-ui tw:mb-3"></div>
+      <div id="budgetWorkspaceTable" class="pulse-dashboard-ui tw:mb-3"></div>
+      <details id="budgetYearReview" class="card tw:mt-5">
+        <summary class="tw:cursor-pointer tw:text-sm tw:font-semibold">Year review · planned versus actual</summary>
+        <div id="budgetYearTable" class="pulse-dashboard-ui tw:mt-[18px]"></div>
+      </details>
+      <button id="budgetShowEmpty" class="text-action" type="button">Show categories with no plan or activity</button>
+      <p class="muted">Projected money left is a monthly planning estimate, not your bank balance. Cash Outlook tests card due dates and daily cash. Missing imports can understate actual spending.</p>
+    </div>
     <div id="view-goals" class="hidden">
       <div id="savingsWorkspace" class="pulse-dashboard-ui"></div><div id="cushionWorkspace" class="pulse-dashboard-ui"></div><p id="savingsStatus" role="alert"></p>
     </div>
@@ -163,7 +176,7 @@
 <script src="/accounts.js?v=219"></script>
 <script src="/account-detail.js?v=222"></script>
 <script src="/transaction-import-ui.js"></script><script src="/upload-center.js"></script>
-<script src="/import-wizard.js"></script><script src="/budget-workspace.js?v=221"></script><script src="/investments.js"></script><script src="/investment-history.js"></script>
+<script src="/import-wizard.js"></script><script src="/investments.js"></script><script src="/investment-history.js"></script>
 
 </body>
 </html>

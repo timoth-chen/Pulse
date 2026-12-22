@@ -35,7 +35,6 @@ const refreshAccounts=()=>pulse?.refreshAccounts();
 const loadDashboard=()=>pulse?.loadDashboard();
 const loadCoverage=()=>pulse?.loadCoverage();
 const loadTransactions=()=>pulse?.loadTransactions();
-const loadBudgets=()=>pulse?.loadBudgets();
 const loadAccountsLoans=()=>pulse?.loadAccountsLoans();
 
 function legacyWorkspaces(){
@@ -44,7 +43,6 @@ function legacyWorkspaces(){
     read:api,write:post,update:put,remove:del,
     openAccountDetail,openAccountEditor,loadAccountsOverview,renderAccountGroups,refreshOpenAccountDetail,loadPayoff,
     closeDetailContext,clearAccountsWorkspace,refreshTransactionAfterEdit,
-    renderBudgetWorkspace,resetBudgetEditors,reorderBudgetGroups,addBudgetInline,
     openInvestmentImport,writeInvestmentOverview,renderInvestmentPortfolio,clearInvestmentViews,
     openUploadCenter,openBalanceUploadHistory,openTransactionUploadHistory,uploadPersonValue,clearImportReview,
     importingOwner(){const selection=uploadSelection();return selection.kind==='payroll'?selection.owner:undefined;},

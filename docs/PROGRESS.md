@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Typed Budget plan and allocation · Dec 21, 2026
+
+The Budget feature now owns its plan projection, allocation editors, saved group order and row preferences. The source uses one typed allocation contract and keeps owner, profile and month attached to drafts. Express and the service worker no longer serve the old Budget script.
+
 ## Scoped Budget reviews · Dec 21, 2026
 
 The typed Budget feature owns source approval, transaction drill-down, group-order writes, contribution linking and confirmed allocation removal. It discards superseded reads when the profile, owner view, month or route changes. Retired summary, rule editor and import draft selectors were removed from the public stylesheet.

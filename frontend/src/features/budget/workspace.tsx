@@ -5,9 +5,8 @@ import { FinancialMonth } from "../../components/financial/financial-month";
 import { money, monthText, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 
-export { mountAdvancedAllocation } from "./advanced-allocation";
 export { mountBudgetCategoryRows } from "./category-rows";
-export { mountQuickAllocation } from "./quick-allocation";
+export { createBudgetPlanController } from "./plan-controller";
 
 type Totals = {
   projectedLeft: number;
@@ -19,7 +18,7 @@ type Totals = {
   actualLeft: number;
   unplannedSpending: number;
 };
-type BudgetSummary = { past: boolean; totals: Totals };
+export type BudgetSummary = { past: boolean; totals: Totals };
 function MonthlySummary({ data }: { data: BudgetSummary }) {
   const { totals, past } = data;
   const figures = [

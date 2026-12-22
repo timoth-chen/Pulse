@@ -216,6 +216,8 @@ For compact control and overlay composition, use the [shadcn Base Badge](https:/
 
 ### Budget planning and shared category controls
 
+The Budget plan controller uses the existing CurrencyInput, ChoicePicker, menus and review dialogs. React receives typed allocation and transaction evidence, while native disclosure and progress supply the year review and financial tracks. Tailwind owns year review spacing and the two navbar slots use the shared shell positioning.
+
 | Surface | Approved implementation | Compatibility boundary |
 | --- | --- | --- |
 | Budget sections and rows | `features/budget/category-rows.tsx` uses shared Menu and Button, semantic disclosures, progress and CategoryLabel. | The classic shell supplies scoped data, family order and remaining workflows. |

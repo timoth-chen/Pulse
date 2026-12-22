@@ -17,7 +17,6 @@ type Transaction = Parameters<
 type AccountRow = ReturnType<
   Parameters<typeof routes.createTransactionLifecycle>[0]["accounts"]
 >[number] & { archived?: boolean };
-type BudgetOptions = Parameters<typeof routes.createBudgetLifecycle>[0];
 type PortfolioOptions = Parameters<typeof routes.createPortfolioLifecycle>[0];
 type DashboardOptions = Parameters<typeof routes.createDashboardLifecycle>[0];
 type ImportOptions = Parameters<typeof routes.createImportReviewLifecycle>[0];
@@ -45,10 +44,6 @@ type LegacyWorkspaces = {
   writeInvestmentOverview: PortfolioOptions["paintTotals"];
   renderInvestmentPortfolio: PortfolioOptions["paintHistory"];
   clearInvestmentViews: () => void;
-  renderBudgetWorkspace: BudgetOptions["publish"];
-  resetBudgetEditors: () => void;
-  reorderBudgetGroups: BudgetOptions["actions"]["reorder"];
-  addBudgetInline: (target: HTMLElement) => void;
   openUploadCenter: (kind: "transactions") => void;
   importingOwner: () => string | undefined;
   uploadPersonValue: () => string;
@@ -245,21 +240,20 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     status: $("invMarketStatus"),
   });
   const budgetLifecycle = routes.createBudgetLifecycle({
-    scope: signedScope,
+    scope: () => {
+      const scope = signedScope();
+      return scope && { ...scope, person: activeOwnerName() };
+    },
     active: () => view() === "budgets",
     today: localToday,
     read: api,
-    publish: legacy.renderBudgetWorkspace,
-    reset() {
-      budgetReviews.clear();
-      legacy.resetBudgetEditors();
-    },
-    actions: {
-      source: budgetReviews.sources,
-      reorder: legacy.reorderBudgetGroups,
-      categories: () => pulseRouter.navigateLedgerTool("categories"),
-      allocate: () => legacy.addBudgetInline($("budgetWorkspaceTable")),
-    },
+    write: post,
+    update: put,
+    reviews: budgetReviews,
+    owners: () =>
+      ownerScope.owners.filter(({ value }) => value && !value.startsWith("__")),
+    editBill: billsLifecycle.edit,
+    categories: () => pulseRouter.navigateLedgerTool("categories"),
   });
   const payrollLifecycle = routes.createPayrollLifecycle({
     scope: signedScope,
@@ -878,8 +872,6 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     transactionToolsLifecycle,
     ruleLifecycle,
     billsLifecycle,
-    budgetLifecycle,
-    budgetReviews,
     portfolioLifecycle,
     importReviewLifecycle,
     async enter() {
