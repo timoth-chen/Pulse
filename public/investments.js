@@ -115,7 +115,7 @@ async function editInvestmentCash(account){
     await post('/api/investments/accounts/'+encodeURIComponent(account.id)+'/cash'+investmentScope(),values);
     if(current()){
      await pulse.loadInvestments({fresh:true});
-     if(typeof refreshOpenAccountDetail==='function')await refreshOpenAccountDetail();
+     await pulse.accountDetail.refresh();
     }
    },
   });
@@ -148,7 +148,7 @@ async function editInvestmentPosition(holding={},accounts=pulse.portfolioLifecyc
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(!current())return;
     if(view==='investments')void pulse.loadInvestments({fresh:true});
-    else if(typeof refreshOpenAccountDetail==='function')void refreshOpenAccountDetail();
+    else void pulse.accountDetail.refresh();
    },
   });
  }catch(error){if(current()&&status)status.textContent=error.message;}
@@ -214,7 +214,7 @@ async function openInvestmentReconstruction(account,data=pulse.portfolioLifecycl
     if(!current())return;
     $('invMarketStatus').textContent='Applied '+response.applied+' activities to '+account.name+'. Holdings and cash saved.';
     if(activePulseView==='investments')void pulse.loadInvestments({fresh:true});
-    else void refreshOpenAccountDetail();
+    else void pulse.accountDetail.refresh();
    },
   });
  }catch(error){if(current())$('invMarketStatus').textContent=error.message;}

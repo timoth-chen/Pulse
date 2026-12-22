@@ -18,8 +18,6 @@ import { Button } from "../../components/ui/button";
 import { LoanHistory } from "./history";
 import type { Loan, Projection, Terms } from "./types";
 
-export { renderLoanHistory } from "./history";
-
 type Scope = readonly [string, string];
 type Props = {
   scope: Scope;

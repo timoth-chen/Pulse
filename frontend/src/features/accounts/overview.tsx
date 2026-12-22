@@ -10,14 +10,7 @@ import {
 import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 
-export { mountAccountActivity } from "./activity";
-export { mountAccountImportMenu } from "./import-menu";
 export { mountAccountsSummary } from "./summary";
-export const loadObservedBalance = () => import("./observed-balance");
-export const loadAssetFacts = () => import("./asset-facts");
-export const loadCardCycles = () => import("./card-cycles");
-export const loadCardRewards = () => import("./rewards");
-export const loadVehicleValue = () => import("./vehicle-value");
 
 type Account = {
   key: string;
@@ -274,5 +267,3 @@ export function mountAccountsOverview(host: HTMLElement) {
     clear: () => root.render(null),
   };
 }
-
-export const loadAccountDetailFrame = () => import("./detail-frame");

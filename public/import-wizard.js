@@ -300,7 +300,7 @@ function syncImportFooter(){
       accountId:accountsCache.find(account=>account.name===target)?.id,
       current:()=>scope===ownerScopeVersion&&profile===signedInUser?.id,
       open:goView,
-      openAccount:id=>openAccountDetail('account:'+id),
+      openAccount:id=>pulse.accountDetail.open('account:'+id),
      });
     },
    });

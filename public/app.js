@@ -10,7 +10,7 @@ const sessionRuntime=import('/dashboard-assets/session.js');
 let browserSession;
 const activeOwnerName=()=>browserSession?.activeOwnerName()??'';
 const setOwnerScope=(owner,options)=>pulse.setOwnerScope(owner,options);
-for(const [name,key] of Object.entries({selectedOwner:'owner',ownerScopeVersion:'version',scopeOwners:'owners',signedInUser:'profile',defaultOwnerView:'defaultView'})){
+for(const [name,key] of Object.entries({selectedOwner:'owner',ownerScopeVersion:'version',scopeOwners:'owners',signedInUser:'profile'})){
   Object.defineProperty(window,name,{get:()=>browserSession?.ownerScope[key]});
 }
 async function api(url, opts={}) {
@@ -33,14 +33,12 @@ function goView(view, target){return pulse?.goView(view,target);}
 const refreshAccounts=()=>pulse?.refreshAccounts();
 const loadDashboard=()=>pulse?.loadDashboard();
 const loadCoverage=()=>pulse?.loadCoverage();
-const loadTransactions=()=>pulse?.loadTransactions();
 
 function legacyWorkspaces(){
   const refreshImports=()=>Promise.all([loadBalanceImports(),loadImportOptions()]);
   return {
     read:api,write:post,update:put,remove:del,
-    openAccountDetail,refreshOpenAccountDetail,currentAccountDetail:()=>activeAccountKey,
-    closeDetailContext,refreshTransactionAfterEdit,
+    enhanceInvestmentDetail,openHoldingFromAccount,disposeInvestmentEvidence,closeInvestmentPriceHistory:()=>closePriceHistory?.(),
     openInvestmentImport,writeInvestmentOverview,renderInvestmentPortfolio,clearInvestmentViews,
     openUploadCenter,openBalanceUploadHistory,openTransactionUploadHistory,uploadPersonValue,clearImportReview,
     importingOwner(){const selection=uploadSelection();return selection.kind==='payroll'?selection.owner:undefined;},

@@ -1,10 +1,16 @@
-async function enhanceInvestmentDetail(account,key,request){const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);if(activeAccountKey!==key||request!==detailRequest)return;clearDetailBody();$('accountDetailContent').innerHTML=renderCleanInvestmentAccount(data,account,true);bindCleanInvestmentAccounts($('accountDetailContent'),data,presentation);}
+async function enhanceInvestmentDetail(account,host,current,clearBody){
+ const [data,presentation]=await Promise.all([api('/api/investments/portfolio'+investmentScope()),loadInvestmentPortfolioModule().then(module=>module.loadInvestmentPresentation())]);
+ if(!current())return;
+ clearBody();
+ host.innerHTML=renderCleanInvestmentAccount(data,account,true);
+ bindCleanInvestmentAccounts(host,data,presentation);
+}
 function investmentAccountChartRowsFromData(data,accountId){return data.snapshots.filter(r=>r.kind==='account'&&r.accountId===accountId);}
 
 let closePriceHistory,priceHistoryRevision=0;
 async function openInvestmentHistorySetup(account){
- const request=++priceHistoryRevision,profile=signedInUser?.id,owner=selectedOwner,scope=ownerScopeVersion,view=activePulseView,key=activeAccountKey;
- const current=()=>request===priceHistoryRevision&&profile===signedInUser?.id&&scope===ownerScopeVersion&&view===activePulseView&&key===activeAccountKey;
+ const request=++priceHistoryRevision,profile=signedInUser?.id,owner=selectedOwner,scope=ownerScopeVersion,view=activePulseView,key=pulse.accountDetail.key();
+ const current=()=>request===priceHistoryRevision&&profile===signedInUser?.id&&scope===ownerScopeVersion&&view===activePulseView&&key===pulse.accountDetail.key();
  const checked=()=>{if(!current())throw Error('The investment view changed. Reopen price history.');};
  const path='/api/investments/accounts/'+encodeURIComponent(account.id)+'/history/';
  const url=target=>path+target+'?'+new URLSearchParams({scopeOwner:owner});
@@ -21,7 +27,7 @@ async function openInvestmentHistorySetup(account){
     checked();
     document.dispatchEvent(new Event('pulse:financial-records-changed'));
     if(view==='investments'){await pulse.loadInvestments({fresh:true});if(current())$('invMarketStatus').textContent=message;}
-    else await refreshOpenAccountDetail();
+    else await pulse.accountDetail.refresh();
    },
   });
  }catch(error){if(current()){const status=view==='investments'?$('invMarketStatus'):$('detailMsg');if(status)status.textContent=error.message;}}
@@ -61,13 +67,13 @@ function bindCleanInvestmentAccounts(root,data,presentation){
   if(section.dataset.cleanBound)return;
   section.dataset.cleanBound='true';
   const account=data.accounts.find(row=>row.id===section.dataset.cleanInvestment),scope=ownerScopeVersion,profile=signedInUser?.id,owner=selectedOwner;
-  const current=()=>section.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&(activePulseView==='investments'||activeAccountKey==='account:'+account.id);
+  const current=()=>section.isConnected&&scope===ownerScopeVersion&&profile===signedInUser?.id&&(activePulseView==='investments'||pulse.accountDetail.key()==='account:'+account.id);
   const detail=section.dataset.investmentDetail==='true',panel=section.querySelector('[data-inv-chart]');
   void loadInvestmentPortfolioModule().then(module=>module.loadAccountEvidence()).then(({mountAccountEvidence})=>{
    if(!current())return;
    const result=mountAccountEvidence(section.querySelector('[data-evidence-actions]'),section.querySelector('[data-evidence-summary]'),section.querySelector('[data-evidence-holdings]'),{
     account,detail,
-    open:()=>{if(current())void openAccountDetail('account:'+account.id);},
+    open:()=>{if(current())void pulse.accountDetail.open('account:'+account.id);},
     importRecords:()=>{if(current())openUploadCenter('transactions',{account:account.name,owner:account.person||'',accountOnly:true});},
     cash:()=>{if(current())void editInvestmentCash(account);},
     add:trigger=>{if(current())void editInvestmentPosition({accountId:account.id},data.accounts,undefined,trigger);},

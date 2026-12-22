@@ -29,6 +29,7 @@ const retired = [
   "/budget-expense-sections.js",
   "/budget-workspace.js",
   "/accounts.js",
+  "/account-detail.js",
   "/investment-allocation-model.js",
   "/investment-chart-model.js",
   "/investment-total-model.js",
@@ -55,7 +56,7 @@ try {
   const page = await context.newPage();
   await page.goto("/health");
   await page.evaluate(async () => {
-    const previous = await caches.open("household-finance-v306");
+    const previous = await caches.open("household-finance-v307");
     await previous.put("/transactions.js", new Response("previous shell"));
     await caches.open("pulse-unrelated-review");
   });
@@ -92,8 +93,8 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v307"));
-  assert.ok(!cache.some((item) => item.name === "household-finance-v306"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v308"));
+  assert.ok(!cache.some((item) => item.name === "household-finance-v307"));
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(
     cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),

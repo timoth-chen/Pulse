@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Typed Account Detail and ledger profiling · Dec 22, 2026
+
+Account Detail now owns its scoped reads, notes, observation corrections, activities, linked assets, valuation and credit evidence. Express and the service worker no longer serve the classic detail script. The 3,900-row comparison records browser paint and loopback request timings separately from test driver latency.
+
 ## Accounts and Payoff runtime · Dec 22, 2026
 
 Accounts and Payoff now own scoped reads, account and loan editors, balance tabs and visibility. The classic Accounts script and dedicated chart tab styles were retired. Synthetic Chromium, Firefox and WebKit navigation passed, as did the seven-width Accounts and Payoff matrix and the linked property, vehicle and lease checks.

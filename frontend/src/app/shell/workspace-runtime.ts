@@ -1,4 +1,5 @@
 import { today as localToday } from "../../components/financial/format";
+import { createAccountDetailLifecycle } from "../../features/accounts/detail-lifecycle";
 import { createAccountsLifecycle } from "../../features/accounts/lifecycle";
 import { mountAccountControls } from "../../features/accounts/overview-controls";
 import { createBudgetReviewLifecycle } from "../../features/budget/review-lifecycle";
@@ -19,6 +20,7 @@ type Transaction = Parameters<
 type AccountRow = ReturnType<
   Parameters<typeof routes.createTransactionLifecycle>[0]["accounts"]
 >[number] & { archived?: boolean };
+type AccountDetailOptions = Parameters<typeof createAccountDetailLifecycle>[0];
 type PortfolioOptions = Parameters<typeof routes.createPortfolioLifecycle>[0];
 type ImportOptions = Parameters<typeof routes.createImportReviewLifecycle>[0];
 type PayrollStage = Parameters<
@@ -45,14 +47,16 @@ type LegacyWorkspaces = {
   writeInvestmentOverview: PortfolioOptions["paintTotals"];
   renderInvestmentPortfolio: PortfolioOptions["paintHistory"];
   clearInvestmentViews: () => void;
-  openUploadCenter: (kind: "transactions") => void;
+  openUploadCenter: (
+    kind: Parameters<AccountDetailOptions["importFile"]>[0],
+    context?: Parameters<AccountDetailOptions["importFile"]>[1],
+  ) => void;
   importingOwner: () => string | undefined;
   uploadPersonValue: () => string;
-  refreshTransactionAfterEdit: () => Promise<void>;
-  openAccountDetail: (key: string) => Promise<void>;
-  currentAccountDetail: () => string | null;
-  refreshOpenAccountDetail: () => Promise<void>;
-  closeDetailContext: () => void;
+  enhanceInvestmentDetail: AccountDetailOptions["enhanceInvestment"];
+  openHoldingFromAccount: AccountDetailOptions["addHolding"];
+  disposeInvestmentEvidence: AccountDetailOptions["disposeInvestment"];
+  closeInvestmentPriceHistory: AccountDetailOptions["closePriceHistory"];
   enterImports: () => Promise<unknown>;
   refreshImports: () => Promise<unknown>;
   clearImportReview: () => void;
@@ -110,7 +114,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     await refreshAccounts();
     if (scope !== ownerScope.version) return;
     await accountsWorkspace.load();
-    if (scope === ownerScope.version) await legacy.refreshOpenAccountDetail();
+    if (scope === ownerScope.version) await accountDetail.refresh();
   }
   const setOwnerScope: ReturnType<
     typeof routes.createOwnerLifecycle
@@ -135,6 +139,29 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
   const clearPayrollMatch = () => payrollLifecycle.clear();
   const clearUploadHistory = () => uploadHistoryLifecycle.clear();
 
+  async function refreshTransactionAfterEdit() {
+    const restore = transactionLifecycle.preserveFilters();
+    const accountKey = accountDetail.visible() ? accountDetail.key() : null;
+    if (accountKey) {
+      const scope = ownerScope.version;
+      await refreshAccounts();
+      if (scope !== ownerScope.version || accountDetail.key() !== accountKey)
+        return;
+      await accountDetail.refresh();
+      if (!accountDetail.visible() || accountDetail.key() !== accountKey)
+        return;
+      restore();
+    } else {
+      await loadTransactions();
+      if (
+        view() === "transactions" &&
+        ["receipt", "retail"].includes(transactionToolsLifecycle.selected)
+      )
+        await transactionToolsLifecycle.refresh();
+    }
+    void loadDashboard();
+  }
+
   const accountControls = mountAccountControls($("accountHeaderTools"), {
     reload: () => void accountsWorkspace.load(),
     resort: () => accountsWorkspace.paintRoster(),
@@ -158,9 +185,9 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     owners: people,
     changeOwnerChoices: refreshOwnerChoices,
     refreshAccounts,
-    openDetail: legacy.openAccountDetail,
-    currentDetail: legacy.currentAccountDetail,
-    refreshDetail: legacy.refreshOpenAccountDetail,
+    openDetail: (key) => accountDetail.open(key),
+    currentDetail: () => accountDetail.key(),
+    refreshDetail: () => accountDetail.refresh(),
     refreshDashboard: loadDashboard,
     navigate: goView,
   });
@@ -176,12 +203,49 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     remove: del,
     owners: people,
     accountName: (id) => accounts.find((account) => account.id === id)?.name,
-    detail: legacy.openAccountDetail,
-    currentDetail: legacy.currentAccountDetail,
-    refreshDetail: legacy.refreshOpenAccountDetail,
+    detail: (key) => accountDetail.open(key),
+    currentDetail: () => accountDetail.key(),
+    refreshDetail: () => accountDetail.refresh(),
     refreshAccounts: loadAccountsLoans,
     refreshForecast: loadCoverage,
     navigate: goView,
+  });
+  const accountDetail = createAccountDetailLifecycle({
+    accounts: accountsWorkspace,
+    scope: accountScope,
+    read: api,
+    write: post,
+    update: put,
+    owners: () => ownerScope.owners,
+    refreshAccounts,
+    refreshDashboard: loadDashboard,
+    selectedAccountName: (id) =>
+      accounts.find((account) => account.id === id)?.name,
+    catalog: () => transactionLifecycle.catalog(),
+    setCatalog: (categories) => transactionLifecycle.setCatalog(categories),
+    openLedgerEntry: openTransactionDetail,
+    newTransaction: openNewTransaction,
+    afterTransactionWrite: refreshTransactionAfterEdit,
+    suggest: (row, changes) => ruleLifecycle.suggest(row, changes),
+    navigate: goView,
+    record: (key) => pulseRouter.recordAccount(key),
+    reveal() {
+      for (const subsection of document.querySelectorAll(
+        '#appView > div[id^="view-"]',
+      ))
+        subsection.classList.toggle(
+          "hidden",
+          subsection.id !== "view-account-detail",
+        );
+      document.querySelector(".page-heading")?.classList.add("hidden");
+      renderApplicationShell();
+    },
+    importFile: legacy.openUploadCenter,
+    editLoan: loansWorkspace.edit,
+    enhanceInvestment: legacy.enhanceInvestmentDetail,
+    addHolding: legacy.openHoldingFromAccount,
+    disposeInvestment: legacy.disposeInvestmentEvidence,
+    closePriceHistory: legacy.closeInvestmentPriceHistory,
   });
   const headerControls = routes.createHeaderControls(
     goView,
@@ -333,7 +397,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       transactionToolsLifecycle.selected === "all",
     openImport: () => legacy.openUploadCenter("transactions"),
     refreshAccounts,
-    refreshTransactionAfterEdit: legacy.refreshTransactionAfterEdit,
+    refreshTransactionAfterEdit: refreshTransactionAfterEdit,
     entity: () => entityLifecycle,
     suggestRule: (record, changes) => ruleLifecycle.suggest(record, changes),
     editBill(bill) {
@@ -362,7 +426,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     refreshForecast: () => forecastLifecycle.refresh("dashboard"),
     async account(id) {
       goView("accounts");
-      await legacy.openAccountDetail(`account:${id}`);
+      await accountDetail.open(`account:${id}`);
     },
     updateBalance: (record) =>
       accountsWorkspace.edit(record, { updateBalance: true }),
@@ -625,7 +689,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     refreshLedger: loadTransactions,
     async openAccount(id) {
       goView("accounts");
-      await legacy.openAccountDetail(`account:${id}`);
+      await accountDetail.open(`account:${id}`);
     },
     editCategory: (name) =>
       transactionToolsLifecycle.select("categories", name),
@@ -676,7 +740,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       taxDocumentLifecycle.clear();
       analysisLifecycle.clear();
     },
-    closeAccountDetail: legacy.closeDetailContext,
+    closeAccountDetail: accountDetail.close,
     positionHeader: headerControls.position,
     resetLedger() {
       entityLifecycle.clear();
@@ -762,7 +826,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
         leave: settingsLifecycle.clear,
       },
     },
-    openAccount: legacy.openAccountDetail,
+    openAccount: accountDetail.open,
     ledger: {
       resetInsight: entityLifecycle.clear,
       enter(tab) {
@@ -816,7 +880,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       accountControls.clearScope();
       accountsWorkspace.clear();
       loansWorkspace.clear();
-      legacy.closeDetailContext();
+      accountDetail.close();
       clearBudgetWorkspace();
       clearInvestmentWorkspace();
       clearPayrollMatch();
@@ -885,21 +949,16 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     get view() {
       return view();
     },
-    recordAccountPath: pulseRouter.recordAccount,
     accountsWorkspace,
-    loansWorkspace,
+    accountDetail,
     renderApplicationShell,
     refreshAccounts,
     get accounts() {
       return accounts;
     },
-    loadAccountsLoans,
     setOwnerScope,
-    refreshOwnerChoices,
     loadDashboard,
     loadCoverage,
-    loadTransactions,
-    loadBudgets,
     openNewTransaction,
     openTransactionDetail,
     closeTransactionDetail,

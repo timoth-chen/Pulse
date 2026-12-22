@@ -138,6 +138,56 @@ try {
     .count();
   assert.ok(initiallyMounted > 0 && initiallyMounted < 200);
 
+  const measurePaint = async (selector, text, key) => {
+    await page.evaluate(
+      ({ selector, text, key }) => {
+        window.pulseLedgerPaint = new Promise((resolve, reject) => {
+          const type = key === null ? "click" : "keydown";
+          let observed = "waiting for activation";
+          const timeout = setTimeout(
+            () =>
+              reject(
+                Error(
+                  `Expected ledger paint did not occur (${observed}; ${document.visibilityState}; ${selector}).`,
+                ),
+              ),
+            5000,
+          );
+          function start(event) {
+            if (key !== null && event.key !== key) return;
+            document.removeEventListener(type, start, true);
+            const started = performance.now();
+            observed = "waiting for visible control";
+            function painted() {
+              const ready = Array.from(
+                document.querySelectorAll(selector),
+              ).some(
+                (element) =>
+                  element.checkVisibility() &&
+                  (!text || element.textContent.includes(text)),
+              );
+              if (ready) {
+                observed = "waiting for second frame";
+                requestAnimationFrame(() => {
+                  clearTimeout(timeout);
+                  resolve(Math.round(performance.now() - started));
+                });
+              } else requestAnimationFrame(painted);
+            }
+            requestAnimationFrame(painted);
+          }
+          document.addEventListener(type, start, true);
+        });
+      },
+      { selector, text, key },
+    );
+    return () => page.evaluate(() => window.pulseLedgerPaint);
+  };
+  const selectionPaint = await measurePaint(
+    '#transactionBulk [role="status"]',
+    "200 selected",
+    null,
+  );
   const selectedStart = performance.now();
   await table
     .getByRole("checkbox", {
@@ -149,6 +199,7 @@ try {
   const loadedSelectionMilliseconds = Math.round(
     performance.now() - selectedStart,
   );
+  const loadedSelectionPaintMilliseconds = await selectionPaint();
   await page
     .getByRole("button", { name: "Clear selection", exact: true })
     .click();
@@ -187,50 +238,6 @@ try {
         Math.round((after[name] - before[name]) * 1000),
       ]),
     );
-  const measurePaint = async (selector, text, key) => {
-    await page.evaluate(
-      ({ selector, text, key }) => {
-        window.pulseLedgerPaint = new Promise((resolve, reject) => {
-          let observed = "waiting for key";
-          const timeout = setTimeout(
-            () =>
-              reject(
-                Error(
-                  `Expected ledger paint did not occur (${observed}; ${document.visibilityState}; ${selector}).`,
-                ),
-              ),
-            5000,
-          );
-          function start(event) {
-            if (event.key !== key) return;
-            document.removeEventListener("keydown", start, true);
-            const started = performance.now();
-            observed = "waiting for visible control";
-            function painted() {
-              const ready = Array.from(
-                document.querySelectorAll(selector),
-              ).some(
-                (element) =>
-                  element.checkVisibility() &&
-                  (!text || element.textContent.includes(text)),
-              );
-              if (ready) {
-                observed = "waiting for second frame";
-                requestAnimationFrame(() => {
-                  clearTimeout(timeout);
-                  resolve(Math.round(performance.now() - started));
-                });
-              } else requestAnimationFrame(painted);
-            }
-            requestAnimationFrame(painted);
-          }
-          document.addEventListener("keydown", start, true);
-        });
-      },
-      { selector, text, key },
-    );
-    return () => page.evaluate(() => window.pulseLedgerPaint);
-  };
   const openingPaint = await measurePaint(
     '[aria-label="Search categories"]',
     null,
@@ -282,6 +289,12 @@ try {
   await category.getByText("Groceries", { exact: true }).waitFor();
   const visibleMilliseconds = Math.round(performance.now() - picked);
   const afterChoice = await sampleBrowser();
+  const requestToFirstByte = async (response) => {
+    const timing = (await response).request().timing();
+    return timing.responseStart < 0 || timing.requestStart < 0
+      ? null
+      : Math.round(timing.responseStart - timing.requestStart);
+  };
   const inline = {
     openMilliseconds,
     openPaintMilliseconds,
@@ -289,7 +302,9 @@ try {
     searchMilliseconds,
     visibleMilliseconds,
     persistedMilliseconds: await persistedMilliseconds,
+    writeFirstByteMilliseconds: await requestToFirstByte(persisted),
     refreshMilliseconds: await refreshMilliseconds,
+    reconciliationFirstByteMilliseconds: await requestToFirstByte(match),
     rendererMilliseconds: {
       open: elapsedBrowser(beforeOpen, afterOpen),
       search: elapsedBrowser(afterOpen, afterSearch),
@@ -492,6 +507,7 @@ try {
           chrome: browser.version(),
           renderMilliseconds,
           loadedSelectionMilliseconds,
+          loadedSelectionPaintMilliseconds,
           inline,
           measures,
           method:
@@ -507,6 +523,7 @@ try {
       count,
       renderMilliseconds,
       loadedSelectionMilliseconds,
+      loadedSelectionPaintMilliseconds,
       inline,
       measures,
     }),

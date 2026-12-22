@@ -478,7 +478,6 @@ export function createAccountsLifecycle({
     history,
     disposeBalance,
     setVisibility,
-    parts,
     typeNames: accountTypeNames,
     ownerLabel: accountOwnerLabel,
   };
