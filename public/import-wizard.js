@@ -1,11 +1,17 @@
 let activeImport=null;
-let importWizard,importSetup,renderImportSetup;
+let importWizard,importSetup,importDestination,renderImportSetup;
 let importReviewLoading,importStageFlow,renderImportProgress,renderImportCleanup,renderImportActions,renderImportFileSelection;
 function loadImportWorkspace(){
  return importReviewLoading||=import('/dashboard-assets/import-review.js').then(module=>{
   importStageFlow=module;
   importWizard||=module.createImportWizard();
   importSetup||=module.createImportSetup();
+  importDestination||=module.createImportDestination({
+   setup:importSetup,read:api,
+   scope:()=>signedInUser&&activePulseView==='import'?{profile:signedInUser.id,version:ownerScopeVersion}:undefined,
+   preferredOwner:()=>activeOwnerName()||signedInUser?.name||'',
+   publish:renderUploadWizard,
+  });
   renderImportSetup||=module.mountImportSetup($('importDestinationSetup'),$('importFileSettings'));
   connectReceiptDestination(module);
   renderImportActions||=module.mountImportActions($('uploadActions'),$('uploadCenterMessage'));
@@ -66,14 +72,13 @@ async function changeImportSetup(patch){
   return;
  }
  if(patch.person!==undefined){
-  const revision=++importDestinationRevision;
-  const current=()=>revision===importDestinationRevision;
+  const current=importDestination.supersede();
   uploadCenterContext=null;
   clearImportReview();
   importSetup.write({accounts:[],account:'',owner:'',explicitOwner:false,pending:true});
   updateUploadKind();
   try{
-   await refreshImportAccounts(current);
+   await importDestination.refreshAccounts(current);
    if(current()&&activePulseView==='import')updateUploadKind();
   }catch(error){if(current()&&activePulseView==='import')$('uploadCenterMessage').textContent=error.message;}
   return;
@@ -85,18 +90,22 @@ async function changeImportSetup(patch){
  }
 
 }
-const wizardOpenUpload=openUploadCenter;
-openUploadCenter=async function(kind='transactions',context={}){
+async function openUploadCenter(kind='transactions',context={}){
  const scope=ownerScopeVersion;
  try{await loadImportWorkspace();}catch(error){$('uploadCenterMessage').textContent=error.message;return;}
  if(scope!==ownerScopeVersion)return;
  clearImportReview();
  importWizard.reset(context.accountOnly?context.account||'':'');
  inspectedBankFile=null;
- wizardOpenUpload(kind,context);
- renderUploadWizard();
-};
-const wizardFileChange=$('unifiedUploadFile').onchange;
+ uploadCenterContext={kind,...context};
+ importSetup.write({kind,account:context.account||'',owner:context.owner||'',explicitOwner:!!context.owner});
+ if(pulse.isTransactionDetailOpen())pulse.closeTransactionDetail();
+ goView('import');
+ history.replaceState({},'','/import?type='+encodeURIComponent(kind));
+ $('unifiedUploadFile').value='';
+ $('uploadCenterMessage').textContent='';
+ updateUploadKind();
+}
 $('unifiedUploadFile').onchange=()=>{
  ++inspectionRevision;
  csvImportFile=null;
@@ -104,8 +113,9 @@ $('unifiedUploadFile').onchange=()=>{
  importMappingView?.render(null);
  importWizard?.reset(importWizard.state.target);
  inspectedBankFile=null;
- wizardFileChange();
- $('uploadCenterMessage').textContent='Ready to continue.';
+ const file=$('unifiedUploadFile').files[0];
+ if(file&&uploadSelection().kind==='screenshot')setInternalFile($('screenshotImportFile'),file);
+ $('uploadCenterMessage').textContent=file?'Ready to continue.':'';
  renderUploadWizard();
 };
 function advanceUpload(){
@@ -185,7 +195,7 @@ async function loadImportOptions(){
   const module=await loadImportWorkspace();
   if(!current())return;
   if(scopeChanged)importSetup.write({account:'',owner:'',explicitOwner:false});
-  await Promise.all([loadImportPersonOptions(scopeChanged,current),loadImportAiStatus()]);
+  await Promise.all([importDestination.loadPeople(scopeChanged,uploadCenterContext?.owner,current),loadImportAiStatus()]);
   if(!current())return;
   await applyUploadDestination(current);
   if(!current())return;

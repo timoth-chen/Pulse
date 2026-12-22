@@ -1,33 +1,6 @@
 function uploadPersonValue(){return importSetup?.read().person||'';}
 function uploadSelection(){return importSetup?.read()||{kind:'transactions',person:'',account:'',owner:''};}
-function uploadScopeUrl(url){const owner=uploadPersonValue(),u=new URL(url,location.origin);if(owner){u.searchParams.set('importOwner',owner);u.searchParams.set('scopeOwner',owner==='__everyone__'?'':owner);}return u.pathname+u.search;}
-let importDestinationRevision=0;
-async function loadImportPersonOptions(useDefault,current){
- const revision=++importDestinationRevision;
- const valid=()=>current()&&revision===importDestinationRevision;
- const people=(await api('/api/owners')).items.filter(({value})=>value&&!value.startsWith('__'));
- if(!valid())return;
- const before=useDefault?'':uploadPersonValue();
- const incoming=uploadCenterContext?.owner;
- const desired=incoming||before||activeOwnerName()||signedInUser?.name||'';
- const person=desired==='__everyone__'||people.some(choice=>choice.value===desired)?desired:people.length===1?people[0].value:'';
- importSetup.write({people,person,accounts:[],pending:true});
- renderUploadWizard();
- await refreshImportAccounts(valid);
-}
-async function refreshImportAccounts(current){
- const scope=ownerScopeVersion,profile=signedInUser?.id,person=uploadPersonValue();
- const valid=()=>current()&&scope===ownerScopeVersion&&profile===signedInUser?.id&&
-  person===uploadPersonValue()&&activePulseView==='import';
- try{
-  if(!person){if(valid())importSetup.write({accounts:[],account:'',owner:'',explicitOwner:false});return;}
-  const {items}=await api(uploadScopeUrl('/api/accounts'));
-  if(!valid())return;
-  importSetup.write({accounts:items});
- }finally{
-  if(valid()){importSetup.write({pending:false});renderUploadWizard();}
- }
-}
+function uploadScopeUrl(url){return importDestination?.scopedUrl(url)??url;}
 let uploadCenterContext=null,uploadCenterVersion=0,uploadHostCapabilities=null,uploadCenterScope=null,uploadCenterProfile=null;
 const uploadKinds={investments:{accept:'.csv,application/pdf,image/png,image/jpeg',hint:'Holdings CSV, PDF, PNG or JPEG · up to 8 MB',help:'Choose one investment account. Holdings CSV rows and account values are reviewed before saving. PDF/photos are saved as dated, verified account snapshots; no trades or cash transactions are created.',destination:'View investments →'},transactions:{accept:'.csv,text/csv',hint:'CSV · bank export · up to 8 MB',help:'Bank exports and Pulse CSVs welcome. We’ll help match the columns and check for existing transactions.',destination:'View transactions →'},balances:{accept:'.csv,text/csv',hint:'CSV · Date, Balance, and optionally Account · up to 8 MB',help:'Choose an account only if the CSV has no account names. Multi-account files are mapped one account at a time during review. Balances do not create transactions.',destination:'View accounts →'},payroll:{accept:'application/pdf,image/png,image/jpeg',hint:'PDF, PNG or JPEG · up to 8 MB · up to 20 PDF pages',help:'Choose the employee who owns this pay stub. Employer and figures are checked during review. A bank account is not required; match the net-pay deposit afterward.',destination:'View payroll →'},screenshot:{accept:'image/png,image/jpeg,image/webp',hint:'PNG, JPEG or WebP · up to 5 MB',help:'Assign the account for these transaction rows. This optional reader requires separate consent to use external AI. CSV is preferable when available.',destination:'View transactions →'},receipt:{accept:'application/pdf,image/png,image/jpeg,image/webp',hint:'PDF or photo · up to 5 MB',help:'Choose the existing purchase this document belongs to. Its account and owner are retained. This adds an attachment, not a second expense.',destination:'View transaction →'}};
 function updateUploadKind(){
@@ -54,24 +27,14 @@ async function applyUploadDestination(current){
   account:context.account||'',owner:context.owner||'',explicitOwner:!!context.owner,
  });
  if(!context.transactionId){uploadCenterContext=null;return;}
- const {transaction}=await api(uploadScopeUrl('/api/transactions/'+encodeURIComponent(context.transactionId)));
- if(!current()||uploadCenterContext!==context)return;
+ const transaction=await importDestination.receipt(context.transactionId,()=>current()&&uploadCenterContext===context);
+ if(!transaction)return;
  uploadCenterContext=null;
  if(transaction.scopePartial)throw Error('Choose Everyone to attach a document to the complete transaction.');
  receiptPreset=transaction;
  importSetup.write({receiptId:transaction.id});
 }
 
-function openUploadCenter(kind='transactions',context={}){
- uploadCenterContext={kind,...context};
- importSetup.write({kind,account:context.account||'',owner:context.owner||'',explicitOwner:!!context.owner});
- if(pulse.isTransactionDetailOpen())pulse.closeTransactionDetail();
- goView('import');
- updateUploadKind();
- history.replaceState({},'','/import?type='+encodeURIComponent(kind));
- $('unifiedUploadFile').value='';
- $('uploadCenterMessage').textContent='';
-}
 function changeUploadKind(kind){
  $('unifiedUploadFile').value='';
  $('screenshotImportFile').value='';
@@ -85,7 +48,6 @@ async function uploadBase64(file){
  return (await module.loadUploadRouting()).readUploadBase64(file);
 }
 function setInternalFile(input,file){const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;}
-$('unifiedUploadFile').onchange=()=>{const file=$('unifiedUploadFile').files[0];if(!file)return;$('uploadCenterMessage').textContent=file.name+' · ready for review';if(uploadSelection().kind==='screenshot')setInternalFile($('screenshotImportFile'),file);};
 async function prepareSelectedUpload(){
  const input=$('unifiedUploadFile'),kind=uploadSelection().kind;
  const file=input.files[0],account=uploadSelection().account,owner=uploadSelection().owner;

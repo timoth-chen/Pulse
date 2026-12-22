@@ -121,6 +121,8 @@ The Investments feature owns its historical valuation, funding and portfolio-all
 
 ## Transactions and Imports boundaries
 
+The typed Imports destination lifecycle resolves the importing person, scoped accounts and receipt lookup. It ignores responses after a newer destination, route or owner scope takes over. A single classic wizard entry still mounts setup and staged review and hands financial files to their existing destination adapters.
+
 Imports setup stores destination, importing person, account, owner override and CSV interpretation in typed feature state. The file input and shell still delegate to destination workspace callbacks. The investment-import dialog receives a staged source and an explicit commit callback. A statement, position list and bank transaction draft each retain their own established server commit paths.
 
 The Imports domain owns source matching, capture reconciliation, staging, cleanup proposals and commit. Transactions owns ledger query and statistics, transaction create, edit, delete and review, split validation, rules and attachment routing. Express keeps authentication and database persistence at the composition root. Explicit owner scope applies to transaction writes, including split and delete. Edits validate before changing the stored record.

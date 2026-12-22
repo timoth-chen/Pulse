@@ -1,5 +1,9 @@
 # Funds Check and household import readiness
 
+## Scoped import destinations · Dec 21, 2026
+
+The typed Imports destination lifecycle resolves the importing person, scoped account choices and receipt lookup. The wizard has one entry and one file-change handler. An isolated Chrome, Firefox and Playwright WebKit workflow resumes an older account lookup after an owner switch and stages a CSV for the current person. It verifies the original filename, signed amount and unchanged posted ledger.
+
 ## Investment model ownership · Dec 21, 2026
 
 The typed Investments feature owns historical valuation, funding coverage and portfolio allocation. Three public model scripts were retired. Four hundred synthetic portfolios matched the previous models, including every allocation and time-window grouping. The stress browser fixture kept 14 accounts, 505 holdings and 869 snapshots, with no repeated warm portfolio request.

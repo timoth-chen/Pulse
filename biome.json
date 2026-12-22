@@ -14,6 +14,7 @@
       "scripts/cross-workspace-review.mjs",
       "scripts/product-review.mjs",
       "scripts/route-navigation-review.mjs",
+      "scripts/import-destination-review.mjs",
       "scripts/settings-document-review.mjs",
       "scripts/financial-tools-review.mjs",
       "scripts/savings-lifecycle-review.mjs",
