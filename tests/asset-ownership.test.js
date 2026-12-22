@@ -1,7 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { emptyDb } = require("../lib/storage");
-const { captureBalances, overview } = require("../lib/account-overview");
+const {
+  captureBalances,
+  overview,
+} = require("../backend/src/modules/accounts/overview");
 const assets = require("../backend/src/modules/accounts/asset-ownership.cts");
 const { sync } = require("../lib/loan-ledger");
 function fixture() {

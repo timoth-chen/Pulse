@@ -1,5 +1,5 @@
 'use strict';
-const {reportingMatch,reportingCents,observationIdentity}=require('../backend/src/modules/accounts/asset-ownership.cts');
+const {reportingMatch,reportingCents,observationIdentity}=require('./asset-ownership.cts');
 const cents = value => Math.round((Number(value) || 0) * 100);
 const GROUPS = [
   { id: 'investments', label: 'Investments' },
@@ -51,7 +51,7 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
   const match = a => reportingMatch(a,owner) && (!group || a.group === group) && ((!account&&!query&&!validMin&&!validMax)||keys.has(a.key));
   const hiddenKeys=new Set(all.filter(a=>a.includeInOverview===false).map(a=>a.key));
   const graphMatch=a=>match(a)&&(!hiddenKeys.has(a.key)||!!account);
-  const history = require('./account-ledger').history(db,today);
+  const history = require('../../../../lib/account-ledger').history(db,today);
   const latest = new Map(history.map(h => [h.key, h]));
   const items = all.filter(a=>!a.archived&&match(a)).map(a => ({ ...a, balance: cents(a.balance) / 100, reportingBalance: reportingCents(a,cents(a.balance),owner)/100,
     balanceRecordedAt: latest.get(a.key)?.at || null,
@@ -182,7 +182,7 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
       previousByKey.set(entry.key, entry);
     }
   }
-  const attribution = includeAttribution ? require('../backend/src/modules/accounts/net-worth-attribution').attribution(db, {
+  const attribution = includeAttribution ? require('./net-worth-attribution').attribution(db, {
     owner, records: all.filter(record => graphMatch(record) && !excluded.has(record.key)),
     opening: change === null ? null : points[0].value, closing: points.at(-1)?.value ?? null,
     openingDate, closingDate, observations, coverageEntries: coverageEntries.map(entry => ({

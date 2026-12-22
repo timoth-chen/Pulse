@@ -1,4 +1,4 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {emptyDb}=require('../lib/storage');const {stageBalances,importBalances}=require('../lib/balance-import');const {overview,captureBalances}=require('../lib/account-overview');
+const test=require('node:test');const assert=require('node:assert/strict');const {emptyDb}=require('../lib/storage');const {stageBalances,importBalances}=require('../lib/balance-import');const {overview,captureBalances}=require('../backend/src/modules/accounts/overview');
 const csv='Date,Balance,Account\n2026-10-01,100.25,Savings\n2026-10-01,-20.10,Visa\n2026-11-05,200.25,Savings\n2026-11-05,-10.10,Visa\n';
 function ready(db,text=csv){const preview=stageBalances(db,text,'balances.csv');return {preview,options:{currencyBasis:'CAD',reviewed:true,mapping:preview.mapping,acknowledgeStale:true}};}
 test('review staging does not create accounts; importing normalizes debts and preserves history',()=>{

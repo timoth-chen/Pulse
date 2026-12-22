@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { captureBalances, overview } = require('../lib/account-overview');
+const { captureBalances, overview } = require('../backend/src/modules/accounts/overview');
 const fixture = () => ({accounts:[
   {id:'cash',name:'Joint chequing',type:'checking',person:'Joint',balance:1000.10},
   {id:'tfsa',name:'TFSA',type:'investment',person:'Timothy',balance:5000},
@@ -81,7 +81,7 @@ test('hidden accounts remain in the account list but leave the overview and its 
  const d=overview(db,{period:'all',today:'2026-11-05'});assert.equal(d.count,4);assert.equal(d.hiddenCount,1);assert.equal(d.netWorth,499.85);assert.equal(d.history[0].value,499.85);
  const detail=overview(db,{account:'account:tfsa',period:'all',today:'2026-11-05'});assert.equal(detail.netWorth,5000);assert.equal(detail.history[0].value,5000);
 });
-test('shared membership scopes current balances and saved history without duplicating Everyone totals',()=>{const {overview,captureBalances}=require('../lib/account-overview');const db={accounts:[{id:'joint',name:'Shared',type:'checking',person:'Household / Joint',owners:['Timothy','Rebekah'],balance:500}],loans:[],balanceHistory:[]};captureBalances(db,'2026-11-06T12:00:00Z');for(const owner of ['Timothy','Rebekah','']){const d=overview(db,{owner,today:'2026-11-06',period:'all'});assert.equal(d.netWorth,500);assert.equal(d.history.at(-1).value,500);}assert.equal(captureBalances(db,'2026-11-06T13:00:00Z'),false);});
+test('shared membership scopes current balances and saved history without duplicating Everyone totals',()=>{const {overview,captureBalances}=require('../backend/src/modules/accounts/overview');const db={accounts:[{id:'joint',name:'Shared',type:'checking',person:'Household / Joint',owners:['Timothy','Rebekah'],balance:500}],loans:[],balanceHistory:[]};captureBalances(db,'2026-11-06T12:00:00Z');for(const owner of ['Timothy','Rebekah','']){const d=overview(db,{owner,today:'2026-11-06',period:'all'});assert.equal(d.netWorth,500);assert.equal(d.history.at(-1).value,500);}assert.equal(captureBalances(db,'2026-11-06T13:00:00Z'),false);});
 
 test('the all-account graph includes a live capture made after UTC midnight on the Toronto date',()=>{
  const db=fixture();

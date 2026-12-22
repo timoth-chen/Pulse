@@ -21,7 +21,7 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('path');
 const crypto = require('crypto');
-const { captureBalances, overview: accountOverview } = require('./lib/account-overview');
+const { captureBalances, overview: accountOverview } = require('./backend/src/modules/accounts/overview');
 const { Store } = require('./lib/storage');
 const layouts = require('./shared/layout-preferences.mts');
 const { runStartupMigrations } = require('./backend/src/app/startup');
@@ -326,13 +326,10 @@ app.post('/api/logout', (req, res) => {
 });
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user), householdUsers: db.users.map(publicUser) }));
 
-app.get('/api/accounts-overview', requireAuth, (req, res) => {
-  readDb(req);
-  if (captureBalances(db)) saveDb();
-  const days = [30,90,180,365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
-  const period=['1m','3m','6m','ytd','1y','all'].includes(req.query.period)?req.query.period:undefined;
-  const frequency=['monthly','quarterly','yearly'].includes(req.query.frequency)?req.query.frequency:'monthly';
-  res.json(accountOverview(db, {days,period,frequency,includeAttribution:true,owner:String(req.query.scopeOwner||req.query.owner||''),group:String(req.query.group||''),account:String(req.query.account||''),query:String(req.query.q||''),minAmount:req.query.minAmount,maxAmount:req.query.maxAmount}));
+require('./backend/src/modules/accounts/routes').registerAccountRoutes(app, {
+  requireAuth, getDb: () => db, readDb, saveDb, today: todayStr, loanProgress, assetOwnership,
+  saveObservation: () => store.save(db),
+  reload: () => { db = store.load(); },
 });
 
 app.get('/api/owners',requireAuth,(_req,res)=>res.json({items:ownerOptions(db)}));
@@ -376,49 +373,6 @@ app.put('/api/preferences',requireAuth,(req,res)=>{
   req.user.preferences={...req.user.preferences,defaultView:req.body.defaultView};saveDb();res.json(req.user.preferences);
 });
 
-
-function accountUploads(db,record,kind){
- const balanceIds=new Set((db.balanceImportRows||[]).filter(r=>require('./lib/account-names').matches(record,r.accountName)).map(r=>r.importId));
- const balances=(db.balanceImports||[]).filter(i=>i.status==='imported'&&(balanceIds.has(i.id)||i.mapping?.some(m=>require('./lib/account-names').matches(record,m.name)&&m.include))).map(i=>({id:i.id,kind:'Balances',filename:i.filename,uploadedAt:i.importedAt||i.createdAt,through:i.to||null}));
- const transactions=(db.transactionImports||[]).filter(i=>i.status==='committed'&&i.rows.some(r=>(r.include||r.duplicate||r.reconcileId)&&!r.error&&!r.excluded&&require('./lib/account-names').matches(record,r.transaction.account))).map(i=>({id:i.id,kind:'Transactions',filename:i.filename,uploadedAt:i.committedAt||i.createdAt,through:i.rows.filter(r=>(r.include||r.duplicate||r.reconcileId)&&!r.error&&!r.excluded&&require('./lib/account-names').matches(record,r.transaction.account)&&!r.error).reduce((d,r)=>r.transaction.date>d?r.transaction.date:d,'')}));
- return [...balances,...transactions].sort((a,b)=>String(b.uploadedAt).localeCompare(String(a.uploadedAt))).slice(0,5);
-}
-const historicalObservations = require('./backend/src/modules/accounts/historical-observations');
-app.get('/api/account-detail/:kind/:id',requireAuth,(req,res)=>{
-  if(!['account','loan'].includes(req.params.kind))return res.status(404).json({error:'Account not found.'});
-  const kind=req.params.kind,collection=kind==='loan'?'loans':'accounts',view=readDb(req);
-  const record=view[collection].find(a=>a.id===req.params.id) || (kind==='loan' ? db.loans.find(a=>a.id===req.params.id&&assetOwnership.reportingMatch(a,String(req.query.scopeOwner||''))) : undefined);
-  if(!record)return res.status(404).json({error:'This account is not in the selected owner view.'});
-  const key=kind+':'+record.id;
-  const period=['1m','3m','6m','ytd','1y','all'].includes(req.query.period)?req.query.period:'6m';
-  const chart=accountOverview(db,{account:key,period});
-  const debt=kind==='loan'||record.type==='credit';
-  const history=chart.history.map(p=>({...p,value:debt?-p.value:p.value,accountLabel:debt?'Amount owed':'Balance'}));
-  const attachments=require('./backend/src/modules/transactions/attachment-routes').attachmentCounts(db.transactionAttachments);
-  res.json({record:{...(kind==='account'?require('./lib/account-names').identity(record):record),kind,key},history,historyStart:chart.historyStart,
-    observations:historicalObservations.editableObservations(db,record,kind,String(req.query.scopeOwner||''),todayStr()).map(historicalObservations.observationView),
-    transactions:view.transactions.filter(t=>t.accountId===record.id||require('./lib/account-names').matches(record,t.account)).sort((a,b)=>b.date.localeCompare(a.date))
-      .map(t=>({...t,attachmentCount:t.scopePartial?0:attachments.get(t.id)||0})),
-    holdings:view.holdings.filter(h=>h.account===record.name),
-    uploads:accountUploads(db,record,kind),
-    statement:record.type==='credit'?require('./lib/card-statement').estimate(db,record):null,
-    lastRecordedAt:db.balanceHistory.filter(h=>h.key===key).at(-1)?.at||null,
-    assetPosition:kind==='account'&&record.type==='other'&&(record.assetDetails||db.loans.some(loan=>loan.assetAccountId===record.id))?assetOwnership.assetPosition(db,record,String(req.query.scopeOwner||'')):null,
-    financedAsset:kind==='loan'&&record.assetAccountId?view.accounts.find(account=>account.id===record.assetAccountId)?.name||null:null,
-    payoff:kind==='loan'?loanProgress(record):null});
-});
-
-app.put('/api/account-detail/:kind/:id/observation', requireAuth, (req,res)=>{
-  const kind=req.params.kind, scope=String(req.query.scopeOwner||'');
-  if(!['account','loan'].includes(kind))return res.status(404).json({error:'Account not found.'});
-  const record=readDb(req)[kind==='loan'?'loans':'accounts'].find(item=>item.id===req.params.id);
-  if(!record)return res.status(404).json({error:'This account is not in the selected owner view.'});
-  try{
-    const observation=historicalObservations.correctObservation(db,record,kind,scope,todayStr(),req.body,req.user.name);
-    store.save(db);
-    res.json({observation});
-  }catch(error){db=store.load();res.status(400).json({error:error.message});}
-});
 
 // Balance CSVs are a separate import from transaction CSVs.
 app.get('/api/balance-imports', requireAuth, (req,res)=>{

@@ -1,6 +1,4 @@
-const {
-  overview: accountOverview,
-} = require("../../../../lib/account-overview");
+const { overview: accountOverview } = require("../accounts/overview");
 const { agenda } = require("../bills/schedule");
 const { view: budgetView } = require("../../../../lib/budget-shares");
 const { dashboardAttention } = require("./attention");

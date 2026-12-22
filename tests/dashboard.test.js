@@ -199,7 +199,7 @@ test("Dashboard budget uses configured planning groups and counts a transaction 
 });
 
 test("observing a new account changes recorded net worth coverage", () => {
-  const { overview } = require("../lib/account-overview");
+  const { overview } = require("../backend/src/modules/accounts/overview");
   const db = {
     accounts: [
       { id: "cash", name: "Kept Cash", balance: 1005, type: "checking" },

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { emptyDb } = require('../lib/storage');
-const { overview } = require('../lib/account-overview');
+const { overview } = require('../backend/src/modules/accounts/overview');
 const { editableObservations, correctObservation } = require('../backend/src/modules/accounts/historical-observations');
 
 test('correct a prior observed balance with provenance while preserving the current financial record', () => {

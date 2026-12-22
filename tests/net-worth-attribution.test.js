@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { emptyDb } = require('../lib/storage');
-const { overview } = require('../lib/account-overview');
+const { overview } = require('../backend/src/modules/accounts/overview');
 const { build, storeSeries } = require('../lib/investment-history');
 
 const row = (id, date, shares, netCashAmount, extra = {}) => ({

@@ -12,7 +12,7 @@ The historical Reporting period defaults to the current calendar month in Toront
 | Largest expenses | Historical preset | Reporting period | Posted ranked expenses with transaction links in `report.js`. Individual records behind the totals. |
 | By person & account | Historical preset | Reporting period | Posted owner and account breakdown in `report.js`. Scope and attribution. |
 | Follow the money | Historical preset | Reporting period | Recorded flow in `report.js`. Visual breakdown of eligible reporting activity. |
-| Net worth | Latest value and fixed recent history | Latest recorded position with its own history period, default 1 month | Dated assets and liabilities in `lib/account-overview.js` through `report.js`. |
+| Net worth | Latest value and fixed recent history | Latest recorded position with its own history period, default 1 month | Dated assets and liabilities in `backend/src/modules/accounts/overview.js` through `report.js`. |
 | Cash Outlook | Independent forecast | Next 60 days by default with duration in Cash Forecast | Dated funding balance, posted activity, scheduled cash, estimates and optional scenarios in `funds-setup.js` and `cash-plan.js`. |
 | Budget | Current month | Independent Budget Workspace month, default current | Actuals and spending allocations in `report.js`. Reconciled expected income in `budget-income.js`. |
 | Spending pace and outlook | Current-month straight-line spending | Current Toronto month through today | Recorded spending and income plus a labelled daily-pace spending estimate in `report.js`. |
