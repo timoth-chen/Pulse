@@ -39,7 +39,6 @@ export {
   mountImportFileSelection,
 } from "./wizard-host";
 export { createImportWizard } from "./wizard-state.mjs";
-export const loadUploadRouting = () => import("./upload-routing");
 export {
   mountCleanupGuide,
   openCommittedDestination,
@@ -486,10 +485,3 @@ export function mountImportReview(
     },
   };
 }
-
-export const loadBalanceReview = () => import("./balance-review");
-
-export { mountReceiptDestination } from "./receipt-destination";
-export const loadReceiptReview = () => import("./receipt-review");
-
-export { createImportDestination } from "./destination-lifecycle";

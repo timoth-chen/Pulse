@@ -125,7 +125,6 @@ button:hover {transform:none}
 /* Final redline: quiet summaries and consistent small-screen grouping. */
 .card.highlight {background:var(--surface-elevated);border-color:var(--border)}
 #view-dashboard .card.highlight {padding:20px 24px}
-#view-import .upload-center-heading h3 {letter-spacing:0}
 @media(max-width:600px) {
   #view-dashboard .card.highlight {padding:16px}
 }
@@ -639,7 +638,6 @@ button{transition-duration:var(--motion-feedback)}
 .cash-forecast-surface,.cash-outlook-chart{--cash-outlook-amber-text:#a45100}
 [data-theme=dark] :is(.cash-forecast-surface,.cash-outlook-chart){--cash-outlook-amber-text:#ffcc83}
 .cash-inline-actions{display:flex;gap:4px;align-items:center}
-.cash-inline-actions .icon-button{width:var(--control-height);min-width:var(--control-height);padding:0}
 @container (min-width:720px){
  .cash-purchase-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
  .cash-purchase-actions{align-self:end;margin-bottom:8px}

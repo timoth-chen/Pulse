@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Checkbox } from "../../components/ui/checkbox";
 
 const fields = [
   ["date", "Date"],
@@ -31,7 +32,7 @@ export type Inspection = {
   kind?: string;
   suggestedAccountId?: string;
   bank: { headers: string[]; columns: Columns; samples: string[][] };
-  preset?: { columns: Columns };
+  preset?: { columns: Columns; dateFormat?: string; amountSign?: string };
   accounts: Account[];
   sources: Source[];
 };
@@ -186,13 +187,16 @@ function SourceSample({
           </tbody>
         </table>
       </div>
-      <label className="import-check remember-format">
-        <input
-          type="checkbox"
+      <label
+        id="rememberBankFormatLabel"
+        htmlFor="rememberBankFormat"
+        className="tw:my-4 tw:flex tw:items-start tw:gap-2.5 tw:text-[13px]"
+      >
+        <Checkbox
           id="rememberBankFormat"
+          aria-labelledby="rememberBankFormatLabel"
           checked={remember}
-          onChange={(event) => {
-            const checked = event.currentTarget.checked;
+          onCheckedChange={(checked) => {
             setRemember(checked);
             change(checked);
           }}

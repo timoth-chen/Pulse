@@ -9,10 +9,18 @@ type ResultField =
   | "unchanged"
   | "imported"
   | "validated";
-type Stage = Parameters<typeof projectImportDraft>[0] & {
+export type ImportStage = Parameters<typeof projectImportDraft>[0] & {
   id: string;
   filename: string;
   providerKind?: string;
+  format?: string;
+  imageVerified?: boolean;
+  cleanupBatch?: {
+    rowIds?: string[];
+    responseLoaded?: boolean;
+    responseCount?: number;
+  };
+  aiReview?: { sources?: { url: string; title: string }[] };
   result?: Partial<Record<ResultField, number>>;
 };
 type Scope = { profile: string; version: number; person: string };
@@ -50,8 +58,8 @@ export function createImportReviewLifecycle({
   target: HTMLElement;
   status: HTMLElement;
   scope: () => Scope | undefined;
-  currentStage: () => Stage | null;
-  setStage: (stage: Stage) => void;
+  currentStage: () => ImportStage | null;
+  setStage: (stage: ImportStage) => void;
   step: () => number;
   active: () => boolean;
   loadWorkspace: () => Promise<ReviewModule>;
@@ -60,10 +68,10 @@ export function createImportReviewLifecycle({
   put: Write;
   clearFeatures: () => void;
   renderFeatures: (
-    stage: Stage,
+    stage: ImportStage,
     duplicate: typeof mountDuplicateReview,
   ) => void;
-  afterRender: (stage: Stage) => void;
+  afterRender: (stage: ImportStage) => void;
 }) {
   let workspace: ReviewModule | undefined;
   let pending: Promise<ReviewModule> | undefined;
@@ -108,7 +116,7 @@ export function createImportReviewLifecycle({
       currentStage()?.id === id
     );
   }
-  function present(module: ReviewModule, stage: Stage, before: Scope) {
+  function present(module: ReviewModule, stage: ImportStage, before: Scope) {
     clearPresentation();
     const key = JSON.stringify([
       before.profile,
@@ -210,7 +218,7 @@ export function createImportReviewLifecycle({
             const existing = document.getElementById("importReviewPreview");
             const scrollTop = existing?.scrollTop || 0,
               scrollLeft = existing?.scrollLeft || 0;
-            const { stage: saved } = await put<{ stage: Stage }>(
+            const { stage: saved } = await put<{ stage: ImportStage }>(
               `/api/transaction-imports/${encodeURIComponent(stage.id)}/rows/${encodeURIComponent(rowId)}`,
               patch,
             );

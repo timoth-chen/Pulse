@@ -101,9 +101,12 @@ export function createImportDestination({
     await refreshAccounts(valid);
   }
 
-  async function receipt(id: string, current: Current) {
+  async function receipt<Transaction extends ReceiptTransaction>(
+    id: string,
+    current: Current,
+  ) {
     const person = setup.read().person;
-    const { transaction } = await read<{ transaction: ReceiptTransaction }>(
+    const { transaction } = await read<{ transaction: Transaction }>(
       scopedUrl(`/api/transactions/${encodeURIComponent(id)}`),
     );
     if (!current() || setup.read().person !== person) return;

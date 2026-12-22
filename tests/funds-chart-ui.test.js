@@ -41,9 +41,9 @@ test("profile arrival protects previous financial data and respects reduced moti
 
 test("browser chrome derives from theme tokens and precaches the active entry points", () => {
   assert.match(source("frontend/src/app/shell/sidebar.tsx"), /getPropertyValue\("--shell-header"\)/);
-  assert.match(source("public/app.js"), /updateViaCache:'none'/);
+  assert.match(source("frontend/src/app/bootstrap.ts"), /updateViaCache: "none"/);
   const serviceWorker = source("public/sw.js");
-  for (const entry of ["shell", "forecast", "bills"]) assert.ok(serviceWorker.includes(`/dashboard-assets/${entry}.js`));
+  for (const entry of ["bootstrap", "shell", "forecast", "bills"]) assert.ok(serviceWorker.includes(`/dashboard-assets/${entry}.js`));
   assert.doesNotMatch(serviceWorker, /funds-quick\.js|funds-chart\.js|funds-plan\.js/);
 });
 

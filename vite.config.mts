@@ -11,6 +11,7 @@ export default defineConfig({
     cssCodeSplit: false,
     rolldownOptions: {
       input: {
+        bootstrap: "frontend/src/app/bootstrap.ts",
         dashboard: "frontend/src/features/dashboard/main.tsx",
         session: "frontend/src/app/shell/browser-session.ts",
         shell: "frontend/src/app/shell/workspace-runtime.ts",

@@ -1,26 +1,10 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { mountChatgptReview } from "./chatgpt-review";
+import type { ImportStage as Stage } from "./review-lifecycle";
 import { mountSourceReview } from "./source-review";
 import { type CleanupChoice, counts } from "./stage-flow.mjs";
 
-type BaseStage = NonNullable<Parameters<typeof counts>[0]>;
-type Stage = Omit<BaseStage, "rows" | "cleanupBatch"> & {
-  id: string;
-  cleanupBatch?: {
-    rowIds?: string[];
-    responseLoaded?: boolean;
-    responseCount?: number;
-  };
-  aiReview?: { sources?: { url: string; title: string }[] };
-  rows: (Omit<BaseStage["rows"][number], "proposals"> & {
-    proposals: {
-      source?: string;
-      status: string;
-      changes: Record<string, unknown>;
-    }[];
-  })[];
-};
 type Transport = {
   read: <T>(path: string) => Promise<T>;
   send: <T>(path: string, body: Record<string, unknown>) => Promise<T>;

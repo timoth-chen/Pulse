@@ -1,4 +1,5 @@
 import { money } from "../../components/financial/format";
+import type { CaptureRow, ExistingRow } from "./duplicate-review";
 import type { ImportField } from "./inline-editor";
 
 type Entry = {
@@ -33,6 +34,12 @@ type DraftRow = {
   existingDecision?: Decision;
   captureReviewRequired?: boolean;
   captureDecision?: "match" | "separate";
+  existingCandidates?: ExistingRow["existingCandidates"];
+  matchedExistingIds?: string[];
+  captureCandidates?: CaptureRow["captureCandidates"];
+  reconcileId?: string;
+  cleanupReviewed?: boolean;
+  manualCorrections?: unknown[];
   possibleMatches?: unknown[];
   matchedRules: string[];
   providerSource?: { investment?: boolean; nonCash?: boolean };
@@ -40,6 +47,7 @@ type DraftRow = {
   proposals: {
     id: string;
     status: string;
+    source?: string;
     reason: string;
     before?: Change;
     changes: Change;

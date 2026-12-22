@@ -22,6 +22,10 @@ const server = startVerificationServer(directory, [
 ]);
 let browser;
 const retired = [
+  "/app.js",
+  "/import-wizard.js",
+  "/transaction-import-ui.js",
+  "/upload-center.js",
   "/transaction-presentation.js",
   "/category-search-model.js",
   "/owner-scope.js",
@@ -60,8 +64,8 @@ try {
   const page = await context.newPage();
   await page.goto("/health");
   await page.evaluate(async () => {
-    const previous = await caches.open("household-finance-v308");
-    await previous.put("/transactions.js", new Response("previous shell"));
+    const previous = await caches.open("household-finance-v309");
+    await previous.put("/app.js", new Response("previous shell"));
     await caches.open("pulse-unrelated-review");
   });
   await page.goto("/transactions");
@@ -97,8 +101,8 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v309"));
-  assert.ok(!cache.some((item) => item.name === "household-finance-v308"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v310"));
+  assert.ok(!cache.some((item) => item.name === "household-finance-v309"));
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(
     cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),

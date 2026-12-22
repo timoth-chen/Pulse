@@ -43,7 +43,7 @@ function checkFileSize(file: File, kind: UploadKind) {
 }
 
 export async function inspectSelectedUpload<
-  Inspection extends { kind: string; sources?: unknown[] },
+  Inspection extends { kind?: string; sources?: unknown[] },
 >(
   file: File,
   kind: UploadKind,
@@ -169,6 +169,7 @@ export async function openUploadHistory<
   Pay,
   Transaction,
   Investment = Stage,
+  Review = Stage,
 >(
   item: HistoryItem,
   actions: {
@@ -180,7 +181,7 @@ export async function openUploadHistory<
     payrollSaved: (record: Pay) => Promise<void>;
     balances: () => Promise<void>;
     receipt: (transaction: Transaction) => void;
-    review: (kind: "screenshot" | "transactions", stage: Stage) => void;
+    review: (kind: "screenshot" | "transactions", stage: Review) => void;
   },
 ) {
   const id = encodeURIComponent(item.id);
@@ -227,7 +228,7 @@ export async function openUploadHistory<
       return;
     }
     default: {
-      const { stage } = await actions.read<{ stage: Stage }>(
+      const { stage } = await actions.read<{ stage: Review }>(
         `/api/transaction-imports/${id}`,
       );
       if (actions.current())
