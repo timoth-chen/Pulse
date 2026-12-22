@@ -207,13 +207,15 @@ export function createWorkspaceRuntime() {
     record: (key) => pulseRouter.recordAccount(key),
     reveal() {
       for (const subsection of document.querySelectorAll(
-        '#appView > div[id^="view-"]',
+        '#appView > [id^="view-"]',
       ))
         subsection.classList.toggle(
           "hidden",
           subsection.id !== "view-account-detail",
         );
-      document.querySelector(".page-heading")?.classList.add("hidden");
+      document
+        .querySelector<HTMLElement>(".page-heading")
+        ?.setAttribute("hidden", "");
       renderApplicationShell();
     },
     importFile: openUpload,
@@ -223,10 +225,6 @@ export function createWorkspaceRuntime() {
     disposeInvestment: (host) => investments.disposeAccount(host),
     closePriceHistory: () => investments.closePriceHistory(),
   });
-  const headerControls = routes.createHeaderControls(
-    goView,
-    accountControls.show,
-  );
   const budgetReviews = createBudgetReviewLifecycle<Transaction>({
     scope: signedScope,
     view,
@@ -477,7 +475,6 @@ export function createWorkspaceRuntime() {
       void Promise.allSettled(refreshes);
     },
   });
-  $("addActivity").onclick = expenseLifecycle.open;
   const ruleLifecycle = routes.createRuleLifecycle({
     scope: signedScope,
     ledgerActive: () =>
@@ -777,7 +774,7 @@ export function createWorkspaceRuntime() {
       closeTransactionDetail();
       ruleLifecycle.clear();
     },
-    renderNavigation: () => renderApplicationShell({ positionHeader: false }),
+    renderNavigation: renderApplicationShell,
     onSwitch() {
       ruleLifecycle.clear();
       expenseLifecycle.clear();
@@ -787,7 +784,6 @@ export function createWorkspaceRuntime() {
       analysisLifecycle.clear();
     },
     closeAccountDetail: accountDetail.close,
-    positionHeader: headerControls.position,
     resetLedger() {
       entityLifecycle.clear();
       void transactionToolsLifecycle.select("all");
@@ -950,27 +946,18 @@ export function createWorkspaceRuntime() {
   const paintShell = routes.mountApplicationShell($("shellRoot"));
   renderApplicationShell();
 
-  function renderApplicationShell({
-    positionHeader = true,
-  }: {
-    positionHeader?: boolean;
-  } = {}) {
+  function renderApplicationShell() {
     const signedIn = !!ownerScope.profile;
-    const themeHost = $("shellTheme");
-    const themeParent = signedIn
-      ? $("shellSidebarTheme")
-      : headerControls.topbar;
-    if (themeHost.parentElement !== themeParent)
-      themeParent.insertBefore(themeHost, signedIn ? null : $("ownerSwitcher"));
     const links = [
       ...layoutLifecycle.sidebarLinks,
       ["settings", "Settings"] as const,
       ["forecast", "Forecast"] as const,
     ].map(([id, label]) => ({ id, label, href: routes.pagePaths[id] }));
-    if (positionHeader) headerControls.position();
     paintShell({
       signedIn,
       active: view(),
+      accountDetail: !$("view-account-detail").classList.contains("hidden"),
+      showAccountControls: accountControls.show,
       links,
       layout: layoutLifecycle.sidebar(),
       profile: {

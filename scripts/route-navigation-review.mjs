@@ -360,6 +360,10 @@ try {
   assert.ok(await menu.evaluate((button) => document.activeElement === button));
   await page.goto("/budget");
   await page.locator("#budgetWorkspaceTable > *").first().waitFor();
+  await page.evaluate(() => {
+    const actions = document.getElementById("budgetActions");
+    window.pulseBudgetActionHost = actions?.parentElement;
+  });
   for (const width of [1920, 1440, 1280]) {
     await page.setViewportSize({ width, height: 950 });
     await page.waitForFunction(() => {
@@ -381,6 +385,13 @@ try {
     await page
       .getByRole("button", { name: "View Everyone", exact: true })
       .waitFor();
+    assert.ok(
+      await page
+        .locator("#budgetActions")
+        .evaluate(
+          (actions) => actions.parentElement === window.pulseBudgetActionHost,
+        ),
+    );
     if (width === 1440) {
       await page.locator("#headerActionsMenu > summary").waitFor();
       await page.locator("#headerActionsMenu > summary").click();

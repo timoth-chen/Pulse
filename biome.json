@@ -2,6 +2,7 @@
   "files": {
     "includes": [
       "frontend/**",
+      "!!outputs",
       "!frontend/public",
       "shared/**",
       "vite.config.mts",

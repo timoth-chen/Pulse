@@ -1,3 +1,4 @@
+import "./header.css";
 import { Menu as MenuIcon, ReceiptText } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -7,6 +8,7 @@ import {
   ProfileSelector,
   type ProfileSelectorProps,
 } from "../profile-selector";
+import { useHeader } from "./header";
 import {
   type Link,
   NavigationLink,
@@ -20,6 +22,8 @@ const narrowSidebar = "(max-width: 900px)";
 type ShellProps = {
   signedIn: boolean;
   active: string;
+  accountDetail: boolean;
+  showAccountControls: (visible: boolean) => void;
   links: Link[];
   layout: SidebarOrder;
   profile: ProfileSelectorProps;
@@ -122,6 +126,8 @@ function useSidebar() {
 function Shell({
   signedIn,
   active,
+  accountDetail,
+  showAccountControls,
   links,
   layout,
   profile,
@@ -131,6 +137,13 @@ function Shell({
   saveSidebar,
 }: ShellProps) {
   const sidebar = useSidebar();
+  useHeader({
+    signedIn,
+    active,
+    detail: accountDetail,
+    showAccountControls,
+    navigate,
+  });
   const [editing, setEditing] = useState(false);
   const [dismissedEdit, setDismissedEdit] = useState(0);
   const route = links.find((link) => link.id === active);
@@ -144,7 +157,7 @@ function Shell({
   return (
     <>
       {portal(
-        "shellTheme",
+        signedIn ? "shellSidebarTheme" : "signInTheme",
         <ThemeButtons
           onCustomize={signedIn ? () => setEditing(true) : undefined}
         />,
@@ -167,6 +180,18 @@ function Shell({
             >
               <MenuIcon aria-hidden />
             </Button>,
+          )}
+          {portal(
+            "globalActivity",
+            !accountDetail && ["transactions", "funds"].includes(active) && (
+              <Button
+                id="addActivity"
+                aria-label="Add transaction"
+                onClick={openExpense}
+              >
+                Add
+              </Button>
+            ),
           )}
           {portal(
             "quickExpenseHost",
@@ -275,7 +300,6 @@ export { createExpenseLifecycle } from "../../features/transactions/expense-life
 export { createTransactionLifecycle } from "../../features/transactions/lifecycle";
 export { createRuleLifecycle } from "../../features/transactions/rule-lifecycle";
 export { createTransactionToolsLifecycle } from "../../features/transactions/tool-lifecycle";
-export { createHeaderControls } from "./header-controls";
 export { createLayoutLifecycle } from "./layout-lifecycle";
 export { createOwnerLifecycle } from "./owner-lifecycle";
 export { createRouteController } from "./route-controller";

@@ -95,3 +95,5 @@ Use the [asset ownership and financing rules](docs/FINANCIAL_RULES.md#explicit-a
 For ledger performance reviews, measure activation-to-paint separately from Playwright wall time, server response and targeted reconciliation. Keep the same fixture, viewport and row configuration. Use the observed bottleneck to decide whether a production change is needed.
 
 Keep the typed bootstrap as the sole browser application entry. Use the shell request and feature lifecycle boundaries for navigation, owner scope and financial refresh. Retire obsolete public scripts and their CSS together, including service-worker precache references. Verify the old URLs return 404 and an installed previous cache upgrades successfully. Follow the [engineering standards](docs/ENGINEERING_STANDARDS.md#cleanup-and-bundle-measurement).
+
+Render contextual header actions in stable shell slots. Keep feature roots and open-control ownership stable across viewport changes. Verify the profile edge, inside and outside dismissal, sidebar keyboard focus, and real workspace handoffs before retiring header styles.

@@ -34,21 +34,21 @@
       <h1><span class="pulse-symbol" aria-hidden="true"></span><span>Pulse</span></h1>
       <div class="brand-sub">Household finances</div>
     </div>
-    <div class="header-page-context compact-header-hidden">
+    <div class="header-page-context" hidden>
       <div class="page-heading"><div id="shellTitle"></div></div>
       <div id="dashboardReportingAction" class="pulse-dashboard-ui"></div>
-      <div id="pageHeaderLocal" class="header-page-local hidden"></div>
+      <nav class="workspace-tabs" data-context-view="transactions" hidden aria-label="Transaction tools"><button data-tx-tab="all" aria-current="page">All</button><span id="transactionManage" class="pulse-dashboard-ui"></span><button data-tx-tab="rules">Rules</button><button data-tx-tab="categories">Categories</button></nav>
+      <div id="pageHeaderLocal" class="header-page-local" hidden><div data-context-view="budgets" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div id="budgetMonthSlot" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div></div><div data-context-view="payroll" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div class="toolbar-actions"><select id="payrollYear" aria-label="Payroll year"><option>2026</option></select><select id="payrollEmployer" aria-label="Payroll employer"><option value="">All employers</option></select></div></div><div data-context-view="tools" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div id="financialToolNavigation" class="financial-tool-nav pulse-dashboard-ui"></div></div><div data-context-view="calendar" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div id="cashCalendarNavigation"></div></div></div>
     </div>
-    <div class="page-actions compact-header-hidden"><button id="downloadTxCsv" class="ghost hidden" aria-label="Export CSV" title="Export CSV"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Export CSV</span></button><button id="addActivity" class="primary" aria-label="Add transaction">Add</button></div>
+    <div class="page-actions"><button id="downloadTxCsv" class="ghost" hidden aria-label="Export CSV" title="Export CSV"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Export CSV</span></button><div id="globalActivity" class="pulse-dashboard-ui tw:empty:hidden!"></div></div>
     <div id="billsHeaderActions" class="tw:order-2 tw:empty:hidden! tw:max-[700px]:order-4! tw:max-[700px]:basis-full"></div>
     <div id="dashboardHeaderActions" class="pulse-dashboard-ui"></div>
-    <div id="shellTheme" class="pulse-dashboard-ui"></div>
+    <div id="signInTheme" class="pulse-dashboard-ui"></div>
     <div id="quickExpenseHost" class="pulse-dashboard-ui tw:order-2 tw:hidden tw:max-[700px]:block tw:empty:hidden!"></div>
-    <div id="pageHeaderActions" class="header-page-tools hidden"></div>
-    <details id="headerActionsMenu" class="header-actions-menu hidden"><summary aria-label="Page actions" title="Page actions"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><div class="header-actions-content"></div></details>
+    <details id="headerActionsMenu" class="header-actions-menu" data-compact="true" hidden><summary aria-label="Page actions" title="Page actions"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><div id="pageHeaderActions" class="header-page-tools"><div data-context-view="budgets" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div id="budgetActions" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div></div><div data-context-view="investments" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div id="investmentActions" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div></div><div data-context-view="accounts" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><button id="downloadAccounts" title="Download account balances as CSV">Export accounts</button></div><div data-context-view="payoff" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><div id="loanHeaderActions" class="pulse-dashboard-ui"></div></div><div data-context-view="calendar" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2" hidden><button id="calendarOverviewShortcut" type="button">Dashboard</button><button id="addCalendarTransfer" class="primary">Add e-transfer</button><button id="exportCashCalendar" type="button" disabled>Export month (.ics)</button></div></div></details>
     <div id="accountDetailHeaderTools" class="account-header-controls pulse-dashboard-ui tw:empty:hidden!"></div>
     <div id="ownerSwitcher" class="pulse-dashboard-ui hidden"></div>
-    <div id="accountHeaderTools" class="pulse-dashboard-ui transaction-header-tools hidden"></div>
+    <div id="accountHeaderTools" class="pulse-dashboard-ui transaction-header-tools" hidden></div>
   </div>
 </header>
 <main>
@@ -82,7 +82,7 @@
 
     <!-- TRANSACTIONS -->
     <div id="view-transactions" class="hidden">
-      <nav class="workspace-tabs" aria-label="Transaction tools"><button data-tx-tab="all" aria-current="page">All</button><span id="transactionManage" class="pulse-dashboard-ui"></span><button data-tx-tab="rules">Rules</button><button data-tx-tab="categories">Categories</button></nav><div id="transactionTools" class="card hidden"></div><div id="transactionListWorkspace"><div id="transactionInsight" class="pulse-dashboard-ui hidden"><div id="entityInsightRoot"></div><p id="entityInsightStatus" class="tw:empty:hidden" role="alert"></p></div><div class="card">
+      <div id="transactionTools" class="card hidden"></div><div id="transactionListWorkspace"><div id="transactionInsight" class="pulse-dashboard-ui hidden"><div id="entityInsightRoot"></div><p id="entityInsightStatus" class="tw:empty:hidden" role="alert"></p></div><div class="card">
         <details class="transaction-statistics" open><summary>Transaction summary</summary><input id="summaryIncludePending" class="tw:sr-only!" type="checkbox" aria-label="Include pending in totals"/><dl id="transactionStats"></dl></details>
         <div id="transactionListControls" class="simple-toolbar sticky-list-controls">
           <strong class="list-controls-title">Transactions</strong>
@@ -97,8 +97,8 @@
 
     <div id="view-cashflow" class="hidden"><div id="reportingWorkspace" class="pulse-dashboard-ui"><div id="reportingRoot"></div><p id="reportingError" role="alert"></p></div></div>
     <div id="view-reports" class="hidden"></div>
-    <div id="view-payroll" class="hidden"><div class="payroll-toolbar"><div class="toolbar-actions"><select id="payrollYear" aria-label="Payroll year"><option>2026</option></select><select id="payrollEmployer" aria-label="Payroll employer"><option value="">All employers</option></select></div><div class="toolbar-actions"><button id="manualPayroll">Add manually</button><button id="uploadPayroll" class="primary">＋ Upload pay stub</button></div></div><p id="payrollMessage" role="status"></p><div id="payrollDrafts" class="pulse-dashboard-ui"></div><div id="payrollInsights"></div><div id="payrollOverview" class="pulse-dashboard-ui"></div><div id="payrollChart"></div><section class="card"><div class="widget-head"><h3>Pay history</h3><span class="muted">Verified statements · not extra bank transactions</span></div><div id="payrollHistory" class="pulse-dashboard-ui"></div></section><p class="muted">Documents are read locally on this server. Nothing is sent to AI. Review every field before saving; unknown values stay blank. Drafts remain local until saved or discarded.</p></div>
-    <div id="view-tools" class="hidden tw:mx-auto tw:w-full tw:max-w-5xl"><p id="toolsOwnerNote" class="muted"></p><p id="toolsInstructions" class="muted"></p><div id="financialToolNavigation" class="financial-tool-nav pulse-dashboard-ui"></div>
+    <div id="view-payroll" class="hidden"><div class="payroll-toolbar"><div class="toolbar-actions"><button id="manualPayroll">Add manually</button><button id="uploadPayroll" class="primary">＋ Upload pay stub</button></div></div><p id="payrollMessage" role="status"></p><div id="payrollDrafts" class="pulse-dashboard-ui"></div><div id="payrollInsights"></div><div id="payrollOverview" class="pulse-dashboard-ui"></div><div id="payrollChart"></div><section class="card"><div class="widget-head"><h3>Pay history</h3><span class="muted">Verified statements · not extra bank transactions</span></div><div id="payrollHistory" class="pulse-dashboard-ui"></div></section><p class="muted">Documents are read locally on this server. Nothing is sent to AI. Review every field before saving; unknown values stay blank. Drafts remain local until saved or discarded.</p></div>
+    <div id="view-tools" class="hidden tw:mx-auto tw:w-full tw:max-w-5xl"><p id="toolsOwnerNote" class="muted"></p><p id="toolsInstructions" class="muted"></p>
       <section id="financialTool-salary" class="pulse-dashboard-ui"><div id="financialCalculatorRoot"></div><p id="calculatorStatus" role="alert"></p></section>
       <section id="financialTool-cpp" class="pulse-dashboard-ui hidden"></section>
       <section id="financialTool-room" class="pulse-dashboard-ui hidden"></section>
@@ -110,8 +110,7 @@
     <!-- BUDGETS & BUCKETS -->
     <div id="view-budgets" class="hidden">
       <input id="budgetMonth" type="month" hidden>
-      <div id="budgetMonthSlot" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div>
-      <div id="budgetActions" class="pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div>
+
       <p id="budgetWorkspaceStatus" role="status"></p>
       <div id="budgetWorkspaceSummary" class="pulse-dashboard-ui tw:mb-3"></div>
       <div id="budgetWorkspaceTable" class="pulse-dashboard-ui tw:mb-3"></div>
@@ -126,12 +125,10 @@
       <div id="savingsWorkspace" class="pulse-dashboard-ui"></div><div id="cushionWorkspace" class="pulse-dashboard-ui"></div><p id="savingsStatus" role="alert"></p>
     </div>
 
-    <section id="view-calendar" class="hidden">
-      <button id="calendarOverviewShortcut" type="button">Dashboard</button>
+    <section id="view-calendar" class="hidden"><input id="cashCalendarMonth" type="month" hidden aria-label="Calendar month">
       <div class="card">
-        <div class="widget-head calendar-toolbar"><input id="cashCalendarMonth" type="month" hidden aria-label="Calendar month"><button id="addCalendarTransfer" class="primary">Add e-transfer</button><button id="exportCashCalendar" type="button" disabled>Export month (.ics)</button></div>
         <p id="cashCalendarStatus" role="status"></p>
-        <div id="cashCalendarDays" class="pulse-dashboard-ui"></div><div id="cashCalendarNavigation"></div>
+        <div id="cashCalendarDays" class="pulse-dashboard-ui"></div>
       </div>
     </section>
     <div id="cashCalendarTransferDialog"></div>
@@ -143,19 +140,18 @@
       <p id="accountsMsg" class="msg" role="status"></p>
       <div class="card account-worth"><div class="worth-heading"><div><div class="eyebrow">NET WORTH</div><strong id="accountsNetWorth" class="wealth-number">—</strong><p id="accountsChange" class="muted"></p></div><div class="chart-controls" id="accountsChartControls"><label class="tw:sr-only!" for="accountsChartMode">Chart view</label><span class="account-chart-select"><select id="accountsChartMode"><option value="performance">Balance history</option><option value="breakdown">Breakdown</option><option value="allocation">Allocation</option></select></span><label class="tw:sr-only!" for="accountsRange">Net worth period</label><select id="accountsRange"><option value="1m">1 month</option><option value="3m">3 months</option><option value="6m" selected>6 months</option><option value="ytd">Year to date</option><option value="1y">1 year</option><option value="all">All time</option></select><label class="tw:sr-only!" for="accountsFrequency">Breakdown frequency</label><select id="accountsFrequency" class="hidden"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div></div><div id="accountsBalanceTabs"></div><div id="accountsAttribution"></div></div>
       <div class="accounts-layout"><div><div id="accountList"></div><p id="accountsEmpty" class="card muted hidden">No matching accounts. Try another filter or add an account.</p></div>
-        <aside class="card tw:min-w-0 tw:min-[1201px]:sticky tw:min-[1201px]:top-28"><div id="accountsSummary" class="pulse-dashboard-ui"></div><button id="downloadAccounts" title="Download account balances as CSV">Export accounts</button><p class="chart-caption">Balances are manual snapshots. Holdings are included through their investment account balance.</p></aside>
+        <aside class="card tw:min-w-0 tw:min-[1201px]:sticky tw:min-[1201px]:top-28"><div id="accountsSummary" class="pulse-dashboard-ui"></div><p class="chart-caption">Balances are manual snapshots. Holdings are included through their investment account balance.</p></aside>
       </div>
 
 
 
     </div>
 
-    <div id="view-payoff" class="hidden"><div id="loanHeaderActions" class="pulse-dashboard-ui"></div><div id="payoffWorkspace"></div><p id="payoffMsg" role="status"></p></div>
+    <div id="view-payoff" class="hidden"><div id="payoffWorkspace"></div><p id="payoffMsg" role="status"></p></div>
     <div id="view-account-detail" class="hidden"><div class="detail-breadcrumb"><button id="backToAccounts">Accounts</button><span aria-hidden="true">›</span><strong id="accountDetailName"></strong></div><div id="accountDetailContent"></div></div>
 
     <!-- INVESTMENTS -->
     <div id="view-investments" class="hidden">
-      <div id="investmentActions" class="investment-toolbar pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div>
       <p id="invMarketStatus" role="status"></p>
       <div id="invOverview"></div>
       <section class="card">

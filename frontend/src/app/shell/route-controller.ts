@@ -19,7 +19,6 @@ type RouteContext<Transaction> = {
   renderNavigation: () => void;
   onSwitch: () => void;
   closeAccountDetail: () => void;
-  positionHeader: () => void;
   resetLedger: () => void;
   features: Record<
     Page,
@@ -58,7 +57,6 @@ export function createRouteController<Transaction>(
     }
     activeView = view;
     document.body.dataset.activeView = view;
-    context.renderNavigation();
     if (view === "transactions") {
       const summary = document.querySelector<HTMLDetailsElement>(
         ".transaction-statistics",
@@ -70,18 +68,9 @@ export function createRouteController<Transaction>(
       document
         .getElementById(`view-${id}`)
         ?.classList.toggle("hidden", id !== view);
-    document.querySelector(".page-heading")?.classList.remove("hidden");
-    document
-      .getElementById("downloadTxCsv")
-      ?.classList.toggle("hidden", view !== "transactions");
-    document
-      .getElementById("addActivity")
-      ?.classList.toggle(
-        "hidden",
-        !["dashboard", "funds", "transactions"].includes(view),
-      );
+    document.querySelector(".page-heading")?.removeAttribute("hidden");
     context.closeAccountDetail();
-    context.positionHeader();
+    context.renderNavigation();
     const result = load ? context.features[view].enter(target) : undefined;
     window.scrollTo({ top: 0, behavior: "instant" });
     return result;
