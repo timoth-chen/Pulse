@@ -49,7 +49,7 @@ type Holding = Partial<{
 }> & {
   id?: string;
   account?: string;
-  currentValue?: number;
+  currentValue?: number | null;
   autoQuote?: boolean;
 };
 

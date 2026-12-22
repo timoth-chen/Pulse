@@ -5,12 +5,17 @@ type History = ReturnType<typeof mountUploadHistory>;
 type Context = Parameters<History["render"]>[0];
 type Item = Parameters<Context["open"]>[0];
 type Scope = { profile: string; owner: string; version: number };
-type Destinations<Stage, Pay, Transaction> = Omit<
-  Parameters<typeof openUploadHistory<Stage, Pay, Transaction>>[1],
+type Destinations<Stage, Pay, Transaction, Investment> = Omit<
+  Parameters<typeof openUploadHistory<Stage, Pay, Transaction, Investment>>[1],
   "current" | "read" | "balances"
 >;
 
-export function createUploadHistoryLifecycle<Stage, Pay, Transaction>({
+export function createUploadHistoryLifecycle<
+  Stage,
+  Pay,
+  Transaction,
+  Investment = Stage,
+>({
   scope,
   active,
   read,
@@ -28,7 +33,7 @@ export function createUploadHistoryLifecycle<Stage, Pay, Transaction>({
   host: HTMLElement;
   status: HTMLElement;
   balances: (current: () => boolean) => Promise<void>;
-  destinations: Destinations<Stage, Pay, Transaction>;
+  destinations: Destinations<Stage, Pay, Transaction, Investment>;
 }) {
   let history: History | undefined;
   let revision = 0;

@@ -265,7 +265,6 @@ export { createToolsLifecycle } from "../../features/financial-tools/lifecycle";
 export { createSavingsForecastLifecycle } from "../../features/financial-tools/savings-forecast-lifecycle";
 export { createUploadHistoryLifecycle } from "../../features/imports/history-lifecycle";
 export { createImportReviewLifecycle } from "../../features/imports/review-lifecycle";
-export { createPortfolioLifecycle } from "../../features/investments/portfolio-lifecycle";
 export { createPayrollLifecycle } from "../../features/payroll/lifecycle";
 export { createEntityInsightLifecycle } from "../../features/reporting/entity-lifecycle";
 export { createReportingLifecycle } from "../../features/reporting/lifecycle";

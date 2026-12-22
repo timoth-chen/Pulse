@@ -125,7 +125,6 @@ button:hover {transform:none}
 /* Final redline: quiet summaries and consistent small-screen grouping. */
 .card.highlight {background:var(--surface-elevated);border-color:var(--border)}
 #view-dashboard .card.highlight {padding:20px 24px}
-#invSettings svg {display:block}
 #view-import .upload-center-heading h3 {letter-spacing:0}
 @media(max-width:600px) {
   #view-dashboard .card.highlight {padding:16px}

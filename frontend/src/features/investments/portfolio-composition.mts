@@ -10,7 +10,13 @@ type PortfolioAccount = {
   investmentCash?: { valueCAD?: number | null };
 };
 
-type SectorSource = { url: string; label?: string; date?: string };
+type SectorSource = {
+  provider: string;
+  url: string;
+  asOf?: string;
+  checkedDate?: string;
+  estimated?: boolean;
+};
 type Holding = {
   id: string;
   accountId: string;

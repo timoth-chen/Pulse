@@ -164,13 +164,18 @@ type HistoryItem = {
   transactionId?: string;
 };
 
-export async function openUploadHistory<Stage, Pay, Transaction>(
+export async function openUploadHistory<
+  Stage,
+  Pay,
+  Transaction,
+  Investment = Stage,
+>(
   item: HistoryItem,
   actions: {
     current: () => boolean;
     read: <T>(path: string) => Promise<T>;
     go: (page: "investments" | "transactions") => void;
-    investment: (stage: Stage) => void;
+    investment: (stage: Investment) => void;
     payrollDraft: (stage: Stage) => void;
     payrollSaved: (record: Pay) => Promise<void>;
     balances: () => Promise<void>;
@@ -185,7 +190,7 @@ export async function openUploadHistory<Stage, Pay, Transaction>(
         if (actions.current()) actions.go("investments");
         return;
       }
-      const { stage } = await actions.read<{ stage: Stage }>(
+      const { stage } = await actions.read<{ stage: Investment }>(
         `/api/investments/imports/${id}`,
       );
       if (actions.current()) actions.investment(stage);

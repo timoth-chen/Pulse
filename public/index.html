@@ -154,7 +154,17 @@
     <div id="view-account-detail" class="hidden"><div class="detail-breadcrumb"><button id="backToAccounts">Accounts</button><span aria-hidden="true">›</span><strong id="accountDetailName"></strong></div><div id="accountDetailContent"></div></div>
 
     <!-- INVESTMENTS -->
-    <div id="view-investments" class="hidden"></div>
+    <div id="view-investments" class="hidden">
+      <div id="investmentActions" class="investment-toolbar pulse-dashboard-ui tw:flex tw:flex-wrap tw:items-center tw:gap-2"></div>
+      <p id="invMarketStatus" role="status"></p>
+      <div id="invOverview"></div>
+      <section class="card">
+        <div class="row"><h3 id="invHistoryTitle">Investments · CAD</h3></div>
+        <div id="invAccountHistory"></div>
+      </section>
+      <div id="invPositions"></div>
+      <div id="invOtherInvestments" class="pulse-dashboard-ui"></div>
+    </div>
 
     <div id="view-settings" class="hidden tw:mx-auto tw:w-full tw:max-w-4xl"><div id="settingsWorkspace" class="pulse-dashboard-ui"></div><p id="settingsStatus" role="alert"></p><div id="settingsAnalysisHost" class="pulse-dashboard-ui"><div id="settingsAnalysisRoot"></div><p id="settingsAnalysisStatus" role="alert"></p></div></div>
 
@@ -174,7 +184,7 @@
 </main>
 <script src="/app.js?v=237"></script>
 <script src="/transaction-import-ui.js"></script><script src="/upload-center.js"></script>
-<script src="/import-wizard.js"></script><script src="/investments.js"></script><script src="/investment-history.js"></script>
+<script src="/import-wizard.js"></script>
 
 </body>
 </html>

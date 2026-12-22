@@ -517,7 +517,6 @@ nav.tabs:has([data-view=forecast].active) [data-view=tools]{background:var(--acc
 #budgetWorkspaceTable{min-width:0;width:100%}
 
 /* Investment positions use the shared field, dialog and spacing system. */
-.investment-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}@media(max-width:600px){.investment-toolbar button{flex:1}}
 .import-ai-tools [data-chat-prompt],.import-ai-tools [data-chat-response]{display:block;width:100%;margin:12px 0;min-height:140px;resize:vertical}.import-ai-tools [data-chat-prompt].hidden{display:none}.import-ai-tools details>label{display:block;margin-top:14px}
 /* Profile arrival — short, silent, and only on an explicit profile selection. */
 .profile{transition:opacity .2s ease,transform .2s ease}.profile:disabled{cursor:wait}.profile-entering #profileList .profile:not(.profile-chosen){opacity:.15;transform:scale(.94)}
@@ -637,8 +636,6 @@ button:hover{transform:none}
 
 /* Shared responsive interaction standards. */
 #pageSubtitle:empty{display:none}
-.investment-toolbar button{white-space:nowrap}
-@media(max-width:600px){.investment-toolbar button{flex:0 1 auto}.investment-toolbar{gap:10px}}
 @supports(-webkit-touch-callout:none){@media(max-width:600px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -670,7 +667,5 @@ button:hover{transform:none}
 
 /* Separate alternative assets and settings without relying on collapsing card margins. */
 
-.investment-toolbar #invSettings{margin-left:auto;font-size:22px;width:40px;height:40px;display:grid;place-items:center}
-@media(max-width:700px){.investment-toolbar #invSettings{flex:none}}
 
 .match-view-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:20px 0}.match-view-controls button{font-size:12px;padding:8px 12px}.match-view-controls button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}.match-view-controls small{margin-left:auto;font-size:12px;color:var(--text-2)}@media(max-width:600px){.match-view-controls small{width:100%;margin-left:0}}

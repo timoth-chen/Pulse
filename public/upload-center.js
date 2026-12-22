@@ -98,7 +98,7 @@ async function prepareSelectedUpload(){
    async investments(payload){
     const d=await post(uploadScopeUrl('/api/investments/imports'),payload);
     if(!current())return false;
-    await openInvestmentImport(d.stage,uploadScopeUrl);
+    await pulse.investments.openImport(d.stage,uploadScopeUrl);
     await pulse.loadUnifiedImportHistory();
     return current();
    },

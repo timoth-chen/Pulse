@@ -59,7 +59,7 @@ type Account = {
   balance?: Value;
   balanceAsOf?: string;
   investmentCash?: { valueCAD?: Value };
-  investmentActivityBaseline?: boolean;
+  investmentActivityBaseline?: { openingCash?: number; autoUpdate?: boolean };
 };
 type Inputs = {
   scope: string;

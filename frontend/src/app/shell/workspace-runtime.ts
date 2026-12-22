@@ -3,6 +3,7 @@ import { createAccountDetailLifecycle } from "../../features/accounts/detail-lif
 import { createAccountsLifecycle } from "../../features/accounts/lifecycle";
 import { mountAccountControls } from "../../features/accounts/overview-controls";
 import { createBudgetReviewLifecycle } from "../../features/budget/review-lifecycle";
+import { createInvestmentsWorkspace } from "../../features/investments/workspace-lifecycle";
 import { createLoansLifecycle } from "../../features/loans/lifecycle";
 import type { connectTransactionSheetHost } from "../../features/transactions/detail-host";
 import * as routes from "./application-shell";
@@ -20,8 +21,8 @@ type Transaction = Parameters<
 type AccountRow = ReturnType<
   Parameters<typeof routes.createTransactionLifecycle>[0]["accounts"]
 >[number] & { archived?: boolean };
-type AccountDetailOptions = Parameters<typeof createAccountDetailLifecycle>[0];
-type PortfolioOptions = Parameters<typeof routes.createPortfolioLifecycle>[0];
+type InvestmentWorkspace = ReturnType<typeof createInvestmentsWorkspace>;
+type InvestmentOptions = Parameters<typeof createInvestmentsWorkspace>[0];
 type ImportOptions = Parameters<typeof routes.createImportReviewLifecycle>[0];
 type PayrollStage = Parameters<
   ReturnType<typeof routes.createPayrollLifecycle>["openReview"]
@@ -42,21 +43,11 @@ type LegacyWorkspaces = {
   update: <T>(path: string, value: unknown) => Promise<T>;
   remove: <T>(path: string) => Promise<T>;
   openBalanceUploadHistory: (current: () => boolean) => Promise<void>;
-  openInvestmentImport: ImportDestinations["investment"];
   openTransactionUploadHistory: ImportDestinations["review"];
-  writeInvestmentOverview: PortfolioOptions["paintTotals"];
-  renderInvestmentPortfolio: PortfolioOptions["paintHistory"];
-  clearInvestmentViews: () => void;
-  openUploadCenter: (
-    kind: Parameters<AccountDetailOptions["importFile"]>[0],
-    context?: Parameters<AccountDetailOptions["importFile"]>[1],
-  ) => void;
+  openUploadCenter: InvestmentOptions["upload"];
+  investmentImportSaved: InvestmentOptions["importSaved"];
   importingOwner: () => string | undefined;
   uploadPersonValue: () => string;
-  enhanceInvestmentDetail: AccountDetailOptions["enhanceInvestment"];
-  openHoldingFromAccount: AccountDetailOptions["addHolding"];
-  disposeInvestmentEvidence: AccountDetailOptions["disposeInvestment"];
-  closeInvestmentPriceHistory: AccountDetailOptions["closePriceHistory"];
   enterImports: () => Promise<unknown>;
   refreshImports: () => Promise<unknown>;
   clearImportReview: () => void;
@@ -135,7 +126,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
   const closeTransactionDetail = () => transactionLifecycle.closeDetail();
   const clearTransactionWorkspace = () => transactionLifecycle.clear();
   const clearBudgetWorkspace = () => budgetLifecycle.clear();
-  const clearInvestmentWorkspace = () => portfolioLifecycle.clear();
+  const clearInvestmentWorkspace = () => investments.clear();
   const clearPayrollMatch = () => payrollLifecycle.clear();
   const clearUploadHistory = () => uploadHistoryLifecycle.clear();
 
@@ -242,10 +233,10 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     },
     importFile: legacy.openUploadCenter,
     editLoan: loansWorkspace.edit,
-    enhanceInvestment: legacy.enhanceInvestmentDetail,
-    addHolding: legacy.openHoldingFromAccount,
-    disposeInvestment: legacy.disposeInvestmentEvidence,
-    closePriceHistory: legacy.closeInvestmentPriceHistory,
+    enhanceInvestment: (...args) => investments.showAccount(...args),
+    addHolding: (id) => investments.addFromAccount(id),
+    disposeInvestment: (host) => investments.disposeAccount(host),
+    closePriceHistory: () => investments.closePriceHistory(),
   });
   const headerControls = routes.createHeaderControls(
     goView,
@@ -310,7 +301,8 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
   const uploadHistoryLifecycle = routes.createUploadHistoryLifecycle<
     PayrollStage,
     PayrollRecord,
-    Transaction
+    Transaction,
+    Parameters<InvestmentWorkspace["openImport"]>[0]
   >({
     scope: signedScope,
     active: () => view() === "import",
@@ -320,7 +312,7 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     balances: legacy.openBalanceUploadHistory,
     destinations: {
       go: goView,
-      investment: legacy.openInvestmentImport,
+      investment: (stage) => void investments.openImport(stage),
       payrollDraft: (stage) => payrollLifecycle.openReview(stage),
       async payrollSaved(record) {
         goView("payroll");
@@ -330,14 +322,23 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       review: legacy.openTransactionUploadHistory,
     },
   });
-  const portfolioLifecycle = routes.createPortfolioLifecycle({
+  const investments = createInvestmentsWorkspace({
     scope: signedScope,
-    active: () => view() === "investments",
+    view,
+    detailKey: accountDetail.key,
+    owners: () => people().map(({ value }) => value),
     read: api,
-    paintTotals: legacy.writeInvestmentOverview,
-    paintHistory: legacy.renderInvestmentPortfolio,
-    clearViews: legacy.clearInvestmentViews,
-    status: $("invMarketStatus"),
+    write: post,
+    update: put,
+    remove: del,
+    openAccount: accountDetail.open,
+    editAccount: (account) => accountsWorkspace.edit(account),
+    refreshDetail: accountDetail.refresh,
+    refreshDashboard: loadDashboard,
+    upload: legacy.openUploadCenter,
+    importingPerson: legacy.uploadPersonValue,
+    importSaved: legacy.investmentImportSaved,
+    refreshUploadHistory: uploadHistoryLifecycle.enter,
   });
   const budgetLifecycle = routes.createBudgetLifecycle({
     scope: () => {
@@ -808,8 +809,8 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
       bills: { enter: billsLifecycle.enter },
       payoff: { enter: loansWorkspace.load },
       investments: {
-        enter: () => portfolioLifecycle.enter(),
-        leave: portfolioLifecycle.leave,
+        enter: () => investments.enter(),
+        leave: investments.leave,
       },
       import: {
         enter: legacy.enterImports,
@@ -965,12 +966,11 @@ export function createWorkspaceRuntime(legacy: LegacyWorkspaces) {
     isTransactionDetailOpen: transactionLifecycle.isDetailOpen,
     loadUnifiedImportHistory: uploadHistoryLifecycle.enter,
     openPayrollReview: payrollLifecycle.openReview,
-    loadInvestments: portfolioLifecycle.enter,
     transactionLifecycle,
     transactionToolsLifecycle,
     ruleLifecycle,
     billsLifecycle,
-    portfolioLifecycle,
+    investments,
     importReviewLifecycle,
     async enter() {
       await ownerLifecycle.initialize();

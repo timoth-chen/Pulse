@@ -38,8 +38,7 @@ function legacyWorkspaces(){
   const refreshImports=()=>Promise.all([loadBalanceImports(),loadImportOptions()]);
   return {
     read:api,write:post,update:put,remove:del,
-    enhanceInvestmentDetail,openHoldingFromAccount,disposeInvestmentEvidence,closeInvestmentPriceHistory:()=>closePriceHistory?.(),
-    openInvestmentImport,writeInvestmentOverview,renderInvestmentPortfolio,clearInvestmentViews,
+    investmentImportSaved:message=>completeUploadDestination('investments',message),
     openUploadCenter,openBalanceUploadHistory,openTransactionUploadHistory,uploadPersonValue,clearImportReview,
     importingOwner(){const selection=uploadSelection();return selection.kind==='payroll'?selection.owner:undefined;},
     enterImports(){if(!uploadCenterContext)resetMainImportWizard();return refreshImports();},

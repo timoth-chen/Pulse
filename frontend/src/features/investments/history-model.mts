@@ -1,4 +1,4 @@
-export const ranges = [
+export const ranges: [string, string][] = [
   ["1", "1 day"],
   ["7", "1 week"],
   ["30", "1 month"],

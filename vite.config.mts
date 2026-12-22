@@ -31,9 +31,6 @@ export default defineConfig({
           "frontend/src/features/financial-tools/purchase-savings.tsx",
         "savings-forecast":
           "frontend/src/features/financial-tools/savings-forecast.tsx",
-        "investments-data":
-          "frontend/src/features/investments/portfolio-reader.ts",
-        investments: "frontend/src/features/investments/history-chart.tsx",
         budget: "frontend/src/features/budget/workspace.tsx",
         "import-review": "frontend/src/features/imports/review.tsx",
         "transaction-summary": "frontend/src/features/transactions/summary.tsx",
