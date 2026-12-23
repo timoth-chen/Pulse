@@ -32,16 +32,24 @@ function stageCsv(csvText,filename,existing,rules,options={}){
  const headers=rows.shift().map(x=>x.trim().toLowerCase());
  const get=(r,...names)=>{for(const n of names){const i=headers.indexOf(n.toLowerCase());if(i>=0)return String(r[i]||'').trim();}return '';};
  if(!headers.includes('amount')||!headers.some(h=>['date','transaction date'].includes(h)))throw Error('CSV needs Date and Amount columns.');
- const seen=new Set(existing.map(t=>t.dedupeKey));
+ const seen=new Set(existing.map(t=>t.dedupeKey)), occurrences=new Map();
  const staged=rows.map((r,i)=>{
   const tx={date:get(r,'Date','Transaction Date').slice(0,10),bankPostedDate:get(r,'Bank Posted Date','Posted Date','Posting Date').slice(0,10)||undefined,merchant:get(r,'Merchant','Description','Name')||'Unknown',category:get(r,'Category')||'Uncategorized',account:get(r,'Account','Account Name')||options.account||'',person:get(r,'Person','Owner','Household Member')||options.owner||'',notes:get(r,'Notes','Memo'),tags:get(r,'Tags','Tag','Labels'),originalStatement:get(r,'Original Statement'),monarchId:get(r,'Id'),mcc:get(r,'MCC','Merchant Category Code'),sourceHasPending:headers.includes('pending'),pending:get(r,'Pending').toLowerCase()==='true',reviewed:['true','reviewed'].includes(get(r,'Reviewed').toLowerCase()),reviewedAt:get(r,'Reviewed At'),reviewedBy:get(r,'Reviewed By'),amount:get(r,'Amount')===''?null:Number(get(r,'Amount').replace(/[$,]/g,''))};
+  const pendingValue=get(r,'Pending').toLowerCase();
+  tx.sourceHasPending=pendingValue==='true'||pendingValue==='false';
   const sourceAccount=tx.account;tx.account=options.accountAliases?.[sourceAccount.trim().toLowerCase()]||sourceAccount;if(tx.account!==sourceAccount)tx.sourceAccount=sourceAccount;
   tx.category=require('../categories/settings.js').canonicalCategory({categories:options.categories||[]},tx.category);tx.displayName=tx.merchant;tx.originalName=tx.originalStatement||tx.merchant;tx.reviewRequired=get(r,'Reviewed').toLowerCase()==='needs review';tx.sourceOwner=tx.person;
   if(options.ownerMap&&Object.hasOwn(options.ownerMap,tx.person))tx.person=options.ownerMap[tx.person];
   const excluded=(options.excludeAccounts||[]).includes(tx.account);
   const error=tx.bankPostedDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(tx.bankPostedDate)||!Number.isFinite(Date.parse(tx.bankPostedDate))||new Date(tx.bankPostedDate).toISOString().slice(0,10)!==tx.bankPostedDate)?'Invalid posted date':!/^\d{4}-\d{2}-\d{2}$/.test(tx.date)||!Number.isFinite(Date.parse(tx.date))||new Date(tx.date).toISOString().slice(0,10)!==tx.date||!get(r,'Amount')||!Number.isFinite(tx.amount)?'Invalid date or amount':'';
   tx.dedupeKey=crypto.createHash('sha256').update(tx.monarchId?'monarch:'+tx.monarchId:[tx.date,tx.merchant,tx.amount,tx.sourceAccount||tx.account,tx.category,tx.originalStatement].join('|')).digest('hex');
-  const duplicate=seen.has(tx.dedupeKey);seen.add(tx.dedupeKey);const result=applyRules(tx,rules);
+  if(!tx.monarchId&&!error&&!excluded){
+   const fingerprint=tx.dedupeKey,ordinal=(occurrences.get(fingerprint)||0)+1;
+   occurrences.set(fingerprint,ordinal);
+   // Keep the first key compatible with records saved by older versions.
+   if(ordinal>1)tx.dedupeKey=crypto.createHash('sha256').update(`${fingerprint}:${ordinal}`).digest('hex');
+  }
+  const duplicate=seen.has(tx.dedupeKey);if(!error&&!excluded)seen.add(tx.dedupeKey);const result=applyRules(tx,rules);
   const sourceHeaders=options.sourceColumns||headers,present=(...keys)=>keys.some(k=>sourceHeaders.includes(k));const pulseId=get(r,'Pulse Transaction ID','Pulse ID','pulse_transaction_id');
   return {pulseId,pulseSplits:get(r,'Pulse Split Allocations'),pulsePartial:get(r,'Pulse Row Scope')==='partial',pulseOriginalSupplied:present('original statement'),pulseFields:[...(present('merchant','description','name','payee','transaction description')?['merchant']:[]),...(present('category')?['category']:[]),...(present('tags','tag','labels')?['tags']:[]),...(present('notes','memo')?['notes']:[])],id:uid(),line:i+2,original:tx,transaction:result.transaction,matchedRules:result.matched,include:!error&&!duplicate&&!excluded,error,duplicate,excluded,proposals:[]};
  });
@@ -82,8 +90,33 @@ function prepareCsv(db,csvText,filename,options={}){
  require('../imports/updates').annotate(db,stage,options.visibleTransactions||db.transactions);return stage;
 }
 
-function reconcilePosted(db,stage){
- let updated=0;for(const row of stage.rows){if(row.pulseId||row.error||row.excluded||!row.transaction.sourceHasPending||row.transaction.pending!==false)continue;const tx=db.transactions.find(t=>t.dedupeKey===row.transaction.dedupeKey);if(tx?.pending===true){tx.pending=false;updated++;}}
- return updated;
+function reconcilePosted(db, stage, visible = db.transactions) {
+  const visibleIds = new Set(visible.filter((row) => !row.scopePartial).map((row) => row.id));
+  const pending = db.transactions.filter((row) => row.pending && visibleIds.has(row.id));
+  const byId = new Map(pending.map((row) => [row.id, row]));
+  const byKey = new Map(pending.map((row) => [row.dedupeKey, row]));
+  const bySource = new Map();
+  for (const row of pending) for (const { key } of row.importSources || []) {
+    // A single import source can represent a pair of saved split entries.
+    bySource.set(key, bySource.has(key) ? null : row);
+  }
+  const accountNames = require('../accounts/account-names');
+  let updated = 0;
+  for (const row of stage.rows) {
+    const source = row.original;
+    if (row.pulseId || row.error || row.excluded || row.captureReviewRequired ||
+        !source.sourceHasPending || source.pending !== false) continue;
+    if (row.existingReviewRequired && row.existingDecision !== 'match') continue;
+    const match = row.existingDecision === 'match'
+      ? row.matchedExistingIds.length === 1 && byId.get(row.matchedExistingIds[0])
+      : row.duplicate && (byKey.get(source.dedupeKey) || bySource.get(row.providerSource?.key));
+    if (!match?.pending || Math.round(match.amount * 100) !== Math.round(source.amount * 100) ||
+        accountNames.canonical(db, match.account) !== source.account) continue;
+    match.pending = false;
+    match.bankPostedDate = source.bankPostedDate || source.date;
+    match.bankOriginalStatement = source.originalStatement || source.merchant;
+    updated++;
+  }
+  return updated;
 }
 module.exports={reconcilePosted,prepareCsv,validateRule,matches,applyRules,stageCsv,propose};

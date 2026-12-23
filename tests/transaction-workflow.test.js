@@ -17,3 +17,68 @@ test('structured rule match operators distinguish statements, names, owners and 
  assert.throws(()=>validateRule({name:'Bad',match:{merchant:{operator:'regex',value:'.*'}},set:{category:'Coffee'}}));assert.throws(()=>validateRule({name:'Bad range',match:{amount:{direction:'any',operator:'between',value:20,upper:10}},set:{category:'Coffee'}}));
  const result=applyRules(tx,[validateRule({name:'Hide coffee',match:{merchantName:{operator:'startsWith',value:'Coffee'}},set:{hidden:true,merchant:'Cafe'}})]).transaction;assert.equal(result.hidden,true);assert.equal(result.displayName,'Cafe');assert.equal(result.originalStatement,tx.originalStatement);assert.equal(result.amount,-12.5);const tagRule=validateRule({name:'Tags',match:{merchantName:'Coffee shop'},set:{tags:'Work, Coffee'}});assert.equal(applyRules({...tx,tags:'Work, Travel'},[tagRule]).transaction.tags,'Work, Travel, Coffee');
 });
+
+test('identical rows retain statement multiplicity across overlapping files and accounts', () => {
+ const header = 'Date,Merchant,Amount,Account,Original Statement';
+ const purchase = '2026-08-01,Shop,-12,Visa,SHOP 123';
+ const different = '2026-08-01,Other,-12,Visa,OTHER 123';
+ const otherAccount = '2026-08-01,Shop,-12,Other Card,SHOP 123';
+ const first = stageCsv(`${header}\n${purchase}`, 'first.csv', [], []);
+ const saved = first.rows.map(({transaction}) => transaction);
+ const overlap = `${header}\n${purchase}\n${different}\n${purchase}\n${otherAccount}`;
+ const draft = stageCsv(overlap, 'overlap.csv', saved, []);
+ assert.deepEqual(draft.rows.map(({duplicate}) => duplicate), [true,false,false,false]);
+ assert.equal(new Set(draft.rows.map(({transaction}) => transaction.dedupeKey)).size, 4);
+ assert.equal(draft.rows[2].original.originalStatement, 'SHOP 123');
+ const all = saved.concat(draft.rows.filter(({include}) => include).map(({transaction}) => transaction));
+ assert.ok(stageCsv(overlap, 'retry.csv', all, []).rows.every(({duplicate}) => duplicate));
+});
+
+test('pending status requires explicit posted evidence and full owner scope', () => {
+ const {reconcilePosted} = require('../backend/src/modules/transactions/workflow');
+ const header = 'Date,Merchant,Amount,Account,Id,Pending,Original Statement,Bank Posted Date';
+ const original = '2026-08-01,Shop,-12,Visa,stable,true,AUTH SHOP,';
+ const first = stageCsv(`${header}\n${original}`, 'first.csv', [], []);
+ const transaction = {...first.rows[0].transaction,id:'saved',notes:'Keep',splits:[{amount:-12}]};
+ const db = {transactions:[transaction],accounts:[{name:'Visa'}]};
+ const prepare = (source) => stageCsv(`${header}\n${source}`, 'second.csv', [transaction], []);
+ const posted = '2026-08-02,Other description,-12,Visa,stable,false,POSTED SHOP,2026-08-04';
+ assert.equal(reconcilePosted(db,prepare(posted.replace('false',''))),0);
+ assert.equal(reconcilePosted(db,prepare(posted.replace('-12','-13'))),0);
+ assert.equal(reconcilePosted(db,prepare(posted),[{...transaction,scopePartial:true}]),0);
+ assert.equal(reconcilePosted(db,prepare(posted)),1);
+ assert.equal(reconcilePosted(db,prepare(posted)),0);
+ assert.equal(transaction.originalStatement,'AUTH SHOP');
+ assert.equal(transaction.bankOriginalStatement,'POSTED SHOP');
+ assert.equal(transaction.date,'2026-08-01');
+ assert.equal(transaction.bankPostedDate,'2026-08-04');
+ assert.equal(transaction.notes,'Keep');
+ assert.deepEqual(transaction.splits,[{amount:-12}]);
+});
+
+test('changed bank description and date require an explicit existing match before posting', () => {
+ const {canonicalBankCsv} = require('../backend/src/modules/imports/bank-csv');
+ const {prepareCsv,reconcilePosted} = require('../backend/src/modules/transactions/workflow');
+ const provider = require('../backend/src/modules/imports/reconcile');
+ const db = {users:[],accounts:[{id:'card',name:'Visa'}],transactions:[],transactionRules:[]};
+ const draft = (row) => {
+  const bank = canonicalBankCsv(`Date,Description,Amount,Status,Posted Date\n${row}`,{account:'Visa'});
+  const stage = prepareCsv(db,bank.csvText,'statement.csv');
+  provider.annotate(db,stage,provider.bankInput(db,stage));
+  return stage;
+ };
+ const pending = draft('2026-08-01,Authorization,-12,Pending,').rows[0];
+ db.transactions.push({...pending.transaction,id:'saved',importSources:[{key:pending.providerSource.key}]});
+ const posted = draft('2026-08-02,Shop,-12,Posted,2026-08-03');
+ const row = posted.rows[0];
+ assert.equal(row.existingReviewRequired,true);
+ assert.equal(reconcilePosted(db,posted),0);
+ assert.throws(()=>provider.plan(db,posted),/Review possible/);
+ provider.choose(db,posted,[{rowId:row.id,choice:'skip'}]);
+ assert.equal(reconcilePosted(db,posted),0);
+ provider.choose(db,posted,[{rowId:row.id,choice:'match',candidateIndex:0}]);
+ assert.equal(reconcilePosted(db,posted),1);
+ assert.equal(db.transactions[0].bankPostedDate,'2026-08-03');
+ assert.equal(db.transactions[0].originalStatement,'Authorization');
+ assert.equal(db.transactions.length,1);
+});

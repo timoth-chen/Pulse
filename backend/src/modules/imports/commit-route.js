@@ -18,17 +18,10 @@ module.exports = (
       );
     if (s.rows.some((r) => r.proposals.some((p) => p.status === 'pending')))
       throw Error('Accept or reject pending suggestions before importing.');
-    const sourceBindings = require('./reconcile').plan(
-      db,
-      s,
-      readDb(req).transactions,
-    );
-    const existingUpdates = require('./updates').plan(
-      db,
-      s,
-      readDb(req).transactions,
-    );
-    const captureMatches = capture.plan(db, s, readDb(req).transactions);
+    const visible = readDb(req).transactions;
+    const sourceBindings = require('./reconcile').plan(db, s, visible);
+    const existingUpdates = require('./updates').plan(db, s, visible);
+    const captureMatches = capture.plan(db, s, visible);
     const seen = new Set(db.transactions.map((t) => t.dedupeKey)),
       transactions = [];
     let duplicates = s.rows.filter((r) => r.duplicate).length;
@@ -163,7 +156,7 @@ module.exports = (
         s,
         new Date().toISOString(),
       ),
-      statusUpdated = reconcilePosted(db, s);
+      statusUpdated = reconcilePosted(db, s, visible);
     for (const tx of transactions) ensureAccount(tx.account, tx.person);
     db.transactions.push(...transactions);
     s.status = 'committed';
