@@ -167,3 +167,32 @@ test("Action Centre reopens materially changed alerts and derives resolution fro
   assert.equal(resolved.statementReviews.length, 0);
   assert.equal(resolved.reviewTransactions, 0);
 });
+
+test("Action Centre avoids duplicate reviews and exact scheduled payments while retaining variable outliers", () => {
+  const data = fixture();
+  const expense = data.transactions.find((row) => row.id === "expense");
+  data.bills[0].kind = "fixed";
+  data.billPayments = [
+    {
+      id: "verified-payment",
+      billId: "bill",
+      source: "transaction-match",
+      transactionId: expense.id,
+      amount: 125,
+      date: expense.date,
+      dueDate: expense.date,
+    },
+  ];
+  assert.equal(report(data).unusual.length, 0);
+  data.bills[0].kind = "variable";
+  assert.equal(report(data).unusual[0].id, expense.id);
+  expense.reviewRequired = true;
+  assert.equal(report(data).reviewTransactions, 2);
+  assert.equal(report(data).unusual.length, 0);
+  expense.reviewed = true;
+  assert.equal(report(data).unusual[0].id, expense.id);
+  data.bills[0].occurrenceAmounts = { [expense.date]: 125 };
+  assert.equal(report(data).unusual.length, 0);
+  data.billPayments.length = 0;
+  assert.equal(report(data).unusual[0].id, expense.id);
+});

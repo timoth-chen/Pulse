@@ -45,6 +45,7 @@ type Activity = {
 };
 type HistoryPrice = { date: string; priceCAD?: Value };
 type Reconstruction = {
+  stale?: boolean;
   fundingTotals?: { deposited: Value; withdrawn: Value };
   points: { gainCAD?: Value }[];
   holdingHistory?: Record<string, HistoryPrice[]>;
@@ -166,7 +167,8 @@ function performance(
       amount: (lastPrice - previousClose) * shares * rate,
       percent: (lastPrice / previousClose - 1) * 100,
     };
-  const input = (run?.holdingHistory?.[holding.symbol || ""] || []).filter(
+  const history = run?.stale ? undefined : run?.holdingHistory;
+  const input = (history?.[holding.symbol || ""] || []).filter(
     (row) => !since || row.date >= since,
   );
   const opening = select(input, range)[0]?.priceCAD;
@@ -222,16 +224,24 @@ function Metrics({ values }: { values: [string, string][] }) {
   );
 }
 function Overview({ account, run }: Pick<Inputs, "account" | "run">) {
+  const current = run?.stale ? undefined : run;
   return (
-    <Metrics
-      values={[
-        ["Money in", cad(run?.fundingTotals?.deposited)],
-        ["Withdrawn / transferred", cad(run?.fundingTotals?.withdrawn)],
-        ["Cash", cad(account.investmentCash?.valueCAD)],
-        ["Recorded value", cad(account.balance)],
-        ["Overall gain", cad(run?.points.at(-1)?.gainCAD)],
-      ]}
-    />
+    <>
+      <Metrics
+        values={[
+          ["Money in", cad(current?.fundingTotals?.deposited)],
+          ["Withdrawn / transferred", cad(current?.fundingTotals?.withdrawn)],
+          ["Cash", cad(account.investmentCash?.valueCAD)],
+          ["Recorded value", cad(account.balance)],
+          ["Overall gain", cad(current?.points.at(-1)?.gainCAD)],
+        ]}
+      />
+      {run?.stale && (
+        <p className="tw:m-0 tw:text-sm tw:text-subtle">
+          Rebuild history to include the latest account and price records.
+        </p>
+      )}
+    </>
   );
 }
 function AccountActions({
@@ -391,6 +401,15 @@ function Evidence({
           ],
         ]}
       />
+      {holdings.length > 0 && (value === null || cost === null) && (
+        <p className="tw:m-0 tw:text-sm tw:text-subtle">
+          {value === null && cost === null
+            ? "Open gain or loss requires current CAD values and book costs for every holding."
+            : value === null
+              ? "Open gain or loss requires a current CAD value for every holding."
+              : "Open gain or loss requires a book cost for every holding."}
+        </p>
+      )}
       {evidence.length ? (
         <>
           <div className="pulse-financial-form">

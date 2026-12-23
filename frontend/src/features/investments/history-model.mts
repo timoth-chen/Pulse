@@ -16,6 +16,8 @@ type Point = {
   valueCAD?: number | null;
   netFundingCAD?: number | null;
   compareFunding?: boolean;
+  breakBefore?: boolean;
+  valuationGapBefore?: boolean;
 };
 
 type Snapshot = Point & {
@@ -55,11 +57,12 @@ export function range<T extends Point>(rows: T[], value: string) {
   else date.setUTCDate(date.getUTCDate() - Number(value));
   const cut = date.toISOString().slice(0, 10);
   const previous = all.filter((row) => row.date < cut).at(-1);
+  const inside = all.filter((row) => row.date >= cut);
   return [
-    ...(previous
+    ...(previous && inside[0]?.date !== cut && !inside[0]?.valuationGapBefore
       ? [{ ...previous, date: cut, carriedFrom: previous.date }]
       : []),
-    ...all.filter((row) => row.date >= cut),
+    ...inside,
   ];
 }
 
@@ -120,13 +123,23 @@ export function portfolio(
             },
           ]
         : [];
-    const funding = points([
-      ...reported.map((row) => ({ ...row, valueCAD: row.contributions })),
-      ...rebuilt.map((row) => ({ ...row, valueCAD: row.netFundingCAD })),
-    ]);
+    const funding = [
+      ...new Map(
+        [
+          ...reported.flatMap(({ date, contributions }) =>
+            finite(contributions) ? [{ date, amount: contributions }] : [],
+          ),
+          ...rebuilt.flatMap(({ date, netFundingCAD }) =>
+            netFundingCAD !== undefined
+              ? [{ date, amount: netFundingCAD }]
+              : [],
+          ),
+        ].map((observation) => [observation.date, observation]),
+      ).values(),
+    ].sort((a, b) => a.date.localeCompare(b.date));
     return {
       account,
-      rows: points([...current, ...reported, ...rebuilt]),
+      rows: points<Point>([...current, ...reported, ...rebuilt]),
       funding,
       cursor: -1,
       fundingCursor: -1,
@@ -142,16 +155,21 @@ export function portfolio(
     const funded = [];
     for (const history of histories) {
       while (history.rows[history.cursor + 1]?.date <= date) history.cursor++;
-      if (history.cursor >= 0)
+      const observed = history.rows[history.cursor];
+      const next = history.rows[history.cursor + 1];
+      if (observed && (observed.date === date || !next?.breakBefore))
         known.push({
           id: history.account.id,
-          point: history.rows[history.cursor],
+          point: observed,
         });
-      else missingAccounts.push(history.account.name);
+      else {
+        missingAccounts.push(history.account.name);
+        continue;
+      }
       while (history.funding[history.fundingCursor + 1]?.date <= date)
         history.fundingCursor++;
-      if (history.fundingCursor >= 0)
-        funded.push(history.funding[history.fundingCursor].valueCAD);
+      const funding = history.funding[history.fundingCursor]?.amount;
+      if (finite(funding)) funded.push(funding);
     }
     if (!known.length) return [];
     const coverage = known.map(({ id }) => id).join("|");
@@ -159,6 +177,9 @@ export function portfolio(
     const funding = funded.reduce((sum, amount) => sum + amount, 0);
     const completeFunding = funded.length === accounts.length;
     const carried = known.some(({ point }) => point.date < date);
+    const valuationGapBefore = known.some(
+      ({ point }) => point.date === date && point.breakBefore,
+    );
     const result = {
       date,
       valueCAD: cents(value),
@@ -176,7 +197,9 @@ export function portfolio(
           }
         : {}),
       source: `Recorded portfolio values · ${known.length} of ${accounts.length} accounts${carried ? " · includes last recorded balances" : ""}`,
-      ...(previousCoverage && coverage !== previousCoverage
+      ...(valuationGapBefore ? { valuationGapBefore } : {}),
+      ...(previousCoverage &&
+      (coverage !== previousCoverage || valuationGapBefore)
         ? { breakBefore: true }
         : {}),
     };

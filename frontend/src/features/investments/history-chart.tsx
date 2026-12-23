@@ -15,6 +15,7 @@ type Point = {
   compareFunding?: boolean;
   accountCount?: number;
   breakBefore?: boolean;
+  valuationGapBefore?: boolean;
   carriedFrom?: string;
   missingAccounts?: string[];
 };
@@ -127,7 +128,7 @@ function HistoryChart({
             )}
             {coverageChanged && (
               <small className="tw:text-(--finance-warning)">
-                Account coverage changed in this period.
+                This period has gaps in account or price coverage.
               </small>
             )}
             {!!missing?.length && (

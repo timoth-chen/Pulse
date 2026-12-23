@@ -75,14 +75,28 @@ try {
   });
   for (const path of [
     "/assets/pulse-icon.svg",
+    "/assets/pulse-logo-light.svg",
+    "/assets/pulse-logo-dark.svg",
     "/assets/merchants/amazon.svg",
     "/fonts/ibm-plex-sans-latin-400-normal.woff2",
+    "/fonts/ibm-plex-sans-latin-600-normal.woff2",
     "/pulse-chatgpt-transaction-review.txt",
     "/manifest.webmanifest",
     "/dashboard-assets/bootstrap.js",
   ]) {
     const asset = await context.request.get(path);
     assert.ok(asset.ok() && (await asset.body()).length, path);
+  }
+  const stylesheet = await (
+    await context.request.get("/dashboard-assets/dashboard.css")
+  ).text();
+  for (const asset of [
+    "/assets/pulse-logo-light.svg",
+    "/assets/pulse-logo-dark.svg",
+    "/fonts/ibm-plex-sans-latin-400-normal.woff2",
+    "/fonts/ibm-plex-sans-latin-600-normal.woff2",
+  ]) {
+    assert.ok(stylesheet.includes(`url(${asset})`), asset);
   }
   await context.request.post("/api/profiles/select", {
     data: { userId: "avery-demo" },
@@ -96,6 +110,7 @@ try {
       "household-finance-v312",
       "household-finance-v313",
       "household-finance-v314",
+      "household-finance-v315",
     ]) {
       const previous = await caches.open(name);
       await previous.put("/app.js", new Response("previous shell"));
@@ -123,6 +138,10 @@ try {
     undefined,
     { timeout: 30000 },
   );
+  assert.equal(
+    await page.evaluate(async () => (await fetch("/api/me")).status),
+    200,
+  );
   const cache = await page.evaluate(async () => {
     const names = await caches.keys();
     const entries = await Promise.all(
@@ -135,10 +154,10 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v315"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v316"));
   assert.ok(
     !cache.some(({ name }) =>
-      /^household-finance-v(305|311|312|313|314)$/.test(name),
+      /^household-finance-v(305|311|312|313|314|315)$/.test(name),
     ),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
@@ -150,8 +169,10 @@ try {
       paths.includes("/dashboard-assets/dashboard.css"),
     ),
   );
-  for (const item of cache)
+  for (const item of cache) {
+    assert.ok(item.paths.every((path) => !path.startsWith("/api/")));
     for (const path of retired) assert.ok(!item.paths.includes(path));
+  }
   const observations = [];
   for (const path of [
     "/transactions",
@@ -188,7 +209,16 @@ try {
   await mkdir(dirname(process.argv[2]), { recursive: true });
   await writeFile(
     process.argv[2],
-    JSON.stringify({ caches: cache, observations, retired }, null, 2),
+    JSON.stringify(
+      {
+        caches: cache,
+        observations,
+        retired,
+        authenticatedResponseExcluded: true,
+      },
+      null,
+      2,
+    ),
   );
   console.log(
     "Service worker installed, all former selector targets hidden, retired static URLs return 404.",

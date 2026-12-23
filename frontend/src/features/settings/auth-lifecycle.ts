@@ -35,9 +35,7 @@ function beginProfileArrival(
   words.className = "profile-arrival-words";
   const identity = document.createElement("strong");
   identity.textContent = name;
-  const detail = document.createElement("span");
-  detail.textContent = "Opening your workspace";
-  words.append(identity, detail);
+  words.append(identity);
   overlay.append(backdrop, arrival, words);
   const targetX = innerWidth / 2 - (rect.left + rect.width / 2);
   const targetY =

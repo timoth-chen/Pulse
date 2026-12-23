@@ -10,7 +10,7 @@
 | Backend and persistence | Express on supported Node.js LTS, SQLite and incremental strict TypeScript at domain boundaries |
 | Quality | Biome formatting, linting and import organization, TypeScript checking, Node test runner, Playwright, and axe-core |
 
-See [architecture](ARCHITECTURE.md) for the current boundary between migrated and legacy pages and the [component catalogue](COMPONENT_CATALOG.md) for reusable implementations. Keep framework packages inside the feature that uses them. Add other tools from previously considered options only when the work needs them.
+See [architecture](ARCHITECTURE.md) for the current ownership boundaries and the [component catalogue](COMPONENT_CATALOG.md) for reusable implementations. Keep framework packages inside the feature that uses them. Add other tools from previously considered options only when the work needs them.
 
 ## Library-first development
 
@@ -71,7 +71,7 @@ Keep frontend features and backend domains discoverable. Retire superseded class
 
 ## Product acceptance after modernization
 
-Pulse serves the typed application and the single built stylesheet. Treat the migration history as historical evidence. Use the [acceptance checklist](PRODUCT_ACCEPTANCE.md) to verify actual workflows, reproduce defects and distinguish automated evidence from native browser and assistive technology results. Preserve the [95/100 framework](ROADMAP.md#independent-acceptance-framework) and record the owner’s independent results separately.
+Pulse serves the typed application and the single built stylesheet. Treat the migration history as historical evidence. Use the [acceptance checklist](PRODUCT_ACCEPTANCE.md) to verify actual workflows, reproduce defects and distinguish automated evidence from native browser and assistive technology results. Capture failing browser errors with the active route, browser setup, recent requests and stack. Use source maps in isolated verification builds. Carry prior findings into the [issue register](PRODUCT_ISSUE_REGISTER.md) and document verified constraints on remaining warnings. Preserve the [95/100 framework](ROADMAP.md#independent-acceptance-framework) and record the owner’s independent results separately.
 
 ## Verified checkpoints
 

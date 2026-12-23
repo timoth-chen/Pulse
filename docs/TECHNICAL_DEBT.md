@@ -1,15 +1,15 @@
 # Technical debt
 
-Pulse's [architecture](ARCHITECTURE.md) describes current ownership. The [product acceptance checklist](PRODUCT_ACCEPTANCE.md) tracks independent evaluation. The [progress index](PROGRESS.md) and [Dashboard acceptance history](DASHBOARD_ACCEPTANCE.md) retain dated implementation evidence.
+Pulse's [architecture](ARCHITECTURE.md) describes current ownership. The [product acceptance checklist](PRODUCT_ACCEPTANCE.md) tracks independent evaluation. The [product issue register](PRODUCT_ISSUE_REGISTER.md) keeps confirmed corrections, justified warnings and outstanding verification together. The [progress index](PROGRESS.md) and [Dashboard acceptance history](DASHBOARD_ACCEPTANCE.md) retain dated implementation evidence.
 
 ## Current engineering limits
 
 | Area | Current boundary | Follow-up |
 | --- | --- | --- |
-| Imports | Server staging reconciles source rows and protects original statements, source identity, owner and amount. Some historic duplicate and pending transitions need stronger evidence. | Expand fixtures for overlapping statements and within-window pending-to-posted replacement before an authorized backfill. Preserve explicit decisions on ambiguous matches. |
+| Imports | Server staging reconciles source rows and protects original statements, source identity, owner and amount. Repeated in-file source rows have distinct occurrence keys. A pending record requires explicit posted evidence. | Files without stable identifiers can still be ambiguous when they show different subsets of otherwise identical payments or when the final amount changes. Preserve the source and an explicit decision on ambiguous matches. |
 | Reporting and holdings | Dated financial history may have incomplete comparable coverage or unrealized position evidence. Exact recorded values, calculations and residuals remain visible. | Review affected financial sources on a case-by-case basis. Preserve traceable assumptions. |
 | Shared application and server | Typed feature lifecycles use stable HTML mount points and scoped requests. Express composes domain routes and SQLite. Some verified CommonJS models remain the source for operational and runtime callers. | Type or extract a boundary when an actual change benefits from it. Keep the existing request, storage and calculation contracts. |
-| Action Centre | Unusual-expense detection uses the existing heuristic. Routine stale balances keep their existing age threshold. | Consider better feedback after observing repeated low-value results in household use. |
+| Action Centre | Unusual-expense detection excludes exact matched verified charges and actively flagged expenses. Routine stale balances keep their existing age threshold. | Consider better feedback after observing repeated low-value results in household use. |
 | Backup | The isolated backup test restores SQLite and private attachment, import, Payroll and Investment document sidecars. | Verify the host's recovery configuration before large authorized imports. |
 | Dense financial views | The shared native ledger uses TanStack Virtual. Long investment, account and payroll evidence retains purposeful density. | Use same-fixture input-to-paint, row count, restore position and browser traces to investigate a measured regression. |
 

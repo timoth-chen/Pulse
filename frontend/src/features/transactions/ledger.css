@@ -185,10 +185,7 @@
   margin: 0;
 }
 .has-entity-insight .transaction-statistics {
-  grid-column: 2;
   align-self: start;
-  margin: 0;
-  padding: 16px;
 }
 .has-entity-insight #transactionStats {
   display: block;
@@ -316,8 +313,7 @@
 .has-entity-insight #transactionInsight {
   margin-bottom: 16px;
 }
-.transaction-statistics,
-.has-entity-insight .transaction-statistics {
+.transaction-statistics {
   display: block;
   width: 100%;
   padding: 0;
@@ -513,8 +509,10 @@
   color: var(--text-3);
   opacity: 0.35;
 }
-.transaction-row:hover .row-review-flag[aria-pressed="false"],
-.row-review-flag[aria-pressed="false"]:focus-visible {
+.row-review-flag[aria-pressed="false"]:is(
+  :focus-visible,
+  .transaction-row:hover *
+) {
   opacity: 1;
 }
 .row-review-flag[aria-pressed="false"] svg {

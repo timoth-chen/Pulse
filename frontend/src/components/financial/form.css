@@ -74,12 +74,7 @@ button.primary {
   justify-content: center;
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
-}
-[data-theme="dark"] button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  color: var(--on-accent, #fff);
 }
 textarea {
   width: 100%;
@@ -94,10 +89,11 @@ textarea {
   padding: 10px 12px;
   line-height: 1.5;
 }
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+input,
 select,
 textarea {
-  border-radius: var(--field-radius);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
   [type="hidden"]
@@ -141,12 +137,6 @@ button[aria-label^="Close "]:hover {
   background: var(--surface-muted);
   color: var(--text);
 }
-input,
-select,
-textarea {
-  font-family: var(--font-body);
-  font-variant-numeric: tabular-nums;
-}
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
 select,
 textarea {
@@ -184,32 +174,19 @@ input[readonly] {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-.form-actions > button,
-button.primary,
-button.ghost {
-  justify-content: center;
-  text-align: center;
-  gap: 8px;
-}
-.form-actions {
   grid-column: 1 / -1;
   justify-content: flex-end;
   margin-top: 8px;
 }
+.form-actions > button {
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
 @media (max-width: 650px) {
-  .form-actions {
-    gap: 10px;
-  }
   .form-actions > button {
     flex: 1;
   }
-}
-button,
-input,
-select,
-textarea {
-  font-family: var(--font-body);
 }
 button.ghost {
   background: transparent;

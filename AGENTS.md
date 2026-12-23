@@ -105,3 +105,5 @@ Keep backend financial models with their owning domains. Cross-domain financial 
 Use the application theme as the single authored stylesheet entry and keep presentation with its owning workspace or shared component. Keep the built stylesheet linked before browser bootstrap. Verify retiring public stylesheet URLs and installed-cache upgrades from an isolated production build.
 
 Treat classic runtime, public stylesheet and flat backend library retirement as completed. Use the [product acceptance checklist](docs/PRODUCT_ACCEPTANCE.md) for the next phase. Verify and repair reproduced defects, preserve financial behavior, and record outstanding native-browser and assistive-technology checks separately from automated results.
+
+Keep the [product issue register](docs/PRODUCT_ISSUE_REGISTER.md) current during acceptance work. Use source-mapped isolated builds for intermittent browser errors. Preserve repeated statement rows, require explicit posted evidence and keep valuation gaps and unknown funding visible.

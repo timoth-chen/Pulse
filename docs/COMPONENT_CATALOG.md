@@ -127,7 +127,7 @@ Retain the semantic table and consume 200 rows per server response. The typed wo
 
 ### Phase 4 compatibility styling
 
-The transaction table uses Tailwind utilities for its scroll region, merchant name wrapping and busy state. The Sheet uses Base UI Dialog and shared editor components. React owns the import file guidance and action footer. The destination controls and responsive table reflow retain the compatibility selectors listed in the [technical debt inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage). Verify both themes and all seven widths before removing those remaining selectors. [shadcn Sheet](https://ui.shadcn.com/docs/components/base/sheet)
+The transaction table uses Tailwind utilities for its scroll region, merchant name wrapping and busy state. The Sheet uses Base UI Dialog and shared editor components. React owns the import file guidance and action footer. The destination controls and responsive table reflow retain the owned native file, comparison and financial table rules in the stylesheet inventory. Verify both themes and all seven widths before removing those remaining selectors. [shadcn Sheet](https://ui.shadcn.com/docs/components/base/sheet)
 
 ### Authored stylesheet ownership
 
@@ -140,6 +140,8 @@ Base UI Select and category Combobox share their panel and option styling throug
 | Native financial presentation | `components/financial/display.css` and `form.css` supply financial table defaults, panels, field alignment and invalid or disabled states. `components/charts/presentation.css` owns chart host sizing and focus. | Keep native semantics, DayPicker integration and progress fill pseudo-elements. Use approved field or Button variants for ordinary composition. |
 | Ledger, Accounts and Imports | `features/transactions/ledger.css`, `features/accounts/presentation.css` and `features/imports/presentation.css` retain sticky scrolling and responsive rows, account evidence geometry and import comparisons. | Keep the virtualized native table, account evidence and file-selection semantics. Verify column alignment, keyboard and staged approval when updating these groups. |
 | Cash Outlook and Dashboard | `features/cash-forecast/presentation.css` handles the shared full and compact forecast composition. `features/dashboard/dashboard.css` owns configured container layouts. | Retain container behavior, authoritative equation presentation and ECharts integration. |
+
+The independent audit checked profile focus and arrival, shared financial controls, staged duplicate review, Cash Outlook heading geometry and the ledger flag. Retained selectors and reduced-motion rules have live consumers in the [issue register](PRODUCT_ISSUE_REGISTER.md).
 
 ## Phase 4 component compliance
 

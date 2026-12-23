@@ -27,7 +27,7 @@
   font-size: 17px;
   font-weight: 650;
 }
-#view-funds h3 {
+#view-funds h3:not(:where(.cash-forecast-heading *)) {
   font-size: 22px;
 }
 #view-funds label {
@@ -204,8 +204,7 @@
 .dashboard-funds .widget-head p {
   margin: 0;
 }
-.cash-forecast-surface .cash-forecast-heading h3,
-#view-funds .cash-forecast-heading h3 {
+.cash-forecast-heading h3 {
   font-size: 1rem;
   font-weight: 650;
 }

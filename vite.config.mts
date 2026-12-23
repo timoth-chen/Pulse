@@ -4,11 +4,16 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "/dashboard-assets/",
   plugins: [tailwindcss()],
-  publicDir: false,
+  publicDir: "frontend/public",
+  experimental: {
+    renderBuiltUrl: (filename, { type }) =>
+      type === "public" ? `/${filename}` : undefined,
+  },
   build: {
     outDir: "public/dashboard-assets",
     manifest: true,
     cssCodeSplit: false,
+    copyPublicDir: false,
     rolldownOptions: {
       input: {
         bootstrap: "frontend/src/app/bootstrap.ts",

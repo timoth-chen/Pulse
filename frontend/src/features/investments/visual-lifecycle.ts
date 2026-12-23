@@ -60,11 +60,15 @@ export function createInvestmentVisuals({
     const run =
       selected &&
       projection.rebuiltHistory.find(
-        ({ accountId }) => accountId === selected.id,
+        ({ accountId, stale }) => accountId === selected.id && !stale,
       );
     const rows: Point[] = selected
       ? run
-        ? run.points.map((point) => ({ ...point, compareFunding: true }))
+        ? run.points.map((point) => ({
+            ...point,
+            compareFunding: Number.isFinite(point.netFundingCAD),
+            valuationGapBefore: point.breakBefore,
+          }))
         : projection.snapshots.filter(
             (point) =>
               point.kind === "account" && point.accountId === selected.id,
@@ -72,9 +76,7 @@ export function createInvestmentVisuals({
       : portfolio(
           includedData.accounts,
           includedData.snapshots,
-          projection.rebuiltHistory.filter(({ accountId }) =>
-            includedData.accounts.some(({ id }) => id === accountId),
-          ),
+          includedData.rebuiltHistory.filter(({ stale }) => !stale),
         );
     let config = configurations.get(key);
     if (!config) {

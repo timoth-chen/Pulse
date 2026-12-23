@@ -1,6 +1,6 @@
 # Pulse independent product acceptance
 
-Review the running release and the accompanying synthetic archive using the [95/100 per-workspace framework](ROADMAP.md#independent-acceptance-framework). Leave the score and decision open until the independent review. Use an isolated fixture for edits and failures, and keep household records and personal screenshots outside the archive.
+Review the [product issue register](PRODUCT_ISSUE_REGISTER.md), running release and accompanying synthetic archive using the [95/100 per-workspace framework](ROADMAP.md#independent-acceptance-framework). Leave the score and decision open until the independent review. Use an isolated fixture for edits and failures, and keep household records and personal screenshots outside the archive.
 
 For each workspace, inspect light and dark views on desktop and mobile. Check visual hierarchy, financial readability, alignment, colour, reachable actions, keyboard focus, and visible feedback. Exercise the named action and inspect the resulting state. Where available, use the same view with an empty selection, a delayed read, and a rejected operation. Review the source and both owner views for money or classification changes. Record the release, route, theme, width, fixture and steps for each reproduced issue. Track preference or design suggestions separately from failures of a mandatory gate.
 
@@ -42,7 +42,7 @@ For each workspace, inspect light and dark views on desktop and mobile. Check vi
 
 ## External verification
 
-- **Native Safari.** SafariDriver returned that Allow Remote Automation is off. The direct native UI connection timed out. Open the isolated fixture in Safari and repeat the sign-in, owner change, ledger editor, import approval and compact Cash Outlook checks. Automation can be used after the owner enables it.
+- **Native Safari.** SafariDriver returned that Allow Remote Automation is off. A native SafariDriver retry returned HTTP 500 for the same setting. The direct native UI connection previously timed out. Open the isolated fixture in Safari and repeat the sign-in, owner change, ledger editor, import approval and compact Cash Outlook checks. Automation can be used after the owner enables it.
 - **VoiceOver.** The native UI session did not establish an interactive assistive-technology test. With the isolated fixture, use VoiceOver to check landmarks, table navigation and the fully mounted option, dynamic balances, modal focus, rejected edits and status announcements.
 - **Installed PWA.** Verify a previous installed cache upgrades to the latest release and that direct links and app launch use the same stylesheet. Chrome installed and launched a standalone app from the synthetic fixture in a temporary profile. The previous-version cache upgrade passed separately. Repeat installation and launch on the owner’s target devices.
 - **Cardog.** The existing adapter returned a recent CAD quote with the required sample count for a public model prefix. Compare an approved household vehicle separately if needed.

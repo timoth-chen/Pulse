@@ -1,4 +1,5 @@
 const { createHash } = require("node:crypto");
+const { amounts } = require("../bills/cost");
 const { agenda } = require("../bills/schedule");
 
 function alertState(key, evidence, states, today) {
@@ -35,14 +36,32 @@ function dashboardAttention(view, today, addDays, isTransferTx, states) {
       balanceAsOf: balanceDate(a),
       state: alertState(`balance:${a.id}`, [balanceDate(a)], states, today),
     }));
-  const reviewTransactions = view.transactions.filter(
+  const review = view.transactions.filter(
     (t) => (t.reviewRequired || t.reviewAssignee) && !t.reviewed && !t.hidden,
-  ).length;
+  );
+  const billsById = new Map(view.bills.map((bill) => [bill.id, bill]));
+  const scheduled = new Set();
+  for (const payment of view.billPayments || []) {
+    const bill = billsById.get(payment.billId);
+    if (
+      !bill ||
+      payment.source !== "transaction-match" ||
+      !payment.transactionId
+    )
+      continue;
+    const charge = amounts(bill, payment.dueDate);
+    if (
+      (bill.kind !== "variable" || charge.amountConfirmed) &&
+      Math.round(charge.amount * 100) === Math.round(payment.amount * 100)
+    )
+      scheduled.add(payment.transactionId);
+  }
   const unusual = unusualExpenses(
-    view.transactions,
+    view.transactions.filter((row) => !scheduled.has(row.id)),
     today,
     addDays,
     isTransferTx,
+    new Set(review.map(({ id }) => id)),
   ).map((row) => ({
     ...row,
     state: alertState(
@@ -66,7 +85,7 @@ function dashboardAttention(view, today, addDays, isTransferTx, states) {
         statementDate: r.statement.date,
       })),
     staleAccounts,
-    reviewTransactions,
+    reviewTransactions: review.length,
     unusual,
   };
 }
@@ -90,7 +109,7 @@ function alertUpdate(attention, { key, condition, action }, today, addDays) {
   };
 }
 
-function unusualExpenses(transactions, today, addDays, isTransferTx) {
+function unusualExpenses(transactions, today, addDays, isTransferTx, inReview) {
   const recentStart = addDays(today, -45);
   const historyStart = addDays(today, -225);
   const history = new Map();
@@ -106,8 +125,9 @@ function unusualExpenses(transactions, today, addDays, isTransferTx) {
       isTransferTx(transaction)
     )
       continue;
-    if (date >= recentStart) recent.push(transaction);
-    else {
+    if (date >= recentStart) {
+      if (!inReview.has(transaction.id)) recent.push(transaction);
+    } else {
       const peers = history.get(category);
       const cents = Math.round(Math.abs(amount) * 100);
       if (peers) peers.push(cents);
