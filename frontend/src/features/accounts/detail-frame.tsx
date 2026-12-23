@@ -210,8 +210,8 @@ function DetailFrame({
         </Tabs.Root>
         {credit && <div id="detailCardCycles" className="pulse-dashboard-ui" />}
       </div>
-      <div className="detail-columns">
-        <div>
+      <div className="tw:grid tw:min-w-0 tw:grid-cols-1 tw:items-start tw:gap-5 tw:max-[701px]:gap-0 tw:min-[1201px]:grid-cols-[minmax(0,2.7fr)_minmax(260px,1fr)]">
+        <div data-account-detail-main className="tw:min-w-0">
           {investment && (
             <section className="card">
               <div className="widget-head">
@@ -272,9 +272,9 @@ function DetailFrame({
             />
           </section>
         </div>
-        <aside className="account-detail-aside">
+        <aside className="tw:min-w-0 tw:max-[1201px]:contents">
           <section
-            className="card account-filter-summary hidden"
+            className="card account-filter-summary hidden tw:max-[1201px]:row-start-1"
             id="detailFilteredSummary"
           />
           {credit && (

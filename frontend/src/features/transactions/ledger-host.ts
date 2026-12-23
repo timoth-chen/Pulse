@@ -61,7 +61,7 @@ type Context = {
   }[];
   catalog: () => Catalog;
   setCatalog: (catalog: Catalog) => void;
-  filters: Parameters<typeof connectLedgerFilters>[3];
+  filters: Parameters<typeof connectLedgerFilters>[2];
   openDetail: (row: RawTransaction) => void;
   openImport: () => void;
   refreshAfterEdit: () => Promise<void>;
@@ -113,7 +113,6 @@ export function connectTransactionLedger(context: Context) {
     context.get<Response>(`/api/transactions?${query}`);
   const filters = connectLedgerFilters(
     element("activeTxFilters"),
-    element("txFilterCount"),
     element("showReviewTransactions"),
     context.filters,
   );
@@ -188,13 +187,14 @@ export function connectTransactionLedger(context: Context) {
       apply: filters.applySaved,
     },
   });
+  let activeFilterCount = "";
   function renderControls() {
     if (!context.listVisible()) return;
     dates.render({ from: field("txFrom").value, to: field("txTo").value });
-    facets.render(element("txFilterCount").textContent || "");
+    facets.render(activeFilterCount);
   }
   function renderFilterChips() {
-    filters.render();
+    activeFilterCount = filters.render();
     renderControls();
   }
   function hideFilters() {
@@ -205,9 +205,6 @@ export function connectTransactionLedger(context: Context) {
     const review = field("txReview");
     review.value = review.value === "needs-review" ? "" : "needs-review";
     void load();
-  };
-  element<HTMLButtonElement>("applyTxFilters").onclick = () => {
-    element("applyTxFilters").closest("details")?.removeAttribute("open");
   };
   const model = createLedgerWorkspace<RawTransaction, Page>(request);
   const ledger = mountTransactionLedger(table, element("transactionColumns"));
@@ -486,10 +483,6 @@ export function connectTransactionLedger(context: Context) {
     context.filters.clearMerchant();
     void load();
   };
-  for (const id of ["txMinAmount", "txMaxAmount"]) {
-    const input = element<HTMLInputElement>(id);
-    input.addEventListener("blur", () => formatDecimalInput(input));
-  }
 
   return {
     load,
@@ -513,5 +506,3 @@ export function connectTransactionLedger(context: Context) {
     },
   };
 }
-
-import { formatDecimalInput } from "../../components/financial/decimal-input";

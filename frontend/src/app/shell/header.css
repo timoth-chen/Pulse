@@ -156,6 +156,12 @@
   flex: 0 1 auto;
   margin-left: auto;
 }
+#accountHeaderTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .signed-in .topbar > :is(#accountHeaderTools, .account-header-controls) {
   order: 101;
   min-width: 0;

@@ -97,3 +97,5 @@ For ledger performance reviews, measure activation-to-paint separately from Play
 Keep the typed bootstrap as the sole browser application entry. Use the shell request and feature lifecycle boundaries for navigation, owner scope and financial refresh. Retire obsolete public scripts and their CSS together, including service-worker precache references. Verify the old URLs return 404 and an installed previous cache upgrades successfully. Follow the [engineering standards](docs/ENGINEERING_STANDARDS.md#cleanup-and-bundle-measurement).
 
 Render contextual header actions in stable shell slots. Keep feature roots and open-control ownership stable across viewport changes. Verify the profile edge, inside and outside dismissal, sidebar keyboard focus, and real workspace handoffs before retiring header styles.
+
+Keep global Pulse theme tokens in `frontend/src/app/theme.css`. Keep widget layout, financial form and display behavior, chart integration and shell composition with their owning components. Retain generated entry URLs only for traced application, PWA or operational consumers. Measure the first useful route separately from total generated assets.

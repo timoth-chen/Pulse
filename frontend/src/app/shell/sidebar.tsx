@@ -61,7 +61,8 @@ export function NavigationLink({
     <a
       href={item.href}
       data-view={item.id}
-      className={`tab${active ? " active" : ""}${hidden ? " layout-hidden" : ""}`}
+      className={`tab${active ? " active" : ""}`}
+      hidden={hidden}
       aria-current={active ? "page" : undefined}
       aria-label={item.label}
       title={item.label}
@@ -111,18 +112,20 @@ export function ThemeButtons({ onCustomize }: { onCustomize?: () => void }) {
             ["light", Sun, "Light theme"],
             ["dark", Moon, "Dark theme"],
           ] as const
-        ).map(([id, Icon, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={theme === id}
-            aria-label={label}
-            title={label}
-            onClick={() => switchTheme(id)}
-          >
-            <Icon aria-hidden />
-          </button>
-        ))}
+        )
+          .filter(([id]) => !onCustomize || id !== theme)
+          .map(([id, Icon, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={theme === id}
+              aria-label={label}
+              title={label}
+              onClick={() => switchTheme(id)}
+            >
+              <Icon aria-hidden />
+            </button>
+          ))}
       </fieldset>
       {onCustomize && (
         <Button

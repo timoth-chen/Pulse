@@ -257,8 +257,6 @@ export function createTransactionLifecycle(options: Options) {
     }
   }
 
-  element("resetTxFilters").addEventListener("click", resetFilters);
-
   return {
     load,
     openNew,
@@ -269,6 +267,7 @@ export function createTransactionLifecycle(options: Options) {
     isDetailOpen: () => detail?.isOpen() ?? false,
     params: () => ledger?.params() ?? new URLSearchParams(),
     hideFilters: () => ledger?.hideFilters(),
+    resetFilters,
     setMerchant: (value: string) => {
       merchant = value;
     },

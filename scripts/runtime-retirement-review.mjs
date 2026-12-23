@@ -22,6 +22,17 @@ const server = startVerificationServer(directory, [
 ]);
 let browser;
 const retired = [
+  "/dashboard-assets/loans.js",
+  "/dashboard-assets/savings.js",
+  "/dashboard-assets/settings.js",
+  "/dashboard-assets/auth-entry.js",
+  "/dashboard-assets/tax-documents.js",
+  "/dashboard-assets/financial-analysis.js",
+  "/dashboard-assets/financial-calculators.js",
+  "/dashboard-assets/purchase-savings.js",
+  "/dashboard-assets/savings-forecast.js",
+  "/dashboard-assets/reporting.js",
+  "/dashboard-assets/entity-insight.js",
   "/app.js",
   "/import-wizard.js",
   "/transaction-import-ui.js",
@@ -76,7 +87,7 @@ try {
   const page = await context.newPage();
   await page.goto("/health");
   await page.evaluate(async () => {
-    for (const name of ["household-finance-v305", "household-finance-v310"]) {
+    for (const name of ["household-finance-v305", "household-finance-v311"]) {
       const previous = await caches.open(name);
       await previous.put("/app.js", new Response("previous shell"));
     }
@@ -115,10 +126,10 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v311"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v312"));
   assert.ok(
     !cache.some(({ name }) =>
-      ["household-finance-v305", "household-finance-v310"].includes(name),
+      ["household-finance-v305", "household-finance-v311"].includes(name),
     ),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));

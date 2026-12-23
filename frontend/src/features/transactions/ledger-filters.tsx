@@ -46,7 +46,6 @@ type Actions = {
 
 export function connectLedgerFilters(
   host: HTMLElement,
-  count: HTMLElement,
   review: HTMLElement,
   actions: Actions,
 ) {
@@ -149,7 +148,6 @@ export function connectLedgerFilters(
             ]
           : []),
       ];
-      count.textContent = active.length ? String(active.length) : "";
       review.setAttribute(
         "aria-pressed",
         String(control("txReview").value === "needs-review"),
@@ -185,6 +183,7 @@ export function connectLedgerFilters(
           </div>
         ),
       );
+      return active.length ? String(active.length) : "";
     },
   };
 }

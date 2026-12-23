@@ -58,9 +58,10 @@ function ColumnMapping({
   const { headers, samples } = info.bank;
   const [columns, setColumns] = useState(mapping.columns);
   return fields.map(([key, label]) => (
-    <label key={key}>
+    <label className="tw:min-w-0 tw:text-[13px]" key={key}>
       {label}
       <select
+        className="tw:w-full"
         data-bank-column={key}
         value={columns[key] ?? ""}
         onChange={(event) => {
@@ -79,7 +80,9 @@ function ColumnMapping({
         ))}
       </select>
       {columns[key] && (
-        <small>{samples[0]?.[headers.indexOf(columns[key])]}</small>
+        <small className="tw:mt-1 tw:block tw:min-h-5 tw:truncate tw:font-normal tw:text-subtle">
+          {samples[0]?.[headers.indexOf(columns[key])]}
+        </small>
       )}
     </label>
   ));

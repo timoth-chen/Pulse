@@ -1,4 +1,4 @@
-const CACHE='household-finance-v311';
+const CACHE='household-finance-v312';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/styles.css','/pulse-design.css','/assets/ledger-contours.svg','/dashboard-assets/bootstrap.js','/dashboard-assets/dashboard.js','/dashboard-assets/shell.js','/dashboard-assets/session.js','/dashboard-assets/dashboard.css','/dashboard-assets/forecast.js','/dashboard-assets/bills.js','/dashboard-assets/calendar.js','/dashboard-assets/accounts.js','/dashboard-assets/budget.js','/dashboard-assets/transaction-summary.js','/dashboard-assets/transaction-ledger.js','/dashboard-assets/transaction-host.js','/dashboard-assets/expense-entry.js','/dashboard-assets/import-review.js','/manifest.webmanifest','/assets/pulse-logo-light.svg','/assets/pulse-logo-dark.svg','/assets/pulse-icon.svg'])));self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('household-finance-')&&k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',event=>{

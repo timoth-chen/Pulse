@@ -1,3 +1,8 @@
+import "./theme.css";
+import "../components/financial/form.css";
+import "../components/financial/display.css";
+import "../components/charts/presentation.css";
+import "@fontsource-variable/inter/wght.css";
 import { startBrowserSession } from "./shell/browser-session";
 import type { createWorkspaceRuntime } from "./shell/workspace-runtime";
 

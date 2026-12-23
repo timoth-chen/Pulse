@@ -1,0 +1,272 @@
+#dashboard-root {
+  min-width: 0;
+  width: 100%;
+  grid-column: 1 / -1;
+}
+.pulse-widget-composition {
+  display: contents;
+}
+#dashboard-cash-outlook {
+  scroll-margin-top: calc(var(--app-header-height, 64px) + 12px);
+}
+.pulse-dashboard-layout {
+  container: dashboard-layout / inline-size;
+  min-width: 0;
+}
+.pulse-widget-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pulse-widget-grid [data-widget] {
+  min-width: 0;
+}
+.pulse-widget-grid [data-widget]:not([hidden]) {
+  display: grid;
+}
+[data-widget="networth"] .pulse-chart {
+  height: 112px;
+}
+[data-widget="flow"] .pulse-chart {
+  height: 18rem;
+}
+.pulse-mix:has(.pulse-chart) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pulse-dashboard-ui .pulse-forecast-slot .dashboard-funds {
+  container: forecast / inline-size;
+  background: var(--dash-panel);
+  border: 1px solid var(--dash-line);
+  border-radius: var(--dash-radius);
+  margin: 0;
+}
+
+@container dashboard-layout (min-width: 46rem) {
+  .pulse-widget-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .pulse-widget-grid [data-widget] {
+    grid-column: span 6;
+  }
+  .pulse-widget-grid
+    > :is(
+      [data-width="wide"],
+      [data-widget="funds"],
+      [data-widget="flow"]:not([data-width="normal"]),
+      [data-widget="trend"]:not([data-width="normal"]),
+      [data-widget="outlook"]:not([data-width="normal"]),
+      [data-widget="breakdown"]:not([data-width="normal"]),
+      [data-widget="recap"]:not([data-width="normal"])
+    ) {
+    grid-column: 1 / -1;
+  }
+  .pulse-widget-grid .pulse-panel {
+    padding: 1.125rem;
+  }
+}
+@container (min-width: 27rem) {
+  .pulse-mix:has(.pulse-chart) {
+    grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1fr);
+  }
+}
+@container dashboard-layout (min-width: 46rem) {
+  .pulse-widget-composition[data-composition="trends"] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  [data-composition="trends"] > [data-widget] {
+    grid-column: auto;
+  }
+}
+@container dashboard-layout (min-width: 66rem) {
+  .pulse-widget-grid > [data-width="narrow"] {
+    grid-column: span 4;
+  }
+  .pulse-widget-composition {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .pulse-widget-composition > [data-widget] {
+    grid-column: auto;
+  }
+  .pulse-widget-composition[data-composition="commitments"] {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  [data-composition="commitments"] > [data-widget="budgets"] {
+    grid-column: span 7;
+  }
+  [data-composition="commitments"] > [data-widget="attention"] {
+    grid-column: span 5;
+  }
+  [data-composition="commitments"]
+    > :is([data-widget="bills"], [data-widget="activity"]) {
+    grid-column: span 6;
+  }
+  [data-composition="balances"] .pulse-chart {
+    height: 112px;
+  }
+}
+@container dashboard-layout (min-width: 46rem) {
+  [data-composition="commitments"]:has(.pulse-attention-empty)
+    > :is([data-widget="budgets"], [data-widget="attention"]) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 640px) {
+  [data-widget="networth"] .pulse-chart {
+    height: 96px;
+  }
+}
+.pulse-attention-groups {
+  display: grid;
+  gap: 0.75rem;
+}
+.pulse-attention-groups h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--dash-line);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.pulse-attention-groups h3 span {
+  color: var(--dash-muted);
+}
+.pulse-attention-statements h3 {
+  color: var(--dash-warning);
+}
+.pulse-action-status {
+  color: var(--dash-muted);
+  font-size: 0.8125rem;
+}
+.pulse-action-status:empty {
+  position: absolute;
+}
+.pulse-action-status:not(:empty) {
+  margin-bottom: 0.5rem;
+}
+.pulse-budget-progress {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+.pulse-budget-progress h3 {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pulse-budget-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.pulse-budget-heading strong {
+  font-weight: 650;
+}
+.pulse-budget-progress[data-overall="true"] .pulse-budget-heading strong {
+  font-size: 1.25rem;
+}
+.pulse-budget-heading > p > span {
+  color: var(--dash-muted);
+}
+.pulse-budget-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.pulse-budget-values dt {
+  color: var(--dash-muted);
+  font-size: 0.75rem;
+}
+.pulse-budget-values dd {
+  font-weight: 600;
+}
+.pulse-budget-groups,
+.pulse-budget-category {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+.pulse-budget-groups {
+  margin-top: 0.5rem;
+}
+.pulse-budget-category + .pulse-budget-category {
+  border-top: 1px solid var(--dash-line);
+}
+.pulse-budget-unallocated {
+  margin-top: 0.75rem;
+  color: var(--dash-muted);
+  font-size: 0.8125rem;
+}
+@container (min-width: 20rem) {
+  [data-composition="balances"] .pulse-mix:has(.pulse-chart) {
+    grid-template-columns: minmax(6rem, 0.55fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+@container (min-width: 36rem) {
+  .pulse-budget-groups {
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    column-gap: 1.25rem;
+  }
+}
+@media (max-width: 640px) {
+  .pulse-context-link {
+    min-height: 44px;
+  }
+}
+
+.pulse-dashboard-ui .pulse-forecast-slot .dashboard-funds .widget-head h3 {
+  color: var(--dash-ink);
+  font-size: 1rem;
+}
+
+@container (max-width: 24rem) {
+  .pulse-widget-header {
+    flex-wrap: wrap;
+  }
+  .pulse-widget-header .pulse-context-link {
+    min-height: var(--dash-control-height);
+  }
+  .pulse-dashboard-ui .pulse-values :is(th, td),
+  .pulse-panel .pulse-values :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+}
+.pulse-widget-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+  margin-block: 0.5rem;
+  color: var(--dash-muted);
+  font-size: 0.8125rem;
+}
+.pulse-widget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.pulse-budget-income {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.5rem;
+  padding-block-end: 0.5rem;
+  font-size: 0.875rem;
+}
+.pulse-budget-income :where(h3) {
+  font-size: 0.875rem;
+  font-weight: 600;
+}

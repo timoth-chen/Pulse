@@ -1,0 +1,23 @@
+.pulse-chart {
+  width: 100%;
+  height: 172px;
+}
+[data-compact="true"] .pulse-chart {
+  height: 144px;
+}
+.pulse-values {
+  border-collapse: collapse;
+}
+.pulse-dashboard-ui .pulse-values :is(th, td) {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--dash-line);
+  background: transparent;
+}
+.pulse-dashboard-ui .pulse-values :is(th, td):first-child {
+  overflow-wrap: anywhere;
+}
+.pulse-dashboard-ui .pulse-values :is(th, td):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}

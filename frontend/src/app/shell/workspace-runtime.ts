@@ -509,7 +509,7 @@ export function createWorkspaceRuntime() {
     hideFilters: transactionLifecycle.hideFilters,
     resetLedger() {
       entityLifecycle.clear();
-      $("resetTxFilters").click();
+      transactionLifecycle.resetFilters();
     },
     clearRule: ruleLifecycle.clear,
     editRule: ruleLifecycle.edit,

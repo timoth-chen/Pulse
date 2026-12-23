@@ -18,7 +18,6 @@ import { PurchasePanel } from "./purchases";
 import { ForecastResult } from "./result";
 import { ForecastSetup } from "./setup";
 import type { Forecast, ForecastAccount, Purchase, Setup } from "./types";
-import "../../components/financial/form.css";
 
 type Mode = "dashboard" | "dedicated";
 type Context = {

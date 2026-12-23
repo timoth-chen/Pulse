@@ -1,0 +1,204 @@
+.pulse-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--dash-line);
+  border-radius: var(--dash-radius);
+  background: var(--dash-panel);
+}
+.pulse-panel {
+  min-width: 0;
+  padding: 1rem;
+  border-radius: var(--dash-radius);
+  background: var(--dash-panel);
+  border: 1px solid var(--dash-line);
+  container-type: inline-size;
+}
+.pulse-heading {
+  color: var(--dash-ink);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.375;
+}
+.pulse-amount {
+  font-size: clamp(1rem, 5cqi, 1.625rem);
+  line-height: 1.2;
+  font-weight: 625;
+  letter-spacing: -0.035em;
+}
+.pulse-money {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-amount.pulse-headline {
+  font-size: clamp(1.5rem, 8cqw, 2.25rem);
+}
+.pulse-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  --summary-basis: max(7.5rem, calc((100% - 0.75rem) / 2));
+  padding-block: 0.5rem;
+}
+.pulse-summary > div {
+  flex: 1 1 var(--summary-basis);
+  min-inline-size: min-content;
+}
+.pulse-summary[data-columns="3"] {
+  --summary-basis: max(8.5rem, calc((100% - 1.5rem) / 3));
+}
+.pulse-progress {
+  appearance: none;
+  width: 100%;
+  height: 0.375rem;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--dash-quiet);
+}
+.pulse-progress::-webkit-progress-bar {
+  background: var(--dash-quiet);
+}
+.pulse-progress::-webkit-progress-value {
+  background: var(--progress-fill, var(--dash-progress-overall));
+}
+.pulse-progress::-moz-progress-bar {
+  background: var(--progress-fill, var(--dash-progress-overall));
+}
+.pulse-progress[data-tone="income"] {
+  --progress-fill: var(--dash-progress-income);
+}
+.pulse-progress[data-tone="fixed"] {
+  --progress-fill: var(--dash-progress-fixed);
+}
+.pulse-progress[data-tone="flexible"] {
+  --progress-fill: var(--dash-progress-flexible);
+}
+.pulse-progress[data-tone="non-monthly"] {
+  --progress-fill: var(--dash-progress-non-monthly);
+}
+.pulse-progress[data-over="true"] {
+  --progress-fill: var(--dash-progress-over);
+}
+
+.pulse-widget-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2rem;
+  margin-bottom: 0.5rem;
+}
+.pulse-widget-header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pulse-context-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  color: var(--dash-link);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.pulse-context-link:hover {
+  text-decoration: underline;
+}
+.pulse-financial-item + .pulse-financial-item {
+  border-top: 1px solid var(--dash-line);
+}
+.pulse-financial-item[data-action="true"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.375rem;
+}
+.pulse-financial-item[data-action="true"] > [data-variant="link"] {
+  margin-inline-start: auto;
+}
+.pulse-financial-item .pulse-financial-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  min-height: var(--dash-control-height);
+  height: auto;
+  padding: 0.5rem 0.125rem;
+  color: var(--dash-ink);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+}
+.pulse-financial-item[data-action="true"] > .pulse-financial-row {
+  flex: 1 1 14rem;
+}
+.pulse-financial-item button.pulse-financial-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.pulse-financial-item button.pulse-financial-row:hover {
+  background: var(--dash-quiet);
+}
+.pulse-financial-item button.pulse-financial-row:focus-visible {
+  outline-offset: -2px;
+}
+.pulse-financial-description {
+  display: flex;
+  flex: 1 1 6rem;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.pulse-financial-labels,
+.pulse-financial-value {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+.pulse-financial-value {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.pulse-financial-labels strong,
+.pulse-financial-value strong {
+  font-weight: 600;
+}
+.pulse-financial-row small {
+  color: var(--dash-muted);
+  font-size: 0.75rem;
+}
+.pulse-financial-swatch {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+.pulse-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--dash-control-height);
+  padding-block: 0.25rem;
+  cursor: pointer;
+}
+.pulse-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.pulse-disclosure > summary svg {
+  flex: none;
+}
+.pulse-disclosure[open] > summary svg {
+  transform: rotate(90deg);
+}

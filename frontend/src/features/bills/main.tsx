@@ -19,7 +19,6 @@ import { RecordPayment } from "./payment";
 import { BillList, FormStatus } from "./rows";
 import { ScheduledTransfers } from "./transfers";
 import type { Account, AgendaRow, Bill, TransferSchedule } from "./types";
-import "../../components/financial/form.css";
 
 type Target = { id: string; date: string; action?: "pay" };
 type Context = {

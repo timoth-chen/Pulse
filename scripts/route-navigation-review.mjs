@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
@@ -56,8 +56,13 @@ try {
   assert.equal(count("/api/transactions"), 1);
   const navLink = (view) =>
     page.locator(`#shellNavLinks a[data-view="${view}"]`);
-  async function supersedeModule(module, first, second) {
-    const pattern = `**/dashboard-assets/${module}.js`;
+  const manifest = JSON.parse(
+    await readFile("public/dashboard-assets/.vite/manifest.json", "utf8"),
+  );
+  async function supersedeModule(source, first, second) {
+    const asset = manifest[source]?.file;
+    assert.ok(asset, `No built route module for ${source}`);
+    const pattern = `**/dashboard-assets/${asset}`;
     let finish;
     const delayed = new Promise((resolve) => {
       finish = resolve;
@@ -78,7 +83,11 @@ try {
     await page.unroute(pattern);
   }
   requests.length = 0;
-  await supersedeModule("bills", "bills", "transactions");
+  await supersedeModule(
+    "frontend/src/features/bills/main.tsx",
+    "bills",
+    "transactions",
+  );
   assert.equal(await page.locator("#bills-root").locator("*").count(), 0);
   assert.equal(count("/api/bills-agenda"), 0);
   await navLink("bills").click();
@@ -90,7 +99,11 @@ try {
     .getByRole("dialog", { name: "Add bill" })
     .waitFor({ state: "hidden" });
   requests.length = 0;
-  await supersedeModule("reporting", "reports", "cashflow");
+  await supersedeModule(
+    "frontend/src/features/reporting/workspace.tsx",
+    "reports",
+    "cashflow",
+  );
   await page
     .locator("#view-cashflow #reportingRoot")
     .getByRole("region", { name: "Income and spending breakdown" })

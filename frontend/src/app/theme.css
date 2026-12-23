@@ -1,0 +1,313 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" prefix(tw);
+
+@theme inline {
+  --color-panel: var(--dash-panel);
+  --color-ink: var(--dash-ink);
+  --color-subtle: var(--dash-muted);
+  --color-line: var(--dash-line);
+  --color-control: var(--dash-control);
+  --color-quiet: var(--dash-quiet);
+  --color-primary: var(--dash-primary);
+  --color-primary-foreground: var(--dash-on-primary);
+  --color-positive: var(--dash-income);
+  --color-negative: var(--dash-negative);
+  --color-link: var(--dash-link);
+  --spacing-control: var(--dash-control-height);
+  --spacing-touch: 44px;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+
+:root {
+  --surface: #f5f6fa;
+  --surface-muted: #eceef5;
+  --surface-elevated: #fff;
+  --text: #202538;
+  --text-2: #555e73;
+  --text-3: #6c7488;
+  --border: #e0e4ed;
+  --border-strong: #a8afbf;
+  --accent: #565bc4;
+  --accent-soft: #ececfa;
+  --on-track: #565bc4;
+  --close: #87631e;
+  --over: #b91c1c;
+  --danger: #b91c1c;
+  --font-body:
+    "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-body);
+  --ambient: none;
+  --banner: var(--surface-elevated);
+  --wealth: var(--surface-elevated);
+  --logo: url("/assets/pulse-logo-light.svg");
+  --money-cash: #187858;
+  --money-investment: #256dc0;
+  --money-liability: #b91c1c;
+  --panel-radius: 16px;
+  --sidebar-width: 248px;
+  --control-height: 36px;
+  --field-radius: 8px;
+  --shell-sidebar: #eef0f6;
+  --shell-header: #f5f6fa;
+  --shell-border: #e0e4ed;
+  --shell-toolbar: #f5f6fa;
+  --app-header-height: 64px;
+  --pulse-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --muted: var(--text-3);
+  --surface-2: var(--surface-muted);
+  --radius: 12px;
+  --money-in: #21734f;
+  --money-out: #b91c1c;
+  --text-1: #202538;
+  --cash: #17778a;
+  --positive: #247554;
+  --motion-feedback: 140ms;
+  --motion-popover: 180ms;
+  --motion-dialog: 230ms;
+  --motion-profile: 340ms;
+  --dash-panel: #fff;
+  --dash-ink: #172033;
+  --dash-muted: #526079;
+  --dash-line: #dee4ef;
+  --dash-control: #bdc7da;
+  --dash-quiet: #f1f4fa;
+  --identity-ink-lightness: 0.39;
+  --identity-tint-lightness: 0.91;
+  --category-ink-lightness: 0.33;
+  --category-ink-chroma: 1.4;
+  --category-bar-lightness: 0.55;
+  --category-surface-lightness: 0.87;
+  --category-surface-chroma: 0.69;
+  --review-surface: #e9dcff;
+  --review-ink: #5b248d;
+  --due-surface: #ffdcc4;
+  --due-ink: #8c350d;
+  --upcoming-surface: #dcecff;
+  --upcoming-ink: #174c93;
+  --dash-primary: #4338ca;
+  --dash-on-primary: #fff;
+  --dash-link: #4338ca;
+  --dash-accent: #4338ca;
+  --dash-income: var(--finance-income);
+  --dash-negative: var(--danger);
+  --dash-spending: var(--finance-expense-fill);
+  --dash-warning: var(--finance-warning);
+  --finance-income: #047857;
+  --finance-expense: #b91c1c;
+  --finance-expense-fill: #b91c1c;
+  --finance-refund: #0e7490;
+  --finance-savings: #0f766e;
+  --finance-investment: #6d28d9;
+  --finance-yield: #a16207;
+  --finance-realized: #1d4ed8;
+  --finance-unrealized: #7c3aed;
+  --finance-transfer: #466583;
+  --finance-household: #166b91;
+  --finance-external: #c2410c;
+  --finance-card: #6745a7;
+  --finance-card-charge: #c2410c;
+  --finance-contribution: #17704e;
+  --finance-warning: #965406;
+  --finance-missing: #8c5912;
+  --finance-recorded: #58647e;
+  --dash-progress-overall: var(--dash-accent);
+  --dash-progress-income: var(--dash-income);
+  --dash-progress-fixed: #1f64c4;
+  --dash-progress-flexible: #a96508;
+  --dash-progress-non-monthly: #087e73;
+  --dash-progress-over: var(--dash-negative);
+  --dash-series-1: #4338ca;
+  --dash-series-2: #0f766e;
+  --dash-series-3: #ca8a04;
+  --dash-series-4: #1d4ed8;
+  --dash-series-5: #c2410c;
+  --dash-series-6: #0e7490;
+  --dash-series-7: #6d28d9;
+  --dash-series-8: #047857;
+  --dash-series-9: #b91c1c;
+  --dash-series-10: #566276;
+  --dash-control-height: 40px;
+  --dash-font: "Inter Variable", sans-serif;
+  --dash-radius: 0.75rem;
+}
+
+[data-theme="dark"] {
+  --surface: #17181b;
+  --surface-muted: #2b2d32;
+  --surface-elevated: #222327;
+  --text: #f1f1f4;
+  --text-2: #c2c3ca;
+  --text-3: #a1a4af;
+  --border: #3a3c44;
+  --border-strong: #737681;
+  --accent: #aeb5ff;
+  --accent-soft: #32354c;
+  --on-track: var(--accent);
+  --close: #ebc17d;
+  --over: var(--danger);
+  --danger: #fca5a5;
+  --ambient: none;
+  --banner: var(--surface-elevated);
+  --wealth: var(--surface-elevated);
+  --logo: url("/assets/pulse-logo-dark.svg");
+  --money-cash: #67d5a9;
+  --money-investment: #8fc5ff;
+  --money-liability: #fca5a5;
+  --shell-sidebar: #141518;
+  --shell-header: var(--surface);
+  --shell-border: var(--border);
+  --shell-toolbar: var(--surface);
+  --muted: var(--text-3);
+  --surface-2: var(--surface-muted);
+  --radius: 12px;
+  --money-in: #69c99c;
+  --money-out: #fca5a5;
+  --text-1: var(--text);
+  --on-accent: #1b1d29;
+  --cash: #80c7d2;
+  --positive: #82cda7;
+  --dash-panel: var(--surface-elevated);
+  --dash-ink: var(--text);
+  --dash-muted: var(--text-2);
+  --dash-line: var(--border);
+  --dash-control: var(--border-strong);
+  --dash-quiet: var(--surface-muted);
+  --identity-ink-lightness: 0.88;
+  --identity-tint-lightness: 0.32;
+  --category-ink-lightness: 0.93;
+  --category-ink-chroma: 0.72;
+  --category-bar-lightness: 0.72;
+  --category-surface-lightness: 0.41;
+  --category-surface-chroma: 0.76;
+  --review-surface: #472367;
+  --review-ink: #e8caff;
+  --due-surface: #572c16;
+  --due-ink: #ffc196;
+  --upcoming-surface: #17395f;
+  --upcoming-ink: #b5dbff;
+  --dash-primary: var(--accent);
+  --dash-on-primary: var(--on-accent);
+  --dash-link: var(--accent);
+  --dash-accent: var(--accent);
+  --dash-negative: var(--danger);
+  --finance-income: #6ee7b7;
+  --finance-expense: #fca5a5;
+  --finance-expense-fill: #dc2626;
+  --finance-refund: #67e8f9;
+  --finance-savings: #5eead4;
+  --finance-investment: #c4b5fd;
+  --finance-yield: #facc15;
+  --finance-realized: #93c5fd;
+  --finance-unrealized: #c49cff;
+  --finance-transfer: #a4bedb;
+  --finance-household: #74cbf2;
+  --finance-external: #fdba74;
+  --finance-card: #c4adff;
+  --finance-card-charge: #fdba74;
+  --finance-contribution: #7cdaa0;
+  --finance-warning: #ffbd62;
+  --finance-missing: #eac372;
+  --finance-recorded: #a8b6ce;
+  --dash-progress-fixed: #76b3ff;
+  --dash-progress-flexible: #ffc154;
+  --dash-progress-non-monthly: #54dfc6;
+  --dash-series-1: #a5b4fc;
+  --dash-series-2: #5eead4;
+  --dash-series-3: #facc15;
+  --dash-series-4: #93c5fd;
+  --dash-series-5: #fdba74;
+  --dash-series-6: #67e8f9;
+  --dash-series-7: #c4b5fd;
+  --dash-series-8: #6ee7b7;
+  --dash-series-9: #fca5a5;
+  --dash-series-10: #98a7bc;
+}
+.pulse-dashboard-ui {
+  --control-height: var(--dash-control-height);
+  font-family: var(--dash-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-ink);
+}
+:where(.pulse-dashboard-ui) :where(p, h2, dl, dd, ol, ul) {
+  margin-block: 0;
+}
+:where(.pulse-dashboard-ui) dd {
+  margin-inline-start: 0;
+}
+.pulse-dashboard-ui :is(ol, ul) {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.pulse-dashboard-ui .pulse-button {
+  margin: 0;
+}
+.pulse-dashboard-ui
+  :is(
+    .pulse-button,
+    .pulse-field,
+    .pulse-checkbox,
+    .pulse-context-link,
+    .pulse-profile-option,
+    summary
+  ):focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
+}
+.pulse-dashboard-ui .pulse-button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.pulse-dashboard-ui .pulse-field {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dash-control-height);
+  margin: 0;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--dash-control);
+  border-radius: 0.5rem;
+  background: var(--dash-panel);
+  color: var(--dash-ink);
+  font: inherit;
+}
+.pulse-dashboard-ui .pulse-checkbox {
+  width: 1.05rem;
+  height: 1.05rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--dash-link);
+}
+@media (max-width: 640px) {
+  :root {
+    --dash-control-height: 44px;
+  }
+}
+.pulse-dashboard-ui .pulse-button[data-variant="link"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dash-link);
+}
+@media (max-width: 600px) {
+  :root {
+    --control-height: 44px;
+  }
+}

@@ -183,7 +183,7 @@ export function createAccountDetailLifecycle({
     const { current, guard, scoped, profile, owner } = session;
     try {
       const { mountVehicleValue } = await import("./vehicle-value");
-      const holder = host.querySelector(".detail-columns>div");
+      const holder = host.querySelector("[data-account-detail-main]");
       if (!current() || !holder) return;
       const mount = document.createElement("div");
       mount.className = "pulse-dashboard-ui";
