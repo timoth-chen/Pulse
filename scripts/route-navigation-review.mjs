@@ -44,7 +44,14 @@ try {
   page.on("request", (request) =>
     requests.push(new URL(request.url()).pathname),
   );
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => {
+    errors.push({
+      route: new URL(page.url()).pathname,
+      message: error.message,
+      stack: error.stack,
+      recentRequests: requests.slice(-12),
+    });
+  });
   const count = (path) => requests.filter((request) => request === path).length;
   const go = async (path) => {
     requests.length = 0;
@@ -115,6 +122,24 @@ try {
     .locator("#view-reports #reportingRoot")
     .getByRole("button", { name: "Save report", exact: true })
     .waitFor();
+  await page.route(
+    (url) => url.pathname === "/api/reports",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: "{",
+      }),
+    { times: 1 },
+  );
+  await page.goto("/reports");
+  const report = page.locator("#view-reports #reportingRoot");
+  await report
+    .getByRole("alert")
+    .getByText("Pulse could not read the server response. Try again.")
+    .waitFor();
+  await report.getByRole("button", { name: "Retry", exact: true }).click();
+  await report.locator("[data-report-metrics]").waitFor();
   await go("/transactions/groceries-0");
   await page.getByRole("button", { name: "More transaction actions" }).click();
   await page
@@ -494,6 +519,7 @@ try {
         supersededDeepLink: true,
         supersededBillsModule: true,
         supersededReportingModule: true,
+        unreadableReportResponseRecovered: true,
         transactionBillHandoff: true,
         budgetBillHandoff: true,
         budgetSourceReview: true,

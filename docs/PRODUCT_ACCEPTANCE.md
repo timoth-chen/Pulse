@@ -30,7 +30,7 @@ For each workspace, inspect light and dark views on desktop and mobile. Check vi
 | Loan Detail | Check principal, payment schedule, linked asset and explicit treatment of unknown or zero APR. |
 | Budget | Edit a plan amount and shared percentage. Exercise cancellation and retry. Reconcile planned, held and actual amounts by owner, including credits and zero-use tracks. |
 | Cash Flow | Verify signed totals and income and spending proportions. Open scoped evidence for a selected period. |
-| Reports | Save a profile scoping preference, change reporting periods, and open filtered evidence, CSV export and protected document review. |
+| Reports | Save a profile scoping preference, change reporting periods, and open filtered evidence, CSV export and protected document review. Verify an unreadable synthetic response displays Retry and restores the report without a page-level crash. |
 | Investments | Verify portfolio totals, allocation grouping, and owner-scoped account visibility. Expand holdings and operate quote confirmation on a synthetic stand-in. |
 | Payroll | Verify a recorded statement, a matched deposit and year and employer controls. Exercise manual entry and Upload Pay Stub handoffs. |
 | Imports | Inspect file, owner and destination mapping. Recover from an invalid preview and confirm staging, duplicate protection and explicit approval before posting. |

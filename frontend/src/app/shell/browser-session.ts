@@ -73,15 +73,35 @@ export async function request<T>(path: string, init: RequestInit = {}) {
       headers: { "Content-Type": "application/json" },
       ...init,
     });
-    const body = await response.json().catch(() => ({}));
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch (reason) {
+      init.signal?.throwIfAborted();
+      if (isScopedRead && version !== ownerScope.version) continue;
+      if (response.ok)
+        throw new Error(
+          method === "GET"
+            ? "Pulse could not read the server response. Try again."
+            : "Pulse could not read the confirmation. Reload and check the change before trying again.",
+          { cause: reason },
+        );
+    }
     init.signal?.throwIfAborted();
     if (isScopedRead && version !== ownerScope.version) continue;
     if (!response.ok) {
       const missingRoute =
         response.status === 404 &&
         !response.headers.get("content-type")?.includes("application/json");
+      const message =
+        body &&
+        typeof body === "object" &&
+        "error" in body &&
+        typeof body.error === "string"
+          ? body.error
+          : "";
       throw new Error(
-        body.error ||
+        message ||
           (missingRoute
             ? "This feature needs the updated Pulse server. Restart Pulse and reload."
             : `Request failed (${response.status}).`),
