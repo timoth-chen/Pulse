@@ -391,7 +391,9 @@ try {
     .click();
   const matches = page.locator(".provider-match-review");
   await matches.getByText("Already in Pulse", { exact: true }).waitFor();
-  await matches.locator("#matchBulkAction").selectOption("match");
+  await matches
+    .getByLabel("Decision for this transaction")
+    .selectOption("match:0");
   if (output)
     await matches.screenshot({ path: join(output, "duplicate-decision.png") });
   await matches
@@ -409,6 +411,86 @@ try {
   assert.deepEqual(matched.stage.rows[0].matchedExistingIds, [
     posted.transactions[0].id,
   ]);
+  const stageStatement = async (filename, description, amount, state) =>
+    (
+      await fetch(main, "POST", "/api/transaction-imports", {
+        ...body,
+        filename,
+        csvText: `Date,Description,Amount,Status,Posted Date\n${today},${description},${amount},${state},${state === "Posted" ? today : ""}`,
+      })
+    ).stage;
+  const authorization = await stageStatement(
+    "synthetic-authorization.csv",
+    "Synthetic restaurant hold",
+    -50,
+    "Pending",
+  );
+  const approval = (id) => `/api/transaction-imports/${id}/commit`;
+  assert.equal(
+    (await fetch(main, "POST", approval(authorization.id), {})).result.imported,
+    1,
+  );
+  const postedCharge = await stageStatement(
+    "synthetic-final-charge.csv",
+    "Synthetic restaurant with tip",
+    -61,
+    "Posted",
+  );
+  await navigate("/import");
+  await page.getByText("Upload history", { exact: true }).first().click();
+  await page
+    .getByRole("button", {
+      name: "Review synthetic-final-charge.csv",
+      exact: true,
+    })
+    .click();
+  const charge = matches.locator("[data-match-row]").first();
+  await charge
+    .getByRole("heading", { name: "Pending authorization" })
+    .waitFor();
+  await charge.getByRole("heading", { name: "Final posted charge" }).waitFor();
+  await charge.getByText(/Amount change/).waitFor();
+  assert.ok(
+    await charge
+      .getByText("Synthetic restaurant hold", { exact: true })
+      .count(),
+  );
+  await charge
+    .getByLabel("Decision for this transaction")
+    .selectOption("match:0");
+  if (output)
+    await charge.screenshot({ path: join(output, "pending-replacement.png") });
+  await matches
+    .getByRole("button", { name: "Confirm choices", exact: true })
+    .click();
+  await matches
+    .getByText("All matching decisions confirmed.", { exact: true })
+    .waitFor({ state: "attached" });
+  const beforePosting = await fetch(
+    main,
+    "GET",
+    "/api/transactions?q=Synthetic%20restaurant%20hold",
+  );
+  assert.equal(beforePosting.transactions[0].amount, -50);
+  assert.equal(beforePosting.transactions[0].pending, true);
+  const postedResult = await fetch(main, "POST", approval(postedCharge.id), {});
+  assert.equal(postedResult.result.imported, 0);
+  assert.equal(postedResult.result.statusUpdated, 1);
+  const settled = await fetch(
+    main,
+    "GET",
+    `/api/transactions/${beforePosting.transactions[0].id}`,
+  );
+  assert.equal(settled.transaction.amount, -61);
+  assert.equal(settled.transaction.pending, false);
+  assert.equal(
+    settled.transaction.originalStatement,
+    "Synthetic restaurant hold",
+  );
+  assert.equal(
+    settled.transaction.bankOriginalStatement,
+    "Synthetic restaurant with tip",
+  );
   await navigate("/transactions/rules");
   await page.getByRole("button", { name: "Create rule", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "New rule" });

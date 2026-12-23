@@ -23,6 +23,7 @@ module.exports = (
     const existingUpdates = require('./updates').plan(db, s, visible);
     const captureMatches = capture.plan(db, s, visible);
     const seen = new Set(db.transactions.map((t) => t.dedupeKey)),
+      sourceKeys = new Set(sourceBindings.map((binding) => binding.key)),
       transactions = [];
     let duplicates = s.rows.filter((r) => r.duplicate).length;
     for (const r of s.rows) {
@@ -37,7 +38,8 @@ module.exports = (
         continue;
       if (
         r.providerSource &&
-        require('./reconcile').known(db, r.providerSource.key)
+        (sourceKeys.has(r.providerSource.key) ||
+          require('./reconcile').known(db, r.providerSource.key))
       ) {
         duplicates++;
         continue;
@@ -77,6 +79,7 @@ module.exports = (
         continue;
       }
       seen.add(tx.dedupeKey);
+      if (r.providerSource) sourceKeys.add(r.providerSource.key);
       if (
         tx.splits?.length &&
         tx.splits.reduce((n, p) => n + Math.round(p.amount * 100), 0) !==
@@ -140,7 +143,7 @@ module.exports = (
         throw Error('Mapped account no longer exists.');
     const merchantRules =
       require('./merchant-normalization').planRules(db, s);
-    require('./reconcile').apply(db, s, sourceBindings);
+    const replacements = require('./reconcile').apply(db, s, sourceBindings);
     db.transactionRules.push(...merchantRules);
     db.investmentActivities ||= [];
     db.investmentActivities.push(...activities);
@@ -156,7 +159,7 @@ module.exports = (
         s,
         new Date().toISOString(),
       ),
-      statusUpdated = reconcilePosted(db, s, visible);
+      statusUpdated = replacements + reconcilePosted(db, s, visible);
     for (const tx of transactions) ensureAccount(tx.account, tx.person);
     db.transactions.push(...transactions);
     s.status = 'committed';

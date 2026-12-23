@@ -28,3 +28,29 @@ test('raw Wealthsimple camel-case transaction types identify card payments, tran
 
 test('suggests only an unambiguous source-bound or institution-matched account',()=>{const accounts=[{id:'ws',name:'Visa',institution:'Wealthsimple',type:'credit'},{id:'rbc',name:'RBC Visa',institution:'RBC',type:'credit'}];assert.equal(ws.suggestAccount(accounts,'credit').id,'ws');assert.equal(ws.suggestAccount([...accounts,{id:'ws2',name:'Wealthsimple card 2',type:'credit'}],'credit'),null);assert.equal(ws.suggestAccount([accounts[1]],'credit'),null);});
 test('auto-selected card inherits its account owner, allows override, and keeps shared ownership inherited',()=>{const d=db();d.accounts[0].institution='Wealthsimple';d.accounts[0].owners=['Rebekah'];let input=ws.prepare(d,credit);let s=prepareCsv(d,input.csvText,'file.csv');assert.equal(s.rows[0].transaction.person,'Rebekah');input=ws.prepare(d,credit,{owner:'Timothy'});s=prepareCsv(d,input.csvText,'file.csv');assert.equal(s.rows[0].transaction.person,'Timothy');d.accounts[0].owners=['Timothy','Rebekah'];input=ws.prepare(d,credit);s=prepareCsv(d,input.csvText,'file.csv');assert.equal(s.rows[0].transaction.person,'');});
+
+test('Wealthsimple cash statements with amount-derived fingerprints require review across file subsets',()=>{
+ const d=db();
+ const text='transaction_date,transaction_type,status,merchant,amount,currency\n2026-11-10,Purchase,Pending,CAFE HOLD,-25,CAD';
+ const prepare=(csv,filename)=>{
+  const input=ws.prepare(d,csv,{account:'Card'});
+  const stage=prepareCsv(d,input.csvText,filename);
+  reconcile.annotate(d,stage,reconcile.wealthsimpleStatementInput(d,stage,input));
+  return stage;
+ };
+ const pending=prepare(text,'authorization.csv').rows[0];
+ const saved={...pending.transaction,id:'saved',importSources:[{key:pending.providerSource.key}]};
+ d.transactions.push(saved);
+ const confirmed=text.replace('Pending,CAFE HOLD,-25','Completed,CAFE CHARGE,-31');
+ const stage=prepare(confirmed,'posted.csv');
+ assert.equal(stage.rows[0].existingCandidates[0].replacement,true);
+ assert.deepEqual(reconcile.bulkDecisions(stage,'match'),[]);
+ reconcile.choose(d,stage,[{rowId:stage.rows[0].id,choice:'match',candidateIndex:0}]);
+ assert.equal(reconcile.apply(d,stage,reconcile.plan(d,stage)),1);
+ assert.equal(saved.amount,-31);
+ assert.equal(saved.pendingAuthorization.amount,-25);
+ assert.equal(prepare(confirmed,'posted.csv').rows[0].duplicate,true);
+ const overlap=prepare(confirmed,'overlap.csv').rows[0];
+ assert.equal(overlap.existingReviewRequired,true);
+ assert.equal(overlap.duplicate,false);
+});

@@ -53,17 +53,17 @@ module.exports = function (
         sourceColumns: input.headers?.map((h) => h.trim().toLowerCase()),
         visibleTransactions: readDb(req).transactions,
       });
-    if (stage.rows.some((r) => r.include && !r.error && !r.transaction.account))
+    if (stage.rows.some((r) => !r.error && !r.excluded && !r.pulseId && !r.transaction.account))
       throw Error(
         'Choose an account for transaction rows without an Account value.',
       );
-    require('./reconcile').annotate(
+    const matching = require('./reconcile');
+    matching.annotate(
       db,
       stage,
-      providerInput ||
-        (req.body.format === 'bank'
-          ? require('./reconcile').bankInput(db, stage)
-          : null),
+      providerInput ? matching.wealthsimpleStatementInput(db, stage, providerInput) :
+        (req.body.format === 'bank' || stage.rows.some(({ original, pulseId }) => !pulseId && (original.sourceHasPending || !original.monarchId))
+          ? matching.bankInput(db, stage) : null),
       readDb(req).transactions,
     );
     capture.annotate(db, stage, readDb(req).transactions);

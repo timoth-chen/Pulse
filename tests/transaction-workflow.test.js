@@ -77,7 +77,7 @@ test('changed bank description and date require an explicit existing match befor
  provider.choose(db,posted,[{rowId:row.id,choice:'skip'}]);
  assert.equal(reconcilePosted(db,posted),0);
  provider.choose(db,posted,[{rowId:row.id,choice:'match',candidateIndex:0}]);
- assert.equal(reconcilePosted(db,posted),1);
+ assert.equal(provider.apply(db,posted,provider.plan(db,posted)),1);
  assert.equal(db.transactions[0].bankPostedDate,'2026-08-03');
  assert.equal(db.transactions[0].originalStatement,'Authorization');
  assert.equal(db.transactions.length,1);

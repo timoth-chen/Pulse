@@ -1,23 +1,607 @@
- 'use strict';
-const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''),cents=t=>Math.round(t.amount*100);
-function annotate(db,stage,input,visible=db.transactions){if(!input?.provider)return;stage.provider=input.provider;stage.providerKind=input.kind;stage.providerMappings=input.mappings;const allowed=new Set(visible.filter(t=>!t.scopePartial).map(t=>t.id));for(const [i,row]of stage.rows.entries()){const meta=input.meta[i];if(row.pulseId)continue;row.providerSource=meta;row.recognized=meta.investment||row.recognized;if(meta.excluded){row.include=false;row.excluded=true;row.matchReason='Source status is not completed or pending';continue;}const collection=meta.investment?(db.investmentActivities||[]):db.transactions;const known=collection.some(t=>t.providerKey===meta.key||t.monarchId===meta.key||(t.importSources||[]).some(s=>s.key===meta.key));if(known){row.duplicate=true;row.include=false;continue;}if(meta.investment||row.duplicate)continue;
- const candidates=db.transactions.filter(t=>allowed.has(t.id)&&t.entrySource!=='manual-capture'&&require('../accounts/account-names').canonical(db,t.account)===row.transaction.account&&cents(t)===cents(row.transaction)&&Math.abs(Date.parse(t.date)-Date.parse(row.transaction.date))<=3*86400000).map(t=>({ids:[t.id],label:(t.displayName||t.merchant)+' · '+t.date,amount:t.amount,date:t.date,suggested:t.date===row.transaction.date&&[t.displayName,t.merchant,t.originalName,t.originalStatement].some(name=>norm(name)&&[row.original.merchant,row.original.originalStatement].some(source=>norm(source)===norm(name)))}));
- if(/chexy/i.test(row.original.originalStatement||'')){const nearby=db.transactions.filter(t=>allowed.has(t.id)&&require('../accounts/account-names').canonical(db,t.account)===row.transaction.account&&Math.sign(t.amount)===Math.sign(row.transaction.amount)&&t.date===row.transaction.date);for(const fee of nearby.filter(t=>t.category==='Financial Fees'||/chexy.*fee|fee.*chexy/i.test(t.originalName||t.merchant)))for(const base of nearby.filter(t=>t.id!==fee.id&&t.category!=='Financial Fees'))if(cents(base)+cents(fee)===cents(row.transaction)&&Math.abs(Math.round(Math.abs(base.amount)*1.75)-Math.abs(cents(fee)))<=1)candidates.push({ids:[base.id,fee.id],label:'Existing bill + separate fee · '+base.date,amount:base.amount+fee.amount,date:base.date});}
- if(candidates.length){row.existingCandidates=candidates.slice(0,20);row.existingReviewRequired=true;row.include=false;row.possibleMatches=[...new Set(candidates.flatMap(c=>c.ids))];row.matchReason='Same account and signed amount near this date. Confirm whether it is already saved.';}
- }}
-function choose(db,stage,decisions,visible=db.transactions){if(stage.status!=='staged'||!Array.isArray(decisions))throw Error('Choose matching decisions for a staged import.');const permitted=new Set(visible.filter(t=>!t.scopePartial).map(t=>t.id)),seen=new Set();const plan=decisions.map(d=>{const r=stage.rows.find(r=>r.id===d.rowId);if(!r?.existingReviewRequired||!['match','new','skip'].includes(d.choice)||seen.has(r.id))throw Error('Invalid matching decision.');seen.add(r.id);const candidate=d.choice==='match'?r.existingCandidates[d.candidateIndex]:null;if(d.choice==='match'&&(!candidate||candidate.ids.some(id=>!permitted.has(id))))throw Error('Choose a saved match in this owner view.');return {r,d,candidate};});const changing=new Set(plan.map(p=>p.r.id)),occupied=new Set(stage.rows.filter(r=>!changing.has(r.id)&&r.existingDecision==='match').flatMap(r=>r.matchedExistingIds||[]));for(const {candidate}of plan)for(const id of candidate?.ids||[]){if(occupied.has(id))throw Error('A saved transaction cannot match more than one source row. Keep the additional purchase separate.');occupied.add(id);}for(const {r,d,candidate}of plan){r.existingDecision=d.choice;r.matchedExistingIds=candidate?.ids||[];r.include=d.choice==='new'&&!r.error&&!r.excluded;}}
-function plan(db,stage,visible=db.transactions){const permitted=new Set(visible.filter(t=>!t.scopePartial).map(t=>t.id)),bindings=[],used=new Set();for(const r of stage.rows){if(!r.existingReviewRequired&&r.include&&!r.error&&!r.duplicate&&r.providerSource&&!r.providerSource.investment&&!known(db,r.providerSource.key)&&db.transactions.some(t=>t.entrySource!=='manual-capture'&&permitted.has(t.id)&&require('../accounts/account-names').canonical(db,t.account)===r.transaction.account&&cents(t)===cents(r.transaction)&&Math.abs(Date.parse(t.date)-Date.parse(r.transaction.date))<=3*86400000))throw Error('A new possible saved match appeared after this preview. Prepare a fresh review.');if(r.existingReviewRequired&&!r.existingDecision)throw Error('Review possible existing transactions before saving.');if(r.existingDecision!=='match')continue;const targets=r.matchedExistingIds.map(id=>db.transactions.find(t=>t.id===id&&permitted.has(id)));if(targets.some(t=>!t)||targets.some(t=>require('../accounts/account-names').canonical(db,t.account)!==r.transaction.account||Math.abs(Date.parse(t.date)-Date.parse(r.transaction.date))>3*86400000)||targets.reduce((n,t)=>n+cents(t),0)!==cents(r.transaction))throw Error('A selected saved match changed. Prepare a fresh preview.');assertSourceTarget(db, r.providerSource.key, targets);for(const t of targets){if(used.has(t.id))throw Error('A saved transaction is matched more than once. Review the choices.');used.add(t.id);}for(const t of targets)bindings.push({transaction:t,key:r.providerSource.key});}return bindings;}
-function apply(db,stage,bindings){for(const {transaction:t,key}of bindings){t.importSources||=[];if(!t.importSources.some(s=>s.key===key))t.importSources.push({key,provider:stage.provider,importId:stage.id});}for(const m of stage.providerMappings||[]){const a=db.accounts.find(a=>a.id===m.accountId);if(!a)throw Error('Mapped account no longer exists.');a.sourceIdentifiers||=[];if(!a.sourceIdentifiers.some(s=>s.provider===m.provider&&s.kind===m.kind&&s.source===m.source))a.sourceIdentifiers.push({...m});}}
+"use strict";
+const { createHash } = require("node:crypto");
+const { canonical, matches } = require("../accounts/account-names");
+const { ownerKey, recordOwners } = require("../../app/owner-scope");
+
+const norm = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+const cents = (row) => Math.round(row.amount * 100);
+const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+const fingerprint = (value) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const ownerSignature = (db, row) =>
+  recordOwners(row, db).map(ownerKey).sort().join("|");
+const posted = (row) =>
+  !row.pending && (row.sourceHasPending || Boolean(row.bankPostedDate));
+
+function sameAccount(db, incoming, saved) {
+  const account = (id) => db.accounts.find((item) => item.id === id);
+  const left = account(incoming.accountId);
+  const right = account(saved.accountId);
+  return left && right
+    ? left.id === right.id
+    : canonical(db, left?.name || incoming.account) ===
+        canonical(db, right?.name || saved.account);
+}
+
+function matchingNames(saved, source) {
+  const names = new Set(
+    [source.merchant, source.originalStatement].map(norm).filter(Boolean),
+  );
+  return [
+    saved.displayName,
+    saved.merchant,
+    saved.originalName,
+    saved.originalStatement,
+  ].some((name) => names.has(norm(name)));
+}
+
+function pendingEvidence(db, saved, row) {
+  const { original, transaction } = row;
+  return Boolean(
+    saved.pending &&
+      posted(original) &&
+      sameAccount(db, transaction, saved) &&
+      ownerSignature(db, saved) === ownerSignature(db, transaction) &&
+      cents(original) &&
+      Math.sign(cents(saved)) === Math.sign(cents(original)),
+  );
+}
+
+function replacementAllowed(db, saved, row) {
+  if (!pendingEvidence(db, saved, row)) return false;
+  if (cents(saved) === cents(row.original)) return true;
+  return (
+    !saved.splits?.length &&
+    !saved.goalId &&
+    !(db.reimbursements || []).some(
+      (item) => item.transactionId === saved.id,
+    ) &&
+    !(db.repaymentAllocations || []).some(
+      (item) => item.transactionId === saved.id,
+    ) &&
+    !(db.billPayments || []).some((item) => item.transactionId === saved.id) &&
+    !(db.transferLinks || []).some(
+      (item) =>
+        item.fromTransactionId === saved.id ||
+        item.toTransactionId === saved.id,
+    )
+  );
+}
+
+function replacementRevision(db, saved) {
+  return JSON.stringify([
+    saved.pending,
+    saved.amount,
+    saved.accountId || saved.account,
+    ownerSignature(db, saved),
+    saved.date,
+    saved.bankPostedDate,
+    saved.originalStatement,
+    saved.originalName,
+    saved.merchant,
+  ]);
+}
+
+function candidateMatches(db, row, transactions) {
+  const { original, transaction, providerSource } = row;
+  const nearby = transactions.filter(
+    (saved) =>
+      !saved.scopePartial &&
+      saved.entrySource !== "manual-capture" &&
+      sameAccount(db, transaction, saved) &&
+      ownerSignature(db, saved) === ownerSignature(db, transaction),
+  );
+  const candidates = [];
+  for (const saved of nearby) {
+    const distance = daysApart(saved.date, original.date);
+    const named = matchingNames(saved, original);
+    const stable = !providerSource.weak && hasSource(saved, providerSource.key);
+    const replace =
+      pendingEvidence(db, saved, row) &&
+      (stable || distance <= (named ? 30 : 14));
+    if (
+      !replace &&
+      (distance > 3 ||
+        cents(saved) !== cents(original) ||
+        !Number.isFinite(distance))
+    )
+      continue;
+    candidates.push({
+      ids: [saved.id],
+      label: (saved.displayName || saved.merchant) + " · " + saved.date,
+      amount: saved.amount,
+      date: saved.date,
+      suggested: !providerSource.weak && !replace && distance === 0 && named,
+      ...(replace && {
+        replacement: true,
+        blocked: !replacementAllowed(db, saved, row),
+        revision: replacementRevision(db, saved),
+      }),
+    });
+  }
+  if (/chexy/i.test(original.originalStatement || "")) {
+    const candidatesOnDate = nearby.filter(
+      (saved) =>
+        saved.date === original.date &&
+        Math.sign(saved.amount) === Math.sign(original.amount),
+    );
+    const fees = candidatesOnDate.filter(
+      (saved) =>
+        saved.category === "Financial Fees" ||
+        /chexy.*fee|fee.*chexy/i.test(saved.originalName || saved.merchant),
+    );
+    for (const fee of fees)
+      for (const base of candidatesOnDate) {
+        if (
+          base.id === fee.id ||
+          base.category === "Financial Fees" ||
+          base.pending ||
+          fee.pending
+        )
+          continue;
+        if (
+          cents(base) + cents(fee) === cents(original) &&
+          Math.abs(
+            Math.round(Math.abs(base.amount) * 1.75) - Math.abs(cents(fee)),
+          ) <= 1
+        )
+          candidates.push({
+            ids: [base.id, fee.id],
+            label: "Existing bill + separate fee · " + base.date,
+            amount: base.amount + fee.amount,
+            date: base.date,
+          });
+      }
+  }
+  return candidates.sort(
+    (a, b) =>
+      Number(b.suggested) - Number(a.suggested) ||
+      Number(Boolean(b.replacement)) - Number(Boolean(a.replacement)),
+  );
+}
+
+function annotate(db, stage, input, visible = db.transactions) {
+  if (!input?.provider) return;
+  stage.provider = input.provider;
+  stage.providerKind = input.kind;
+  stage.providerMappings = input.mappings;
+  stage.statementFingerprint = input.statementFingerprint;
+  const consumed = new Set();
+  for (const [i, row] of stage.rows.entries()) {
+    if (row.pulseId || row.error || row.excluded) continue;
+    const meta = input.meta[i];
+    row.providerSource = meta;
+    row.recognized = meta.investment || row.recognized;
+    if (meta.excluded) {
+      row.include = false;
+      row.excluded = true;
+      row.matchReason = "Source status is not completed or pending";
+      continue;
+    }
+    const collection = meta.investment
+      ? db.investmentActivities || []
+      : db.transactions;
+    const matched = collection.filter(
+      (item) => item.providerKey === meta.key || hasSource(item, meta.key),
+    );
+    const needsReplacement =
+      !meta.investment &&
+      matched.some(
+        (saved) =>
+          cents(saved) !== cents(row.original) &&
+          visible.some((item) => item.id === saved.id && !item.scopePartial) &&
+          pendingEvidence(db, saved, row),
+      );
+    if (
+      !needsReplacement &&
+      (matched.length ||
+        consumed.has(meta.key) ||
+        (meta.legacyReplay && known(db, meta.legacyKey)))
+    ) {
+      row.duplicate = true;
+      row.include = false;
+      continue;
+    }
+    consumed.add(meta.key);
+    if (meta.weak) {
+      row.transaction.dedupeKey = fingerprint(["statement-row", meta.key]);
+      row.duplicate = false;
+      row.include = true;
+    }
+    if (meta.investment || (row.duplicate && !needsReplacement)) continue;
+    const candidates = candidateMatches(db, row, visible).filter(
+      (candidate) =>
+        !needsReplacement ||
+        (candidate.replacement &&
+          matched.some((saved) => saved.id === candidate.ids[0])),
+    );
+    if (needsReplacement) {
+      row.duplicate = false;
+      row.sameSourceReplacement = true;
+    }
+    if (candidates.length) {
+      row.existingCandidates = candidates.slice(0, 20);
+      row.existingReviewRequired = true;
+      row.include = false;
+      row.possibleMatches = [
+        ...new Set(candidates.flatMap((candidate) => candidate.ids)),
+      ];
+      row.matchReason = candidates.some((candidate) => candidate.replacement)
+        ? "Compare the posted charge with the pending authorization before replacing it."
+        : "Compare the saved transaction with this statement before deciding whether it is a separate purchase.";
+    }
+  }
+}
+
+function choose(db, stage, decisions, visible = db.transactions) {
+  if (stage.status !== "staged" || !Array.isArray(decisions))
+    throw Error("Choose matching decisions for a staged import.");
+  const permitted = new Set(
+    visible.filter((row) => !row.scopePartial).map((row) => row.id),
+  );
+  const seen = new Set();
+  const decisionsByRow = new Map(stage.rows.map((row) => [row.id, row]));
+  const planned = decisions.map((decision) => {
+    const row = decisionsByRow.get(decision.rowId);
+    if (
+      !row?.existingReviewRequired ||
+      !["match", "new", "skip"].includes(decision.choice) ||
+      seen.has(row.id)
+    )
+      throw Error("Invalid matching decision.");
+    seen.add(row.id);
+    if (decision.choice === "new" && row.sameSourceReplacement)
+      throw Error(
+        "This source identifies the same saved transaction. Confirm its replacement or skip the row.",
+      );
+    const candidate =
+      decision.choice === "match"
+        ? row.existingCandidates[decision.candidateIndex]
+        : null;
+    if (
+      decision.choice === "match" &&
+      (!candidate ||
+        candidate.blocked ||
+        candidate.ids.some((id) => !permitted.has(id)))
+    )
+      throw Error("Choose a saved match in this owner view.");
+    return { row, decision, candidate };
+  });
+  const occupied = new Set(
+    stage.rows
+      .filter((row) => !seen.has(row.id) && row.existingDecision === "match")
+      .flatMap((row) => row.matchedExistingIds || []),
+  );
+  for (const { candidate } of planned)
+    for (const id of candidate?.ids || []) {
+      if (occupied.has(id))
+        throw Error(
+          "A saved transaction cannot match more than one source row. Keep the additional purchase separate.",
+        );
+      occupied.add(id);
+    }
+  for (const { row, decision, candidate } of planned) {
+    row.existingDecision = decision.choice;
+    row.matchedExistingIds = candidate?.ids || [];
+    row.include = decision.choice === "new" && !row.error && !row.excluded;
+  }
+}
+
+function plan(db, stage, visible = db.transactions) {
+  const permitted = new Set(
+    visible.filter((row) => !row.scopePartial).map((row) => row.id),
+  );
+  const byId = new Map(
+    db.transactions
+      .filter((row) => permitted.has(row.id))
+      .map((row) => [row.id, row]),
+  );
+  const bindings = [],
+    used = new Set(),
+    usedKeys = new Set();
+  for (const row of stage.rows) {
+    if (row.existingReviewRequired && !row.existingDecision)
+      throw Error("Review possible existing transactions before saving.");
+    if (row.sameSourceReplacement && row.existingDecision === "new")
+      throw Error("Review the posted replacement before saving.");
+    if (
+      !row.existingReviewRequired &&
+      !row.captureReviewRequired &&
+      row.include &&
+      !row.error &&
+      !row.duplicate &&
+      row.providerSource &&
+      !row.providerSource.investment &&
+      !known(db, row.providerSource.key) &&
+      candidateMatches(db, row, visible).length
+    )
+      throw Error(
+        "A new possible saved match appeared after this preview. Prepare a fresh review.",
+      );
+    if (row.existingDecision !== "match") continue;
+    const targets = row.matchedExistingIds.map((id) => byId.get(id));
+    const candidate = row.existingCandidates?.find(
+      (item) =>
+        item.ids.length === targets.length &&
+        item.ids.every((id, index) => id === row.matchedExistingIds[index]),
+    );
+    if (!targets.length || targets.some((item) => !item))
+      throw Error("A selected saved match changed. Prepare a fresh preview.");
+    if (candidate?.replacement) {
+      if (
+        targets.length !== 1 ||
+        !replacementAllowed(db, targets[0], row) ||
+        replacementRevision(db, targets[0]) !== candidate.revision
+      )
+        throw Error(
+          "The pending authorization changed. Prepare a fresh preview.",
+        );
+    } else if (
+      targets.some(
+        (item) =>
+          !sameAccount(db, row.transaction, item) ||
+          ownerSignature(db, item) !== ownerSignature(db, row.transaction) ||
+          daysApart(item.date, row.original?.date || row.transaction.date) > 3,
+      ) ||
+      targets.reduce((sum, item) => sum + cents(item), 0) !==
+        cents(row.original || row.transaction)
+    ) {
+      throw Error("A selected saved match changed. Prepare a fresh preview.");
+    }
+    const key = row.providerSource.key;
+    assertSourceTarget(db, key, targets);
+    if (usedKeys.has(key))
+      throw Error("This source row can only be matched once.");
+    usedKeys.add(key);
+    for (const transaction of targets) {
+      if (used.has(transaction.id))
+        throw Error(
+          "A saved transaction is matched more than once. Review the choices.",
+        );
+      used.add(transaction.id);
+      bindings.push({
+        transaction,
+        key,
+        ...(candidate?.replacement && { replacement: row }),
+      });
+    }
+  }
+  return bindings;
+}
+
+function apply(db, stage, bindings) {
+  let replacements = 0;
+  for (const { transaction, key, replacement } of bindings) {
+    transaction.importSources ||= [];
+    if (!transaction.importSources.some((source) => source.key === key))
+      transaction.importSources.push({
+        key,
+        provider: stage.provider,
+        importId: stage.id,
+      });
+    if (replacement) {
+      const { original } = replacement;
+      transaction.pendingAuthorization = {
+        amount: transaction.amount,
+        date: transaction.date,
+        merchant: transaction.originalName || transaction.merchant,
+        statement: transaction.originalStatement,
+        account: transaction.account,
+        accountId: transaction.accountId,
+        person: transaction.person,
+      };
+      transaction.pending = false;
+      transaction.amount = original.amount;
+      transaction.bankPostedDate = original.bankPostedDate || original.date;
+      transaction.bankOriginalStatement =
+        original.originalStatement || original.merchant;
+      replacements++;
+    }
+  }
+  for (const mapping of stage.providerMappings || []) {
+    const account = db.accounts.find((item) => item.id === mapping.accountId);
+    if (!account) throw Error("Mapped account no longer exists.");
+    account.sourceIdentifiers ||= [];
+    if (
+      !account.sourceIdentifiers.some(
+        (item) =>
+          item.provider === mapping.provider &&
+          item.kind === mapping.kind &&
+          item.source === mapping.source,
+      )
+    )
+      account.sourceIdentifiers.push({ ...mapping });
+  }
+  return replacements;
+}
+
 function hasSource(transaction, key) {
-  return transaction.monarchId === key || transaction.importSources?.some((source) => source.key === key);
+  return (
+    transaction.monarchId === key ||
+    transaction.importSources?.some((source) => source.key === key)
+  );
 }
+
 function assertSourceTarget(db, key, targets) {
-  const saved = db.transactions.filter((transaction) => hasSource(transaction, key));
-  if (saved.length && (saved.length !== targets.length || !saved.every((transaction) => targets.includes(transaction))))
-    throw Error('This source row was already saved to a different transaction. Prepare a fresh review.');
+  const saved = db.transactions.filter((transaction) =>
+    hasSource(transaction, key),
+  );
+  if (
+    saved.length &&
+    (saved.length !== targets.length ||
+      !saved.every((transaction) => targets.includes(transaction)))
+  )
+    throw Error(
+      "This source row was already saved to a different transaction. Prepare a fresh review.",
+    );
 }
-function known(db,key){return db.transactions.some((transaction) => hasSource(transaction, key));}
-function bankInput(db,stage){const counts=new Map();return {provider:'bank',kind:'transactions',mappings:[],meta:stage.rows.map(row=>{const t=row.original,a=db.accounts.find(a=>require('../accounts/account-names').matches(a,t.account)),signature=JSON.stringify([a?.id||t.account,t.date,t.amount,t.originalStatement||t.merchant]),hash=require('node:crypto').createHash('sha256').update(signature).digest('hex'),ordinal=(counts.get(hash)||0)+1;counts.set(hash,ordinal);return {key:t.monarchId||'bank-row:'+hash+':'+ordinal,accountId:a?.id,investment:false};})};}
-function comparisons(stage,visible){const byId=new Map(visible.filter(t=>!t.scopePartial).map(t=>[t.id,t]));return stage.rows.filter(r=>r.existingReviewRequired).map(r=>({rowId:r.id,candidates:r.existingCandidates.map(c=>({transactions:c.ids.map(id=>byId.get(id)).filter(Boolean).map(t=>({id:t.id,merchant:t.displayName||t.merchant,originalStatement:t.originalStatement||t.originalName||'',date:t.date,amount:t.amount,account:t.account,category:t.category,tags:t.tags||'',notes:t.notes||'',splits:t.splits||[]}))}))}));}
-function bulkDecisions(stage,action){if(!['match','new','skip'].includes(action))throw Error('Choose a bulk decision.');const pending=stage.rows.filter(r=>r.existingReviewRequired&&!r.existingDecision);if(action!=='match')return pending.map(r=>({rowId:r.id,choice:action}));const occupied=new Set(stage.rows.filter(r=>r.existingDecision==='match').flatMap(r=>r.matchedExistingIds||[])),counts=new Map();for(const r of pending)for(const c of r.existingCandidates)for(const id of c.ids)counts.set(id,(counts.get(id)||0)+1);return pending.filter(r=>r.existingCandidates.length===1&&r.existingCandidates[0].ids.every(id=>!occupied.has(id)&&counts.get(id)===1)).map(r=>({rowId:r.id,choice:'match',candidateIndex:0}));}
-module.exports={annotate,choose,plan,apply,known,bankInput,comparisons,bulkDecisions};
+
+function known(db, key) {
+  return db.transactions.some((transaction) => hasSource(transaction, key));
+}
+
+function statementIdentity(db, stage) {
+  const rows = stage.rows.map(({ original }) => [
+    db.accounts.find((account) => matches(account, original.account))?.id ||
+      original.account,
+    original.date,
+    original.bankPostedDate,
+    original.amount,
+    original.originalStatement || original.merchant,
+    original.monarchId,
+    original.sourceOwner || original.person,
+    original.sourceHasPending,
+    original.pending,
+  ]);
+  return fingerprint([stage.filename, rows]);
+}
+
+function bankInput(db, stage) {
+  const statementFingerprint = statementIdentity(db, stage);
+  const legacyReplay = (db.transactionImports || []).some(
+    (prior) =>
+      prior.status === "committed" &&
+      prior.provider === "bank" &&
+      !prior.statementFingerprint &&
+      prior.filename === stage.filename &&
+      prior.rows?.length === stage.rows.length &&
+      statementIdentity(db, prior) === statementFingerprint,
+  );
+  const counts = new Map();
+  return {
+    provider: "bank",
+    kind: "transactions",
+    mappings: [],
+    statementFingerprint,
+    meta: stage.rows.map(({ original }) => {
+      const accountId = db.accounts.find((account) =>
+        matches(account, original.account),
+      )?.id;
+      const signature = JSON.stringify([
+        accountId || original.account,
+        original.date,
+        original.amount,
+        original.originalStatement || original.merchant,
+      ]);
+      const hash = createHash("sha256").update(signature).digest("hex");
+      const ordinal = (counts.get(hash) || 0) + 1;
+      counts.set(hash, ordinal);
+      const legacyKey = "bank-row:" + hash + ":" + ordinal;
+      return original.monarchId
+        ? { key: original.monarchId, accountId, investment: false }
+        : {
+            key: legacyKey + ":statement:" + statementFingerprint,
+            legacyKey,
+            legacyReplay,
+            weak: true,
+            accountId,
+            investment: false,
+          };
+    }),
+  };
+}
+
+function wealthsimpleStatementInput(db, stage, input) {
+  if (input.kind === "investment") return input;
+  const statementFingerprint = statementIdentity(db, stage);
+  const legacyReplay = (db.transactionImports || []).some(
+    (prior) =>
+      prior.status === "committed" &&
+      prior.provider === input.provider &&
+      !prior.statementFingerprint &&
+      prior.filename === stage.filename &&
+      prior.rows?.length === stage.rows.length &&
+      statementIdentity(db, prior) === statementFingerprint,
+  );
+  return {
+    ...input,
+    statementFingerprint,
+    meta: input.meta.map((meta) => ({
+      ...meta,
+      legacyKey: meta.key,
+      legacyReplay,
+      weak: true,
+      key: meta.key + ":statement:" + statementFingerprint,
+    })),
+  };
+}
+
+function comparisons(stage, visible) {
+  const byId = new Map(
+    visible.filter((row) => !row.scopePartial).map((row) => [row.id, row]),
+  );
+  return stage.rows
+    .filter((row) => row.existingReviewRequired)
+    .map((row) => ({
+      rowId: row.id,
+      candidates: row.existingCandidates.map((candidate) => ({
+        transactions: candidate.ids
+          .map((id) => byId.get(id))
+          .filter(Boolean)
+          .map((saved) => ({
+            id: saved.id,
+            merchant: saved.displayName || saved.merchant,
+            originalStatement:
+              saved.originalStatement || saved.originalName || saved.merchant,
+            date: saved.date,
+            bankPostedDate: saved.bankPostedDate,
+            pending: saved.pending,
+            amount: saved.amount,
+            account: saved.account,
+            person: saved.person,
+            owners: saved.owners,
+            category: saved.category,
+            tags: saved.tags || "",
+            notes: saved.notes || "",
+            splits: saved.splits || [],
+          })),
+      })),
+    }));
+}
+
+function bulkDecisions(stage, action) {
+  if (!["match", "new", "skip"].includes(action))
+    throw Error("Choose a bulk decision.");
+  const pending = stage.rows.filter(
+    (row) => row.existingReviewRequired && !row.existingDecision,
+  );
+  if (action !== "match")
+    return pending
+      .filter((row) => action === "skip" || !row.sameSourceReplacement)
+      .map((row) => ({ rowId: row.id, choice: action }));
+  const occupied = new Set(
+    stage.rows
+      .filter((row) => row.existingDecision === "match")
+      .flatMap((row) => row.matchedExistingIds || []),
+  );
+  const counts = new Map();
+  for (const row of pending)
+    for (const candidate of row.existingCandidates)
+      for (const id of candidate.ids) counts.set(id, (counts.get(id) || 0) + 1);
+  return pending
+    .filter(
+      (row) =>
+        row.existingCandidates.length === 1 &&
+        !row.existingCandidates[0].replacement &&
+        row.existingCandidates[0].suggested !== false &&
+        row.existingCandidates[0].ids.every(
+          (id) => !occupied.has(id) && counts.get(id) === 1,
+        ),
+    )
+    .map((row) => ({ rowId: row.id, choice: "match", candidateIndex: 0 }));
+}
+
+module.exports = {
+  annotate,
+  choose,
+  plan,
+  apply,
+  known,
+  bankInput,
+  wealthsimpleStatementInput,
+  comparisons,
+  bulkDecisions,
+};

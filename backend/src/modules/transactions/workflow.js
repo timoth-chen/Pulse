@@ -104,7 +104,7 @@ function reconcilePosted(db, stage, visible = db.transactions) {
   let updated = 0;
   for (const row of stage.rows) {
     const source = row.original;
-    if (row.pulseId || row.error || row.excluded || row.captureReviewRequired ||
+    if (row.pulseId || row.error || row.excluded || row.captureReviewRequired || row.providerSource?.weak ||
         !source.sourceHasPending || source.pending !== false) continue;
     if (row.existingReviewRequired && row.existingDecision !== 'match') continue;
     const match = row.existingDecision === 'match'

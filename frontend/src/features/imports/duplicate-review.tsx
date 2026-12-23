@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { dateText, money } from "../../components/financial/format";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { matchRows } from "./stage-flow.mjs";
 
@@ -9,7 +13,10 @@ type Transaction = {
   displayName?: string;
   merchant?: string;
   date?: string;
+  bankPostedDate?: string;
   account?: string;
+  person?: string;
+  owners?: string[];
   amount: number;
   category?: string;
   notes?: string;
@@ -22,6 +29,9 @@ type Candidate = {
   label: string;
   amount: number;
   date?: string;
+  replacement?: boolean;
+  suggested?: boolean;
+  blocked?: boolean;
 };
 export type ExistingRow = {
   id: string;
@@ -31,6 +41,7 @@ export type ExistingRow = {
   existingDecision?: "match" | "new" | "skip";
   existingCandidates: Candidate[];
   matchedExistingIds?: string[];
+  sameSourceReplacement?: boolean;
 };
 export type CaptureRow = {
   id: string;
@@ -110,7 +121,9 @@ function MatchVersion({
         (other?.displayName || other?.merchant),
     ],
     ["Date", row.date ? dateText(row.date) : "—", row.date !== other?.date],
+    ["Posted date", row.bankPostedDate && dateText(row.bankPostedDate), false],
     ["Account", row.account, row.account !== other?.account],
+    ["Owner", row.owners?.join(", ") || row.person || "Account owner", false],
     [
       "Category",
       row.category || "Uncategorized",
@@ -188,11 +201,13 @@ function ExistingMatches({
   function bulkChoose(action: string) {
     setBulk(action);
     if (!action) return;
-    const picks = unresolved.filter(
-      (row) =>
-        action !== "match" ||
-        (row.existingCandidates.length === 1 &&
-          !ambiguous(row.existingCandidates[0])),
+    const picks = unresolved.filter((row) =>
+      action === "match"
+        ? row.existingCandidates.length === 1 &&
+          !row.existingCandidates[0].replacement &&
+          row.existingCandidates[0].suggested !== false &&
+          !ambiguous(row.existingCandidates[0])
+        : action === "skip" || !row.sameSourceReplacement,
     );
     setChosen({
       ...chosen,
@@ -314,6 +329,8 @@ function ExistingMatches({
             const existingRows =
               saved.find(({ rowId }) => rowId === row.id)?.candidates[index]
                 ?.transactions ?? [];
+            const replacement = row.existingCandidates[index]?.replacement;
+            const blocked = row.existingCandidates[index]?.blocked;
             return (
               <article
                 className="match-comparison"
@@ -330,9 +347,14 @@ function ExistingMatches({
                 </div>
                 <div className="match-versions">
                   <MatchVersion
-                    row={row.transaction}
+                    row={{
+                      ...row.original,
+                      person: row.transaction.person || row.original.person,
+                    }}
                     other={existingRows[0]}
-                    title="From this file"
+                    title={
+                      replacement ? "Final posted charge" : "From this file"
+                    }
                   />
                   <div className="match-saved">
                     {existingRows.length ? (
@@ -344,7 +366,9 @@ function ExistingMatches({
                           title={
                             existingRows.length > 1
                               ? `Saved entry ${savedIndex + 1}`
-                              : "Already in Pulse"
+                              : replacement
+                                ? "Pending authorization"
+                                : "Already in Pulse"
                           }
                         />
                       ))
@@ -353,6 +377,19 @@ function ExistingMatches({
                     )}
                   </div>
                 </div>
+                {replacement && existingRows[0] && (
+                  <p className="tw:mx-4 tw:my-2 tw:text-sm">
+                    Amount change{" "}
+                    {signedMoney(row.original.amount - existingRows[0].amount)}.
+                    The original authorization stays with the saved transaction.
+                  </p>
+                )}
+                {blocked && (
+                  <p className="tw:mx-4 tw:my-2 tw:text-sm">
+                    Review the saved split or linked payment before changing
+                    this amount.
+                  </p>
+                )}
                 <label className="match-decision">
                   Decision for this transaction
                   <select
@@ -371,12 +408,18 @@ function ExistingMatches({
                       <option
                         key={candidate.ids.join("|")}
                         value={`match:${index}`}
+                        disabled={candidate.blocked}
                       >
-                        Use existing: {candidateLabel(candidate)} ·{" "}
+                        {candidate.replacement
+                          ? "Replace pending"
+                          : "Use existing"}
+                        : {candidateLabel(candidate)} ·{" "}
                         {money(candidate.amount)}
                       </option>
                     ))}
-                    <option value="new">Add as a separate transaction</option>
+                    {!row.sameSourceReplacement && (
+                      <option value="new">Add as a separate transaction</option>
+                    )}
                     <option value="skip">Ignore this imported row</option>
                   </select>
                 </label>
