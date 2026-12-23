@@ -351,6 +351,11 @@ export function createWorkspaceRuntime() {
         (owner) => owner.value && !owner.value.startsWith("__"),
       ),
     importingOwner: () => imports?.importingOwner(),
+    upload: () => {
+      void openUpload("payroll", {
+        owner: activeOwnerName() || ownerScope.profile?.name || "",
+      });
+    },
     read: api,
     post,
     put,
@@ -364,7 +369,6 @@ export function createWorkspaceRuntime() {
     changed: () =>
       document.dispatchEvent(new Event("pulse:financial-records-changed")),
   });
-  $("manualPayroll").onclick = payrollLifecycle.openManual;
   const transactionLifecycle = routes.createTransactionLifecycle({
     get: api,
     post,
@@ -547,6 +551,7 @@ export function createWorkspaceRuntime() {
           closeTransaction: closeTransactionDetail,
           openTransaction: openTransactionDetail,
           openPayroll: payrollLifecycle.openReview,
+          manualPayroll: payrollLifecycle.openManual,
           openInvestment: investments.openImport,
         });
         return imports;

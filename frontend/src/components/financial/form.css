@@ -1,3 +1,440 @@
+label > input,
+label > select,
+label > textarea {
+  margin-top: 6px;
+}
+[data-theme="dark"] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+[data-theme="dark"] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+@layer components {
+  label {
+    display: block;
+    margin: 8px 0;
+    font-size: 14px;
+    color: var(--text-2);
+  }
+  input,
+  select {
+    width: 100%;
+    padding: 10px 12px;
+    min-height: 44px;
+    margin-top: 4px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  input[type="checkbox"] {
+    width: auto;
+    min-height: auto;
+  }
+
+  button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+  button.primary {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--surface);
+  }
+  button.ghost {
+    background: transparent;
+  }
+  button.danger {
+    color: var(--danger);
+    border-color: var(--border);
+  }
+  .formgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+  }
+}
+button:hover {
+  border-color: var(--accent);
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface-elevated);
+}
+@media (max-width: 700px) {
+  .formgrid {
+    grid-template-columns: 1fr;
+  }
+}
+textarea {
+  width: 100%;
+  margin: 14px 0;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+  [type="hidden"]
+),
+select {
+  max-height: var(--control-height);
+  line-height: 20px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+input[type="file"]:not([type="checkbox"]):not([type="radio"]):not(
+  [type="range"]
+):not([type="hidden"]) {
+  padding: 6px;
+}
+input[type="file"]::file-selector-button {
+  height: 30px;
+  padding: 0 10px;
+  margin-right: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+}
+.formgrid > * {
+  min-width: 0;
+}
+
+button.primary {
+  justify-content: center;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  border-radius: var(--field-radius);
+}
+button[aria-label^="Close "] {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+  font-family: var(--font-body);
+  font-size: 24px;
+  border-radius: 10px;
+}
+button[aria-label^="Close "]:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+  border-radius: var(--field-radius);
+  min-height: var(--control-height);
+  box-sizing: border-box;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--field-radius);
+  text-align: center;
+  box-sizing: border-box;
+}
+button svg {
+  flex: none;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+textarea {
+  min-height: 88px;
+}
+.date-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--field-radius);
+  background: var(--surface);
+  box-sizing: border-box;
+}
+.date-control input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.date-control input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+  [type="hidden"]
+),
+select {
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 7px 11px;
+}
+textarea {
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+button {
+  min-height: var(--control-height);
+  padding: 7px 12px;
+}
+label {
+  line-height: 1.4;
+}
+.date-control {
+  min-height: 38px;
+  height: 38px;
+  padding: 7px 11px;
+}
+.formgrid {
+  align-items: start;
+  gap: 18px 16px;
+}
+.formgrid > label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  margin: 0;
+  min-width: 0;
+}
+.formgrid > label > input,
+.formgrid > label > select,
+.formgrid > label > textarea {
+  margin-top: 0;
+}
+.formgrid small {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.formgrid
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+    [type="file"]
+  ),
+.formgrid select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: var(--field-radius);
+}
+.formgrid input[type="number"] {
+  appearance: textfield;
+}
+.formgrid input[type="number"]::-webkit-inner-spin-button,
+.formgrid input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+input[readonly] {
+  color: var(--text-2);
+  background: var(--surface-muted);
+}
+
+.formgrid > label:has(> input[type="checkbox"]),
+.formgrid > label:has(> input[type="radio"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.formgrid > label:has(> input[type="checkbox"]) > input,
+.formgrid > label:has(> input[type="radio"]) > input {
+  margin: 0;
+  flex: none;
+}
+
+.formgrid > label {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+button {
+  font-family: var(--font-body);
+}
+.form-actions > button,
+button.primary,
+button.ghost {
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+.form-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+@media (max-width: 650px) {
+  .form-actions {
+    gap: 10px;
+  }
+  .form-actions > button {
+    flex: 1;
+  }
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 600px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+}
+button {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+button.ghost:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button[aria-pressed="true"] {
+  box-shadow: none;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+  [type="hidden"]
+),
+select,
+textarea {
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-size: 14px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+button {
+  transition:
+    background-color 140ms var(--pulse-ease),
+    border-color 140ms var(--pulse-ease),
+    color 140ms var(--pulse-ease);
+}
+button:hover {
+  transform: none;
+}
+@media (max-width: 600px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+    [type="hidden"]
+  ),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+label:has(
+  > :is(
+      input:not([type="checkbox"], [type="radio"]),
+      select,
+      textarea
+    ):required:not(:disabled)
+):not(.sr-only) {
+  position: relative;
+}
+label:has(
+  > :is(
+      input:not([type="checkbox"], [type="radio"]),
+      select,
+      textarea
+    ):required:not(:disabled)
+):not(.sr-only)::before {
+  content: "*";
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: var(--danger, #dc2626);
+  font-weight: 700;
+}
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' fill='none' stroke='%238e9bad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px;
+  padding-right: 30px;
+}
+button {
+  transition-duration: var(--motion-feedback);
+}
+
+.currency-input::-webkit-inner-spin-button,
+.currency-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.currency-input {
+  -moz-appearance: textfield;
+}
+
 .pulse-financial-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));

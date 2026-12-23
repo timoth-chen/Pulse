@@ -27,7 +27,7 @@ test("same-scope forecast refresh marks prior figures stale but owner changes cl
   assert.match(workspace, /pending && result \? "is-stale"/);
   assert.match(workspace, /result = undefined/);
   assert.match(workspace, /purchases = \[\]/);
-  assert.match(source("public/pulse-design.css"), /#fcQuickResults\.is-stale/);
+  assert.match(source("frontend/src/features/cash-forecast/presentation.css"), /#fcQuickResults\.is-stale/);
 });
 
 test("profile arrival protects previous financial data and respects reduced motion", () => {
@@ -35,8 +35,8 @@ test("profile arrival protects previous financial data and respects reduced moti
   assert.match(profile, /profile-arrival-backdrop/);
   assert.match(profile, /if \(busy\) return/);
   assert.match(profile, /profile-entering/);
-  assert.match(source("public/pulse-design.css"), /prefers-reduced-motion:reduce/);
-  assert.match(source("public/pulse-design.css"), /\.profile-arrival-backdrop/);
+  assert.match(source("frontend/src/app/shell/header.css"), /prefers-reduced-motion:\s*reduce/);
+  assert.match(source("frontend/src/app/shell/header.css"), /\.profile-arrival-backdrop/);
 });
 
 test("browser chrome derives from theme tokens and precaches the active entry points", () => {

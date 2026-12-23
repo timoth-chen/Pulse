@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#17181b"/>
 <script>
   /* Set theme before first paint: stored choice wins, otherwise dark.
-     Switching itself is instant (see app.js applyTheme) — no fade that
+     Switching is instant, with no fade that
      leaves the shell and cards in different themes. */
   (function () {
     try {
@@ -23,8 +23,6 @@
 <link rel="icon" href="/assets/pulse-icon.svg" type="image/svg+xml"/>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <title>Pulse — Household finances</title>
-<link rel="stylesheet" href="/styles.css"/>
-<link rel="stylesheet" href="/pulse-design.css?v=238"/>
 <link rel="stylesheet" href="/dashboard-assets/dashboard.css"/>
 </head>
 <body><div id="sidebarHoverEdge" aria-hidden="true"></div><button id="sidebarBackdrop" aria-label="Close navigation" tabindex="-1"></button>
@@ -97,7 +95,7 @@
 
     <div id="view-cashflow" class="hidden"><div id="reportingWorkspace" class="pulse-dashboard-ui"><div id="reportingRoot"></div><p id="reportingError" role="alert"></p></div></div>
     <div id="view-reports" class="hidden"></div>
-    <div id="view-payroll" class="hidden"><div class="payroll-toolbar"><div class="toolbar-actions"><button id="manualPayroll">Add manually</button><button id="uploadPayroll" class="primary">＋ Upload pay stub</button></div></div><p id="payrollMessage" role="status"></p><div id="payrollDrafts" class="pulse-dashboard-ui"></div><div id="payrollInsights"></div><div id="payrollOverview" class="pulse-dashboard-ui"></div><div id="payrollChart"></div><section class="card"><div class="widget-head"><h3>Pay history</h3><span class="muted">Verified statements · not extra bank transactions</span></div><div id="payrollHistory" class="pulse-dashboard-ui"></div></section><p class="muted">Documents are read locally on this server. Nothing is sent to AI. Review every field before saving; unknown values stay blank. Drafts remain local until saved or discarded.</p></div>
+    <div id="view-payroll" class="hidden"><div id="payrollActions" class="pulse-dashboard-ui"></div><p id="payrollMessage" role="status"></p><div id="payrollDrafts" class="pulse-dashboard-ui"></div><div id="payrollInsights"></div><div id="payrollOverview" class="pulse-dashboard-ui"></div><div id="payrollChart"></div><section class="card"><div class="widget-head"><h3>Pay history</h3><span class="muted">Verified statements · not extra bank transactions</span></div><div id="payrollHistory" class="pulse-dashboard-ui"></div></section><p class="muted">Documents are read locally on this server. Nothing is sent to AI. Review every field before saving; unknown values stay blank. Drafts remain local until saved or discarded.</p></div>
     <div id="view-tools" class="hidden tw:mx-auto tw:w-full tw:max-w-5xl"><p id="toolsOwnerNote" class="muted"></p><p id="toolsInstructions" class="muted"></p>
       <section id="financialTool-salary" class="pulse-dashboard-ui"><div id="financialCalculatorRoot"></div><p id="calculatorStatus" role="alert"></p></section>
       <section id="financialTool-cpp" class="pulse-dashboard-ui hidden"></section>
@@ -113,7 +111,7 @@
 
       <p id="budgetWorkspaceStatus" role="status"></p>
       <div id="budgetWorkspaceSummary" class="pulse-dashboard-ui tw:mb-3"></div>
-      <div id="budgetWorkspaceTable" class="pulse-dashboard-ui tw:mb-3"></div>
+      <div id="budgetWorkspaceTable" class="pulse-dashboard-ui tw:mb-3 tw:w-full tw:min-w-0"></div>
       <details id="budgetYearReview" class="card tw:mt-5">
         <summary class="tw:cursor-pointer tw:text-sm tw:font-semibold">Year review · planned versus actual</summary>
         <div id="budgetYearTable" class="pulse-dashboard-ui tw:mt-[18px]"></div>

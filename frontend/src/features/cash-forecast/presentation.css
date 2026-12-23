@@ -1,0 +1,537 @@
+#fcBaselineBtn {
+  margin: 0 0 12px;
+}
+#quickCheckMsg:empty {
+  display: none;
+}
+.funds-setup-required {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+.funds-setup-required h4 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.funds-setup-required p {
+  margin: 0;
+  max-width: 760px;
+  color: var(--text-2);
+}
+#view-funds h3 {
+  font-size: 22px;
+}
+#view-funds label {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+#view-funds input:not([type="checkbox"]),
+#view-funds select {
+  width: 100%;
+}
+#view-funds details {
+  margin-bottom: 22px;
+}
+#view-funds details > summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+
+@media (min-width: 701px) {
+  #view-funds .formgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+.cash-outlook-chart {
+  min-width: 0;
+  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+  --cash-outlook-amber: #ce7000;
+  --cash-outlook-amber-text: #954d00;
+}
+[data-theme="dark"] .cash-outlook-chart {
+  --cash-outlook-amber: #ffb64b;
+  --cash-outlook-amber-text: #ffcc83;
+}
+.cash-outlook-chart:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#view-funds > .card {
+  max-width: 1280px;
+  margin-inline: auto;
+}
+.funds-forecast-panel {
+  margin: 16px 0 24px;
+  padding: 20px 20px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-elevated);
+}
+#fcQuickResults {
+  transition: opacity var(--motion-popover) var(--pulse-ease);
+}
+#fcQuickResults.is-stale {
+  opacity: 0.58;
+}
+.dashboard-funds {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 18px;
+}
+.dashboard-funds .widget-head {
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.dashboard-funds .widget-head h3 {
+  margin: 2px 0 4px;
+}
+.dashboard-funds .widget-head p {
+  margin: 0;
+}
+.dashboard-funds #dashboardFundsResults:empty {
+  display: none;
+}
+.dashboard-funds .funds-forecast-panel {
+  margin-bottom: 12px;
+}
+.dashboard-funds-metrics {
+  display: flex;
+  gap: 1px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--border);
+}
+.dashboard-funds-metrics > div {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  padding: 12px 16px;
+  background: var(--surface-elevated);
+}
+.dashboard-funds-metrics strong {
+  font-size: 18px;
+}
+.dashboard-funds-metrics span {
+  font-size: 11px;
+  color: var(--text-2);
+}
+@media (max-width: 600px) {
+  .dashboard-funds {
+    padding: 16px;
+  }
+  .dashboard-funds-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dashboard-funds .funds-forecast-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.dashboard-funds .dashboard-funds-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+  border: 0;
+  background: transparent;
+}
+.dashboard-funds .dashboard-funds-metrics > div {
+  padding: 0;
+  align-content: start;
+  background: transparent;
+}
+.dashboard-funds > h4 {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin: 16px 0;
+}
+
+.dashboard-funds .widget-head h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.dashboard-funds .dashboard-funds-metrics strong {
+  font-size: clamp(17px, 2.2vw, 28px);
+}
+.dashboard-funds-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dashboard-funds-period {
+  display: grid;
+  gap: 4px;
+}
+.dashboard-funds-period :is(select, input) {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+}
+.cash-forecast-surface {
+  container-type: inline-size;
+  font-family: var(--dash-font, var(--font-body));
+  font-variant-numeric: tabular-nums;
+  --control-height: var(--dash-control-height, 40px);
+  --text: var(--dash-ink);
+  --text-1: var(--dash-ink);
+  --text-2: var(--dash-muted);
+  --text-3: var(--dash-muted);
+  --border: var(--dash-line);
+  --border-strong: var(--dash-control);
+  --surface-elevated: var(--dash-panel);
+  --surface-muted: var(--dash-quiet);
+  --accent: var(--dash-accent);
+  --positive: var(--dash-income);
+  --danger: var(--dash-negative);
+}
+.cash-forecast-surface .cash-forecast-heading {
+  margin-bottom: 4px;
+  gap: 8px;
+}
+.cash-forecast-heading h3,
+.cash-forecast-heading p {
+  margin: 0;
+}
+.cash-forecast-surface .cash-forecast-heading h3,
+#view-funds .cash-forecast-heading h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.cash-forecast-heading .dashboard-funds-period {
+  width: auto;
+}
+.cash-forecast-surface
+  .dashboard-funds-header-actions
+  :is(input, select, button) {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  max-height: none;
+  margin: 0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+}
+.cash-forecast-surface :is(input, select):not(.pulse-financial-field input) {
+  background: var(--surface-elevated);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.cash-forecast-surface button.ghost {
+  color: var(--text);
+}
+.cash-forecast-surface button.ghost:hover {
+  background: var(--surface-muted);
+}
+.cash-forecast-surface .cash-purchase-panel button.primary {
+  background: var(--dash-primary);
+  border-color: var(--dash-primary);
+  color: var(--dash-on-primary);
+}
+.cash-forecast-surface
+  :is(button, input, select, summary):not(
+    .pulse-financial-field input
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cash-forecast-surface
+  .dashboard-funds-header-actions
+  button[aria-label="Refresh forecast"] {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  padding: 0;
+  font-size: 18px;
+}
+.cash-forecast-surface .dashboard-funds-header-actions {
+  width: auto;
+  align-items: flex-start;
+}
+.cash-forecast-surface > .primary,
+.cash-forecast-surface > .ghost {
+  margin: 8px 8px 0 0;
+  min-height: 40px;
+}
+.cash-forecast-purchases-title {
+  margin: 16px 0 0;
+}
+.cash-forecast-range {
+  margin: 4px 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.cash-forecast-surface .funds-forecast-panel {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.cash-forecast-surface .dashboard-funds-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.cash-forecast-surface .dashboard-funds-metrics > div {
+  flex: 1 1 max(11rem, calc((100% - 36px) / 4));
+  min-inline-size: min-content;
+  padding: 0;
+  align-content: start;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.cash-forecast-surface .dashboard-funds-metrics strong {
+  font-size: clamp(17px, 2.2vw, 28px);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-funds-metrics .forecast-comparison {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 0;
+}
+.forecast-comparison > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+.forecast-comparison dt,
+.dashboard-funds-metrics small {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.forecast-comparison dd {
+  margin: 0;
+  text-align: end;
+}
+.forecast-comparison dd small {
+  display: block;
+}
+.cash-forecast-surface .forecast-comparison strong {
+  font-size: 1rem;
+}
+.forecast-comparison dd[data-direction="-1"] {
+  color: var(--danger);
+}
+.forecast-comparison dd[data-direction="1"] {
+  color: var(--positive);
+}
+.cash-forecast-surface [aria-live].is-stale {
+  opacity: 0.58;
+}
+.cash-forecast-status {
+  padding: 0 0 4px;
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.cash-forecast-status.short {
+  color: var(--danger);
+}
+.cash-forecast-status ul {
+  margin: 4px 0;
+  padding-inline-start: 18px;
+}
+#view-funds .cash-forecast-surface details {
+  margin-bottom: 4px;
+}
+#view-funds .cash-forecast-surface details > summary {
+  margin-bottom: 0;
+  font-size: inherit;
+}
+.cash-purchase-panel {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+.cash-purchase-panel .cash-forecast-purchases-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.cash-purchase-total {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cash-purchase-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.cash-purchase-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--surface-elevated);
+  color: var(--accent);
+}
+.cash-purchase-tile svg {
+  width: 18px;
+  height: 18px;
+}
+.cash-purchase-name {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.cash-purchase-name small {
+  color: var(--text-2);
+}
+@container (max-width: 330px) {
+  .cash-purchase-item {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .cash-purchase-item > .cash-inline-actions {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+}
+.cash-purchase-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.cash-purchase-actions button {
+  min-height: var(--control-height);
+}
+.cash-purchase-panel > .cash-forecast-status {
+  margin: 8px 0;
+  padding: 4px 0;
+  background: transparent;
+}
+.cash-purchase-panel .cash-forecast-status p {
+  margin: 4px 0;
+}
+.cash-forecast-surface,
+.cash-outlook-chart {
+  --cash-outlook-amber-text: #a45100;
+}
+[data-theme="dark"] :is(.cash-forecast-surface, .cash-outlook-chart) {
+  --cash-outlook-amber-text: #ffcc83;
+}
+.cash-inline-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+@container (min-width: 720px) {
+  .cash-purchase-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .cash-purchase-actions {
+    align-self: end;
+    margin-bottom: 8px;
+  }
+}
+@container (max-width: 520px) {
+  .cash-forecast-surface
+    :is(.dashboard-funds-header-actions, .cash-purchase-panel) {
+    --control-height: 44px;
+  }
+  .cash-forecast-surface .dashboard-funds-header-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-funds > .widget-head {
+    flex-wrap: wrap;
+  }
+  .dashboard-funds-header-actions {
+    width: 100%;
+    align-items: center;
+  }
+}
+@media (max-width: 600px) {
+  .dashboard-funds .widget-head h3 {
+    font-size: 17px;
+    font-weight: 650;
+  }
+}
+
+@media (max-width: 800px) {
+  .funds-forecast-panel {
+    padding: 16px 12px 10px;
+    margin-inline: -4px;
+  }
+}
+@media (max-width: 520px) {
+  .funds-forecast-panel {
+    margin-inline: -8px;
+    border-radius: 12px;
+  }
+}
+.cash-forecast-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  border-top: 1px solid var(--border);
+}
+.cash-forecast-notes > details {
+  flex: 0 1 auto;
+  margin: 0;
+}
+.cash-forecast-notes > details[open] {
+  flex-basis: 100%;
+}
+.cash-forecast-surface .cash-purchase-panel {
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--dash-line);
+  border-radius: 0;
+  background: transparent;
+}
+.cash-forecast-surface .cash-forecast-range {
+  overflow-wrap: anywhere;
+}
+.cash-forecast-surface .cash-purchase-panel > .cash-forecast-status {
+  padding: 0;
+}
+
+.forecast-breakdown {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px;
+}
+.forecast-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.forecast-breakdown dd {
+  margin: 0;
+  font-weight: 600;
+}
+.cash-forecast-notes > details {
+  margin-right: 8px;
+}

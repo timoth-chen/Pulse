@@ -1,3 +1,72 @@
+.chart-caption {
+  color: var(--text-3);
+  margin: 12px 0 0;
+}
+@media (max-width: 700px) {
+  .chart-caption {
+    font-size: 11px;
+  }
+}
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.chart-controls select {
+  width: auto;
+}
+.chart-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 36px;
+  padding: 20px 0 6px;
+}
+.chart-metrics span {
+  display: block;
+  color: var(--text-3);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.chart-metrics strong {
+  font-size: 17px;
+}
+@media (max-width: 700px) {
+  .chart-controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .chart-controls select {
+    flex: 1;
+    min-width: 110px;
+  }
+  .chart-metrics {
+    gap: 14px 24px;
+  }
+  .chart-metrics strong {
+    font-size: 16px;
+  }
+}
+[data-performance-point]:focus {
+  outline: none;
+  stroke: var(--text);
+  stroke-width: 3;
+}
+.chart-controls select {
+  margin: 0;
+}
+.chart-caption {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+[data-chart-detail] {
+  cursor: pointer;
+}
+[data-chart-detail]:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .pulse-chart {
   width: 100%;
   height: 172px;

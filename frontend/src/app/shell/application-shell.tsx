@@ -1,4 +1,3 @@
-import "./header.css";
 import { Menu as MenuIcon, ReceiptText } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";

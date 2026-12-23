@@ -22,6 +22,8 @@ const server = startVerificationServer(directory, [
 ]);
 let browser;
 const retired = [
+  "/styles.css",
+  "/pulse-design.css",
   "/dashboard-assets/loans.js",
   "/dashboard-assets/savings.js",
   "/dashboard-assets/settings.js",
@@ -91,6 +93,7 @@ try {
       "household-finance-v305",
       "household-finance-v311",
       "household-finance-v312",
+      "household-finance-v313",
     ]) {
       const previous = await caches.open(name);
       await previous.put("/app.js", new Response("previous shell"));
@@ -130,13 +133,20 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v313"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v314"));
   assert.ok(
-    !cache.some(({ name }) => /^household-finance-v(305|311|312)$/.test(name)),
+    !cache.some(({ name }) =>
+      /^household-finance-v(305|311|312|313)$/.test(name),
+    ),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(
     cache.some(({ paths }) => paths.includes("/dashboard-assets/session.js")),
+  );
+  assert.ok(
+    cache.some(({ paths }) =>
+      paths.includes("/dashboard-assets/dashboard.css"),
+    ),
   );
   for (const item of cache)
     for (const path of retired) assert.ok(!item.paths.includes(path));

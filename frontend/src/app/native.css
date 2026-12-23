@@ -1,0 +1,238 @@
+/* Browser foundations and workspace frame. Tokens are defined in theme.css.
+   Design audit informed by Unslop by Damir Sokolovsky, CC BY 4.0. */
+@layer base, components;
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0 0 8px;
+  }
+  h1 {
+    font-size: 22px;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  h3 {
+    font-size: 17px;
+  }
+  a {
+    color: var(--accent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+@layer components {
+  main {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  /* Inactive route hosts stay hidden even when their layouts set display. */
+  .hidden {
+    display: none !important;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin: 10px 0;
+    flex-wrap: wrap;
+  }
+  .tabs.scroll {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+  .tabs.scroll .tab {
+    white-space: nowrap;
+    flex: none;
+  }
+  .tab {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+  }
+  .tab.active {
+    background: var(--surface-elevated);
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+  /* Honor the OS preference even when component selectors declare motion. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  @media (max-width: 480px) {
+    main {
+      padding: 12px;
+    }
+  }
+}
+h3 {
+  font-family: var(--font-body);
+}
+@media (max-width: 1000px) {
+  main {
+    padding: 10px 20px 30px;
+  }
+}
+@media (max-width: 700px) {
+  main {
+    padding: 0 16px 24px;
+  }
+  #periodLabel {
+    font-size: 12px;
+    width: 100%;
+    order: 4;
+  }
+}
+body {
+  min-height: 100vh;
+  isolation: isolate;
+  background: var(--surface);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+[data-report-label] {
+  cursor: pointer;
+}
+[data-report-label]:hover {
+  background: var(--surface-muted);
+}
+[data-flow-key] {
+  cursor: pointer;
+}
+/* Native hidden semantics win over an explicit component display. */
+[hidden] {
+  display: none !important;
+}
+body {
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+main {
+  max-width: 1600px;
+  padding: 24px 32px 48px;
+  min-width: 0;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+h2 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 16px;
+}
+h4 {
+  font-size: 14px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 1200px) {
+  main {
+    padding: 20px 20px 40px;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    padding: 16px 16px 32px;
+  }
+}
+body::before {
+  background:
+    url("/assets/ledger-contours.svg") center top / max(100vw, 1200px) auto
+    no-repeat;
+  opacity: 0.22;
+}
+[data-theme="dark"] body::before {
+  opacity: 0.16;
+}
+@media (max-width: 600px) {
+  body::before {
+    background-size: 1000px auto;
+    background-position: 46% top;
+    opacity: 0.14;
+  }
+  [data-theme="dark"] body::before {
+    opacity: 0.12;
+  }
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: -8%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 8% 30%, #83b9f32b 0, transparent 46%),
+    radial-gradient(ellipse at 96% 78%, #80cfca20 0, transparent 44%);
+  animation: pulse-edge-light 56s ease-in-out infinite alternate;
+}
+[data-theme="dark"] body::after {
+  background:
+    radial-gradient(ellipse at 8% 30%, #397ed82b 0, transparent 46%),
+    radial-gradient(ellipse at 96% 78%, #328f9720 0, transparent 44%);
+}
+@keyframes pulse-edge-light {
+  from {
+    transform: translate3d(-1%, 0, 0);
+  }
+  to {
+    transform: translate3d(1%, 2%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none;
+    transform: none;
+  }
+}
+body::before,
+body::after {
+  display: none;
+}

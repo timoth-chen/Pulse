@@ -1,3 +1,384 @@
+@layer components {
+  .card {
+    background: var(--surface-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 12px 0;
+  }
+  .card.highlight {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .card.narrow {
+    max-width: 460px;
+    margin: 40px auto;
+  }
+  .muted {
+    color: var(--text-2);
+  }
+  .msg {
+    color: var(--on-track);
+    min-height: 20px;
+  }
+  .ok {
+    color: var(--on-track);
+    font-weight: 600;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 760px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .bar {
+    height: 12px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .bar i.over {
+    background: var(--over);
+  }
+  .progress {
+    height: 14px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress i {
+    display: block;
+    height: 100%;
+    background: var(--text-2);
+  }
+  .progress i.over {
+    background: var(--over);
+  }
+  .progress i.done {
+    background: var(--accent);
+  }
+
+  .row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .row input {
+    flex: 1;
+    min-width: 160px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-2);
+    background: var(--surface-muted);
+  }
+  td,
+  th {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  td input,
+  td select {
+    padding: 6px;
+    margin: 0;
+    min-height: 36px;
+  }
+  td:last-child,
+  th:last-child {
+    text-align: right;
+  }
+  .amount-neg {
+    color: var(--text);
+  }
+  .amount-pos {
+    color: var(--text);
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--surface-muted);
+    color: var(--text-2);
+    border: 1px solid var(--border);
+  }
+  .item {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+  }
+  .item:last-child {
+    border-bottom: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card {
+      animation: rise 250ms ease-out;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .bar i,
+    .progress i {
+      transition: width 300ms ease-out;
+    }
+  }
+}
+
+.eyebrow {
+  letter-spacing: 1.8px;
+  font-weight: 600;
+}
+.cards {
+  gap: 16px;
+  margin: 18px 0;
+}
+.grid {
+  gap: 18px;
+}
+.widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.widget-head h3 {
+  margin: 0;
+}
+.widget-head button {
+  font-size: 12px;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+.progress {
+  height: 7px;
+  border: 0;
+  margin: 12px 0;
+}
+.progress i {
+  background: var(--accent);
+}
+@media (max-width: 700px) {
+  .cards {
+    gap: 10px;
+  }
+  .card {
+    padding: 18px;
+  }
+}
+.simple-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+}
+.simple-toolbar {
+  justify-content: flex-start;
+  align-items: center;
+}
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  flex: none;
+}
+.toolbar-actions select {
+  width: auto;
+  max-width: 180px;
+  margin: 0;
+}
+.history-panel {
+  padding-top: 16px;
+}
+@media (max-width: 700px) {
+  .toolbar-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .toolbar-actions select {
+    flex: 1;
+    max-width: none;
+  }
+  .toolbar-actions > button {
+    margin-left: 0;
+  }
+}
+@media (max-width: 700px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.toolbar-actions > select,
+.toolbar-actions > button {
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .toolbar-actions select {
+    min-width: 100px;
+  }
+  .toolbar-actions > button {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+.text-action {
+  color: var(--accent);
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  font-size: 13px;
+}
+.category-group {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.category-group summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.text-action {
+  min-height: 44px;
+}
+.simple-toolbar {
+  gap: 12px;
+}
+.toolbar-actions {
+  gap: 8px;
+}
+.source-sample table {
+  margin: 0;
+  font-size: 12px;
+  min-width: 500px;
+}
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.toolbar-actions > button {
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+.card {
+  padding: 24px;
+  margin: 0 0 24px;
+  border-radius: 12px;
+}
+.card .card {
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.widget-head {
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.toolbar-actions,
+.simple-toolbar {
+  gap: 8px;
+}
+.eyebrow,
+th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.eyebrow {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.wealth-number {
+  font-size: 36px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  margin: 12px 0;
+}
+.widget-head > .toolbar-actions {
+  flex-wrap: wrap;
+}
+.card {
+  min-width: 0;
+}
+thead th {
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+th,
+td {
+  border-color: var(--border);
+}
+@media (max-width: 600px) {
+  .card {
+    padding: 16px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+  }
+  .widget-head {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .wealth-number {
+    font-size: 32px;
+  }
+}
+.card.highlight {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+}
+.amount-pos {
+  color: var(--money-in);
+}
+.amount-neg {
+  color: var(--money-out);
+}
+.transaction-split-breakdown .amount-pos {
+  color: var(--money-in);
+}
+.transaction-split-breakdown .amount-neg {
+  color: var(--money-out);
+}
+
 .pulse-status {
   display: flex;
   flex-wrap: wrap;

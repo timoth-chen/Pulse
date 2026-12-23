@@ -1,3 +1,4 @@
+import { mountPayrollActions } from "./actions";
 import type { mountPayrollDepositMatch } from "./deposit-match";
 import type { mountPayrollInsights } from "./insights";
 import type { mountPayrollOverview, PayRecord } from "./overview";
@@ -34,6 +35,7 @@ type Options = {
   today: () => string;
   owners: () => Editor["owners"];
   importingOwner: () => string | undefined;
+  upload: () => void;
   read: <Data>(url: string) => Promise<Data>;
   post: <Data>(url: string, value: object) => Promise<Data>;
   put: <Data>(url: string, value: object) => Promise<Data>;
@@ -383,6 +385,10 @@ export function createPayrollLifecycle(options: Options) {
     }
   }
 
+  mountPayrollActions(element("payrollActions"), {
+    manual: openManual,
+    upload: options.upload,
+  });
   yearControl.onchange = employerControl.onchange = enter;
   return {
     enter,

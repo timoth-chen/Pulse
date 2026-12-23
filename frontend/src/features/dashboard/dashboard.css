@@ -1,3 +1,46 @@
+@media (min-width: 1500px) {
+  #view-dashboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 22px;
+  }
+  #view-dashboard > .row,
+  #view-dashboard > .cards,
+  #view-dashboard > p,
+  #view-dashboard > .grid {
+    grid-column: 1 / -1;
+  }
+}
+#view-dashboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+#view-dashboard.hidden {
+  display: none;
+}
+@media (max-width: 700px) {
+  #view-dashboard {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+#view-dashboard #quickAmount {
+  flex: 0 1 220px;
+  min-width: 110px;
+}
+#view-dashboard {
+  width: 100%;
+  max-width: 1190px;
+  margin-inline: auto;
+  gap: 16px;
+}
+@media (min-width: 901px) {
+  #view-dashboard {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
 #dashboard-root {
   min-width: 0;
   width: 100%;

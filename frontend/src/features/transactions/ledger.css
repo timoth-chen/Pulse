@@ -1,0 +1,651 @@
+#moneyMovementPanel {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 24px;
+}
+.has-active-filter {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.list-controls-title {
+  font-size: 13px;
+  padding-left: 10px;
+}
+.list-controls-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+}
+.list-controls-actions button,
+.list-controls-actions summary {
+  font-size: 12px;
+  min-height: 34px;
+}
+@media (max-width: 700px) {
+  .list-controls-title {
+    font-size: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .list-controls-actions {
+    gap: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .list-controls-actions button,
+  .list-controls-actions summary {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+}
+.list-controls-actions button,
+.list-controls-actions summary {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.list-controls-actions button {
+  height: 38px;
+  min-height: 38px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+}
+@media (max-width: 650px) {
+  .list-controls-actions {
+    flex-wrap: wrap;
+  }
+}
+.list-controls-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .list-controls-actions {
+    gap: 8px;
+  }
+}
+.transaction-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+.transaction-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+#editTxMsg:not(:empty) {
+  color: var(--over);
+  padding: 10px 0;
+}
+.transaction-statistics summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#transactionStats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding-top: 20px;
+}
+#transactionStats dt,
+#transactionStats dd {
+  display: block;
+}
+#transactionStats dt {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 8px;
+}
+@media (max-width: 700px) {
+  #transactionStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.transaction-bulk details {
+  min-width: 130px;
+}
+.transaction-bulk details[open] {
+  width: 100%;
+}
+.transaction-bulk summary {
+  cursor: pointer;
+}
+.transaction-table-wrap .transaction-table {
+  width: 100%;
+  table-layout: fixed;
+}
+@media (max-width: 900px) {
+  .transaction-table-wrap {
+    overflow: auto;
+  }
+}
+@media (max-width: 700px) {
+  .transaction-statistics {
+    padding: 14px 16px;
+  }
+}
+@media (max-width: 700px) {
+  .transaction-table-wrap {
+    overflow: visible;
+  }
+}
+.transaction-table .tx-merchant > button {
+  min-height: 34px;
+  font-weight: 400;
+}
+.tx-merchant > button span {
+  overflow-wrap: anywhere;
+}
+.pulse-dashboard-ui .facet-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 0;
+  min-height: 34px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.facet-option input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+.facet-category-family > .facet-option {
+  padding-left: 22px;
+}
+.facet-category-family {
+  margin-bottom: 12px;
+}
+@media (max-width: 700px) {
+  .facet-option {
+    font-size: 12px;
+  }
+  .facet-category-family > .facet-option {
+    padding-left: 10px;
+  }
+}
+.has-entity-insight #transactionListWorkspace {
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 20px;
+}
+.has-entity-insight #transactionInsight {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.has-entity-insight .transaction-statistics {
+  grid-column: 2;
+  align-self: start;
+  margin: 0;
+  padding: 16px;
+}
+.has-entity-insight #transactionStats {
+  display: block;
+}
+.has-entity-insight #transactionStats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  align-items: flex-start;
+}
+.has-entity-insight #transactionStats dt {
+  font-size: 11px;
+}
+.has-entity-insight #transactionStats dd {
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.has-entity-insight #transactionListWorkspace > .card:has(#txTable) {
+  grid-column: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+}
+.has-entity-insight .transaction-table .tx-merchant {
+  min-width: 140px;
+}
+.has-entity-insight .transaction-table .tx-category {
+  min-width: 100px;
+}
+.has-entity-insight .transaction-table-wrap {
+  overflow: auto;
+}
+@media (max-width: 1100px) {
+  .has-entity-insight #transactionListWorkspace {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+  .has-entity-insight #transactionListWorkspace > .card:has(#txTable) {
+    padding: 12px;
+  }
+  .has-entity-insight .transaction-table {
+    font-size: 12px;
+  }
+}
+@media (max-width: 900px) {
+  .has-entity-insight #transactionListWorkspace {
+    display: block;
+  }
+  .has-entity-insight .transaction-statistics,
+  .has-entity-insight #transactionInsight {
+    margin-bottom: 16px;
+  }
+  .has-entity-insight .transaction-table .tx-account,
+  .has-entity-insight .transaction-table .tx-merchant,
+  .has-entity-insight .transaction-table .tx-category {
+    min-width: 0;
+  }
+}
+.transaction-scroll-status {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.has-entity-insight #transactionListWorkspace {
+  grid-template-rows: auto auto auto;
+}
+.has-entity-insight .transaction-statistics {
+  grid-row: 2;
+}
+.has-entity-insight #transactionListWorkspace > .card:has(#txTable) {
+  grid-row: 2;
+}
+.transaction-statistics > summary {
+  cursor: pointer;
+}
+.transaction-statistics #transactionStats > div {
+  padding: 12px 0;
+}
+.transaction-statistics #transactionStats dd {
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .transaction-scroll-status {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+#transactionScrollSentinel,
+#transactionMsg {
+  overflow-anchor: none;
+}
+.transaction-table :is(.tx-review-heading, .tx-review-flag) {
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  padding-inline: 0;
+  text-align: center;
+}
+.row-review-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 34px;
+  width: 34px;
+  min-width: 34px;
+  color: #d99a32;
+}
+.row-review-flag svg {
+  width: 22px;
+  height: 22px;
+  fill: color-mix(in srgb, #d99a32 20%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.has-entity-insight #transactionListWorkspace {
+  display: block;
+}
+.has-entity-insight #transactionInsight {
+  margin-bottom: 16px;
+}
+.transaction-statistics,
+.has-entity-insight .transaction-statistics {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.transaction-statistics:not([open]),
+.has-entity-insight .transaction-statistics:not([open]) {
+  padding-bottom: 12px;
+}
+.transaction-statistics > summary {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0;
+  min-height: 28px;
+}
+.transaction-statistics #transactionStats,
+.has-entity-insight .transaction-statistics #transactionStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 24px;
+  padding: 12px 0 16px;
+}
+.transaction-statistics #transactionStats > div,
+.has-entity-insight .transaction-statistics #transactionStats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0;
+}
+.transaction-statistics #transactionStats dd,
+.has-entity-insight .transaction-statistics #transactionStats dd {
+  text-align: left;
+  font-size: 14px;
+  white-space: normal;
+}
+.transaction-statistics #transactionStats dt {
+  font-size: 11px;
+}
+@media (max-width: 700px) {
+  .transaction-statistics #transactionStats,
+  .has-entity-insight .transaction-statistics #transactionStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+  .transaction-statistics #transactionStats dd {
+    font-size: 13px;
+  }
+}
+#transactionListControls {
+  position: sticky;
+  top: var(--app-header-height);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  background: var(--surface-elevated);
+  box-shadow: 0 1px 0 var(--shell-border);
+  isolation: isolate;
+}
+.sticky-list-controls .transaction-bulk {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 700px) {
+  .sticky-list-controls .transaction-bulk {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+.simple-toolbar#transactionListControls {
+  justify-content: space-between;
+}
+.list-controls-actions #txSort {
+  height: 38px;
+  max-width: 145px;
+  font-size: 12px;
+}
+.list-controls-actions #txSort {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.list-controls-actions #txSort {
+  height: 38px;
+  min-height: 38px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+}
+#uploadTransactionsPanel:has(#transactionImportReview:empty) {
+  padding: 16px 22px;
+}
+.transaction-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+.transaction-row:hover td {
+  background: var(--surface-muted);
+}
+.transaction-row.selected td,
+.transaction-row:has(input[type="checkbox"]:checked) td {
+  background: var(--accent-soft);
+}
+#transactionListControls {
+  gap: 12px;
+}
+#transactionListControls .list-controls-title {
+  flex: 1 1 auto;
+  padding-left: 8px;
+}
+#transactionListControls .list-controls-actions {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+  padding: 0 8px 0 0;
+}
+#transactionListControls .list-controls-actions > button,
+#transactionListControls .list-controls-actions > select,
+#transactionListControls .list-controls-actions > details {
+  flex: 0 0 auto;
+  margin: 0;
+}
+#transactionListControls .list-controls-actions #txSort {
+  width: 144px;
+  min-width: 144px;
+  max-width: none;
+  margin: 0;
+}
+#transactionListControls .list-controls-actions > button,
+#transactionListControls .list-controls-actions #txSort {
+  height: 38px;
+  min-height: 38px;
+}
+@media (max-width: 800px) {
+  #transactionListControls .list-controls-title {
+    flex-basis: 100%;
+  }
+  #transactionListControls .list-controls-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 100%;
+    width: 100%;
+    padding: 0;
+    gap: 8px;
+  }
+  #transactionListControls .list-controls-actions > *,
+  #transactionListControls .list-controls-actions #txSort {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  #transactionListControls .list-controls-actions > button,
+  #transactionListControls .list-controls-actions #txSort {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+#transactionListControls {
+  --control-height: 38px;
+}
+@media (max-width: 700px) {
+  #transactionListControls {
+    --control-height: 44px;
+  }
+}
+
+.row-review-flag[aria-pressed="false"] {
+  background: transparent;
+  color: var(--text-3);
+  opacity: 0.35;
+}
+.transaction-row:hover .row-review-flag[aria-pressed="false"],
+.row-review-flag[aria-pressed="false"]:focus-visible {
+  opacity: 1;
+}
+.row-review-flag[aria-pressed="false"] svg {
+  fill: none;
+}
+.row-review-flag[aria-pressed="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .row-review-flag[aria-pressed="false"] {
+    opacity: 0.65;
+  }
+}
+#transactionListControls .transaction-statistics {
+  position: relative;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+#transactionListControls .transaction-statistics > summary {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+#transactionListControls .transaction-statistics > summary::before {
+  content: "▸";
+  margin-right: 8px;
+}
+#transactionListControls .transaction-statistics[open] > summary::before {
+  content: "▾";
+}
+#transactionListControls .transaction-statistics #transactionStats {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: min(560px, calc(100vw - 64px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-elevated);
+  box-shadow: 0 8px 24px #00000020;
+  max-height: 60dvh;
+  overflow: auto;
+}
+#view-transactions #transactionListWorkspace > .card {
+  padding-top: 12px;
+}
+#transactionListControls {
+  margin-bottom: 0;
+  padding: 8px 0;
+}
+@media (max-width: 700px) {
+  #transactionListControls .transaction-statistics #transactionStats {
+    position: fixed;
+    top: calc(var(--app-header-height) + 64px);
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-height: 50dvh;
+  }
+}
+@media (max-width: 700px) {
+  #transactionListControls .list-controls-title {
+    flex: 1 1 auto;
+  }
+  #transactionListControls .list-controls-actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #transactionListControls .list-controls-actions > #txSort,
+  #transactionListControls .list-controls-actions > #transactionColumns {
+    grid-column: span 2;
+  }
+  #transactionListControls .list-controls-actions > button,
+  #transactionListControls .list-controls-actions #txSort {
+    font-size: 12px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+@media (max-width: 700px) {
+  #transactionListControls .list-controls-actions > #showReviewTransactions {
+    grid-column: span 6;
+  }
+}
+
+#transactionListWorkspace .transaction-statistics {
+  width: auto;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+#transactionListWorkspace .transaction-statistics > summary {
+  font-weight: 600;
+}
+#transactionListWorkspace #transactionStats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px;
+  padding: 10px 0 0;
+}
+#transactionListWorkspace #transactionStats > div {
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+}
+#transactionListWorkspace #transactionStats dd {
+  margin: 0;
+  font-size: clamp(14px, 1.2vw, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 400px) {
+  #transactionListWorkspace #transactionStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

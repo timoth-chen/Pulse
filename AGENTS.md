@@ -101,3 +101,5 @@ Render contextual header actions in stable shell slots. Keep feature roots and o
 Keep global Pulse theme tokens in `frontend/src/app/theme.css`. Keep widget layout, financial form and display behavior, chart integration and shell composition with their owning components. Retain generated entry URLs only for traced application, PWA or operational consumers. Measure the first useful route separately from total generated assets.
 
 Keep backend financial models with their owning domains. Cross-domain financial rules belong in `backend/src/financial/`, browser and server contracts in `shared/`, and operational adapters in `backend/src/infrastructure/`. Keep Express composition in `server.js` and preserve the existing authorizations, request contracts and arithmetic during path changes.
+
+Use the application theme as the single authored stylesheet entry and keep presentation with its owning workspace or shared component. Keep the built stylesheet linked before browser bootstrap. Verify retiring public stylesheet URLs and installed-cache upgrades from an isolated production build.

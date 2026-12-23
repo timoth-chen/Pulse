@@ -5,6 +5,7 @@ RUN npm ci
 COPY frontend ./frontend
 COPY backend ./backend
 COPY shared ./shared
+COPY public/index.html ./public/index.html
 COPY vite.config.mts tsconfig.json ./
 RUN npm run build
 

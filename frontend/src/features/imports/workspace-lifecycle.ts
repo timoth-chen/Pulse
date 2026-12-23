@@ -77,6 +77,7 @@ export function createImportsWorkspace<
   closeTransaction: () => void;
   openTransaction: (record: Transaction) => Promise<void>;
   openPayroll: (stage: PayrollStage) => void;
+  manualPayroll: () => void;
   openInvestment: (
     stage: InvestmentStage,
     scope: (path: string) => string,
@@ -713,7 +714,7 @@ export function createImportsWorkspace<
         destinationLabel: uploadKinds[kind].destination,
         prepare: advanceUpload,
         back: () => navigateImportStage(Math.max(1, step - 1)),
-        manualPayroll: () => $("manualPayroll").click(),
+        manualPayroll: ports.manualPayroll,
         openDestination: openUploadDestination,
         submit,
       },
@@ -1541,10 +1542,6 @@ export function createImportsWorkspace<
       renderUploadWizard();
     },
   });
-  $("uploadPayroll").onclick = () =>
-    void openUploadCenter("payroll", {
-      owner: activeOwnerName() || ownerScope.profile?.name || "",
-    });
   document.addEventListener("pulse-payroll-saved", () => {
     if (view() === "import") {
       completeUploadDestination(

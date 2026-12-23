@@ -198,6 +198,10 @@ The flat server library directory has retired. Accounts owns account identity an
 
 The relocated CommonJS implementations retain the existing Node 24 source path, financial arithmetic and operational callers. Established strict TypeScript request and domain contracts stay with their owners. Move or type a shared contract when a live boundary benefits from it.
 
+## Browser stylesheet entry
+
+The HTML shell loads the Vite stylesheet before bootstrap. The application theme imports the owned browser, shell, financial and feature styles. Express serves generated CSS at `/dashboard-assets/dashboard.css`. The public `/styles.css` and `/pulse-design.css` resources have retired. The worker precaches the single built stylesheet and upgrades previous installed caches. Docker includes the HTML shell in the build stage so Tailwind sees utility classes on static feature hosts.
+
 ## Browser session ownership
 
 The `session` entry owns authentication startup, sign-in handoff, profile state and the authenticated request policy in `frontend/src/app/shell/browser-session.ts`. The typed shell, owner lifecycle and request transport read the same owner scope and version. An owner change can supersede an in-flight scoped read or preview. Writes retain the scope captured when sent and are never automatically repeated. The remaining classic feature hosts use read-only owner/profile accessors and the existing post-write refresh hook. The old `public/owner-scope.js` state file is retired. Remove the accessors when the last classic consumers migrate.

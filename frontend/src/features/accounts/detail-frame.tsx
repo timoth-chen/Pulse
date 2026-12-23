@@ -246,7 +246,7 @@ function DetailFrame({
           <section className="card account-transaction-card">
             <div className="widget-head">
               <h3>Transactions</h3>
-              <div className="account-activity-actions">
+              <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
                 <Button
                   id="detailAddTransaction"
                   variant="outline"

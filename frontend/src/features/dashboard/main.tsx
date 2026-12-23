@@ -30,7 +30,6 @@ import { HomeWidget } from "./widgets/household";
 import { WorthAttribution } from "./widgets/net-worth-attribution";
 import { ReportWidget } from "./widgets/reports";
 import { Panel } from "./widgets/widget-ui";
-import "./dashboard.css";
 
 type DashboardProps = {
   owner: string;

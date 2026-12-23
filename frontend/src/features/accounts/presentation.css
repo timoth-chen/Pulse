@@ -1,0 +1,241 @@
+#accountsMsg {
+  margin: 0;
+  min-height: 0;
+}
+#accountsMsg:not(:empty) {
+  padding: 12px 0;
+}
+.account-worth {
+  margin-top: 16px;
+}
+.worth-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+.worth-heading .wealth-number {
+  display: block;
+  margin: 8px 0;
+}
+.worth-heading p {
+  font-size: 12px;
+  margin: 0;
+}
+.worth-heading select {
+  margin: 0;
+  min-width: 112px;
+}
+.accounts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(285px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+@media (max-width: 1200px) {
+  .accounts-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .worth-heading .wealth-number {
+    font-size: 29px;
+  }
+}
+@media (max-width: 700px) {
+  .worth-heading {
+    flex-wrap: wrap;
+  }
+}
+.detail-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+.detail-breadcrumb button {
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+  color: var(--text-2);
+}
+.detail-breadcrumb strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.account-metadata {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px;
+  font-size: 13px;
+  margin: 24px 0;
+}
+.account-metadata dt {
+  color: var(--text-3);
+}
+.account-metadata dd {
+  text-align: right;
+  margin: 0;
+}
+.overview-setting {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.detail-empty {
+  padding: 28px 10px;
+  text-align: center;
+}
+.detail-empty p {
+  font-size: 13px;
+  max-width: 420px;
+  margin: 12px auto;
+}
+@media (max-width: 700px) {
+  .detail-breadcrumb {
+    margin: 12px 0 18px;
+    gap: 8px;
+  }
+  .detail-balance .worth-heading .chart-controls {
+    width: 100%;
+  }
+}
+#accountsChartMetrics > div:nth-child(2) strong {
+  color: var(--money-liability);
+}
+.account-metadata dd small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.account-metadata dd {
+  overflow-wrap: anywhere;
+}
+.account-chart-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.account-chart-select > #accountsChartMode {
+  min-width: 150px;
+}
+.account-chart-select select {
+  margin: 0;
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .account-chart-select > #accountsChartMode {
+    min-width: 0;
+  }
+}
+.account-chart-select select {
+  appearance: none;
+  background-image: none;
+  padding-right: 12px;
+}
+
+.detail-balance-change {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.detail-balance-change > span:first-child {
+  font-weight: 600;
+}
+.detail-balance-change > span:last-child {
+  color: var(--text-3);
+}
+.account-transaction-card {
+  padding: 0;
+  overflow: hidden;
+}
+.account-transaction-card > .widget-head {
+  padding: 16px 20px;
+  margin: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.account-transaction-card .toolbar-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-transaction-card input[type="search"] {
+  width: 200px;
+  min-width: 120px;
+}
+.detail-transaction-scroll {
+  overflow: auto;
+}
+.account-transaction-card .chart-caption {
+  padding: 8px 20px;
+}
+.detail-balance .wealth-number {
+  font-size: 36px;
+}
+.detail-balance .chart-caption {
+  margin: 6px 0 12px;
+}
+@media (max-width: 900px) {
+  .account-transaction-card > .widget-head {
+    align-items: flex-start;
+  }
+  .account-transaction-card .toolbar-actions {
+    width: 100%;
+  }
+  .account-transaction-card input[type="search"] {
+    flex: 1;
+    width: 140px;
+  }
+}
+.detail-balance-change .delta-negative {
+  color: var(--danger);
+}
+.detail-balance-change .delta-positive {
+  color: var(--cash, #299b72);
+}
+@media (max-width: 700px) {
+  .detail-transaction-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .account-transaction-card .toolbar-actions {
+    display: flex;
+  }
+  .account-transaction-card .toolbar-actions select {
+    width: auto;
+    flex: 0 1 auto;
+  }
+}
+@media (max-width: 700px) {
+  .signed-in:has(#view-account-detail:not(.hidden) [data-clean-investment])
+    #quickExpenseHost {
+    display: none;
+  }
+}
+.detail-transaction-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+@media (max-width: 600px) {
+  .detail-balance .wealth-number {
+    font-size: 32px;
+  }
+}
+#view-account-detail .account-transaction-card {
+  overflow: visible;
+}
+
+#view-account-detail .account-transaction-card > .widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

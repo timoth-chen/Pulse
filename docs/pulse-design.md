@@ -6,7 +6,7 @@ Pulse brings one household's accounts, spending and investments into view.
 
 Character: calm, precise, reassuring. Neutral ledger-like surfaces and restrained blue controls leave colour to financial charts and meaningful state. Amounts align consistently; ownership stays visible. Existing features and section order remain intact.
 
-The shared presentation is consolidated in `public/pulse-design.css`, loaded after legacy component styles. It sets light/dark surface tokens, spacing, typography, control states, responsive grouping, keyboard focus and reduced-motion behaviour. Existing IBM Plex Sans and the Pulse mark are retained. It does not change financial calculations or stored records.
+This pass originally consolidated the shared presentation in the former public visual stylesheet. The current theme tokens, browser foundations and feature styles are linked from the [component catalogue](COMPONENT_CATALOG.md#authored-stylesheet-ownership). The pass retained IBM Plex Sans, the Pulse mark and the existing financial presentation.
 
 Changes follow the Unslop pass order: spacing, colour, icons, copy, typography, layout, component details, visuals, motion. Profile selection now gives immediate status feedback without the decorative arrival animation. Charts remain the main visual content.
 

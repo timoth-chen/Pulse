@@ -390,6 +390,21 @@ try {
     () => document.getElementById("mainNavigation").inert,
   );
   assert.ok(await menu.evaluate((button) => document.activeElement === button));
+  // Payroll can open Imports on the first visit and both actions share the same dialog.
+  await page.goto("/payroll");
+  const manualPayroll = page.getByRole("dialog", { name: "Add pay statement" });
+  await page.getByRole("button", { name: "Add manually" }).click();
+  await manualPayroll.waitFor();
+  await page.keyboard.press("Escape");
+  await manualPayroll.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Upload pay stub" }).click();
+  await page.waitForURL("**/import?type=payroll");
+  await page
+    .getByRole("button", { name: "Paste text / enter manually" })
+    .click();
+  await manualPayroll.waitFor();
+  await page.keyboard.press("Escape");
+  await manualPayroll.waitFor({ state: "hidden" });
   await page.goto("/budget");
   await page.locator("#budgetWorkspaceTable > *").first().waitFor();
   await page.evaluate(() => {
