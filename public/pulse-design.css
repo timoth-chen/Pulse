@@ -236,11 +236,6 @@ header,#transactionListControls {--control-height:38px}
 #view-account-detail .account-transaction-card>.widget-head{display:flex;align-items:center;justify-content:space-between}
 .account-activity-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .account-activity-actions #detailAddTransaction{white-space:nowrap}
-.account-header-controls>button,.account-header-controls>select{height:36px;min-height:36px;padding:0 9px;white-space:nowrap;font-size:13px}
-@media(max-width:350px){
- .account-header-controls>button,.account-header-controls>select{padding-inline:6px;font-size:12px}
-}
-
 /* Shared header layout: wrap by control group before any group can overlap. */
 @media(max-width:1200px){
  .signed-in nav.tabs.scroll a.tab{display:flex;align-items:center;gap:9px;min-height:35px;padding:7px 10px;font-size:13px;line-height:1.3}

@@ -162,7 +162,7 @@
   gap: 6px;
 }
 
-.signed-in .topbar > :is(#accountHeaderTools, .account-header-controls) {
+.signed-in .topbar > :is(#accountHeaderTools, #accountDetailHeaderTools) {
   order: 101;
   min-width: 0;
 }
@@ -205,7 +205,7 @@
   .signed-in .topbar > #ownerSwitcher {
     order: 3;
   }
-  .signed-in .topbar > :is(#accountHeaderTools, .account-header-controls),
+  .signed-in .topbar > :is(#accountHeaderTools, #accountDetailHeaderTools),
   .header-page-context > .header-page-local,
   .signed-in[data-active-view="transactions"]
     .header-page-context

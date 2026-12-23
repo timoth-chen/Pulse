@@ -87,7 +87,11 @@ try {
   const page = await context.newPage();
   await page.goto("/health");
   await page.evaluate(async () => {
-    for (const name of ["household-finance-v305", "household-finance-v311"]) {
+    for (const name of [
+      "household-finance-v305",
+      "household-finance-v311",
+      "household-finance-v312",
+    ]) {
       const previous = await caches.open(name);
       await previous.put("/app.js", new Response("previous shell"));
     }
@@ -126,11 +130,9 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v312"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v313"));
   assert.ok(
-    !cache.some(({ name }) =>
-      ["household-finance-v305", "household-finance-v311"].includes(name),
-    ),
+    !cache.some(({ name }) => /^household-finance-v(305|311|312)$/.test(name)),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(

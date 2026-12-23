@@ -280,6 +280,25 @@ try {
   assert.equal(count("/api/account-detail/account/visa"), 1);
   assert.equal(count("/api/accounts-overview"), 0);
   assert.equal(await page.locator("#accountHeaderTools").isVisible(), false);
+  await page.locator("#accountActivityFilters button").waitFor();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    const actions = await page
+      .locator("#accountDetailHeaderTools button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { top, height, left, right } = button.getBoundingClientRect();
+          return { centerY: top + height / 2, left, right };
+        }),
+      );
+    assert.equal(actions.length, 3);
+    for (const [index, action] of actions.entries()) {
+      assert.ok(Math.abs(action.centerY - actions[0].centerY) <= 1, width);
+      assert.ok(action.left >= (actions[index - 1]?.right ?? 0), width);
+      assert.ok(action.right <= width, width);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 950 });
   const overviewTab = page.getByRole("tab", { name: "Overview", exact: true });
   const historyTab = page.getByRole("tab", { name: "History", exact: true });
   await overviewTab.focus();
