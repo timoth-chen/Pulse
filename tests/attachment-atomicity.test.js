@@ -1,5 +1,5 @@
 'use strict';
-const { createVerificationDirectory, removeVerificationDirectory } = require('../lib/verification-storage');
+const { createVerificationDirectory, removeVerificationDirectory } = require('../backend/src/database/verification-storage');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readdirSync, readFileSync } = require('node:fs');

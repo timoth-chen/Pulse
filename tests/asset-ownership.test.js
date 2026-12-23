@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { emptyDb } = require("../lib/storage");
+const { emptyDb } = require("../backend/src/database/storage");
 const {
   captureBalances,
   overview,

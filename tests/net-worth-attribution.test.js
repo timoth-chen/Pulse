@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { emptyDb } = require('../lib/storage');
+const { emptyDb } = require('../backend/src/database/storage');
 const { overview } = require('../backend/src/modules/accounts/overview');
 const { build, storeSeries } = require('../backend/src/modules/investments/investment-history');
 

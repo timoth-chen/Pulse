@@ -6,8 +6,8 @@ const path = require('node:path');
 const test = require('node:test');
 const { DatabaseSync } = require('node:sqlite');
 const { runStartupMigrations } = require('../backend/src/app/startup');
-const { Store } = require('../lib/storage');
-const { createVerificationDirectory, removeVerificationDirectory } = require('../lib/verification-storage');
+const { Store } = require('../backend/src/database/storage');
+const { createVerificationDirectory, removeVerificationDirectory } = require('../backend/src/database/verification-storage');
 
 function fixture(t, name) {
   const directory = createVerificationDirectory(name);

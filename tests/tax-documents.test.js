@@ -5,7 +5,7 @@ const path = require("node:path");
 const {
   createVerificationDirectory,
   removeVerificationDirectory,
-} = require("../lib/verification-storage");
+} = require("../backend/src/database/verification-storage");
 const source = require("../backend/src/modules/reporting/tax-documents.cts");
 const compiled = require("../backend/dist/modules/reporting/tax-documents.cjs");
 

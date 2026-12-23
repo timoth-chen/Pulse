@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {Store}=require('../lib/storage'),{prepareCsv,reconcilePosted}=require('../backend/src/modules/transactions/workflow');
+const {Store}=require('../backend/src/database/storage'),{prepareCsv,reconcilePosted}=require('../backend/src/modules/transactions/workflow');
 (async()=>{const file=process.argv[2];if(!file)throw Error('Usage: node scripts/import-transactions.js CSV [--commit] [--exclude-account NAME]');const directory=process.env.HF_DATA_DIR||path.join(__dirname,'../data'),store=new Store(directory);try{
 const db=store.load(),excludeAccounts=[];for(let i=3;i<process.argv.length;i++)if(process.argv[i]==='--exclude-account')excludeAccounts.push(process.argv[++i]);
 const backup=path.join(directory,'backups','before-transactions-'+Date.now()+'.sqlite');fs.mkdirSync(path.dirname(backup),{recursive:true});await store.backup(backup);

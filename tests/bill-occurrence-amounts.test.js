@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { emptyDb } = require('../lib/storage');
+const { emptyDb } = require('../backend/src/database/storage');
 const { scopedDb } = require('../lib/owner-scope');
 const { agenda } = require('../backend/src/modules/bills/schedule');
 const { priority, comparePriority } = require('../backend/src/modules/bills/priority');

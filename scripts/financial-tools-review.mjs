@@ -3,8 +3,8 @@ import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import storage from "../backend/src/database/storage.js";
 import payroll from "../lib/payroll.js";
-import storage from "../lib/storage.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 import {
   createVerificationDirectory,

@@ -4,8 +4,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
+import storage from "../backend/src/database/storage.js";
 import dates from "../backend/src/modules/forecast/dates.js";
-import storage from "../lib/storage.js";
 import { chooseSelect } from "./dashboard-acceptance-fixtures.mjs";
 import {
   createVerificationDirectory,

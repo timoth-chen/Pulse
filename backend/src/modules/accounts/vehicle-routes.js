@@ -1,6 +1,6 @@
 'use strict';
 const model=require('./vehicle-values');
-const {identityAt}=require('../backend/src/modules/accounts/asset-ownership.cts');
+const {identityAt}=require('./asset-ownership.cts');
 module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,fetchImpl=fetch,key=()=>process.env.MARKETCHECK_API_KEY,cardogKey=()=>process.env.CARDOG_API_KEY,startScheduler=true})=>{
  const pending=new Set(),account=req=>{const a=readDb(req).accounts.find(a=>a.id===req.params.id&&a.type==='other');if(!a)throw Error('Choose a vehicle account in Other assets in this owner view.');return getDb().accounts.find(r=>r.id===a.id);};
  const route=(method,url,fn)=>app[method](url,requireAuth,async(req,res)=>{try{await fn(req,res);}catch(e){res.status(400).json({error:e.message});}}),publicData=a=>({profile:a.vehicle?.profile||null,estimates:a.vehicle?.estimates||[],lastAppliedEstimateId:a.vehicle?.lastAppliedEstimateId||null,schedule:a.vehicle?.schedule||{},providers:{marketcheck:!!key(),cardog:!!cardogKey()},configured:a.vehicle?.profile?.provider==='cardog'?!!cardogKey():!!key()});

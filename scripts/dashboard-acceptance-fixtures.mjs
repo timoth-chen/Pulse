@@ -1,5 +1,5 @@
+import storage from "../backend/src/database/storage.js";
 import dates from "../backend/src/modules/forecast/dates.js";
-import storage from "../lib/storage.js";
 
 const { addDays } = dates;
 const { emptyDb, Store } = storage;

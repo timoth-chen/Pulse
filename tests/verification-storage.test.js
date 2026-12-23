@@ -5,14 +5,14 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { Store } = require('../lib/storage');
+const { Store } = require('../backend/src/database/storage');
 const {
   assertFixtureProfiles,
   assertVerificationDirectory,
   createVerificationDirectory,
   removeVerificationDirectory,
   verificationEnvironment,
-} = require('../lib/verification-storage');
+} = require('../backend/src/database/verification-storage');
 
 function fixture(t, name) {
   const directory = createVerificationDirectory(name);

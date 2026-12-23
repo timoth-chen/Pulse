@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 const fs=require('node:fs');
-const {Store}=require('../lib/storage');
+const {Store}=require('../backend/src/database/storage');
 const {stageBalances}=require('../backend/src/modules/imports/balance-import');
 const directory=process.env.HF_DATA_DIR||path.join(__dirname,'../data');
 const store=new Store(directory);

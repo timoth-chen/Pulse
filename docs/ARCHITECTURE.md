@@ -29,7 +29,7 @@ Pulse uses one root npm project, one Express process and SQLite. The active orga
 | `backend/src/modules/loans/` | Scoped payoff and comparison routes, amortization plan and posted-payment ledger replay |
 | `backend/src/modules/investments/` | Portfolio projection, holdings and document history, valuation and reconstruction, Flex imports, quote and silver provider adapters |
 | `backend/src/modules/dashboard/` | Dashboard route registration, reporting periods, financial projections and scoped Action Centre updates |
-| `lib/storage.js` | SQLite migrations, persistence, alert preferences and backups |
+| `backend/src/database/` | SQLite schema, serialized records, transaction and revision authority, scoped alert preferences, backup and fixture lease guards |
 | `lib/*.js` | Existing shared server domains including account and card ledgers, Calendar, Budget, payroll and import reconciliation |
 | `frontend/public/` | Source-owned logos, merchant marks, local fonts, background artwork and the review prompt served at stable URLs |
 | `public/` | Express HTML entry, authored global styles, PWA manifest and worker, and Vite build output |
@@ -89,7 +89,7 @@ Express serves `public/index.html` for sign-in and all workspace routes. The Rea
 | Accounts, Payoff, Budget and Investments | Typed lifecycles own the valuation editors, report scopes, loan previews, plan edits and portfolio evidence. | Preserve recorded value, financing, history, and explicit Budget approval. |
 | Settings, Financial Analysis and Tax Documents | Profile-bound settings, scoped snapshot preparation and Reports document review. Reporting owns tax document validation and private sidecar persistence. | Preserve the request, credential and owner boundaries. |
 | Assets, manifest, service worker and Vite outputs | Express serves source assets from `frontend/public/` at existing URLs. Vite owns generated assets in `public/dashboard-assets/`. The PWA manifest and worker are directly served from `public/`. | Exercise old cache upgrades, production builds and Docker when changing static paths. |
-| Account and Imports domains | Accounts owns overview and historical evidence. Imports owns balance staging, list and approval, including the module used by setup and Upload History. | Keep read scopes, explicit approval, rollback and existing record formats stable. |
+| Account and Imports domains | Accounts owns overview, historical evidence and vehicle valuation adapters. Imports owns balance staging, list and approval, including the module used by setup and Upload History. | Keep read scopes, explicit approval, rollback and existing record formats stable. |
 | Savings domain (`backend/src/modules/savings`) | Owns goal and scenario route registration, typed allocation and purchase preparation, goal events, Cushion calculation and scoped forecast handoff. | The generic CRUD and persistence composition remain shared with the Express entry point. |
 | `lib/` and root `server.js` | Legacy server modules and operational scripts. Move domain by domain into `backend/src/modules/`, followed by composition and persistence when their callers are ready. | Inventory imports and scripts, retain API/SQLite compatibility and run independent financial oracles before removing forwarding paths. |
 

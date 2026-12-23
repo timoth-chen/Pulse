@@ -4,13 +4,13 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { join } = require('node:path');
-const { Store } = require('../lib/storage');
-const { createVerificationDirectory, removeVerificationDirectory, verificationEnvironment } = require('../lib/verification-storage');
+const { Store } = require('../backend/src/database/storage');
+const { createVerificationDirectory, removeVerificationDirectory, verificationEnvironment } = require('../backend/src/database/verification-storage');
 const { occurrence, splitPayments } = require('../backend/src/modules/bills/settlements');
 
 const worker = `
   const [directory, root, id] = process.argv.slice(1);
-  const { Store } = require(root + '/lib/storage');
+  const { Store } = require(root + '/backend/src/database/storage');
   const { validateLinks } = require(root + '/backend/src/modules/transactions/settlements');
   const store = new Store(directory);
   const db = store.load();

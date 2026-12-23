@@ -1,5 +1,5 @@
 'use strict';
-const { assertFixtureProfiles, configuredVerificationDirectory } = require('./lib/verification-storage');
+const { assertFixtureProfiles, configuredVerificationDirectory } = require('./backend/src/database/verification-storage');
 const verification = Object.hasOwn(process.env, 'PULSE_VERIFY_TOKEN') || Boolean(process.env.NODE_TEST_CONTEXT);
 if (verification) {
   const directory = configuredVerificationDirectory();
@@ -22,7 +22,7 @@ const fs = require('node:fs');
 const path = require('path');
 const crypto = require('crypto');
 const { captureBalances, overview: accountOverview } = require('./backend/src/modules/accounts/overview');
-const { Store } = require('./lib/storage');
+const { Store } = require('./backend/src/database/storage');
 const layouts = require('./shared/layout-preferences.mts');
 const { runStartupMigrations } = require('./backend/src/app/startup');
 const {linkTransfer,balanceChanges,validDate:validMovementDate,claimBalance}=require('./lib/money-movements');
@@ -374,7 +374,7 @@ require('./backend/src/modules/savings/routes')(app,{crud,requireAuth,getDb:()=>
 crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','shares','currentValue','costBasis','person']);
 crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth','owners','reportingShares','assetAccountId','amortizationMonths','mortgageTermMonths','renewalDate']);
 
-require('./lib/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/accounts/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/investments/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
 require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
 require('./backend/src/modules/investments/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});

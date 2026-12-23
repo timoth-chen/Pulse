@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const {
   createVerificationDirectory,
   removeVerificationDirectory,
-} = require("../lib/verification-storage");
+} = require("../backend/src/database/verification-storage");
 const test = require("node:test");
 const {
   alertUpdate,
@@ -10,7 +10,7 @@ const {
 } = require("../backend/src/modules/dashboard/attention");
 const { addDays } = require("../backend/src/modules/forecast/dates");
 const { scopedDb } = require("../lib/owner-scope");
-const { emptyDb, Store } = require("../lib/storage");
+const { emptyDb, Store } = require("../backend/src/database/storage");
 
 const today = "2026-12-08";
 const report = (data, states = new Map(), date = today) =>
