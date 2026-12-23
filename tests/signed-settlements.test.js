@@ -5,10 +5,10 @@ const { emptyDb } = require('../backend/src/database/storage');
 const { validate, revision } = require('../backend/src/modules/transactions/split-validation');
 const { claimRemaining, validateLinks } = require('../backend/src/modules/transactions/settlements');
 const { occurrence, splitPayments } = require('../backend/src/modules/bills/settlements');
-const { financialSummary } = require('../lib/categories');
+const { financialSummary } = require('../backend/src/modules/categories/categories');
 const { project } = require('../backend/src/modules/forecast/cash-plan');
 const { prepare } = require('../backend/src/modules/forecast/funds-setup');
-const { scopedDb } = require('../lib/owner-scope');
+const { scopedDb } = require('../backend/src/app/owner-scope');
 
 const rent = { id: 'rent', name: 'Rent reimbursement', category: 'Rent', amount: 1000, direction: 'incoming', frequency: 'monthly', nextDueDate: '2026-12-15', person: 'Avery', payFromAccountId: 'bank' };
 const internet = { ...rent, id: 'internet', name: 'Internet repayment', category: 'Internet & Streaming', amount: 50 };
@@ -112,7 +112,7 @@ test('outgoing mirrored allocation, advance payments and later bill edits respec
 });
 
 test('verified opposite bank records preserve cash and do not create a second settlement', () => {
-  const { transferCandidates, linkTransfer } = require('../lib/money-movements');
+  const { transferCandidates, linkTransfer } = require('../backend/src/modules/movements/money-movements');
   const { db, tx } = fixture();
   apply(db, tx, parts);
   db.accounts.push({ id: 'sender', name: 'Sender chequing', person: 'Morgan' });
@@ -131,7 +131,7 @@ test('verified opposite bank records preserve cash and do not create a second se
 });
 
 test('outside expenses and audited waivers change the obligation without creating bank activity', () => {
-  const { recordOutsideExpense, adjustClaim } = require('../lib/money-movements');
+  const { recordOutsideExpense, adjustClaim } = require('../backend/src/modules/movements/money-movements');
   const { db } = fixture();
   const claim = recordOutsideExpense(db, { creditor: 'Avery', debtor: 'Morgan', date: '2026-01-01', merchant: 'Synthetic outside groceries', category: 'Groceries', originalAmount: 200, amount: 100, tags: ['Trip'] }, 'Avery');
   assert.throws(() => adjustClaim(db, claim, { kind: 'waiver', amount: 12, reason: 'Synthetic reason' }, 'Morgan'), /creditor/);
@@ -157,7 +157,7 @@ test('shared recurring amounts are derived from Bills in both participant views 
 });
 
 test('mutual offsets require both creditors, settle both obligations once and create no cash activity', () => {
-  const { proposeOffset, decideOffset } = require('../lib/claim-offsets');
+  const { proposeOffset, decideOffset } = require('../backend/src/modules/movements/claim-offsets');
   const { db } = fixture();
   const first = { ...travel, amount: 60 };
   const second = { ...travel, id: 'second', creditor: first.debtor, debtor: first.creditor, amount: 60 };
@@ -188,7 +188,7 @@ test('mutual offsets require both creditors, settle both obligations once and cr
 });
 
 test('a dated recurring occurrence can offset a reciprocal claim and both creditors must reverse it', () => {
-  const { offsetObligation, proposeOffset, decideOffset } = require('../lib/claim-offsets');
+  const { offsetObligation, proposeOffset, decideOffset } = require('../backend/src/modules/movements/claim-offsets');
   const { personalClaimPositions } = require('../backend/src/modules/transactions/settlements');
   const { db } = fixture();
   const asOf = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());

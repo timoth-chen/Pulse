@@ -169,7 +169,7 @@ module.exports = (route, { getDb, saveDb, stageFor }) => {
           tags: transaction.tags,
           mcc: transaction.mcc,
         })),
-      categories: require('../../../../lib/categories').categoryCatalog(
+      categories: require('../categories/categories').categoryCatalog(
         getDb(),
       ),
       batchLimit: 50,

@@ -1,6 +1,6 @@
 "use strict";
-const { scopedDb } = require("../../../../lib/owner-scope"),
-  { categoryCatalog, financialSummary } = require("../../../../lib/categories");
+const { scopedDb } = require("../../app/owner-scope"),
+  { categoryCatalog, financialSummary } = require("../categories/categories");
 const pick = (r, fields) =>
   Object.fromEntries(
     fields
@@ -171,7 +171,7 @@ function snapshot(
         r,
         "id transactionId creditor debtor amount category date notes status",
       ),
-      outstanding: require("../../../../lib/money-movements").claimBalance(
+      outstanding: require("../movements/money-movements").claimBalance(
         view,
         r,
       ),

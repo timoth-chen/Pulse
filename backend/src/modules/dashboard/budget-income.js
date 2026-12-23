@@ -1,4 +1,4 @@
-const { financialSummary } = require("../../../../lib/categories");
+const { financialSummary } = require("../categories/categories");
 const { prepare } = require("../forecast/funds-setup");
 
 const cents = (amount) => Math.round(amount * 100);

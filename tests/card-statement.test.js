@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert/strict'),{estimate,add}=require('../lib/card-statement');
+const test=require('node:test'),assert=require('node:assert/strict'),{estimate,add}=require('../backend/src/modules/bills/card-statement');
 const make=()=>({accounts:[],transactions:[{id:'buy',account:'Card',date:'2026-11-05',amount:-1000},{id:'new',account:'Card',date:'2026-11-11',amount:-200},{id:'pay',account:'Card',date:'2026-11-12',amount:300}]});
 const card=()=>({id:'card',name:'Card',type:'credit',balance:900,balanceAsOf:'2026-11-12',statementCloseDate:'2026-11-10',paymentDueDate:'2026-12-01',transactionBalanceAnchor:{asOf:'2026-11-01',through:'2026-11-12',computedCents:90000}});
 test('automatic estimate allocates old statement payments before unbilled charges',()=>{const d=estimate(make(),card(),'2026-11-12');assert.equal(d.statementRemaining,700);assert.equal(d.unbilled,200);assert.equal(d.mode,'estimated');assert.equal(d.cycleStart,'2026-10-11');assert.equal(d.nextCloseDate,'2026-12-10');assert.equal(d.nextPaymentDueDate,'2027-01-01');});
@@ -13,8 +13,8 @@ test('Nov 14 cycle end, Nov 15 issue and Dec 5 due stay paired before and after 
 test('Wealthsimple weekend due dates move to Monday without moving the monthly anchor',()=>{
  const c={...card(),name:'Wealthsimple Visa',statementCloseDate:'2026-11-14',paymentDueDate:'2026-12-05'};
  const r=estimate(make(),c,'2026-11-16');assert.equal(r.nominalPaymentDueDate,'2026-12-05');assert.equal(r.paymentDueDate,'2026-12-07');assert.equal(r.nextPaymentDueDate,'2027-01-05');assert.equal(c.paymentDueDate,'2026-12-05');
- const sunday=require('../lib/card-due-date').effective(c,'2026-12-06');assert.equal(sunday,'2026-12-07');
- assert.equal(require('../lib/card-due-date').effective({...c,name:'Other card'},'2026-12-05'),'2026-12-05');
+ const sunday=require('../backend/src/modules/bills/card-due-date').effective(c,'2026-12-06');assert.equal(sunday,'2026-12-07');
+ assert.equal(require('../backend/src/modules/bills/card-due-date').effective({...c,name:'Other card'},'2026-12-05'),'2026-12-05');
 });
 
 test('Rogers cashback after close applies to the next cycle while a posted payment settles the statement',()=>{

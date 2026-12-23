@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {balanceChanges,linkTransfer,createClaim,allocateRepayment,claimBalance,rebuildRepayment}=require('../lib/money-movements');
-const {financialSummary}=require('../lib/categories');
+const {balanceChanges,linkTransfer,createClaim,allocateRepayment,claimBalance,rebuildRepayment}=require('../backend/src/modules/movements/money-movements');
+const {financialSummary}=require('../backend/src/modules/categories/categories');
 function fixture(){return {users:[{name:'Timothy'},{name:'Rebekah'}],accounts:[{id:'cash',name:'Checking',type:'checking',person:'Timothy',balance:1000},{id:'card',name:'Card',type:'credit',person:'Timothy',balance:100}],categories:[],transactions:[],transferLinks:[],reimbursements:[],repaymentAllocations:[]};}
 const expense=()=>({id:'purchase',date:'2026-11-05',merchant:'Dinner',category:'Restaurants & Eating Out',person:'Timothy',account:'Card',amount:-100});
 test('cash-to-card payment reduces cash and debt equally; linking imported legs never rewrites balances',()=>{const db=fixture(),delta=balanceChanges(db.accounts[0],db.accounts[1],100);assert.deepEqual(delta,{from:-100,to:-100});assert.equal(1000+delta.from-(100+delta.to),900);db.transactions=[{id:'out',date:'2026-11-05',account:'Checking',amount:-100,category:'Other Income'},{id:'in',date:'2026-11-05',account:'Card',amount:100,category:'Other Income'}];const before=structuredClone(db.accounts);linkTransfer(db,'out','in','Timothy');assert.deepEqual(db.accounts,before);const summary=financialSummary(db.transactions,db.categories);assert.equal(summary.income,0);assert.equal(summary.spending,0);assert.throws(()=>linkTransfer(db,'out','in','Timothy'));});

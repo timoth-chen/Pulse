@@ -1,7 +1,7 @@
 'use strict';
-const {recurring}=require('../backend/src/modules/forecast/dates');
-const {belongsToAccount,postedDate}=require('./account-ledger');
-const {ownerMatches,recordOwners}=require('./owner-scope');
+const {recurring}=require('../forecast/dates');
+const {belongsToAccount,postedDate}=require('../accounts/account-ledger');
+const {ownerMatches,recordOwners}=require('../../app/owner-scope');
 const {validDate}=require('./payroll');
 
 const normalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -49,7 +49,7 @@ function predict(db,owner,employer,date,end,{fundingAccount}={}){
  return {
   owner,employer:latest.employer,recordId:latest.id,sourceDate:latest.payDate,amount,
   hourlyRate:latest.hourlyRate??null,regularHours:latest.regularHours??null,frequency,dates,nextDate:dates[0]||'',
-  nonBusinessDates:dates.filter(d=>!require('./canadian-business-days').isBusinessDay(d)),
+  nonBusinessDates:dates.filter(d=>!require('../../financial/canadian-business-days').isBusinessDay(d)),
   basis:deposits.length?'Average of the last 3 posted paycheques':'Latest verified net pay',
   warning:age>45?'Latest '+(deposits.length?'payroll activity':'statement')+' is '+age+' days old. Check the estimate if your pay changed.':'',
  };

@@ -1,11 +1,11 @@
 'use strict';
 // A planning estimate only: never creates income transactions or saved allocations.
-const {expand,categoryInfo}=require('./categories');
+const {expand,categoryInfo}=require('../categories/categories');
 function estimatePlans(db,month,today){
  if(month<today.slice(0,7))return [];
  const cutoff=today.slice(0,7),periods=[];
  for(let n=1;n<=3;n++){const d=new Date(cutoff+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-n);periods.push(d.toISOString().slice(0,7));}
- const payrollPlans=require('./payroll-forecast').monthlyPlans(db,month,today);
+ const payrollPlans=require('../payroll/payroll-forecast').monthlyPlans(db,month,today);
  const byOwner=new Map();
  for(const t of expand((db.transactions||[]).filter(t=>!t.pending&&!t.hidden))){
   if(t.category!=='Paychecks'||Number(t.amount)<=0||!periods.includes(t.date.slice(0,7)))continue;

@@ -1,5 +1,5 @@
 'use strict';
-const { alreadySeparated } = require('../../../../lib/splits');
+const { alreadySeparated } = require('./splits');
 const { validateRule, matches, applyRules } = require('./workflow');
 module.exports = function (
   app,

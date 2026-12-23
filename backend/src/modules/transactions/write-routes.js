@@ -370,7 +370,7 @@ module.exports = function registerTransactionWriteRoutes(
     const db = getDb();
     const tx = editableTransaction(req, res, db);
     if (!tx) return;
-    const { feeSplit, alreadySeparated } = require("../../../../lib/splits");
+    const { feeSplit, alreadySeparated } = require("./splits");
     if (tx.pending || linkedTransaction(db, tx) ||
         alreadySeparated(tx, db.transactions) ||
         !/chexy/i.test([tx.merchant, tx.displayName, tx.originalName, tx.originalStatement].join(" "))) {

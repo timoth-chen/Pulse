@@ -9,14 +9,14 @@ function agenda(db,date,days=30){const {recurring}=require('../forecast/dates'),
  for(const l of db.loans.filter(l=>Number(l.balance)>0))for(const on of recurring(l.nextDueDate,'monthly',date,end))if(!loanIsScheduled(db,l.id,on))upcoming.push({id:l.id,type:'loan',name:l.name,date:on,amount:Number(l.monthlyPayment||0),kind:'fixed',group:'personal',accountId:l.payFromAccountId||'',status:'upcoming'});
  const pastStart=new Date(date+'T12:00:00Z');pastStart.setUTCDate(pastStart.getUTCDate()-30);const historyFrom=pastStart.toISOString().slice(0,10),unscheduledCards=[];
  for(const card of db.accounts.filter(a=>a.type==='credit'&&!a.archived)){
-  const statement=require('../../../../lib/card-statement').estimate(db,card,date);
+  const statement=require('./card-statement').estimate(db,card,date);
   if(!statement){unscheduledCards.push({id:card.id,name:card.name});continue;}
   const addCard=(due,amount,estimated,statementCloseDate)=>{if(amount<=0||due>end)return;upcoming.push({id:card.id,type:'credit-card',name:card.name,date:due,amount,estimate:estimated,kind:estimated?'variable':'fixed',group:'personal',accountId:card.payFromAccountId||'',status:due<date?'unconfirmed':'upcoming',statementCloseDate,
     outstandingVerified:!estimated&&card.statementBalanceAsOf>due&&card.statementBalanceAsOf<=date});};
   addCard(statement.paymentDueDate,statement.statementRemaining,statement.estimated,statement.statementCloseDate);
   if(statement.nextPaymentDueDate<=end)addCard(statement.nextPaymentDueDate,statement.unbilled,true,statement.nextCloseDate);
  }
- const cardPayments=(db.transactions||[]).filter(t=>!t.pending&&!t.hidden&&t.category==='Credit Card Payment'&&Number(t.amount)>0&&t.date>=historyFrom&&t.date<=date).flatMap(t=>{const card=db.accounts.find(a=>a.type==='credit'&&(a.id===t.accountId||require('../../../../lib/account-names').matches(a,t.account)));return card?[{id:'card-payment:'+t.id,name:card.name,date:t.date,amount:Number(t.amount),accountId:card.id,transactionId:t.id,source:'transaction-match',paymentType:'credit-card'}]:[];});
+ const cardPayments=(db.transactions||[]).filter(t=>!t.pending&&!t.hidden&&t.category==='Credit Card Payment'&&Number(t.amount)>0&&t.date>=historyFrom&&t.date<=date).flatMap(t=>{const card=db.accounts.find(a=>a.type==='credit'&&(a.id===t.accountId||require('../accounts/account-names').matches(a,t.account)));return card?[{id:'card-payment:'+t.id,name:card.name,date:t.date,amount:Number(t.amount),accountId:card.id,transactionId:t.id,source:'transaction-match',paymentType:'credit-card'}]:[];});
  for(const row of upcoming){
   const b=db.bills.find(b=>b.id===row.id);
   if(!b)continue;

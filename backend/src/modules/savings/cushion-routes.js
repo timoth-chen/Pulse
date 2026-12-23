@@ -8,7 +8,7 @@ module.exports = (app, { requireAuth, getDb, readDb, saveDb, id }) => {
     );
   app.get("/api/cushion", requireAuth, (req, res) => {
     const date = String(req.query.date || "");
-    if (!require("../../../../lib/payroll").validDate(date))
+    if (!require("../payroll/payroll").validDate(date))
       return res.status(400).json({ error: "Choose a valid date." });
     const stored = planFor(req) || {},
       plan = { source: "planned", ...stored };
@@ -96,7 +96,7 @@ module.exports = (app, { requireAuth, getDb, readDb, saveDb, id }) => {
         throw Error(
           "Save your cushion plan and Funds Check cash-flow setup first.",
         );
-      if (!require("../../../../lib/payroll").validDate(date))
+      if (!require("../payroll/payroll").validDate(date))
         throw Error("Choose a valid date.");
       if (!readDb(req).accounts.some((a) => a.id === setup.accountId))
         throw Error("Review the chequing account in Funds Check.");
@@ -173,7 +173,7 @@ module.exports = (app, { requireAuth, getDb, readDb, saveDb, id }) => {
     try {
       const plan = planFor(req),
         date = String(req.body.date || "");
-      if (!plan || !require("../../../../lib/payroll").validDate(date))
+      if (!plan || !require("../payroll/payroll").validDate(date))
         throw Error("Save and review the cushion plan first.");
       const result = require("./cushion-plan").analyse(
         readDb(req),

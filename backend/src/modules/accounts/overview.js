@@ -51,7 +51,7 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
   const match = a => reportingMatch(a,owner) && (!group || a.group === group) && ((!account&&!query&&!validMin&&!validMax)||keys.has(a.key));
   const hiddenKeys=new Set(all.filter(a=>a.includeInOverview===false).map(a=>a.key));
   const graphMatch=a=>match(a)&&(!hiddenKeys.has(a.key)||!!account);
-  const history = require('../../../../lib/account-ledger').history(db,today);
+  const history = require('./account-ledger').history(db,today);
   const latest = new Map(history.map(h => [h.key, h]));
   const items = all.filter(a=>!a.archived&&match(a)).map(a => ({ ...a, balance: cents(a.balance) / 100, reportingBalance: reportingCents(a,cents(a.balance),owner)/100,
     balanceRecordedAt: latest.get(a.key)?.at || null,

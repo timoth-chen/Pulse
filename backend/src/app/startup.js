@@ -1,8 +1,8 @@
 'use strict';
 
-const { syncOwnerProfiles } = require('../../../lib/profiles');
-const migrateCardSchedules = require('../../../lib/funds-bills-migration');
-const migrateChexyTiming = require('../../../lib/chexy-timing-migration');
+const { syncOwnerProfiles } = require('./profiles');
+const migrateCardSchedules = require('../modules/bills/funds-bills-migration');
+const migrateChexyTiming = require('../modules/bills/chexy-timing-migration');
 
 function runStartupMigrations(db, id, save, requireExisting) {
   const steps = [

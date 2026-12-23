@@ -1,7 +1,7 @@
 'use strict';
 
-const { belongsToAccount } = require('../../../../lib/account-ledger');
-const { recordOwners, ownerMatches } = require('../../../../lib/owner-scope');
+const { belongsToAccount } = require('../accounts/account-ledger');
+const { recordOwners, ownerMatches } = require('../../app/owner-scope');
 const bills = require('../bills/settlements');
 
 function claimPayments(db, claimId, omitId) {

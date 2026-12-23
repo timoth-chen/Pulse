@@ -1,6 +1,6 @@
 'use strict';
 
-const { categoryCatalog } = require('../../../../lib/categories');
+const { categoryCatalog } = require('../categories/categories');
 const { validate: validateMcc } = require('./mcc-cleanup');
 const fields = new Set(['merchant', 'category', 'tags', 'mcc']);
 const tags = (text) => new Set(String(text || '').split(',').map((tag) => tag.trim()).filter(Boolean));
@@ -63,5 +63,5 @@ function parse(stage, text, db) {
  return { format: json ? 'JSON' : 'CSV', proposals, count: proposals.length, rowsReviewed: new Set(stage.cleanupBatch.rowIds).size };
 }
 
-function destination(db,text,userId){if(typeof text!=='string'||text.length>2000000)throw Error('Use a response up to 2 MB.');text=text.trim().replace(/^```(?:json|csv)?\s*/i,'').replace(/\s*```$/,'');let importId;if(text.startsWith('{')){let payload;try{payload=JSON.parse(text);}catch{throw Error('Copy the complete JSON response.');}importId=payload.importId;}else{const rows=require('../../../../lib/csv').parseCsv(text),headers=rows.shift()?.map(h=>h.trim()),index=headers?.indexOf('importId');if(index===undefined||index<0)throw Error('The cleanup CSV needs an importId column.');const ids=[...new Set(rows.map(row=>row[index]?.trim()).filter(Boolean))];if(ids.length!==1)throw Error('The response must identify one import draft.');importId=ids[0];}const stage=db.transactionImports.find(s=>s.id===importId&&s.userId===userId);if(!stage)throw Error('No accessible import matches this response. Use a prompt from your current draft.');return {id:stage.id,filename:stage.filename,status:stage.status,createdAt:stage.createdAt,hasBatch:!!stage.cleanupBatch};}
+function destination(db,text,userId){if(typeof text!=='string'||text.length>2000000)throw Error('Use a response up to 2 MB.');text=text.trim().replace(/^```(?:json|csv)?\s*/i,'').replace(/\s*```$/,'');let importId;if(text.startsWith('{')){let payload;try{payload=JSON.parse(text);}catch{throw Error('Copy the complete JSON response.');}importId=payload.importId;}else{const rows=require('./csv').parseCsv(text),headers=rows.shift()?.map(h=>h.trim()),index=headers?.indexOf('importId');if(index===undefined||index<0)throw Error('The cleanup CSV needs an importId column.');const ids=[...new Set(rows.map(row=>row[index]?.trim()).filter(Boolean))];if(ids.length!==1)throw Error('The response must identify one import draft.');importId=ids[0];}const stage=db.transactionImports.find(s=>s.id===importId&&s.userId===userId);if(!stage)throw Error('No accessible import matches this response. Use a prompt from your current draft.');return {id:stage.id,filename:stage.filename,status:stage.status,createdAt:stage.createdAt,hasBatch:!!stage.cleanupBatch};}
 module.exports = { parse, destination, validateProposals };

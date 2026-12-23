@@ -1,10 +1,11 @@
 "use strict";
 
-const accountNames = require("../../../../lib/account-names");
-const { estimate } = require("../../../../lib/card-statement");
+const accountNames = require("./account-names");
+const { estimate } = require("../bills/card-statement");
 const { attachmentCounts } = require("../transactions/attachment-routes");
 const { captureBalances, overview } = require("./overview");
 const { accountOverviewQuery, accountPeriod } = require("./overview-query.cts");
+const { validDate: validMovementDate } = require("../movements/money-movements");
 const observations = require("./historical-observations");
 
 const accountKinds = new Set(["account", "loan"]);
@@ -99,6 +100,22 @@ function registerAccountRoutes(app, { requireAuth, getDb, readDb, saveDb, saveOb
       reload();
       res.status(400).json({ error: error.message });
     }
+  });
+
+  app.post('/api/accounts/:id/reward-history',requireAuth,(req,res)=>{
+   const account=readDb(req).accounts.find(a=>a.id===req.params.id&&a.type==='credit');
+   if(!account)return res.status(404).json({error:'Choose a credit card.'});
+   const {date,unit}=req.body,amount=Number(req.body.amount),cents=Math.round(amount*100);
+   if(!validMovementDate(date)||!['points','cashback'].includes(unit)||req.body.amount===''||
+     req.body.amount==null||!Number.isFinite(amount)||amount<0||amount>1e9||
+     (unit==='points'&&!Number.isInteger(amount))){
+     return res.status(400).json({error:'Enter a date and a valid rewards balance.'});
+   }
+   const record=getDb().accounts.find(a=>a.id===account.id);
+   const entry={date,unit,amount:cents/100};
+   record.rewardHistory=(record.rewardHistory||[]).filter(r=>r.date!==date||r.unit!==unit);
+   record.rewardHistory.push(entry);
+   saveDb();res.json({entry});
   });
 }
 

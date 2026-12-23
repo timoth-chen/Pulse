@@ -1,6 +1,6 @@
 'use strict';
-const {validDate}=require('../../../../lib/payroll');
-const {postedActivity,postedDate}=require('../../../../lib/account-ledger');
+const {validDate}=require('../payroll/payroll');
+const {postedActivity,postedDate}=require('../accounts/account-ledger');
 const {day,addDays,recurring}=require('./dates');
 const settlements=require('../bills/settlements');
 const cents=v=>Math.round(Number(v)*100);

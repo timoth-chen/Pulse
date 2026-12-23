@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import storage from "../backend/src/database/storage.js";
 import investment from "../backend/src/modules/investments/investment-history.js";
-import payroll from "../lib/payroll.js";
+import payroll from "../backend/src/modules/payroll/payroll.js";
 import {
   chooseSelect,
   seedAcceptance,

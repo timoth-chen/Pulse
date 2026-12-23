@@ -1,10 +1,10 @@
 "use strict";
 
 const { overview: accountOverview } = require("../accounts/overview");
-const { scopedDb, ownerKey } = require("../../../../lib/owner-scope");
+const { scopedDb, ownerKey } = require("../../app/owner-scope");
 const {
   validDate: validMovementDate,
-} = require("../../../../lib/money-movements");
+} = require("../movements/money-movements");
 const { addDays, addMonths, periodFor, shiftAnchor } = require("./period.cts");
 const { dashboardReport, dashboardHome, torontoDay } = require("./report");
 const { alertUpdate, dashboardAttention } = require("./attention");

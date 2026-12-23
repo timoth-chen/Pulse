@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const payroll=require('./payroll'),{scopedDb}=require('./owner-scope'),{flowKind}=require('./categories');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const payroll=require('./payroll'),{scopedDb}=require('../../app/owner-scope'),{flowKind}=require('../categories/categories');
 module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory})=>{
  app.use('/api/payroll',(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
  const folder=path.join(directory,'payroll-documents');let extracting=false;

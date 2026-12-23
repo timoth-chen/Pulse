@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { sync } = require('../lib/account-ledger');
+const { sync } = require('../backend/src/modules/accounts/account-ledger');
 const { prepare } = require('../backend/src/modules/forecast/funds-setup');
 const { project } = require('../backend/src/modules/forecast/cash-plan');
 const capture = require('../backend/src/modules/imports/capture-reconcile');

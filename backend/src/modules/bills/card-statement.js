@@ -1,5 +1,5 @@
  'use strict';
-const names=require('./account-names'),cents=v=>Math.round(Number(v)*100);
+const names=require('../accounts/account-names'),cents=v=>Math.round(Number(v)*100);
 function add(date,n){const d=new Date(date+'T12:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));return d.toISOString().slice(0,10);}
 function nextCycleReward(card, transaction) {
   return transaction.amount > 0 && /rogers/i.test([card.name, card.institution].join(' ')) &&

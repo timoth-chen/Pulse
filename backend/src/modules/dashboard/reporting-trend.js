@@ -1,5 +1,5 @@
 const { addDays, day } = require("../forecast/dates");
-const { financialSummary } = require("../../../../lib/categories");
+const { financialSummary } = require("../categories/categories");
 
 const groupings = ["daily", "weekly", "monthly", "quarterly", "yearly"];
 const dayMs = 86_400_000;

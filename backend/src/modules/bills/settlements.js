@@ -1,7 +1,7 @@
 'use strict';
 
-const { belongsToAccount, postedDate } = require('../../../../lib/account-ledger');
-const { ownerMatches, recordOwners } = require('../../../../lib/owner-scope');
+const { belongsToAccount, postedDate } = require('../accounts/account-ledger');
+const { ownerMatches, recordOwners } = require('../../app/owner-scope');
 const cost = require('./cost');
 
 const cents = value => Math.round(Number(value) * 100);
@@ -9,7 +9,7 @@ const direction = bill => bill.direction === 'incoming' ? 1 : -1;
 const settlementDate = transaction => postedDate(transaction) || transaction.date;
 
 function isOccurrence(bill, date) {
-  if (typeof date !== 'string' || !require('../../../../lib/payroll').validDate(date)) return false;
+  if (typeof date !== 'string' || !require('../payroll/payroll').validDate(date)) return false;
   const schedule = require('./schedule');
   const anchor = bill.scheduleAnchorDate || bill.startDate || bill.nextDueDate;
   return !!anchor && date >= anchor && schedule.active(bill, date) &&

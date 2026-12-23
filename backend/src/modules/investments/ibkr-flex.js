@@ -1,7 +1,7 @@
 'use strict';
 const {XMLParser,XMLValidator}=require('fast-xml-parser'),crypto=require('node:crypto'),values=require('./investment-values'),history=require('./investment-history');
 const BASE='https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService',list=v=>v===undefined||v===null||v===''?[]:Array.isArray(v)?v:[v],hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const date=v=>{const s=String(v||'').slice(0,8),out=s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(!/^\d{8}$/.test(s)||!require('../../../../lib/payroll').validDate(out))throw Error('IBKR report has an invalid date.');return out;};
+const date=v=>{const s=String(v||'').slice(0,8),out=s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(!/^\d{8}$/.test(s)||!require('../payroll/payroll').validDate(out))throw Error('IBKR report has an invalid date.');return out;};
 const number=(v,label)=>{if(v===undefined||v===null||v===''||!Number.isFinite(Number(v)))throw Error('IBKR report is missing '+label+'.');return Number(v);};
 function xml(text){if(typeof text!=='string'||text.length>12*1024*1024||/<!DOCTYPE|<!ENTITY/i.test(text)||XMLValidator.validate(text)!==true)throw Error('IBKR returned invalid or oversized XML.');return new XMLParser({ignoreAttributes:false,attributeNamePrefix:'',parseAttributeValue:false,parseTagValue:false,processEntities:false}).parse(text);}
 async function report({token,queryId},{fetchText=async url=>{try{const r=await fetch(url,{signal:AbortSignal.timeout(25000),redirect:'error'});if(!r.ok)throw Error();return await r.text();}catch{throw Error('Could not reach IBKR. Previous balances are unchanged.');}},wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){

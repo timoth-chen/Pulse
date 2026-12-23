@@ -21,18 +21,17 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('path');
 const crypto = require('crypto');
-const { captureBalances, overview: accountOverview } = require('./backend/src/modules/accounts/overview');
+const { captureBalances } = require('./backend/src/modules/accounts/overview');
 const { Store } = require('./backend/src/database/storage');
-const layouts = require('./shared/layout-preferences.mts');
 const { runStartupMigrations } = require('./backend/src/app/startup');
-const {linkTransfer,balanceChanges,validDate:validMovementDate,claimBalance}=require('./lib/money-movements');
-const {alreadySeparated}=require('./lib/splits');
-const {categoryInfo,categoryCatalog,financialSummary,flowKind}=require('./lib/categories');
-const {budgetMonth,portions}=require('./lib/planning');
+const { validDate: validMovementDate } = require('./backend/src/modules/movements/money-movements');
+const { partnerBalances: netPartnerBalances, registerTransferRoutes } = require('./backend/src/modules/movements/transfer-routes');
+const {alreadySeparated}=require('./backend/src/modules/transactions/splits');
+const {categoryCatalog,flowKind}=require('./backend/src/modules/categories/categories');
 const { registerLoanRoutes, loanProgress } = require('./backend/src/modules/loans/routes');
 const { sync: syncLoanLedger } = require('./backend/src/modules/loans/loan-ledger');
-const {syncOwnerProfiles}=require('./lib/profiles');
-const { scopedDb, ownerOptions, ownerMatches, recordOwners } = require('./lib/owner-scope');
+const {syncOwnerProfiles}=require('./backend/src/app/profiles');
+const { scopedDb, ownerOptions, ownerMatches, recordOwners } = require('./backend/src/app/owner-scope');
 
 const PORT = verification ? 0 : process.env.PORT || 8080;
 const HOST = verification ? '127.0.0.1' : process.env.HOST;
@@ -44,16 +43,16 @@ const store = new Store(DATA_DIR,{requireExisting});
 let db = store.load();
 function saveDb(confirmedAccountId) {
   syncOwnerProfiles(db);
-  require('./lib/chexy-fee-splits').apply(db,{id:()=>crypto.randomUUID()});
-  require('./lib/account-ledger').sync(db, undefined, confirmedAccountId);
-  require('./lib/account-ledger').recordHistory(db);
+  require('./backend/src/modules/transactions/chexy-fee-splits').apply(db,{id:()=>crypto.randomUUID()});
+  require('./backend/src/modules/accounts/account-ledger').sync(db, undefined, confirmedAccountId);
+  require('./backend/src/modules/accounts/account-ledger').recordHistory(db);
   require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
   syncLoanLedger(db);
   captureBalances(db);
   try { store.save(db); } catch(e) { db=store.load(); throw e; }
 }
 const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(syncLoanLedger(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
-const markContributions = require('./lib/budget-repayments').markContributions;
+const markContributions = require('./backend/src/modules/budget/budget-repayments').markContributions;
 function readFinancialDb(req) {
   const view = readDb(req);
   const classified = markContributions(db);
@@ -61,9 +60,11 @@ function readFinancialDb(req) {
 }
 
 const id = () => crypto.randomUUID();
+const { registerSummaryRoutes, summarise: summariseTransactions } = require('./backend/src/modules/reporting/summary-routes');
 const nowIso = () => new Date().toISOString();
 const round = n => Math.round((Number(n) || 0) * 100) / 100;
 const todayStr = () => new Date().toISOString().slice(0, 10);
+const summarise = (list, options) => summariseTransactions(db, list, resolvedPerson, round, options);
 
 // ---------- auth ----------
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -96,9 +97,9 @@ const publicUser = u => ({ id: u.id, name: u.name, email: u.email });
 
 const { addDays, addMonths } = require('./backend/src/modules/dashboard/period.cts');
 
-// ---------- CSV ----------
+// Account identity and transaction classification shared by route registrations.
 const isTransferTx=tx=>tx.splits?.length?tx.splits.every(s=>flowKind({...tx,...s,splits:undefined},db.categories)==='transfer'):flowKind(tx,db.categories)==='transfer';
-function accountByName(name) { return require('./lib/account-names').find(db,name); }
+function accountByName(name) { return require('./backend/src/modules/accounts/account-names').find(db,name); }
 function resolvedPerson(tx) {
   if (tx.person) return tx.person;
   const acc = accountByName(tx.account);
@@ -129,7 +130,7 @@ function validAccount(a, res) {
 function validLoan(loan,res){
   const numeric=['originalAmount','apr','monthlyPayment'];
   if(typeof loan.name!=='string'||!loan.name.trim()||!Number.isFinite(Number(loan.balance))||numeric.some(k=>loan[k]!==undefined&&loan[k]!==null&&loan[k]!==''&&(!Number.isFinite(Number(loan[k]))||Number(loan[k])<0))){res.status(400).json({error:'Enter a loan name, finite balance, and nonnegative APR, payment and original principal when known.'});return false;}
-  if(['balanceAsOf','startDate','repaymentStartDate','maturityDate','nextDueDate'].some(k=>loan[k]&&!require('./lib/payroll').validDate(loan[k]))){res.status(400).json({error:'Enter valid loan dates.'});return false;}
+  if(['balanceAsOf','startDate','repaymentStartDate','maturityDate','nextDueDate'].some(k=>loan[k]&&!require('./backend/src/modules/payroll/payroll').validDate(loan[k]))){res.status(400).json({error:'Enter valid loan dates.'});return false;}
   try{assetOwnership.validateLoan(db,loan);}catch(error){res.status(400).json({error:error.message});return false;}
   if(loan.includeInOverview!==undefined&&typeof loan.includeInOverview!=='boolean'){res.status(400).json({error:'Overview visibility must be on or off.'});return false;}
   return true;
@@ -142,7 +143,7 @@ function validPlanning(key,b,res){
  if(key==='buckets'){try{assetOwnership.validatePurchasePlan(b);}catch(e){error=e.message;}}
  if(key==='buckets'&&(!String(b.name||'').trim()||!positive(b.targetAmount,false)||!positive(b.currentAmount)||b.targetDate&&!date(b.targetDate)||b.monthlyContribution!==undefined&&!positive(b.monthlyContribution)))error='Enter a goal name, positive target, nonnegative balance/contribution and valid target date.';
  if(key==='bills'&&((b.status&&!['active','paused','cancelled'].includes(b.status))||(b.direction!==undefined&&!['incoming','outgoing'].includes(b.direction))||(b.billGroup&&!['household','personal'].includes(b.billGroup))||(b.startDate&&!date(b.startDate))||(b.endDate&&!date(b.endDate))||(b.startDate&&b.endDate&&b.startDate>b.endDate)))error='Review bill status and start/end dates.';
- if(key==='bills'){try{assetOwnership.validateLease(db,b);require('./lib/budget-shares').validate(db,b);}catch(e){error=e.message;}}
+ if(key==='bills'){try{assetOwnership.validateLease(db,b);require('./backend/src/modules/budget/budget-shares').validate(db,b);}catch(e){error=e.message;}}
  if(key==='bills'&&['statementDate','amountReviewedStatementDate'].some(k=>b[k]&&!date(b[k])))error='Choose a valid statement date.';
  if(key==='bills'&&(b.providerDueDate&&!date(b.providerDueDate)||b.matchMerchant!==undefined&&(typeof b.matchMerchant!=='string'||b.matchMerchant.length>200)))error='Check the merchant match and provider payment date.';
  if(key==='bills'&&(b.paymentMethod&&!['direct','chexy'].includes(b.paymentMethod)||b.paymentMethod==='chexy'&&(!date(b.providerDueDate)||b.chargeLeadBusinessDays!==undefined&&(!Number.isInteger(Number(b.chargeLeadBusinessDays))||Number(b.chargeLeadBusinessDays)<1||Number(b.chargeLeadBusinessDays)>15))||b.providerScheduleAnchorDate&&!date(b.providerScheduleAnchorDate)||b.providerDueDayRule&&!['calendar','next-business-day'].includes(b.providerDueDayRule)))error='Check the payment method, provider date and business-day lead time.';
@@ -157,7 +158,7 @@ function validPlanning(key,b,res){
 function hasBillAllocations(billId) {
   const bill = db.bills.find(record => record.id === billId);
   return Object.keys(bill?.settlementOccurrences || {}).length > 0 ||
-    require('./lib/claim-offsets').hasPendingOffset(db, id => id.slice(0,-11) === billId) ||
+    require('./backend/src/modules/movements/claim-offsets').hasPendingOffset(db, id => id.slice(0,-11) === billId) ||
     db.transactions.some(transaction=>transaction.splits?.some(part=>part.settlement?.type==='bill'&&part.settlement.billId===billId));
 }
 // ---------- generic CRUD helper ----------
@@ -168,11 +169,11 @@ function crud(app, route, key, fields) {
       (item.lease&&ownerMatches(item.lease.lessees,scope)) ||
       Object.entries(item.budgetShares || {}).some(([person, amount]) => amount > 0 && ownerMatches(person, scope)) ||
       (item.budgetFeePerson && ownerMatches(item.budgetFeePerson, scope))));
-  app.get(route, requireAuth, (req, res) => res.json({ items: key==='accounts'?readDb(req)[key].map(a=>require('./lib/account-names').identity(a)):readDb(req)[key] }));
+  app.get(route, requireAuth, (req, res) => res.json({ items: key==='accounts'?readDb(req)[key].map(a=>require('./backend/src/modules/accounts/account-names').identity(a)):readDb(req)[key] }));
   app.post(route, requireAuth, (req, res) => {
     if(key==='accounts'&&req.body.displayName!==undefined)req.body.name=req.body.displayName;
     if (key === 'accounts' && !validAccount(req.body, res)) return;
-    if(key==='accounts'){try{require('./lib/account-names').validate(db,null,req.body.name);}catch(e){return res.status(400).json({error:e.message});}}
+    if(key==='accounts'){try{require('./backend/src/modules/accounts/account-names').validate(db,null,req.body.name);}catch(e){return res.status(400).json({error:e.message});}}
     if(key==='loans'&&!validLoan(req.body,res))return;
     if(!validPlanning(key,req.body,res))return;
     if(key==='accounts'&&req.body.owners!==undefined)req.body.person=req.body.owners.length>1?'Household / Joint':req.body.owners[0]||'';
@@ -180,13 +181,13 @@ function crud(app, route, key, fields) {
     for (const f of fields) if (req.body && req.body[f] !== undefined) item[f] = req.body[f];
     if(key==='budgets'&&db.budgets.some(b=>b.category.toLowerCase()===String(item.category).toLowerCase()&&(b.person||'').toLowerCase()===(item.person||'').toLowerCase()))return res.status(409).json({error:'This owner already has a budget for that category. Edit its template or monthly plan.'});
     if(key==='accounts'){item.sourceName=item.name;item.displayName=item.name;}
-    if(key==='bills'){if(item.paymentMethod==='chexy')item.nextDueDate=require('./lib/canadian-business-days').shift(item.providerDueDate,-Number(item.chargeLeadBusinessDays??3));item.scheduleAnchorDate=item.nextDueDate;if(item.paymentMethod==='chexy')item.providerScheduleAnchorDate||=item.providerDueDate;}
+    if(key==='bills'){if(item.paymentMethod==='chexy')item.nextDueDate=require('./backend/src/financial/canadian-business-days').shift(item.providerDueDate,-Number(item.chargeLeadBusinessDays??3));item.scheduleAnchorDate=item.nextDueDate;if(item.paymentMethod==='chexy')item.providerScheduleAnchorDate||=item.providerDueDate;}
     db[key].push(item); saveDb(); res.json({ item });
   });
   app.put(route + '/:id', requireAuth, (req, res) => {
     const item = db[key].find(x => x.id === req.params.id);
     if (!item || !available(item, String(req.query.scopeOwner || ''))) return res.status(404).json({ error: 'Not found' });
-    if(key==='accounts'&&req.body.sourceName!==undefined&&req.body.sourceName!==require('./lib/account-names').identity(item).sourceName)return res.status(400).json({error:'Imported names stay unchanged. Edit the display name.'});
+    if(key==='accounts'&&req.body.sourceName!==undefined&&req.body.sourceName!==require('./backend/src/modules/accounts/account-names').identity(item).sourceName)return res.status(400).json({error:'Imported names stay unchanged. Edit the display name.'});
     if(key==='accounts'&&req.body.displayName!==undefined)req.body.name=req.body.displayName;
     if (key === 'accounts' && !validAccount({ ...item, ...req.body }, res)) return;
     const confirmBalance=key==='accounts'&&req.body.confirmBalance===true;
@@ -202,9 +203,9 @@ function crud(app, route, key, fields) {
     if(key==='loans'&&req.body.balance!==undefined&&(Number(req.body.balance)!==Number(item.balance)||req.body.balanceAsOf&&req.body.balanceAsOf!==item.balanceAsOf)){delete item.paymentBalanceAnchor;item.balanceAsOf=req.body.balanceAsOf||todayStr();}
     if(key==='loans'&&item.paymentBalanceAnchor&&req.body.nextDueDate&&req.body.nextDueDate!==item.nextDueDate)item.paymentBalanceAnchor.nextDueDate=req.body.nextDueDate;
     const previousGoalAmount=key==='buckets'?Number(item.currentAmount):null;const previousLoanBalance=key==='loans'?Number(item.balance):null;
-    if(key==='accounts'&&req.body.name!==undefined){try{req.body.name=req.body.name.trim();require('./lib/account-names').rename(db,item,req.body.name,{actor:req.user.name,id});}catch(e){return res.status(400).json({error:e.message});}}
+    if(key==='accounts'&&req.body.name!==undefined){try{req.body.name=req.body.name.trim();require('./backend/src/modules/accounts/account-names').rename(db,item,req.body.name,{actor:req.user.name,id});}catch(e){return res.status(400).json({error:e.message});}}
     for (const f of fields) if (req.body && req.body[f] !== undefined) item[f] = req.body[f];
-    if(key==='bills'&&item.paymentMethod==='chexy')item.nextDueDate=require('./lib/canadian-business-days').shift(item.providerDueDate,-Number(item.chargeLeadBusinessDays??3));
+    if(key==='bills'&&item.paymentMethod==='chexy')item.nextDueDate=require('./backend/src/financial/canadian-business-days').shift(item.providerDueDate,-Number(item.chargeLeadBusinessDays??3));
     if(key==='loans'&&req.body.balanceAsOf&&Number(item.balance)!==previousLoanBalance){db.balanceHistory.push({id:id(),key:'loan:'+item.id,at:item.balanceAsOf+'T12:00:00.000Z',balanceCents:Math.round(Number(item.balance)*100),...assetOwnership.identityAt(db.balanceHistory,item,'loan:'+item.id,item.balanceAsOf+'T12:00:00.000Z'),group:'loans',deleted:false,source:'loan-document-update'});}
     if(key==='buckets'&&Number(item.currentAmount)!==previousGoalAmount)db.goalEvents.push({id:id(),goalId:item.id,person:item.person||'',date:todayStr(),amount:round(Number(item.currentAmount)-previousGoalAmount),kind:'balance-adjustment',note:'Goal balance edited'});
     saveDb(confirmBalance?item.id:undefined); res.json({ item });
@@ -303,46 +304,7 @@ require('./backend/src/modules/accounts/routes').registerAccountRoutes(app, {
   reload: () => { db = store.load(); },
 });
 
-app.get('/api/owners',requireAuth,(_req,res)=>res.json({items:ownerOptions(db)}));
-app.get('/api/preferences', requireAuth, (req, res) => {
- const dashboardScopes = req.user.preferences?.dashboardScopes || {};
- res.json({
-  dashboardScopes,
-  hasLegacyDashboard: !!req.user.preferences?.layout?.dashboard,
-  defaultView: req.user.preferences?.defaultView === 'everyone' ? 'everyone' : 'me',
-  layout: layouts.normalize(req.user.preferences?.layout),
- });
-});
-app.put('/api/preferences/layout', requireAuth, (req, res) => {
- try {
-  const { section, layout: changes, owner } = req.body;
-  if (section !== undefined && (!['dashboard', 'sidebar'].includes(section) || !changes?.[section])) {
-   throw Error('Choose a layout section and supply its preferences.');
-  }
-  if (owner !== undefined) {
-   if (section !== 'dashboard' || typeof owner !== 'string' || (owner && !ownerOptions(db).some(item => item.value === owner)))
-    throw Error('Choose a valid dashboard owner view.');
-   const dashboard = layouts.normalize(changes, {strictWidths:true}).dashboard;
-   if (dashboard.worthAccount && !accountOverview(db,{owner}).accountOptions.some(item=>item.value===dashboard.worthAccount))
-    throw Error('Choose a net worth account in this owner view.');
-   const dashboardScopes = { ...req.user.preferences?.dashboardScopes, [owner]: dashboard };
-   req.user.preferences = { ...req.user.preferences, dashboardScopes };
-   saveDb();
-   return res.json({ layout: layouts.normalize(req.user.preferences.layout), dashboardScopes,
-    hasLegacyDashboard: !!req.user.preferences.layout?.dashboard });
-  }
-  const layout = section === undefined
-   ? layouts.normalize(changes,{strictWidths:true})
-   : layouts.mergeSection(req.user.preferences?.layout, changes, section);
-  req.user.preferences = { ...req.user.preferences, layout };
-  saveDb();
-  res.json({ layout, dashboardScopes: req.user.preferences.dashboardScopes || {}, hasLegacyDashboard: !!req.user.preferences.layout?.dashboard });
- } catch (error) { res.status(400).json({ error: error.message }); }
-});
-app.put('/api/preferences',requireAuth,(req,res)=>{
-  if(!['me','everyone'].includes(req.body.defaultView))return res.status(400).json({error:'Choose Me or Everyone.'});
-  req.user.preferences={...req.user.preferences,defaultView:req.body.defaultView};saveDb();res.json(req.user.preferences);
-});
+require('./backend/src/app/preferences-routes').registerPreferenceRoutes(app, { requireAuth, getDb: () => db, saveDb });
 
 
 require('./backend/src/modules/imports/balance-routes')(app, {
@@ -354,21 +316,7 @@ require('./backend/src/modules/imports/balance-routes')(app, {
 
 // accounts / budgets / buckets / bills / holdings / loans
 crud(app, '/api/accounts', 'accounts', ['name','type','person','owners','institution','balance','creditLimit','creditLimitType','minimumPayment','dueDay','payFromAccountId','statementCloseDate','statementIssueDate','paymentDueDate','statementBalance','statementBalanceAsOf','balanceAsOf','includeInOverview','note','welcomeOffer','assetDetails','ownershipShares']);
-app.post('/api/accounts/:id/reward-history',requireAuth,(req,res)=>{
- const account=readDb(req).accounts.find(a=>a.id===req.params.id&&a.type==='credit');
- if(!account)return res.status(404).json({error:'Choose a credit card.'});
- const {date,unit}=req.body,amount=Number(req.body.amount),cents=Math.round(amount*100);
- if(!validMovementDate(date)||!['points','cashback'].includes(unit)||req.body.amount===''||
-   req.body.amount==null||!Number.isFinite(amount)||amount<0||amount>1e9||
-   (unit==='points'&&!Number.isInteger(amount))){
-   return res.status(400).json({error:'Enter a date and a valid rewards balance.'});
- }
- const record=db.accounts.find(a=>a.id===account.id);
- const entry={date,unit,amount:cents/100};
- record.rewardHistory=(record.rewardHistory||[]).filter(r=>r.date!==date||r.unit!==unit);
- record.rewardHistory.push(entry);
- saveDb();res.json({entry});
-});
+
 crud(app, '/api/budgets', 'budgets', ['category','monthlyLimit','note','person','group','rollover','startMonth','overrides']);
 require('./backend/src/modules/savings/routes')(app,{crud,requireAuth,getDb:()=>db,readDb,saveDb,id,nowIso});
 crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','shares','currentValue','costBasis','person']);
@@ -376,7 +324,7 @@ crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balan
 
 require('./backend/src/modules/accounts/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/investments/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
-require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
+require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR,round});
 require('./backend/src/modules/investments/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
 require('./backend/src/modules/bills/calendar-routes').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
@@ -388,28 +336,13 @@ require('./backend/src/modules/bills/routes')(app,{
 require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/imports/upload-routes')(app,{requireAuth,getDb:()=>db,readDb});
 require('./backend/src/modules/transactions/capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
-require('./lib/payroll-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
-require('./lib/budget-workspace-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./lib/planning-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/payroll/payroll-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
+require('./backend/src/modules/budget/budget-workspace-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/planning/planning-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 
-require('./lib/movement-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/movements/movement-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/imports/ai-routes')(app,{requireAuth,getDb:()=>db,saveDb,id,directory:DATA_DIR});
 require('./backend/src/modules/transactions/attachment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
-
-function occurrences(billLike, fromStr, days) {
-  // returns due dates in (from-1 ... from+days], counting overdue first occurrence
-  const out = []; let d = billLike.nextDueDate; if (!d) return out;
-  const end = addDays(fromStr, days);
-  let guard = 0;
-  while (d <= end && guard++ < 120) {
-    out.push(d);
-    const step = FREQ_STEP[billLike.frequency || 'monthly'];
-    if (!step) break;
-    d = step(d);
-    if ((billLike.frequency === 'monthly' || !billLike.frequency) && out.length >= 2 && billLike._monthlyOnly) break;
-  }
-  return out;
-}
 
 require('./backend/src/modules/reporting/tax-document-routes')(app,{requireAuth,getDb:()=>db,id,dataDir:DATA_DIR});
 
@@ -426,7 +359,7 @@ function configuredChexyRate(t) {
 }
 function decorateTransaction(t, visibleAccounts) {
  const link=db.transferLinks.find(row=>row.id===t.transferLinkId);
- const source=db.accounts.find(row=>require('./lib/account-ledger').belongsToAccount(t,row));
+ const source=db.accounts.find(row=>require('./backend/src/modules/accounts/account-ledger').belongsToAccount(t,row));
  const account=source && (!visibleAccounts || visibleAccounts.has(source.id)) ? source : null;
  const relatedAccounts=link?[link.fromAccountId,link.toAccountId].flatMap(id=>{
   if(visibleAccounts && !visibleAccounts.has(id))return [];
@@ -446,9 +379,7 @@ require('./backend/src/modules/transactions/read-routes')(app,{
   requireAuth,getDb:()=>db,readDb:readFinancialDb,decorateTransaction,resolvedPerson,isTransferTx,alreadySeparated,categoryCatalog,summarise,flowKind,round,
 });
 require('./backend/src/modules/categories/routes')(app,{requireAuth,getDb:()=>db,saveDb,id});
-app.get('/api/summary-reconciliation',requireAuth,(req,res)=>{
- const view=readDb(req),included=summarise(view.transactions,{includePending:true});const imports=db.transactionImports.filter(i=>i.status==='committed'),source=[...imports].reverse().find(i=>i.format==='monarch'||!i.format&&/transactions.*csv$/i.test(i.filename))||imports.at(-1);const rows=(source?.rows||[]).filter(r=>!r.error&&(!req.query.scopeOwner||r.transaction.person===req.query.scopeOwner)).map(r=>({...r.original,person:r.transaction.person}));const excluded=(source?.rows||[]).filter(r=>r.excluded&&(!req.query.scopeOwner||r.transaction.person===req.query.scopeOwner));res.json({current:{count:view.transactions.length,posted:summarise(view.transactions),includingPending:included},source:{filename:source?.filename||'',count:rows.length,summary:summarise(rows,{includePending:true}),excludedRows:excluded.length,lastDate:rows.reduce((d,t)=>t.date>d?t.date:d,'')},explanation:'Expense-category refunds reduce spending. Income-category reversals reduce income. Transfers are excluded. Pending entries are optional. Account exclusions remain in force.'});
-});
+
 app.get('/api/transaction-options',requireAuth,(req,res)=>{const view=readDb(req);res.json({categories:categoryCatalog(db),merchants:[...new Set(view.transactions.map(t=>t.displayName||t.merchant).filter(Boolean))].sort(),accounts:view.accounts.map(a=>({id:a.id,name:a.name})),owners:[...new Set(view.transactions.flatMap(t=>[resolvedPerson(t),...(t.splits||[]).map(s=>s.person)]).filter(Boolean))].sort(),tags:[...new Set(view.transactions.flatMap(t=>String(t.tags||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean)))].sort(),goals:view.buckets.map(g=>({id:g.id,name:g.name}))});});
 app.get('/api/transaction-insight',requireAuth,(req,res)=>{try{const view=readDb(req),rows=require('./backend/src/modules/transactions/query').filterTransactions(view.transactions.map(t=>({...t,personResolved:resolvedPerson(t)})),req.query,categoryCatalog(db)),period=req.query.period||'monthly';res.json({period,timeline:require('./backend/src/modules/transactions/insight').transactionTimeline(rows,period,db.categories,req.query.includePending==='true'),summary:summarise(rows,{includePending:req.query.includePending==='true'})});}catch(e){res.status(400).json({error:e.message});}});
 app.get('/api/transactions/:id',requireAuth,(req,res)=>{const view=readFinancialDb(req);const t=view.transactions.find(t=>t.id===req.params.id);if(!t)return res.status(404).json({error:'Transaction not found in this owner view.'});res.json({transaction:{...decorateTransaction(t,new Set(view.accounts.map(account=>account.id))),splitRevision:require('./backend/src/modules/transactions/split-validation').revision(t),personResolved:resolvedPerson(t),isTransfer:isTransferTx(t),alreadySeparated:alreadySeparated(t,db.transactions)}});});
@@ -457,247 +388,23 @@ require('./backend/src/modules/transactions/write-routes')(app,{
 });
 
 // ---------- dashboard ----------
-function summarise(list,options={}){
- const normalized=list.map(t=>({...t,person:resolvedPerson(t),splits:t.splits?.map(s=>({...s,person:s.person||resolvedPerson(t)}))}));const summary=financialSummary(normalized,db.categories,options);
- const byAccount=new Map();for(const t of list)if(!t.hidden&&!t.pending&&flowKind(t,db.categories)!=='transfer')byAccount.set(t.account||'No account',(byAccount.get(t.account||'No account')||0)+Math.abs(t.amount));
- return {...summary,byCategory:summary.byCategory.map(c=>({...c,color:categoryInfo(c.label,db.categories).color})),count:list.length,byAccount:[...byAccount].map(([label,total])=>({label,total:round(total)})).sort((a,b)=>b.total-a.total),largest:list.filter(t=>!t.pending&&!t.hidden&&flowKind(t,db.categories)==='expense').sort((a,b)=>a.amount-b.amount).slice(0,5)};
-}
+
 require('./backend/src/modules/dashboard/routes').registerDashboardRoutes(app, {
-  requireAuth, getDb: () => db, readFinancialDb, summarise, round, isTransferTx, partnerBalances,
+  requireAuth, getDb: () => db, readFinancialDb, summarise, round, isTransferTx, partnerBalances: (transfers = db.transfers) => netPartnerBalances(db, transfers, round),
   alertStates: (viewer, scope) => store.dashboardAlertStates(viewer, scope),
   saveAlertState: (viewer, scope, key, condition, state) => store.setDashboardAlertState(viewer, scope, key, condition, state),
 });
 const { torontoDay } = require('./backend/src/modules/dashboard/report');
 require('./backend/src/modules/reporting/routes')(app,{requireAuth,readFinancialDb,getDb:()=>db,saveDb,id});
-// Backwards-compatible monthly summary (v1)
-app.get('/api/summary', requireAuth, (req, res) => {
-  const view=readFinancialDb(req);
-  const months = [...new Set(view.transactions.map(t => t.date.slice(0, 7)))].sort();
-  const month = req.query.month || months[months.length - 1] || todayStr().slice(0, 7);
-  const s = summarise(view.transactions.filter(t => t.date.startsWith(month)));
-  res.json({ month, availableMonths: months, ...s,
-    byCategory: s.byCategory.map(c => ({ category: c.label, total: c.total })),
-    topMerchants: (() => { const m = {}; view.transactions.filter(t => t.date.startsWith(month) && !isTransferTx(t)&&!t.pending&&!t.hidden && t.amount < 0)
-      .forEach(t => { m[t.merchant] = (m[t.merchant] || 0) + Math.abs(t.amount); });
-      return Object.entries(m).map(([merchant, total]) => ({ merchant, total: round(total) })).sort((a, b) => b.total - a.total).slice(0, 8); })() });
-});
+registerSummaryRoutes(app, { requireAuth, getDb: () => db, readDb, readFinancialDb, summarise, isTransferTx, round, todayStr });
 
-// ---------- bills / investments / loans overviews ----------
-app.get('/api/bills-overview', requireAuth, (req, res) => {
-  const view=readDb(req);
-  const date=torontoDay.format(new Date());
-  const schedule=require('./backend/src/modules/bills/schedule');
-  const bills = view.bills.filter(b=>schedule.active(b,date)).map(b => ({ ...b, overdue: b.nextDueDate && b.nextDueDate < date,
-    dueInDays: b.nextDueDate ? Math.round((new Date(b.nextDueDate) - new Date(date)) / 864e5) : null }));
-  const fixed = bills.filter(b => b.kind !== 'variable');
-  const variable = bills.filter(b => b.kind === 'variable');
-  const monthlyEstimate = list => round(list.reduce((s, b) => {
-    const perMonth = { weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3, semiannual: 1 / 6, yearly: 1 / 12, 'one-time': 0 }[b.frequency || 'monthly'] ?? 1;
-    return s + require('./backend/src/modules/bills/cost')(b,b.nextDueDate || date) * perMonth;
-  }, 0));
-  res.json({ bills: bills.sort((a, b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate))),
-    fixedMonthly: monthlyEstimate(fixed), variableMonthly: monthlyEstimate(variable),
-    totalMonthly: monthlyEstimate(bills), next30DaysTotal: round(schedule.agenda(view,date).upcoming
-      .filter(row=>row.type==='bill'&&row.status==='upcoming').reduce((sum,row)=>sum+row.amount,0)) });
-});
-app.get('/api/investments-overview', requireAuth, (req, res) => {
-  const view=readDb(req);
-  const totalValue = round(view.holdings.reduce((s, h) => s + (Number(h.currentValue) || 0), 0));
-  const costKnown=view.holdings.length>0&&view.holdings.every(h=>h.costBasis!==null&&h.costBasis!==undefined&&h.costBasis!=='');
-  const totalCost = round(view.holdings.reduce((s, h) => s + (Number(h.costBasis) || 0), 0));
-  const byAccountMap = {}, byTypeMap = {};
-  view.holdings.forEach(h => {
-    byAccountMap[h.account || 'No account'] = (byAccountMap[h.account || 'No account'] || 0) + (Number(h.currentValue) || 0);
-    byTypeMap[h.assetType || 'Other'] = (byTypeMap[h.assetType || 'Other'] || 0) + (Number(h.currentValue) || 0);
-  });
-  const toList = m => Object.entries(m).map(([label, total]) => ({ label, total: round(total) })).sort((a, b) => b.total - a.total);
-  res.json({ holdings: view.holdings, totalValue,totalCost:costKnown?totalCost:null,gain:costKnown?round(totalValue-totalCost):null,costKnown,
-    gainPct:costKnown&&totalCost>0?Math.round((totalValue-totalCost)/totalCost*1000)/10:null,
-    byAccount: toList(byAccountMap), byType: toList(byTypeMap),
-    investmentAccountsTotal: round(view.accounts.filter(a => a.type === 'investment').reduce((s, a) => s + (Number(a.balance) || 0), 0)) });
-});
 registerLoanRoutes(app, { requireAuth, readDb, today: todayStr, round });
 
-// ---------- checking coverage / who I owe / funds check ----------
-function coverageFor(account, days = 30) {
-  const from = todayStr();
-  const billsDue = db.bills.filter(b => (b.payFromAccountId || '') === account.id)
-    .flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b,d) })));
-  const firstChecking = db.accounts.find(a => a.type === 'checking');
-  const billsUnassigned = account.id === (firstChecking && firstChecking.id)
-    ? db.bills.filter(b => !b.payFromAccountId).flatMap(b => occurrences(b, from, days).filter(d=>require('./backend/src/modules/bills/schedule').active(b,d)).map(d => ({ kind: 'Bill (unassigned — counted here)', name: b.name, date: d, amount: require('./backend/src/modules/bills/cost')(b,d) }))) : [];
-  const loanDue = db.loans.filter(l => (l.payFromAccountId || '') === account.id && l.nextDueDate && l.nextDueDate <= addDays(from, days) && !require('./backend/src/modules/bills/schedule').loanIsScheduled(db,l.id,l.nextDueDate))
-    .map(l => ({ kind: 'Loan payment', name: l.name, date: l.nextDueDate, amount: Number(l.monthlyPayment) || 0 }));
-  const creditDue = db.accounts.filter(a => a.type === 'credit' && a.payFromAccountId === account.id && a.minimumPayment)
-    .map(a => ({ kind: 'Credit card minimum', name: a.name, date: from, amount: Number(a.minimumPayment) || 0 }));
-  const obligations = [...billsDue, ...billsUnassigned, ...loanDue, ...creditDue].sort((a, b) => a.date.localeCompare(b.date));
-  const totalObligations = round(obligations.reduce((s, o) => s + o.amount, 0));
-  const balance = Number(account.balance) || 0;
-  return { account: { id: account.id, name: account.name, person: account.person || '', balance },
-    days, obligations, totalObligations, safeToSpend: round(balance - totalObligations),
-    enough: balance >= totalObligations, shortfall: round(Math.max(0, totalObligations - balance)) };
-}
-app.get('/api/coverage', requireAuth, (req, res) => {
-  const view=readDb(req);
-  const checking = view.accounts.filter(a => a.type === 'checking' && !a.archived);
-  const whoIOwe = [
-    ...view.loans.map(l => ({ who: l.lender || l.name, what: l.name, amount: round(Number(l.balance) || 0), kind: 'Loan' })),
-    ...view.accounts.filter(a => a.type === 'credit').map(a => ({ who: a.institution || a.name, what: a.name, amount: round(Number(a.balance) || 0), kind: 'Credit card' })),
-    ...view.bills.filter(b => b.nextDueDate && b.nextDueDate < todayStr()).map(b => ({ who: b.name, what: 'Overdue bill', amount: round(Number(b.amount) || 0), kind: 'Overdue bill' })),
-  ].filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount);
-  res.json({ checkingCoverage: checking.map(a => coverageFor(a, 30)),
-    whoIOwe, totalOwed: round(whoIOwe.reduce((s, x) => s + x.amount, 0)) });
-});
-app.post('/api/funds-check',requireAuth,(req,res)=>{const account=readDb(req).accounts.find(a=>a.id===req.body.accountId&&a.type==='checking');if(!account)return res.status(400).json({error:'Choose a chequing account in this owner view.'});try{if(req.body.start)return res.json(require('./backend/src/modules/forecast/cash-plan').project(db,account,req.body));const c=coverageFor(account,30),amount=Number(req.body.amount);if(!Number.isFinite(amount)||amount<0)throw Error('Enter a nonnegative purchase amount.');res.json({...c,purchaseAmount:amount,canAfford:amount<=c.safeToSpend,safeAfterPurchase:round(c.safeToSpend-amount),message:'Recorded balance minus known payments: '+round(c.safeToSpend-amount)+' after this purchase. Open Funds Check for dated income, spending and purchase projections.'});}catch(error){res.status(400).json({error:error.message});}});
+require('./backend/src/modules/forecast/coverage-routes').registerCoverageRoutes(app, { requireAuth, getDb: () => db, readDb, todayStr, round, steps: FREQ_STEP });
 
-// ---------- transfers: between accounts, and between partners ----------
-// A transfer is NOT income or spending — it never touches dashboard totals.
-// kind 'account': money moved between your accounts (optionally updates both balances)
-// kind 'lend':    fromPerson lent/covered toPerson -> toPerson owes fromPerson
-// kind 'repay':   fromPerson paid back toPerson    -> reduces what fromPerson owes toPerson
-function balanceDelta(account, isFrom, amount) {
-  // asset accounts: out = -, in = +. credit accounts track OWED: using it = +, paying it = -.
-  if (account.type === 'credit') return isFrom ? amount : -amount;
-  return isFrom ? -amount : amount;
-}
-function applyTransferToBalances(t, direction) { // direction: +1 apply, -1 reverse
-  if (!t.updateBalances) return;
-  const from = db.accounts.find(a => a.id === t.fromAccountId);
-  const to = db.accounts.find(a => a.id === t.toAccountId);
-  if (from) from.balance = round((Number(from.balance) || 0) + direction * balanceDelta(from, true, Number(t.amount) || 0));
-  if (to) to.balance = round((Number(to.balance) || 0) + direction * balanceDelta(to, false, Number(t.amount) || 0));
-}
-function partnerBalances(transfers=db.transfers) {
-  const owed = {}; // owed[debtor][creditor] = amount
-  const add = (debtor, creditor, amt) => {
-    if (!debtor || !creditor || debtor === creditor || !amt) return;
-    owed[debtor] = owed[debtor] || {}; owed[debtor][creditor] = (owed[debtor][creditor] || 0) + amt;
-  };
-  for (const t of transfers) {
-    if (t.kind === 'lend') add(t.toPerson, t.fromPerson, Number(t.amount) || 0);
-    if (t.kind === 'repay') add(t.fromPerson, t.toPerson, -(Number(t.amount) || 0));
-  }
-  for(const c of db.reimbursements||[])add(c.debtor,c.creditor,claimBalance(db,c));
-  const pairs = new Set();
-  Object.entries(owed).forEach(([d, cs]) => Object.keys(cs).forEach(c => pairs.add([d, c].sort().join('|'))));
-  const out = [];
-  for (const key of pairs) {
-    const [a, b] = key.split('|');
-    const net = round(((owed[a] && owed[a][b]) || 0) - ((owed[b] && owed[b][a]) || 0));
-    if (net > 0) out.push({ debtor: a, creditor: b, amount: net });
-    else if (net < 0) out.push({ debtor: b, creditor: a, amount: -net });
-  }
-  return out;
-}
-app.get('/api/transfers', requireAuth, (req, res) => {
-  const view=readDb(req), visible=new Set(view.accounts.map(account=>account.id));
-  const items=view.transfers.map(transfer=>{
-    if(transfer.kind!=='account')return transfer;
-    const from=visible.has(transfer.fromAccountId),to=visible.has(transfer.toAccountId);
-    if(from&&to)return transfer;
-    return {id:transfer.id,kind:transfer.kind,date:transfer.date,amount:transfer.amount,scopePartial:true,
-      ...(from&&{fromAccountName:transfer.fromAccountName}),...(to&&{toAccountName:transfer.toAccountName})};
-  });
-  res.json({items:items.sort((a,b)=>b.date.localeCompare(a.date)),partnerBalances:partnerBalances(view.transfers)});
-});
-app.post('/api/transfers', requireAuth, (req, res) => {
-  const { date, amount, fromAccountId, toAccountId, fromPerson, toPerson, kind, note, updateBalances } = req.body || {};
-  const amt = Number(amount);
-  if (!validMovementDate(date) || !Number.isFinite(amt) || amt <= 0||!Number.isSafeInteger(Math.round(amt*100))) return res.status(400).json({ error: 'Date and a positive amount are required.' });
-  if (!['account', 'lend', 'repay'].includes(kind)) return res.status(400).json({ error: 'Pick a transfer type: account, lend, or repay.' });
-  if (kind === 'account' && (!fromAccountId || !toAccountId || fromAccountId === toAccountId))
-    return res.status(400).json({ error: 'An account transfer needs two different accounts.' });
-  if (kind !== 'account' && (!fromPerson || !toPerson || fromPerson === toPerson))
-    return res.status(400).json({ error: 'A transfer between people needs two different people.' });
-  const accounts=kind==='account'?readDb(req).accounts:db.accounts;
-  const fromAcc=accounts.find(a=>a.id===fromAccountId),toAcc=accounts.find(a=>a.id===toAccountId);
-  if(kind==='account'&&(!fromAcc||!toAcc||fromAcc.archived||toAcc.archived))return res.status(400).json({error:'Choose two active accounts in this owner view.'});
-  if(kind==='account'&&updateBalances===true){const dates=[fromAcc,toAcc].map(a=>a.balanceAsOf||db.balanceHistory.filter(h=>h.key==='account:'+a.id).at(-1)?.at.slice(0,10)||'');if(dates.some(d=>d>date))return res.status(400).json({error:'Newer balance snapshots already exist. Record this transfer without applying it to balances.'});}
-  const t = { id: id(), date, amount: round(amt), kind,
-    fromAccountId: fromAccountId || '', toAccountId: toAccountId || '',
-    fromAccountName: fromAcc ? fromAcc.name : '', toAccountName: toAcc ? toAcc.name : '',
-    fromPerson: fromPerson || '', toPerson: toPerson || '', note: note || '',
-    updateBalances: kind === 'account' ? updateBalances === true : false,
-    source: 'manual', addedBy: req.user.name, createdAt: nowIso() };
-  if(kind==='account'){const before={from:Number(fromAcc.balance)||0,to:Number(toAcc.balance)||0},category=toAcc.type==='credit'?'Credit Card Payment':'Transfer';const make=(a,amount)=>({id:id(),date,merchant:toAcc.type==='credit'?'Card payment':'Account transfer',displayName:toAcc.type==='credit'?'Card payment':'Account transfer',originalName:'Manual account transfer',originalStatement:'Manual account transfer',account:a.name,accountId:a.id,person:a.person||'',amount,category,source:'manual-transfer',manualTransferId:t.id,dedupeKey:id(),createdAt:nowIso()});const outgoing=make(fromAcc,-round(amt)),incoming=make(toAcc,round(amt));db.transactions.push(outgoing,incoming);const link=linkTransfer(db,outgoing.id,incoming.id,req.user.name);t.transactionIds=[outgoing.id,incoming.id];t.transferLinkId=link.id;applyTransferToBalances(t,+1);t.balanceBefore=before;t.balanceAfter={from:fromAcc.balance,to:toAcc.balance};}
-  db.transfers.push(t); saveDb();
-  res.json({ item: t, partnerBalances: partnerBalances() });
-});
-app.delete('/api/transfers/:id', requireAuth, (req, res) => {
-  const t = db.transfers.find(x => x.id === req.params.id);
-  if (!t) return res.status(404).json({ error: 'Not found' });
-  if(t.kind==='account'&&req.query.scopeOwner){const visible=new Set(readDb(req).accounts.map(account=>account.id));if(!visible.has(t.fromAccountId)||!visible.has(t.toAccountId))return res.status(404).json({error:'Choose Everyone to manage both accounts.'});}
-  if(t.updateBalances&&t.balanceAfter){const from=db.accounts.find(a=>a.id===t.fromAccountId),to=db.accounts.find(a=>a.id===t.toAccountId);if(from?.balance!==t.balanceAfter.from||to?.balance!==t.balanceAfter.to)return res.status(400).json({error:'Account balances changed after this transfer. Correct current balances rather than undoing an older snapshot.'});}
-  if(t.transactionIds?.some(id=>db.transactions.find(tx=>tx.id===id)?.repaymentOriginal))return res.status(400).json({error:'Unlink repayments before deleting this transfer.'});
-  if(t.transactionIds){db.transactions=db.transactions.filter(tx=>!t.transactionIds.includes(tx.id));db.transferLinks=db.transferLinks.filter(l=>l.id!==t.transferLinkId);}
-  applyTransferToBalances(t, -1); // undo the balance move, if it made one
-  db.transfers = db.transfers.filter(x => x.id !== req.params.id);
-  saveDb(); res.json({ ok: true, partnerBalances: partnerBalances() });
-});
+registerTransferRoutes(app, { requireAuth, getDb: () => db, readDb, saveDb, id, nowIso, round });
 
-// ---------- sample data (fake, removable) ----------
-app.post('/api/sample-data', requireAuth, (req, res) => {
-  const add = (key, item, keyFields) => {
-    const dk = keyFields.map(f => item[f]).join('|');
-    if (db[key].some(x => x._sampleKey === dk)) return 0;
-    db[key].push({ id: id(), source: 'sample', _sampleKey: dk, createdAt: nowIso(), ...item }); return 1;
-  };
-  let n = 0;
-  const chq = { name: 'Joint Chequing', type: 'checking', person: 'Household / Joint', institution: 'Demo Bank', balance: 3250 };
-  n += add('accounts', chq, ['name']);
-  const visa = { name: 'Visa', type: 'credit', person: 'Timothy', institution: 'Demo Bank', balance: 640, minimumPayment: 35, payFromAccountId: '' };
-  n += add('accounts', visa, ['name']);
-  const tfsa = { name: 'TFSA', type: 'investment', person: 'Timothy', institution: 'Demo Broker', balance: 12400 };
-  n += add('accounts', tfsa, ['name']);
-  const chqId = (accountByName('Joint Chequing') || {}).id || '';
-  const visaAcct = accountByName('Visa'); if (visaAcct && !visaAcct.payFromAccountId) visaAcct.payFromAccountId = chqId;
-  const txData = [
-    ['2026-10-01','Payroll — Employer','Income','Joint Chequing','Timothy',3200],['2026-10-02','Payroll — Partner','Income','Joint Chequing','Partner',2600],
-    ['2026-10-03','Landlord','Rent','Joint Chequing','Household / Joint',-1850],['2026-10-05','Loblaws','Groceries','Visa','Timothy',-142.18],
-    ['2026-10-07','Toronto Hydro','Utilities','Joint Chequing','Household / Joint',-118.40],['2026-10-09','Shell','Gas & Transport','Visa','Partner',-64.20],
-    ['2026-10-11','Restaurant — Dinner','Dining Out','Visa','Partner',-86.50],['2026-10-14','Metro','Groceries','Visa','Partner',-97.33],
-    ['2026-10-16','Netflix','Subscriptions','Visa','Timothy',-16.99],['2026-10-18','TTC','Gas & Transport','Visa','Timothy',-35],
-    ['2026-10-21','Amazon','Shopping','Visa','Timothy',-54.99],
-  ];
-  for (const [date, merchant, category, account, person, amount] of txData) {
-    const tx = { date, merchant, category, account, person, amount, notes: 'Sample data', tags: 'sample' };
-    tx.isTransfer = isTransferTx(tx);
-    tx.dedupeKey = crypto.createHash('sha256').update(['sample', date, merchant, amount].join('|')).digest('hex');
-    if (!db.transactions.some(t => t.dedupeKey === tx.dedupeKey)) { db.transactions.push({ id: id(), ...tx, source: 'sample', addedBy: req.user.name, createdAt: nowIso() }); n++; }
-  }
-  // Demo split: one Costco run, split across two categories and two people.
-  const costcoKey = crypto.createHash('sha256').update(['sample','2026-10-22','Costco',-200].join('|')).digest('hex');
-  if (!db.transactions.some(t => t.dedupeKey === costcoKey)) {
-    db.transactions.push({ id: id(), date: '2026-10-22', merchant: 'Costco', category: 'Groceries', account: 'Visa',
-      person: 'Household / Joint', amount: -200, notes: 'Sample data (split)', tags: 'sample', isTransfer: false,
-      splits: [ { category: 'Groceries', person: 'Timothy', amount: -120, note: 'Food' },
-                { category: 'Household Supplies', person: 'Partner', amount: -80, note: 'Household' } ],
-      dedupeKey: costcoKey, source: 'sample', addedBy: req.user.name, createdAt: nowIso() }); n++;
-  }
-  // Demo lend between partners: Timothy covered Partner by $50 (record only, no account balances touched).
-  if (!db.transfers.some(t => t._sampleKey === 'lend-demo')) {
-    db.transfers.push({ id: id(), date: '2026-10-22', amount: 50, kind: 'lend', fromPerson: 'Timothy', toPerson: 'Partner',
-      fromAccountId: '', toAccountId: '', fromAccountName: '', toAccountName: '', note: 'Sample: covered a purchase',
-      updateBalances: false, source: 'sample', _sampleKey: 'lend-demo', addedBy: req.user.name, createdAt: nowIso() }); n++;
-  }
-  n += add('budgets', { category: 'Groceries', monthlyLimit: 600 }, ['category']);
-  n += add('budgets', { category: 'Dining Out', monthlyLimit: 150 }, ['category']);
-  n += add('budgets', { category: 'Shopping', monthlyLimit: 100 }, ['category']);
-  n += add('buckets', { name: 'Emergency fund', targetAmount: 10000, currentAmount: 4200, accountId: chqId }, ['name']);
-  n += add('buckets', { name: 'Trip', targetAmount: 3000, currentAmount: 850, accountId: chqId }, ['name']);
-  n += add('bills', { name: 'Rent', kind: 'fixed', category: 'Rent', amount: 1850, nextDueDate: addMonths(todayStr().slice(0,7)+'-01', 1), frequency: 'monthly', payFromAccountId: chqId, autopay: false }, ['name']);
-  n += add('bills', { name: 'Toronto Hydro', kind: 'variable', category: 'Utilities', amount: 120, lastAmount: 118.40, nextDueDate: addDays(todayStr(), 10), frequency: 'monthly', payFromAccountId: chqId, autopay: true }, ['name']);
-  n += add('bills', { name: 'Internet', kind: 'fixed', category: 'Utilities', amount: 85, nextDueDate: addDays(todayStr(), 6), frequency: 'monthly', payFromAccountId: chqId, autopay: true }, ['name']);
-  n += add('holdings', { name: 'Broad Market ETF', symbol: 'XEQT', assetType: 'ETF', account: 'TFSA', currentValue: 8200, costBasis: 7100, person: 'Timothy' }, ['symbol']);
-  n += add('holdings', { name: 'US Index ETF', symbol: 'VFV', assetType: 'ETF', account: 'TFSA', currentValue: 4200, costBasis: 3900, person: 'Timothy' }, ['symbol']);
-  n += add('loans', { name: 'Car loan', lender: 'Demo Auto Finance', type: 'Auto', originalAmount: 24000, balance: 13800, apr: 5.9, monthlyPayment: 385, nextDueDate: addDays(todayStr(), 12), payFromAccountId: chqId, person: 'Household / Joint' }, ['name']);
-  n += add('loans', { name: 'Student loan', lender: 'NSLSC', type: 'Student', originalAmount: 15000, balance: 6200, apr: 0, monthlyPayment: 180, nextDueDate: addDays(todayStr(), 20), payFromAccountId: chqId, person: 'Timothy' }, ['name']);
-  saveDb(); res.json({ added: n });
-});
-app.delete('/api/sample-data', requireAuth, (_req, res) => {
-  for (const k of ['transactions','accounts','budgets','buckets','bills','holdings','loans','transfers']) db[k] = db[k].filter(x => x.source !== 'sample');
-  saveDb(); res.json({ ok: true });
-});
+require('./backend/src/app/sample-routes').registerSampleRoutes(app, { requireAuth, getDb: () => db, saveDb, id, todayStr, nowIso, isTransferTx });
 app.get('/api/export', requireAuth, (req, res) => {
   const view=readDb(req);
   res.setHeader('Content-Type', 'application/json');

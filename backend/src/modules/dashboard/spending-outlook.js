@@ -1,4 +1,4 @@
-const { financialSummary } = require("../../../../lib/categories");
+const { financialSummary } = require("../categories/categories");
 
 function spendingOutlook(
   transactions,

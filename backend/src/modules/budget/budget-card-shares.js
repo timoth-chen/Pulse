@@ -2,7 +2,7 @@
 
 const { allocate } = require('./budget-shares');
 const { classify } = require('./budget-bill-classification');
-const { expand } = require('./categories');
+const { expand } = require('../categories/categories');
 
 function cardShares(db, month, owner) {
   if (!owner || !db.users.some(user => user.name === owner)) return {};
@@ -14,7 +14,7 @@ function cardShares(db, month, owner) {
     t.date.startsWith(month) && !t.pending && !t.hidden);
   const cardCharges = expand(transactions.filter(t => t.amount < 0 && t.budgetBillId &&
     db.accounts.some(account => account.type === 'credit' &&
-      ((t.accountId && account.id === t.accountId) || require('./account-names').matches(account,t.account)))));
+      ((t.accountId && account.id === t.accountId) || require('../accounts/account-names').matches(account,t.account)))));
   const result = {};
   for (const bill of bills) {
     const charges = cardCharges.filter(t => t.budgetBillId === bill.id &&

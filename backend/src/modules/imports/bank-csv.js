@@ -1,5 +1,5 @@
 'use strict';
-const {parseCsv}=require('../../../../lib/csv');
+const {parseCsv}=require('./csv');
 const aliases={posted:['bank posted date','posted date','posting date','booking date','date processed'],date:['date','transaction date','posting date','posted date','posted','booking date','value date'],merchant:['merchant','description','payee','name','transaction description','details','narrative','memo description'],amount:['amount','transaction amount','net amount','cad amount'],debit:['debit','withdrawal','withdrawals','debits','money out','paid out','withdrawal amount'],credit:['credit','deposit','deposits','credits','money in','paid in','deposit amount'],account:['account','account name'],person:['person','owner','household member'],category:['category'],notes:['notes','memo'],mcc:['mcc','merchant category code'],id:['id','transaction id'],pulseId:['pulse transaction id','pulse id','pulse_transaction_id'],tags:['tags','tag','labels'],original:['original statement'],partial:['pulse row scope'],splits:['pulse split allocations']};
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const headerKey=s=>String(s).trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');

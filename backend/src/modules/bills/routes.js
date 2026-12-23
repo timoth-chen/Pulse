@@ -1,8 +1,8 @@
 'use strict';
 
-const businessDays = require('../../../../lib/canadian-business-days');
+const businessDays = require('../../financial/canadian-business-days');
 const calendar = require('./scheduled-transfers');
-const { validDate } = require('../../../../lib/payroll');
+const { validDate } = require('../payroll/payroll');
 const { providerDate } = require('./charge-dates');
 const cost = require('./cost');
 const { sync } = require('./matching');
@@ -145,5 +145,23 @@ module.exports = (app, {
       bill.providerDueDate = providerDate(bill, bill.nextDueDate) || bill.providerDueDate;
     saveDb();
     res.json({ ok: true, bill, payment });
+  });
+
+  app.get('/api/bills-overview', requireAuth, (req, res) => {
+    const view=readDb(req);
+    const date=todayStr();
+    const schedule=require('./schedule');
+    const bills = view.bills.filter(b=>schedule.active(b,date)).map(b => ({ ...b, overdue: b.nextDueDate && b.nextDueDate < date,
+      dueInDays: b.nextDueDate ? Math.round((new Date(b.nextDueDate) - new Date(date)) / 864e5) : null }));
+    const fixed = bills.filter(b => b.kind !== 'variable');
+    const variable = bills.filter(b => b.kind === 'variable');
+    const monthlyEstimate = list => round(list.reduce((s, b) => {
+      const perMonth = { weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3, semiannual: 1 / 6, yearly: 1 / 12, 'one-time': 0 }[b.frequency || 'monthly'] ?? 1;
+      return s + require('./cost')(b,b.nextDueDate || date) * perMonth;
+    }, 0));
+    res.json({ bills: bills.sort((a, b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate))),
+      fixedMonthly: monthlyEstimate(fixed), variableMonthly: monthlyEstimate(variable),
+      totalMonthly: monthlyEstimate(bills), next30DaysTotal: round(schedule.agenda(view,date).upcoming
+        .filter(row=>row.type==='bill'&&row.status==='upcoming').reduce((sum,row)=>sum+row.amount,0)) });
   });
 };

@@ -1,5 +1,5 @@
 'use strict';
-const {categoryCatalog}=require('../../../../lib/categories');
+const {categoryCatalog}=require('../categories/categories');
 function unknownRows(stage,{webLookup=false}={}){return stage.rows.filter(r=>r.include&&!r.cleanupReviewed&&!r.error&&!r.duplicate&&!r.excluded&&!r.matchedRules.length&&!r.recognized&&(webLookup||r.transaction.category==='Uncategorized'||r.transaction.merchant==='Unknown')&&!r.proposals.some(p=>p.source!=='merchant-normalization'||p.status==='pending')).slice(0,webLookup?10:50);}
 async function structuredResponse({instructions,content,schema,name}, {key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL||'gpt-4.1-mini',fetchImpl=fetch}={}){
  if(!key)throw Error('OpenAI is not configured. Set OPENAI_API_KEY on the server; do not paste it into chat.');

@@ -1,8 +1,8 @@
 'use strict';
 
-const { history } = require('../../../../lib/account-ledger');
+const { history } = require('./account-ledger');
 const { historyDate } = require('./overview');
-const { ownerMatches } = require('../../../../lib/owner-scope');
+const { ownerMatches } = require('../../app/owner-scope');
 
 function editableObservations(db, record, kind, owner, today) {
   const key = kind + ':' + record.id;

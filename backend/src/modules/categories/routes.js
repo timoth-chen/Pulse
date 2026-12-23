@@ -1,6 +1,6 @@
 'use strict';
 
-const { categoryCatalog } = require('../../../../lib/categories');
+const { categoryCatalog } = require('./categories');
 const { saveCategory, categoryUsage, saveParentIdentity, moveParentGroup, deleteCategory } = require('./settings');
 
 module.exports = (app, { requireAuth, getDb, saveDb, id }) => {

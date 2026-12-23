@@ -1,9 +1,9 @@
 'use strict';
 
-const { belongsToAccount, postedDate } = require('../../../../lib/account-ledger');
+const { belongsToAccount, postedDate } = require('./account-ledger');
 const { activities, holdingPrice, stale } = require('../investments/investment-history');
-const { categoryInfo, expand, flowKind } = require('../../../../lib/categories');
-const { ownerMatches, scopedDb } = require('../../../../lib/owner-scope');
+const { categoryInfo, expand, flowKind } = require('../categories/categories');
+const { ownerMatches, scopedDb } = require('../../app/owner-scope');
 const { identityAt, reportingCents, reportingMatch } = require('./asset-ownership.cts');
 const { personalClaimPositions } = require('../transactions/settlements');
 

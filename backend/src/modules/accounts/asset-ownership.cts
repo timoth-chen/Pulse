@@ -13,14 +13,14 @@ type AssetDb = {
   accounts: RecordFields[];
   loans: RecordFields[];
 };
-const { allocate } = require("../../../../lib/budget-share-cents.mjs") as {
+const { allocate } = require("../../../../shared/budget-share-cents.mjs") as {
   allocate(
     amount: number,
     shares: Shares,
     fallback: string,
   ): { person: string; amount: number }[];
 };
-const { ownerKey, ownerMatches } = require("../../../../lib/owner-scope") as {
+const { ownerKey, ownerMatches } = require("../../app/owner-scope") as {
   ownerKey(value: string): string;
   ownerMatches(person: string | string[] | undefined, owner: string): boolean;
 };

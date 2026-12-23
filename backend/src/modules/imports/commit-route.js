@@ -1,6 +1,6 @@
 'use strict';
 const capture = require('./capture-reconcile');
-const { alreadySeparated } = require('../../../../lib/splits');
+const { alreadySeparated } = require('../transactions/splits');
 const { reconcilePosted } = require('../transactions/workflow');
 
 module.exports = (
@@ -50,7 +50,7 @@ module.exports = (
         continue;
       }
       const tx = { ...r.transaction };
-      tx.account = require('../../../../lib/account-names').canonical(
+      tx.account = require('../accounts/account-names').canonical(
         db,
         tx.account,
       );
@@ -59,10 +59,10 @@ module.exports = (
           db,
           tx.category,
         );
-      const normalizedName = require('../../../../lib/payment-names').name(
+      const normalizedName = require('../movements/payment-names').name(
         tx,
         db.accounts.find((a) =>
-          require('../../../../lib/account-names').matches(a, tx.account),
+          require('../accounts/account-names').matches(a, tx.account),
         ) || {},
         r.providerSource?.raw || {},
       );

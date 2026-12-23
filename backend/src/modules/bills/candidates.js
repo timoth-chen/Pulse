@@ -1,6 +1,6 @@
 'use strict';
-const {recurringCandidates}=require('../../../../lib/planning');
-const {matches}=require('../../../../lib/account-names');
+const {recurringCandidates}=require('../planning/planning');
+const {matches}=require('../accounts/account-names');
 const normalize=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function candidates(db,today){
  const categories=new Set(['Subscriptions','Phone','Internet & Streaming','Utilities','Insurance','Rent','Mortgage','Auto Payment','Student Loans','Loan Repayment','Financial Fees','Fitness','Child Care']);

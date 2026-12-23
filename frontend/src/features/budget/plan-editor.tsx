@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { allocate } from "../../../../lib/budget-share-cents.mjs";
+import { allocate } from "../../../../shared/budget-share-cents.mjs";
 import {
   CurrencyInput,
   cadAmount,

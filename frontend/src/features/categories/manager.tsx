@@ -2,7 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { ChevronDown, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { createRoot } from "react-dom/client";
-import emojiOptions from "../../../../lib/category-emoji.json";
+import emojiOptions from "../../../../shared/category-emoji.json";
 import {
   CategorySelect,
   type FinancialCategory,

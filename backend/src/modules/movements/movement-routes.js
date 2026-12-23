@@ -2,8 +2,8 @@
 
 const { transferCandidates, linkTransfer, createClaim, recordOutsideExpense, adjustClaim,
   allocateRepayment, rebuildRepayment } = require('./money-movements');
-const { claimPayments, claimRemaining, indexClaimPayments } = require('../backend/src/modules/transactions/settlements');
-const { ownerMatches } = require('./owner-scope');
+const { claimPayments, claimRemaining, indexClaimPayments } = require('../transactions/settlements');
+const { ownerMatches } = require('../../app/owner-scope');
 const { offsetObligation, proposeOffset, decideOffset, hasPendingOffset } = require('./claim-offsets');
 
 module.exports = (app, { requireAuth, getDb, readDb, saveDb, id }) => {
@@ -70,7 +70,7 @@ module.exports = (app, { requireAuth, getDb, readDb, saveDb, id }) => {
         allocations: (allocations.get(claim.id) || []).map(({ transactionId, ...allocation }) =>
           visible.has(transactionId) ? { ...allocation, transactionId } : allocation) };
     });
-    const { sharedOccurrences } = require('../backend/src/modules/bills/settlements');
+    const { sharedOccurrences } = require('../bills/settlements');
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
     const scheduled = sharedOccurrences(db, today, String(req.query.scopeOwner || ''), visible);
     res.json({ claims: [...claims, ...scheduled.map(item => ({

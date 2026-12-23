@@ -1,6 +1,6 @@
 'use strict';
-const {validDate}=require('../../../../lib/payroll');
-const {ownerMatches,recordOwners}=require('../../../../lib/owner-scope');
+const {validDate}=require('../payroll/payroll');
+const {ownerMatches,recordOwners}=require('../../app/owner-scope');
 const {recurring}=require('../forecast/dates');
 const {cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,transferEntries}=require('./scheduled-transfers');
 const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'});
@@ -26,7 +26,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
    });
    const inMonth=new Set(recorded.filter(row=>row.date>=from&&row.date<=to).map(occurrenceKey));
    const bills=[...agenda.prioritized.filter(row=>!row.manualConfirmation||!inMonth.has(occurrenceKey(row))),...recorded];
-   const seen=new Set(),cardIdentity=require('../../../../lib/categories').categoryInfo('Credit Card Payment',db.categories);
+   const seen=new Set(),cardIdentity=require('../categories/categories').categoryInfo('Credit Card Payment',db.categories);
    for(const bill of bills){
     if(bill.date<from||bill.date>to)continue;
     const key=bill.type==='paid'?bill.id:`${bill.type}:${bill.id}:${bill.date}`;
@@ -47,7 +47,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
      statementCloseDate:bill.statementCloseDate
     });
    }
-   if(start<=to)for(const pay of require('../../../../lib/payroll-forecast').schedules(view,today,to,owner)){
+   if(start<=to)for(const pay of require('../payroll/payroll-forecast').schedules(view,today,to,owner)){
     for(const date of pay.dates||[])if(date>=from)events.push({date,label:pay.employer+' · '+pay.owner,amount:pay.amount,direction:'in',kind:'Estimated pay',category:'Paychecks'});
    }
   }
@@ -69,7 +69,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   const transfers=(db.scheduledTransfers||[]).filter(row=>events.some(event=>event.id===row.id));
   res.json({events,unscheduled:unscheduled.filter(row=>!row.cancelledOn),transfers,obligations:availableObligations(db,owner,today),
    purposes:[...purposes.values()],accounts,people:db.users.map(user=>user.name),contacts:{from:[...contacts.from].slice(0,25),to:[...contacts.to].slice(0,25)},
-   categories:require('../../../../lib/categories').categoryCatalog(db).filter(c=>['expense','income'].includes(c.type))});
+   categories:require('../categories/categories').categoryCatalog(db).filter(c=>['expense','income'].includes(c.type))});
  });
  function saveTransfer(req,res){
   const db=getDb();
@@ -90,7 +90,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   const contact=String(input.contact||'').trim();
   const category=String(input.category||'').trim();
   const obligationId=String(input.obligationId||'');
-  if(category&&category!==existing?.category&&!require('../../../../lib/categories').categoryCatalog(db).some(c=>c.name===category&&['expense','income'].includes(c.type)))return res.status(400).json({error:'Choose an existing category.'});
+  if(category&&category!==existing?.category&&!require('../categories/categories').categoryCatalog(db).some(c=>c.name===category&&['expense','income'].includes(c.type)))return res.status(400).json({error:'Choose an existing category.'});
   const external=!fromPerson||!toPerson;
   const validSide=(person,accountId)=>!person?external&&!accountId:db.users.some(u=>u.name===person)&&(!accountId||db.accounts.some(a=>a.id===accountId&&!a.archived&&cashTypes.includes(a.type)&&ownerMatches(recordOwners(a,db),person)));
   if(!label||label.length>120||(date!==null&&!validDate(date))||(date===null&&frequency!=='once')||!Number.isFinite(amount)||amount<=0||amount>1e9||(!fromPerson&&!toPerson)||fromPerson===toPerson||(external&&(!contact||contact.length>120||(fromPerson||toPerson)!==req.user.name))||

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { portfolio } = require('../backend/src/modules/investments/portfolio');
 const { emptyDb } = require('../backend/src/database/storage');
-const { scopedDb } = require('../lib/owner-scope');
+const { scopedDb } = require('../backend/src/app/owner-scope');
 
 test('portfolio resolves unique legacy holding names and aliases within the visible owner scope without rewriting records', () => {
   const db = emptyDb();

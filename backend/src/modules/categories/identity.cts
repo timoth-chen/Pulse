@@ -1,7 +1,7 @@
 const emojiOptions: Record<
   string,
   [string, string]
-> = require("../../../../lib/category-emoji.json");
+> = require("../../../../shared/category-emoji.json");
 
 type SavedIdentity = {
   id?: string;

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { emptyDb } = require('../backend/src/database/storage');
-const { scopedDb } = require('../lib/owner-scope');
+const { scopedDb } = require('../backend/src/app/owner-scope');
 const { agenda } = require('../backend/src/modules/bills/schedule');
 const { priority, comparePriority } = require('../backend/src/modules/bills/priority');
 const { occurrence } = require('../backend/src/modules/bills/settlements');

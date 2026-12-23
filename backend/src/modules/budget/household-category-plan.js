@@ -1,5 +1,5 @@
 'use strict';
-const settings=require('../backend/src/modules/categories/settings.js'),{categoryCatalog,financialSummary}=require('./categories');
+const settings=require('../categories/settings.js'),{categoryCatalog,financialSummary}=require('../categories/categories');
 const groups={
  Home:['Rent','Home Improvement','Furniture & Housewares'],
  'Bills & Utilities':['Utilities','Phone','Internet & Streaming'],

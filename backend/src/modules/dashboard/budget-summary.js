@@ -1,6 +1,6 @@
 const { sections } = require("../../../../shared/budget-expense-sections.mts");
-const { workspace } = require("../../../../lib/budget-workspace");
-const { parentIdentity } = require("../../../../lib/categories");
+const { workspace } = require("../budget/budget-workspace");
+const { parentIdentity } = require("../categories/categories");
 
 const cents = (amount) => Math.round(amount * 100);
 function sum(rows, key) {

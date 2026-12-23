@@ -41,7 +41,7 @@ test('purchase impacts preserve two card IDs at the same institution and enforce
  data.fundsSetups=['','Alex'].map(scope=>({userId:'u',scope,accountId:'a',days:60,incomeSource:'none'}));
  let check;
  require('../backend/src/modules/forecast/funds-setup-routes')({get(){},put(){},post(path,auth,handler){check=handler;}},{
-  getDb:()=>data,readDb:req=>require('../lib/owner-scope').scopedDb({...data,transfers:[]},req.query.scopeOwner)
+  getDb:()=>data,readDb:req=>require('../backend/src/app/owner-scope').scopedDb({...data,transfers:[]},req.query.scopeOwner)
  });
  const run=scopeOwner=>{
   let result,status=200;

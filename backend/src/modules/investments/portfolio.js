@@ -3,7 +3,7 @@
 const { accountSummary } = require("./investment-review");
 const { stale } = require("./investment-history");
 const { present } = require("./other-investments");
-const { matches } = require("../../../../lib/account-names");
+const { matches } = require("../accounts/account-names");
 
 function groupByAccount(rows) {
   const groups = new Map();

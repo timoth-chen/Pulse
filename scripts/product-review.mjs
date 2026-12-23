@@ -4,7 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, firefox, webkit } from "playwright";
 import storage from "../backend/src/database/storage.js";
-import payroll from "../lib/payroll.js";
+import payroll from "../backend/src/modules/payroll/payroll.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 import {
   createVerificationDirectory,

@@ -1,7 +1,7 @@
 "use strict";
 
-const { expand, flowKind } = require("./categories");
-const { ownerMatches, recordOwner } = require("./owner-scope");
+const { expand, flowKind } = require("../categories/categories");
+const { ownerMatches, recordOwner } = require("../../app/owner-scope");
 
 function linkedContributions(db) {
   const links = new Map();

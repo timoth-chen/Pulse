@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{parsePayrollText,validatePayroll}=require('../lib/payroll');
+const test=require('node:test'),assert=require('node:assert/strict'),{parsePayrollText,validatePayroll}=require('../backend/src/modules/payroll/payroll');
 const sample=(override='')=>`ENHANCE Ontario 1 Oct 19, 2026 Nov 1, 2026 Nov 6, 2026
 Gross Pay Pre Tax Deductions Statutory Taxes Other Deductions Net Pay
 Current 3,832.28 286.60 977.99 68.87 2,498.82

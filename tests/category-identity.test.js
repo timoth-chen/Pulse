@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { categoryIdentity } = require('../backend/src/modules/categories/identity.cts');
-const { categoryInfo } = require('../lib/categories');
+const { categoryInfo } = require('../backend/src/modules/categories/categories');
 
 test('known subcategories keep their own icon and colour alongside saved identity settings', () => {
   const health = categoryIdentity('healthcare', 'Health & wellbeing', []);
@@ -60,7 +60,7 @@ test('category emoji changes preserve legacy icon fields, colour and stable taxo
 
 test('approved default families and inherited shades preserve explicit saved colours until reset', () => {
   const { saveCategory, saveParentIdentity } = require('../backend/src/modules/categories/settings.js');
-  const { categoryCatalog } = require('../lib/categories');
+  const { categoryCatalog } = require('../backend/src/modules/categories/categories');
   const db = { transactions: [], categories: [] };
   const defaults = categoryCatalog(db);
   const shopping = categoryInfo('Shopping', db.categories);
@@ -86,7 +86,7 @@ test('compiled and source-only category resolvers agree for catalogue and legacy
   const compiled = path.join(__dirname, '../backend/dist/modules/categories/identity.cjs');
   if (!existsSync(compiled)) return;
   const runtime = require(compiled);
-  const { categoryCatalog } = require('../lib/categories');
+  const { categoryCatalog } = require('../backend/src/modules/categories/categories');
   const settings = [
     { id: 'medical', name: 'Clinics', group: 'Health & wellbeing', previousNames: ['Healthcare'], lucideIcon: 'UnavailableIcon', identityColor: '#ff0099' },
     { id: 'family', name: '__parent__Shopping', group: 'Shopping', isParent: true, groupColor: '#ff00aa' },

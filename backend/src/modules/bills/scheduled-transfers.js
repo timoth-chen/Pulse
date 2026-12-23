@@ -1,5 +1,5 @@
 'use strict';
-const {ownerMatches}=require('../../../../lib/owner-scope');
+const {ownerMatches}=require('../../app/owner-scope');
 const {recurring,addDays}=require('../forecast/dates');
 const cashTypes=['checking','savings','cash'];
 const canSeeTransfer=(row,viewer)=>!row.contact||viewer===(row.fromPerson||row.toPerson);

@@ -2,7 +2,7 @@
 
 const { existsSync } = require('node:fs');
 const { join } = require('node:path');
-const { ownerMatches } = require('../../../../lib/owner-scope');
+const { ownerMatches } = require('../../app/owner-scope');
 const compiled = join(__dirname, '../../../dist/modules/reporting/tax-documents.cjs');
 const { taxYear, documentId, prepareDocument, createTaxDocumentStore } = existsSync(compiled)
   ? require(compiled)

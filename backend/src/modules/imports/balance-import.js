@@ -1,6 +1,6 @@
 'use strict';
 const { createHash, randomUUID } = require('node:crypto');
-const { parseCsv } = require('../../../../lib/csv');
+const { parseCsv } = require('./csv');
 const normalize = name => String(name).trim().toLowerCase().replace(/\s+/g,' ');
 function suggestType(name) {
   if(/loan|finance|line.of.credit/i.test(name))return {type:'loan',review:false};
@@ -37,7 +37,7 @@ function stageBalances(db, csvText, filename, {account:fallbackAccount='',owner:
   if(!unique.size)throw new Error('This balance file contains no records.');
   const values=[...unique.values()],dates=values.map(r=>r.date).sort();
   const mapping=[...accounts.values()].map(a=>{
-    const existing=db.accounts.find(x=>require('../../../../lib/account-names').matches(x,a.name));
+    const existing=db.accounts.find(x=>require('../accounts/account-names').matches(x,a.name));
     const loan=db.loans.find(x=>normalize(x.name)===normalize(a.name));
     const suggestion=suggestType(a.name);
     return {...a,type:loan?'loan':existing?.type||suggestion.type,owner:loan?.person||existing?.person||(!existing&&!loan?fallbackOwner:'')||'',include:true,
@@ -71,7 +71,7 @@ function importBalances(db, importId, options, at=new Date().toISOString()) {
     const rows=next.balanceImportRows.filter(r=>r.importId===importId&&normalize(r.accountName)===normalize(m.name)).sort((a,b)=>a.date.localeCompare(b.date));
     const collection=m.type==='loan'?'loans':'accounts',other=m.type==='loan'?'accounts':'loans';
     if(next[other].some(a=>normalize(a.name)===normalize(m.name)))throw new Error(`The existing ${m.name} is a different record type. Keep its current type or exclude it.`);
-    let entity=next[collection].find(a=>require('../../../../lib/account-names').matches(a,m.name));
+    let entity=next[collection].find(a=>require('../accounts/account-names').matches(a,m.name));
     if(!entity){entity={id:randomUUID(),name:m.name,createdAt:at,source:'balance-csv',balance:0};next[collection].push(entity);created++;}else matched++;
     const kind=m.type==='loan'?'loan':'account',key=kind+':'+entity.id;
     const group=m.type==='loan'?'loans':m.type==='credit'?'credit':m.type==='investment'?'investments':['cash','checking','savings'].includes(m.type)?'cash':'other';
@@ -103,7 +103,7 @@ function importBalances(db, importId, options, at=new Date().toISOString()) {
 }
 // Unassigned review drafts must remain discoverable before their owners exist.
 function listBalanceImports(db,owner=''){
- const {ownerMatches}=require('../../../../lib/owner-scope');
+ const {ownerMatches}=require('../../app/owner-scope');
  return [...(db.balanceImports||[])].reverse().flatMap(item=>{
   if(!owner)return [publicBalanceImport(item)];
   if(item.status==='review')return [{...publicBalanceImport(item),mapping:[],scoped:true,requiresHouseholdReview:true,totalAccounts:item.mapping.length,totalRows:item.rowCount}];

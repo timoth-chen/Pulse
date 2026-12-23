@@ -1,7 +1,7 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
-const validDate = value => require('../../../../lib/payroll').validDate(value);
+const validDate = value => require('../payroll/payroll').validDate(value);
 
 function decimalCents(value) {
   const amount = Number(value);

@@ -1,9 +1,9 @@
 'use strict';
 const {existsSync}=require('node:fs');
-const compiledIdentity=require('node:path').join(__dirname,'../backend/dist/modules/categories/identity.cjs');
+const compiledIdentity=require('node:path').join(__dirname,'../../../dist/modules/categories/identity.cjs');
 const {categoryIdentity,defaultCategoryKey,parentIdentity,colourEmoji}=existsSync(compiledIdentity)
   ? require(compiledIdentity)
-  : require('../backend/src/modules/categories/identity.cts');
+  : require('./identity.cts');
 const income=new Set(['Paychecks','Other Income','Tax Return','Interest','Cashback','Income','Salary']);
 const groups={
  'Food & drink':['Groceries','Restaurants & Eating out','Coffee Shops','Drinks','Desserts'],

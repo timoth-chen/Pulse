@@ -1,5 +1,5 @@
 'use strict';
-const {financialSummary,flowKind}=require('./categories');
+const {financialSummary,flowKind}=require('../categories/categories');
 const cents=n=>Math.round(Number(n||0)*100),money=n=>Math.round(n)/100;
 const transfer=t=>t.manualTransfer!==undefined?t.manualTransfer:!!t.isTransfer||/transfer|credit card payment|balance adjustment/i.test(t.category||'')||t.category?.toLowerCase()==='payment';
 const portions=(transactions,settings=[])=>transactions.filter(t=>!t.pending&&!t.hidden).flatMap(t=>t.splits?.length?t.splits.map(s=>({...t,...s,splits:undefined})):t).filter(t=>flowKind(t,settings)!=='transfer');
@@ -7,7 +7,7 @@ function addMonth(month,n){const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth
 function validMonth(month){return /^\d{4}-(0[1-9]|1[0-2])$/.test(month||'');}
 function budgetMonth(db,month){
  if(!validMonth(month))throw Error('Choose a valid month.');
- if(db.budgets.some(b=>b.targetType||b.planHistory)){const data=require('./budget-workspace').workspace(db,month),rows=[];for(const f of data.families.filter(f=>f.type==='expense')){for(const c of f.children.filter(c=>!c.unplanned))rows.push({...c,spent:c.actual,pct:c.available>0?Math.round(c.actual/c.available*100):c.actual?100:0});if(f.parent){rows.push({...f.parent,category:f.group,planned:f.planned,spent:f.actual,available:f.available,remaining:f.remaining,pct:f.available>0?Math.round(f.actual/f.available*100):0});for(const c of data.catalog.filter(c=>c.group===f.group&&c.type==='expense'&&!rows.some(r=>r.category===c.name&&r.person===f.person)))rows.push({...f.parent,category:c.name,parentCategory:f.group,planned:f.planned,spent:f.actual,available:f.available,remaining:f.remaining});}}return {month,rows,income:data.totals.actualIncome,spending:data.totals.actualExpenses,planned:data.totals.plannedExpenses,unbudgeted:data.totals.unplannedSpending};}
+ if(db.budgets.some(b=>b.targetType||b.planHistory)){const data=require('../budget/budget-workspace').workspace(db,month),rows=[];for(const f of data.families.filter(f=>f.type==='expense')){for(const c of f.children.filter(c=>!c.unplanned))rows.push({...c,spent:c.actual,pct:c.available>0?Math.round(c.actual/c.available*100):c.actual?100:0});if(f.parent){rows.push({...f.parent,category:f.group,planned:f.planned,spent:f.actual,available:f.available,remaining:f.remaining,pct:f.available>0?Math.round(f.actual/f.available*100):0});for(const c of data.catalog.filter(c=>c.group===f.group&&c.type==='expense'&&!rows.some(r=>r.category===c.name&&r.person===f.person)))rows.push({...f.parent,category:c.name,parentCategory:f.group,planned:f.planned,spent:f.actual,available:f.available,remaining:f.remaining});}}return {month,rows,income:data.totals.actualIncome,spending:data.totals.actualExpenses,planned:data.totals.plannedExpenses,unbudgeted:data.totals.unplannedSpending};}
  const transactions=portions(db.transactions,db.categories),rows=[];
  const matchesBudget=(b,t)=>t.category===b.category&&(!b.person||String(t.person||db.accounts.find(a=>a.name===t.account)?.person||'').toLowerCase()===b.person.toLowerCase());
  for(const b of db.budgets){

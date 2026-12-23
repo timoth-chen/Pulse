@@ -1,11 +1,11 @@
 'use strict';
-const {flowKind}=require('./categories');
+const {flowKind}=require('../categories/categories');
 const crypto=require('node:crypto');
 const cents=n=>Math.round(Number(n)*100),money=n=>Math.round(n)/100;
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 function balanceChanges(from,to,amount){const n=cents(amount);if(!Number.isSafeInteger(n)||n<=0||!from||!to||from.id===to.id)throw Error('Choose two existing, different accounts and a positive amount.');return {from:money(from.type==='credit'?n:-n),to:money(to.type==='credit'?-n:n)};}
-const { belongsToAccount } = require('./account-ledger');
-const { ownerKey, recordOwners } = require('./owner-scope');
+const { belongsToAccount } = require('../accounts/account-ledger');
+const { ownerKey, recordOwners } = require('../../app/owner-scope');
 const accountFor = (db, row) => db.accounts.find(account => belongsToAccount(row, account));
 const hasSettlement = row => row.splits?.some(part => part.settlement && part.settlement.type !== 'unallocated');
 function matchingAccounts(db, from, to) {
@@ -61,13 +61,13 @@ function linkTransfer(db, fromId, toId, actor) {
   db.transferLinks.push(link);
   return link;
 }
-function claimBalance(db,claim){return require('../backend/src/modules/transactions/settlements').claimRemaining(db,claim);}
+function claimBalance(db,claim){return require('../transactions/settlements').claimRemaining(db,claim);}
 function createClaim(db, { transactionId, creditor, debtor, amount }, actor) {
   const transaction = db.transactions.find(row => row.id === transactionId);
   if (!transaction || transaction.pending || transaction.hidden || transaction.transferLinkId)
     throw Error('Choose an eligible posted expense.');
-  const { decimalCents } = require('../backend/src/modules/transactions/split-validation');
-  const { expand } = require('./categories');
+  const { decimalCents } = require('../transactions/split-validation');
+  const { expand } = require('../categories/categories');
   const parts = expand([transaction]).filter(row => flowKind(row, db.categories) === 'expense');
   const originalCents = -parts.reduce((total, row) => total + cents(row.amount), 0);
   const proposedCents = Number(decimalCents(amount));
@@ -101,14 +101,14 @@ function createClaim(db, { transactionId, creditor, debtor, amount }, actor) {
 }
 function recordOutsideExpense(db, input, actor) {
   const { creditor, debtor, date } = input;
-  const { decimalCents } = require('../backend/src/modules/transactions/split-validation');
+  const { decimalCents } = require('../transactions/split-validation');
   const amount = decimalCents(input.amount);
   const originalAmount = decimalCents(input.originalAmount);
   const merchant = String(input.merchant || '').trim().slice(0, 200);
   const category = String(input.category || '').trim();
   if (!merchant || !validDate(date) || date > torontoToday() || creditor === debtor ||
       ![creditor, debtor].every(name => db.users.some(user => user.name === name)) ||
-      !require('./categories').categoryCatalog(db).some(item => item.name === category && item.type === 'expense') || amount <= 0n || amount > originalAmount) {
+      !require('../categories/categories').categoryCatalog(db).some(item => item.name === category && item.type === 'expense') || amount <= 0n || amount > originalAmount) {
     throw Error('Enter a past expense, an existing category, two household people and an owed portion within the expense total.');
   }
   const tags = Array.isArray(input.tags) ? [...new Set(input.tags.map(tag => String(tag).trim().slice(0, 80)).filter(Boolean))].slice(0, 20).join(', ') : '';
@@ -119,7 +119,7 @@ function recordOutsideExpense(db, input, actor) {
 }
 const torontoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
 function adjustClaim(db, claim, input, actor) {
-  const { decimalCents } = require('../backend/src/modules/transactions/split-validation');
+  const { decimalCents } = require('../transactions/split-validation');
   const amount = decimalCents(input.amount);
   const reason = String(input.reason || '').trim().slice(0, 500);
   if (actor !== claim.creditor || !['credit', 'waiver'].includes(input.kind) || !reason || amount <= 0n || amount > BigInt(cents(claimBalance(db, claim)))) {

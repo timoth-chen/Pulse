@@ -99,3 +99,5 @@ Keep the typed bootstrap as the sole browser application entry. Use the shell re
 Render contextual header actions in stable shell slots. Keep feature roots and open-control ownership stable across viewport changes. Verify the profile edge, inside and outside dismissal, sidebar keyboard focus, and real workspace handoffs before retiring header styles.
 
 Keep global Pulse theme tokens in `frontend/src/app/theme.css`. Keep widget layout, financial form and display behavior, chart integration and shell composition with their owning components. Retain generated entry URLs only for traced application, PWA or operational consumers. Measure the first useful route separately from total generated assets.
+
+Keep backend financial models with their owning domains. Cross-domain financial rules belong in `backend/src/financial/`, browser and server contracts in `shared/`, and operational adapters in `backend/src/infrastructure/`. Keep Express composition in `server.js` and preserve the existing authorizations, request contracts and arithmetic during path changes.

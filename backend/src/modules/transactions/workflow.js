@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto');
-const {feeSplit,alreadySeparated}=require('../../../../lib/splits');
-const {parseCsv}=require('../../../../lib/csv');
+const {feeSplit,alreadySeparated}=require('./splits');
+const {parseCsv}=require('../imports/csv');
 const uid=()=>crypto.randomUUID();
 const editable=['merchant','category','person','notes','tags'];
 function validateRule(input){

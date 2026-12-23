@@ -2,7 +2,7 @@
 const {
   financialSummary,
   categoryCatalog,
-} = require("../../../../lib/categories");
+} = require("../categories/categories");
 const round = (n) => Math.round(n * 100) / 100;
 function monthsBefore(date, count) {
   const d = new Date(date.slice(0, 7) + "-01T12:00:00Z"),
@@ -101,7 +101,7 @@ function analyse(db, settings, date, owner) {
       b.budgetType === "income"
     )
       continue;
-    const allocation = require("../../../../lib/budget-workspace").setting(
+    const allocation = require("../budget/budget-workspace").setting(
       b,
       date.slice(0, 7),
     );
@@ -150,7 +150,7 @@ function analyse(db, settings, date, owner) {
     gap = round(Math.max(0, target - saved)),
     buildMonths = Number(settings.buildMonths) || 12,
     needed = round(gap / buildMonths),
-    pay = require("../../../../lib/payroll-forecast").predict(
+    pay = require("../payroll/payroll-forecast").predict(
       db,
       owner,
       settings.employer || "",

@@ -1,5 +1,5 @@
 'use strict';
-const {categoryInfo,categoryCatalog,flowKind,expand}=require('./categories');
+const {categoryInfo,categoryCatalog,flowKind,expand}=require('../categories/categories');
 const cents=n=>Math.round(Number(n||0)*100),money=n=>Math.round(n)/100,validMonth=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
 const next=(m,n=1)=>{const d=new Date(m+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,7);};
 function setting(b,month){const active=(!b.startMonth||b.startMonth<=month)&&(!b.endMonth||b.endMonth>=month)&&!(b.excludedMonths||[]).includes(month);let amount=Number(b.monthlyLimit||0),kind=b.group||'Flexible',rollover=!!b.rollover;for(const key of Object.keys(b.planHistory||{}).sort())if(key<=month){amount=Number(b.planHistory[key].amount);kind=b.planHistory[key].group||kind;rollover=b.planHistory[key].rollover??rollover;}return {rollover:b.rolloverOverrides?.[month]??rollover,amount:active?Number(b.overrides?.[month]??amount):0,kind:b.groupOverrides?.[month]||kind,active};}
@@ -31,7 +31,7 @@ function shareFixedAllocations(db, month) {
     const index = projected.findIndex(budget => budget.id === record.id);
     if (index >= 0) projected.splice(index, 1);
     for (const share of require('./budget-shares').allocate(plan.amount, bill.budgetShares, bill.person)) {
-      if (db.budgetScopeOwner && !require('./owner-scope').ownerMatches(share.person, db.budgetScopeOwner)) continue;
+      if (db.budgetScopeOwner && !require('../../app/owner-scope').ownerMatches(share.person, db.budgetScopeOwner)) continue;
       projected.push({
         id: record.id, category: record.category, targetType: 'category', budgetType: 'expense',
         person: share.person, group: 'Fixed', monthlyLimit: share.amount, startMonth: month, endMonth: month,

@@ -1,12 +1,12 @@
 const { overview: accountOverview } = require("../accounts/overview");
 const { agenda } = require("../bills/schedule");
-const { view: budgetView } = require("../../../../lib/budget-shares");
+const { view: budgetView } = require("../budget/budget-shares");
 const { dashboardAttention } = require("./attention");
 const { spendingOutlook } = require("./spending-outlook");
 const { dashboardBudget } = require("./budget-summary");
 const { monthlyIncome } = require("./budget-income");
 const { reportingTrend } = require("./reporting-trend");
-const { categoryInfo, parentIdentity } = require("../../../../lib/categories");
+const { categoryInfo, parentIdentity } = require("../categories/categories");
 
 const torontoDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",

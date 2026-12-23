@@ -1,5 +1,5 @@
 'use strict';
-const {categoryInfo,categoryCatalog,colourEmoji}=require('../../../../lib/categories');
+const {categoryInfo,categoryCatalog,colourEmoji}=require('./categories');
 const validEmoji = emoji => emoji === undefined || emoji === '' || !!colourEmoji(emoji);
 const validColor = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
 const validIcon = icon => typeof icon === 'string' && /^(?:[A-Za-z][A-Za-z0-9]{0,31})?$/.test(icon);

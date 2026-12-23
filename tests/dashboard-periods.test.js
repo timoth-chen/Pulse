@@ -6,7 +6,7 @@ const {
 const {
   reportingTrend,
 } = require("../backend/src/modules/dashboard/reporting-trend");
-const { sync } = require("../lib/account-ledger");
+const { sync } = require("../backend/src/modules/accounts/account-ledger");
 
 test("reporting range boundaries and financial totals hold across grouping changes", () => {
   const period = { start: "2026-12-28", end: "2027-01-05" };

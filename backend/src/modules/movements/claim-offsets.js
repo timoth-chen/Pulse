@@ -1,9 +1,9 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
-const { decimalCents } = require('../backend/src/modules/transactions/split-validation');
-const { claimRemaining } = require('../backend/src/modules/transactions/settlements');
-const { isOccurrence, sharedOccurrence, splitPayments } = require('../backend/src/modules/bills/settlements');
-const { ownerMatches } = require('./owner-scope');
+const { decimalCents } = require('../transactions/split-validation');
+const { claimRemaining } = require('../transactions/settlements');
+const { isOccurrence, sharedOccurrence, splitPayments } = require('../bills/settlements');
+const { ownerMatches } = require('../../app/owner-scope');
 
 const torontoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' });
 

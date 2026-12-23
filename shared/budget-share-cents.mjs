@@ -8,7 +8,9 @@ export function allocate(amount, shares, fallback) {
     return { person, index, cents: whole, remainder: precise - whole };
   });
   let extra = cents - parts.reduce((sum, part) => sum + part.cents, 0);
-  for (const part of [...parts].sort((a, b) => b.remainder - a.remainder || a.index - b.index)) {
+  for (const part of [...parts].sort(
+    (a, b) => b.remainder - a.remainder || a.index - b.index,
+  )) {
     if (extra <= 0) break;
     part.cents++;
     extra--;

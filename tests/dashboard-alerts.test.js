@@ -9,7 +9,7 @@ const {
   dashboardAttention,
 } = require("../backend/src/modules/dashboard/attention");
 const { addDays } = require("../backend/src/modules/forecast/dates");
-const { scopedDb } = require("../lib/owner-scope");
+const { scopedDb } = require("../backend/src/app/owner-scope");
 const { emptyDb, Store } = require("../backend/src/database/storage");
 
 const today = "2026-12-08";

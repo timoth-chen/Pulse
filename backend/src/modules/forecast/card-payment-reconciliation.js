@@ -3,9 +3,9 @@
 const {
   belongsToAccount,
   postedDate,
-} = require('../../../../lib/account-ledger');
-const { bank } = require('../../../../lib/payment-names');
-const { validDate } = require('../../../../lib/payroll');
+} = require('../accounts/account-ledger');
+const { bank } = require('../movements/payment-names');
+const { validDate } = require('../payroll/payroll');
 
 const cents = (amount) => Math.round(amount * 100);
 const issuer = (row) =>
