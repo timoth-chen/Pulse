@@ -1,6 +1,26 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{suggestCleanup}=require('../backend/src/modules/imports/ai');
-test('connected cleanup requests merchant normalization and nullable MCC but rejects unsupported MCC without lookup',async()=>{const stage={status:'staged',rows:[{id:'row',include:true,matchedRules:[],proposals:[],transaction:{merchant:'Unknown',category:'Uncategorized',amount:-10,date:'2026-11-01'}}]},db={users:[],categories:[],transactions:[]};let request;const fetchImpl=async(_url,options)=>{request=JSON.parse(options.body);return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({proposals:[{rowId:'row',merchant:'Store',category:null,mcc:'5411',reason:'https://example.com',confidence:.9}]})}]}]})};};await assert.rejects(suggestCleanup(db,stage,{key:'test',fetchImpl}),/requires merchant lookup/);assert.ok(request.text.format.schema.properties.proposals.items.properties.mcc);assert.match(request.instructions,/Merchant research/);assert.match(request.instructions,/Preserve an existing MCC/);});
+test('connected cleanup excludes MCC from the schema without lookup and rejects unexpected MCC', async () => {
+  const stage = { status: 'staged', rows: [{
+    id: 'row', include: true, matchedRules: [], proposals: [],
+    transaction: { merchant: 'Unknown', category: 'Uncategorized', amount: -10, date: '2026-11-01' },
+  }] };
+  const db = { users: [], categories: [], transactions: [] };
+  let request;
+  const fetchImpl = async (_url, options) => {
+    request = JSON.parse(options.body);
+    const proposals = [{ rowId: 'row', merchant: 'Store', category: null, mcc: '5411', reason: 'Unverified', confidence: 0.9 }];
+    return { ok: true, json: async () => ({
+      output: [{ content: [{ type: 'output_text', text: JSON.stringify({ proposals }) }] }],
+    }) };
+  };
+  await assert.rejects(suggestCleanup(db, stage, { key: 'test', fetchImpl }), /requires merchant lookup/);
+  const proposalSchema = request.text.format.schema.properties.proposals.items;
+  assert.equal(Object.hasOwn(proposalSchema.properties, 'mcc'), false);
+  assert.equal(proposalSchema.required.includes('mcc'), false);
+  assert.match(request.instructions, /Merchant lookup is off/);
+  assert.match(request.instructions, /Preserve original statement text and any existing MCC/);
+});
 
 test('connected cleanup rejects protected fields in a mixed response before returning proposals', async () => {
   const stage = { status: 'staged', rows: ['first', 'second'].map((id) => ({

@@ -7,6 +7,7 @@ async function structuredResponse({instructions,content,schema,name}, {key=proce
  if(!response.ok)throw Error('OpenAI request failed ('+response.status+'). Check the server key, model access and API billing.');const data=await response.json();const output=(data.output||[]).flatMap(item=>item.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('');if(!output||data.status==='incomplete')throw Error('OpenAI did not return a complete review. No suggestions were saved.');try{return JSON.parse(output);}catch{throw Error('OpenAI returned an unreadable review. No changes were saved.');}
 }
 async function suggestCleanup(db, stage, options) {
+ const webLookup = options?.webLookup === true;
  const rows = unknownRows(stage, options);
  if (!rows.length) return { proposals: [], sent: 0 };
  const categories = categoryCatalog(db).map(({ name, group, type }) => ({ name, group, type }));
@@ -14,7 +15,7 @@ async function suggestCleanup(db, stage, options) {
   rowId: { type: 'string' },
   merchant: { type: ['string', 'null'] },
   category: { type: ['string', 'null'] },
-  mcc: { type: ['string', 'null'] },
+  ...(webLookup && { mcc: { type: ['string', 'null'] } }),
   reason: { type: 'string' },
   confidence: { type: 'number' },
  };
@@ -26,10 +27,12 @@ async function suggestCleanup(db, stage, options) {
   } } },
   required: ['proposals'],
  };
- const lookup = options?.webLookup
+ const lookup = webLookup
   ? await require('./merchant-lookup').lookupMerchants(rows, options)
   : null;
- const { guidance } = require('./mcc-cleanup');
+ const guidance = webLookup
+  ? require('./mcc-cleanup').guidance
+  : 'Use only the supplied descriptors. Preserve original statement text and any existing MCC. Merchant lookup is off, so do not suggest an MCC or claim external research.';
  const result = await structuredResponse({
   name: 'pulse_cleanup',
   schema,
@@ -47,6 +50,8 @@ async function suggestCleanup(db, stage, options) {
  if (!Array.isArray(result?.proposals) || result.proposals.length > rows.length)
   throw Error('Invalid AI review.');
  const proposals = result.proposals.map((proposal) => {
+  if (proposal?.mcc != null && !webLookup)
+   throw Error('MCC research requires merchant lookup.');
   if (!proposal || Object.keys(proposal).some((key) => !Object.hasOwn(properties, key)))
    throw Error('AI may suggest only merchant, category and optional MCC.');
   const { rowId, merchant, category, mcc, reason, confidence } = proposal;
@@ -54,8 +59,6 @@ async function suggestCleanup(db, stage, options) {
    throw Error('AI returned an invalid rationale or confidence.');
   if (merchant != null && (typeof merchant !== 'string' || merchant.length > 200))
    throw Error('AI returned an invalid merchant.');
-  if (mcc != null && !options?.webLookup)
-   throw Error('MCC research requires merchant lookup.');
   return {
    rowId,
    changes: Object.fromEntries(Object.entries({ merchant, category, mcc }).filter(([, value]) => value != null)),
