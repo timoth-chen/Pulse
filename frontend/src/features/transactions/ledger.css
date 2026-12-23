@@ -70,7 +70,6 @@
   }
 }
 .transaction-table-wrap {
-  max-width: 100%;
   overflow-x: auto;
   margin-top: 20px;
 }
@@ -220,9 +219,6 @@
 }
 .has-entity-insight .transaction-table .tx-category {
   min-width: 100px;
-}
-.has-entity-insight .transaction-table-wrap {
-  overflow: auto;
 }
 @media (max-width: 1100px) {
   .has-entity-insight #transactionListWorkspace {
@@ -408,7 +404,6 @@
   justify-content: space-between;
 }
 .list-controls-actions #txSort {
-  height: 38px;
   max-width: 145px;
   font-size: 12px;
 }
@@ -434,6 +429,9 @@
 .transaction-table-wrap {
   max-width: 100%;
   overscroll-behavior-x: contain;
+}
+.has-entity-insight .transaction-table-wrap {
+  overflow: auto;
 }
 .transaction-row:hover td {
   background: var(--surface-muted);
@@ -557,6 +555,11 @@
 #transactionListControls .transaction-statistics[open] > summary::before {
   content: "▾";
 }
+#transactionListWorkspace #transactionStats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px;
+  padding: 10px 0 0;
+}
 #transactionListControls .transaction-statistics #transactionStats {
   position: absolute;
   top: calc(100% + 8px);
@@ -625,11 +628,6 @@
 }
 #transactionListWorkspace .transaction-statistics > summary {
   font-weight: 600;
-}
-#transactionListWorkspace #transactionStats {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
-  gap: 8px;
-  padding: 10px 0 0;
 }
 #transactionListWorkspace #transactionStats > div {
   min-width: 0;

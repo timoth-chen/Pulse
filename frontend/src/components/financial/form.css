@@ -1,18 +1,3 @@
-label > input,
-label > select,
-label > textarea {
-  margin-top: 6px;
-}
-[data-theme="dark"] button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-[data-theme="dark"] button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
 @layer components {
   label {
     display: block;
@@ -60,24 +45,41 @@ label > textarea {
     color: var(--danger);
     border-color: var(--border);
   }
-  .formgrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 10px;
-  }
+}
+button {
+  transition:
+    background-color var(--motion-feedback) var(--pulse-ease),
+    border-color var(--motion-feedback) var(--pulse-ease),
+    color var(--motion-feedback) var(--pulse-ease);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--field-radius);
+  text-align: center;
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: 7px 12px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0;
+  box-shadow: none;
 }
 button:hover {
   border-color: var(--accent);
+  transform: none;
 }
 button.primary {
+  justify-content: center;
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--surface-elevated);
+  color: #fff;
 }
-@media (max-width: 700px) {
-  .formgrid {
-    grid-template-columns: 1fr;
-  }
+[data-theme="dark"] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 textarea {
   width: 100%;
@@ -88,6 +90,14 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+  min-height: 88px;
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  border-radius: var(--field-radius);
 }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
   [type="hidden"]
@@ -112,18 +122,6 @@ input[type="file"]::file-selector-button {
   background: var(--surface-muted);
   color: var(--text);
   font: inherit;
-}
-.formgrid > * {
-  min-width: 0;
-}
-
-button.primary {
-  justify-content: center;
-}
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-select,
-textarea {
-  border-radius: var(--field-radius);
 }
 button[aria-label^="Close "] {
   display: inline-grid;
@@ -156,14 +154,13 @@ textarea {
   min-height: var(--control-height);
   box-sizing: border-box;
 }
-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: var(--field-radius);
-  text-align: center;
-  box-sizing: border-box;
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+  [type="hidden"]
+),
+select {
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 7px 11px;
 }
 button svg {
   flex: none;
@@ -175,126 +172,18 @@ input[type="radio"] {
   height: 18px;
   flex: none;
 }
-textarea {
-  min-height: 88px;
-}
-.date-control {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--field-radius);
-  background: var(--surface);
-  box-sizing: border-box;
-}
-.date-control input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  cursor: pointer;
-}
-.date-control input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  cursor: pointer;
-}
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
-  [type="hidden"]
-),
-select {
-  height: var(--control-height);
-  min-height: var(--control-height);
-  padding: 7px 11px;
-}
-textarea {
-  padding: 10px 12px;
-  line-height: 1.5;
-}
-button {
-  min-height: var(--control-height);
-  padding: 7px 12px;
-}
 label {
   line-height: 1.4;
-}
-.date-control {
-  min-height: 38px;
-  height: 38px;
-  padding: 7px 11px;
-}
-.formgrid {
-  align-items: start;
-  gap: 18px 16px;
-}
-.formgrid > label {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 7px;
-  margin: 0;
-  min-width: 0;
-}
-.formgrid > label > input,
-.formgrid > label > select,
-.formgrid > label > textarea {
-  margin-top: 0;
-}
-.formgrid small {
-  font-size: 12px;
-  color: var(--text-2);
-  line-height: 1.45;
-}
-.formgrid
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
-    [type="file"]
-  ),
-.formgrid select {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  border-radius: var(--field-radius);
-}
-.formgrid input[type="number"] {
-  appearance: textfield;
-}
-.formgrid input[type="number"]::-webkit-inner-spin-button,
-.formgrid input[type="number"]::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
 }
 input[readonly] {
   color: var(--text-2);
   background: var(--surface-muted);
-}
-
-.formgrid > label:has(> input[type="checkbox"]),
-.formgrid > label:has(> input[type="radio"]) {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-}
-.formgrid > label:has(> input[type="checkbox"]) > input,
-.formgrid > label:has(> input[type="radio"]) > input {
-  margin: 0;
-  flex: none;
-}
-
-.formgrid > label {
-  font-size: 13px;
-  line-height: 1.4;
 }
 .form-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-button {
-  font-family: var(--font-body);
 }
 .form-actions > button,
 button.primary,
@@ -316,31 +205,11 @@ button.ghost {
     flex: 1;
   }
 }
-@supports (-webkit-touch-callout: none) {
-  @media (max-width: 600px) {
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    select,
-    textarea {
-      font-size: 16px;
-    }
-  }
-}
 button,
 input,
 select,
 textarea {
   font-family: var(--font-body);
-}
-button {
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0;
-  box-shadow: none;
-}
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
 }
 button.ghost {
   background: transparent;
@@ -368,19 +237,29 @@ textarea {
   color: var(--text);
   font-size: 14px;
 }
+label > input,
+label > select,
+label > textarea {
+  margin-top: 6px;
+}
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' fill='none' stroke='%238e9bad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px;
+  padding-right: 30px;
+}
+.pulse-financial-form input:not([type="checkbox"]),
+.pulse-financial-form select,
+.pulse-financial-form textarea {
+  width: 100%;
+  min-height: var(--dash-control-height);
+}
 input::placeholder,
 textarea::placeholder {
   color: var(--text-3);
   opacity: 1;
-}
-button {
-  transition:
-    background-color 140ms var(--pulse-ease),
-    border-color 140ms var(--pulse-ease),
-    color 140ms var(--pulse-ease);
-}
-button:hover {
-  transform: none;
 }
 @media (max-width: 600px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
@@ -391,14 +270,9 @@ button:hover {
     font-size: 16px;
   }
 }
-label:has(
-  > :is(
-      input:not([type="checkbox"], [type="radio"]),
-      select,
-      textarea
-    ):required:not(:disabled)
-):not(.sr-only) {
-  position: relative;
+.pulse-financial-form label {
+  min-width: 0;
+  color: var(--dash-ink);
 }
 label:has(
   > :is(
@@ -413,17 +287,6 @@ label:has(
   top: 0;
   color: var(--danger, #dc2626);
   font-weight: 700;
-}
-select:not([multiple], [size]) {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 8 5 5 5-5' fill='none' stroke='%238e9bad' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 14px;
-  padding-right: 30px;
-}
-button {
-  transition-duration: var(--motion-feedback);
 }
 
 .currency-input::-webkit-inner-spin-button,
@@ -447,19 +310,9 @@ button {
   overflow: auto;
   align-content: start;
 }
-.pulse-financial-form input:not([type="checkbox"]),
-.pulse-financial-form select,
-.pulse-financial-form textarea {
-  width: 100%;
-  min-height: var(--dash-control-height);
-}
 .pulse-financial-form input[type="checkbox"] {
   width: 1rem;
   margin: 0;
-}
-.pulse-financial-form label {
-  min-width: 0;
-  color: var(--dash-ink);
 }
 .pulse-financial-form :is(select, input, textarea) {
   font: inherit;
@@ -476,6 +329,15 @@ button {
 .pulse-financial-field > label {
   margin: 0;
   color: var(--dash-muted);
+}
+label:has(
+  > :is(
+      input:not([type="checkbox"], [type="radio"]),
+      select,
+      textarea
+    ):required:not(:disabled)
+):not(.sr-only) {
+  position: relative;
 }
 .pulse-adorned-input,
 .pulse-currency-input {

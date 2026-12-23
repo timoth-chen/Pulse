@@ -2,6 +2,8 @@
 
 ## Incremental migration sequence
 
+This sequence records the completed modernization. The active phase is [independent product acceptance](PRODUCT_ACCEPTANCE.md).
+
 | Phase | Scope and exit condition |
 | --- | --- |
 | 1 · Dashboard acceptance | Complete design, interaction, financial and engineering review. The independent target is 95/100, with financial correctness and data integrity mandatory. |
@@ -17,7 +19,7 @@ Each phase includes frontend and backend ownership, typed contracts or a documen
 
 ## Application-wide modernization coverage
 
-Inventory and migrate every existing page and component. Follow the [approved stack](ENGINEERING_STANDARDS.md) and the [component catalogue](COMPONENT_CATALOG.md). Verify parity by page before removing a legacy implementation.
+The modernization inventory covered every workspace. Use the [approved stack](ENGINEERING_STANDARDS.md) and the [component catalogue](COMPONENT_CATALOG.md) for targeted fixes and follow the acceptance checklist for product review.
 
 - Charts: pie/donut, bar, line/area, sparklines and Sankey diagrams, including legends, axes, tooltips and interactions.
 - Layout and styling: grids, widths/heights, cards and containers, navigation, typography, colours, icons and institution symbols, borders and radii, spacing, alignment and responsive layouts.
@@ -32,7 +34,7 @@ The Dashboard uses the [adopted architecture](ARCHITECTURE.md). Its [implementat
 
 Once authorized, migrate one coherent feature boundary at a time. Inventory its routes, UI states, and financial semantics. Reuse the shared components and calculation engines, compare equivalent results against the legacy path, and run regression and accessibility checks before retiring old rendering. The shared shell, Cash Forecast and Bills are ready for independent review. The owner authorized this Phase 4 increment. Independent review and the remaining migration boundaries below govern the next step.
 
-For each approved migration, start from the [feature and domain boundaries](ARCHITECTURE.md), [navbar standards](INTERACTION_STANDARDS.md#global-navbar) and [equal-height grid rules](DESIGN_SYSTEM.md#equal-height-card-rows). Keep the narrow routing and invalidation bridge until the remaining classic consumers migrate. Retire presentation code after both forecast views verify parity.
+For each approved migration, start from the [feature and domain boundaries](ARCHITECTURE.md), [navbar standards](INTERACTION_STANDARDS.md#global-navbar) and [equal-height grid rules](DESIGN_SYSTEM.md#equal-height-card-rows). The typed shell now owns the routing and invalidation boundaries. Preserve compact and full forecast parity when correcting a defect.
 
 
 ## Independent acceptance framework
@@ -55,17 +57,17 @@ The minimum independent score is 95/100 per workspace. Score Dashboard and setti
 
 | Existing workflow | Current boundary and migration obligation |
 | --- | --- |
-| Ledger, filters, search and entity drill-down | The React table, summary and inline editors share owner-scoped data. The typed workspace owns query requests and page reconciliation. The typed host manages filter binding and paging. The typed entity lifecycle owns route state, concurrent evidence retrieval and scope cancellation. The remaining request adapter supplies scoped filter and authenticated operations. Preserve URLs, search syntax and exports during shared shell migration. |
+| Ledger, filters, search and entity drill-down | The React table, summary and inline editors share owner-scoped data. The typed workspace owns query requests and page reconciliation. The typed host manages filter binding and paging. The typed entity lifecycle owns route state, concurrent evidence retrieval and scope cancellation. The remaining request adapter supplies scoped filter and authenticated operations. Preserve URLs, search syntax and exports. |
 | Transaction detail and manual capture | React renders editor fields and split drafts. The typed expense and rule lifecycles own scoped choice retrieval, cancellation, confirmation and refresh. The Sheet, scoped receipt picker, contextual transfer and contribution linking and rule editor are typed. Typed components submit the detail draft and present Account transfers and Money owed. The typed Sheet host coordinates scoped requests, relationship actions, splits and attachments. Adapters supply cross-workspace navigation and the existing tag input binding. Preserve one recorded ledger and invalidate dependent views after writes. |
 | Review, bulk actions and rules | Keep review assignment, exclusion, source-specific cleanup, selective bulk changes and rule preview/apply. Define the optional outlier filter before adding it. |
 | CSV and JSON | Keep header mapping, account and owner validation, investment routing, export identity, review drafts, corrected rows and imported source provenance. JSON app exports and AI cleanup response JSON have different permissions and data handling. |
 | Deduplication and source reconciliation | Test one-to-one source matching, within-window pending transitions, manual capture reconciliation, gross and split fee pairs and retries. Preserve already cleaned fields and attachment identity. |
-| Optional AI-assisted cleanup | The connected consent, availability, retry and structured proposal presentation are typed. Preserve manual export/import and retire its classic coordinator after parity. Keep credentials and original file data out of synthetic artifacts. |
-| Backend | Transactions owns ledger reads and writes. Imports owns staging, account mapping, source reconciliation and AI route composition. Keep the Express contracts during migration. Start the TypeScript evaluation with a read-only ledger contract and verify its Node and Docker runtime before converting financial writes. |
+| Optional AI-assisted cleanup | The connected consent, availability, retry and structured proposal presentation are typed. Preserve manual export/import and the typed consent boundary. Keep credentials and original file data out of synthetic artifacts. |
+| Backend | Transactions owns ledger reads and writes. Imports owns staging, account mapping, source reconciliation and AI route composition. The read-only ledger boundary uses strict TypeScript. Preserve the Express contracts and verified Node and Docker runtime when changing a financial write. |
 
-Two product choices remain for later UI work. Decide where the optional expense outlier filter belongs and how it should explain its rule. Measure selection, inline editing and scrolling parity before retiring the table controller. The initial safe migration can proceed independently of these decisions.
+Two product choices remain for later UI work. Decide where the optional expense outlier filter belongs and how it should explain its rule. Measure selection, inline editing and scrolling parity if evidence identifies a ledger regression.
 
-Phase 4 has verified implementation checkpoints. Calendar and scheduled transfers, Accounts, Budget, reporting, Savings, Settings, tools, and sign-in each have separate implementation and review evidence. The [source inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage) identifies the remaining route, destination and layout adapters. The [review](DASHBOARD_ACCEPTANCE.md) records browser, financial and external verification status. Independent acceptance remains an explicit owner decision.
+Phase 4 has verified implementation checkpoints. Calendar and scheduled transfers, Accounts, Budget, reporting, Savings, Settings, tools, and sign-in each have separate implementation and review evidence. The [source inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage) records the current verification limits and historical retirement boundary. The [review](DASHBOARD_ACCEPTANCE.md) records browser, financial and external verification status. Independent acceptance remains an explicit owner decision.
 
 ## Product-wide quality checkpoints
 

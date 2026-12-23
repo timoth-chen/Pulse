@@ -103,3 +103,5 @@ Keep global Pulse theme tokens in `frontend/src/app/theme.css`. Keep widget layo
 Keep backend financial models with their owning domains. Cross-domain financial rules belong in `backend/src/financial/`, browser and server contracts in `shared/`, and operational adapters in `backend/src/infrastructure/`. Keep Express composition in `server.js` and preserve the existing authorizations, request contracts and arithmetic during path changes.
 
 Use the application theme as the single authored stylesheet entry and keep presentation with its owning workspace or shared component. Keep the built stylesheet linked before browser bootstrap. Verify retiring public stylesheet URLs and installed-cache upgrades from an isolated production build.
+
+Treat classic runtime, public stylesheet and flat backend library retirement as completed. Use the [product acceptance checklist](docs/PRODUCT_ACCEPTANCE.md) for the next phase. Verify and repair reproduced defects, preserve financial behavior, and record outstanding native-browser and assistive-technology checks separately from automated results.

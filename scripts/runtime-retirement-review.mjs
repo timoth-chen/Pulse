@@ -22,6 +22,8 @@ const server = startVerificationServer(directory, [
 ]);
 let browser;
 const retired = [
+  "/assets/ledger-contours.svg",
+  "/fonts/fraunces-latin-600-normal.woff2",
   "/styles.css",
   "/pulse-design.css",
   "/dashboard-assets/loans.js",
@@ -72,7 +74,6 @@ try {
     serviceWorkers: "allow",
   });
   for (const path of [
-    "/assets/ledger-contours.svg",
     "/assets/pulse-icon.svg",
     "/assets/merchants/amazon.svg",
     "/fonts/ibm-plex-sans-latin-400-normal.woff2",
@@ -94,6 +95,7 @@ try {
       "household-finance-v311",
       "household-finance-v312",
       "household-finance-v313",
+      "household-finance-v314",
     ]) {
       const previous = await caches.open(name);
       await previous.put("/app.js", new Response("previous shell"));
@@ -133,10 +135,10 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v314"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v315"));
   assert.ok(
     !cache.some(({ name }) =>
-      /^household-finance-v(305|311|312|313)$/.test(name),
+      /^household-finance-v(305|311|312|313|314)$/.test(name),
     ),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));

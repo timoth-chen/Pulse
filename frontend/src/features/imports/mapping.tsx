@@ -108,16 +108,20 @@ function SourceMapping({
         Choose a destination for each source. Imported activity stays separate
         from spending.
       </p>
-      <div className="formgrid">
+      <div className="tw:my-5 tw:grid tw:items-start tw:gap-x-6 tw:gap-y-4.5 tw:min-[601px]:grid-cols-2">
         {info.sources.map((source) => {
           const account = accounts.find(
             ({ id }) => id === accountMap[source.source],
           );
           return (
-            <label key={source.source}>
+            <label
+              key={source.source}
+              className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-[7px] tw:text-[13px]"
+            >
               {source.type} · {source.rowCount || 0} activities · …
               {source.source.slice(-4)}
               <select
+                className="tw:min-w-0"
                 data-provider-account={source.source}
                 value={account?.id ?? ""}
                 required

@@ -82,6 +82,12 @@
     flex-wrap: wrap;
     margin: 10px 0;
   }
+  td input,
+  td select {
+    padding: 6px;
+    margin: 0;
+    min-height: 36px;
+  }
   .row input {
     flex: 1;
     min-width: 160px;
@@ -104,12 +110,6 @@
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
-  }
-  td input,
-  td select {
-    padding: 6px;
-    margin: 0;
-    min-height: 36px;
   }
   td:last-child,
   th:last-child {
@@ -209,8 +209,6 @@
   align-items: center;
 }
 .toolbar-actions {
-  display: flex;
-  align-items: center;
   margin-left: auto;
   flex: none;
 }
@@ -300,6 +298,9 @@
   margin: 0 0 24px;
   border-radius: 12px;
 }
+.card {
+  min-width: 0;
+}
 .card .card {
   padding: 16px;
   border-radius: 8px;
@@ -333,8 +334,9 @@ th {
 .widget-head > .toolbar-actions {
   flex-wrap: wrap;
 }
-.card {
-  min-width: 0;
+th,
+td {
+  border-color: var(--border);
 }
 thead th {
   background: var(--surface-muted);
@@ -343,10 +345,6 @@ thead th {
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
-}
-th,
-td {
-  border-color: var(--border);
 }
 @media (max-width: 600px) {
   .card {

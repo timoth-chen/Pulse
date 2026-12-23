@@ -238,6 +238,17 @@ header {
 .brand-sub {
   margin-top: 3px;
 }
+header {
+  background: var(--surface);
+}
+header {
+  --control-height: 38px;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
 .signed-in header {
   margin-left: 234px;
 }
@@ -270,14 +281,12 @@ nav .tab.active {
   background: var(--accent-soft);
   color: var(--accent);
 }
-nav .tab svg {
+.profile-switch-icon svg {
   width: 18px;
   height: 18px;
-  margin-right: 12px;
-  vertical-align: -4px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.6;
 }
 .sidebar-bottom {
   margin-top: auto;
@@ -305,9 +314,6 @@ nav .tab svg {
   padding: 60px 20px;
   margin: 4vh auto;
 }
-#authView h2 {
-  margin: 18px 0;
-}
 .profiles {
   display: flex;
   flex-wrap: wrap;
@@ -329,6 +335,10 @@ nav .tab svg {
   font-size: 45px;
   color: #fff;
   border: 3px solid transparent;
+}
+.profile-avatar {
+  background: linear-gradient(145deg, #779fe8, #3655a4);
+  box-shadow: 0 10px 35px #2856a526;
 }
 .profile:nth-child(2n) .profile-avatar {
   color: #fff;
@@ -417,16 +427,6 @@ nav .tab svg {
   .theme-switch button {
     padding: 8px 10px;
   }
-}
-header {
-  background: var(--surface);
-}
-body:not(.signed-in) header {
-  background: transparent;
-}
-.profile-avatar {
-  background: linear-gradient(145deg, #779fe8, #3655a4);
-  box-shadow: 0 10px 35px #2856a526;
 }
 .profile:nth-child(2n) .profile-avatar {
   background: linear-gradient(145deg, #8b5cf6, #6b4190);
@@ -556,13 +556,6 @@ body:has(#appView.scope-loading)
   border: 0;
   background: transparent;
 }
-.profile-switch-icon svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-}
 @media (max-width: 700px) {
   .topbar {
     padding: 12px 16px;
@@ -620,6 +613,22 @@ button:not(.profile):not(
   fill: none;
   stroke-width: 1.7;
 }
+.sidebar-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+nav .tab svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  vertical-align: -4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
 
 .theme-switch button {
   justify-content: center;
@@ -638,10 +647,6 @@ button:not(.profile):not(
   white-space: nowrap;
   color: var(--text-2);
   border-bottom: 2px solid transparent;
-}
-.workspace-tabs button:is([aria-selected="true"], [aria-current="page"]) {
-  color: var(--text);
-  border-bottom-color: #74b9e9;
 }
 @media (max-width: 700px) {
   .workspace-tabs {
@@ -664,6 +669,9 @@ nav a.tab {
 nav a.tab:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.brand-sub {
+  font-size: 12px;
 }
 .signed-in #pageSubtitle,
 .signed-in .brand-sub,
@@ -704,12 +712,25 @@ nav .sidebar-brand {
     transform: translateX(0);
   }
 }
+.signed-in nav.tabs.scroll {
+  background: var(--shell-sidebar);
+  border-right: 1px solid var(--shell-border);
+}
 .signed-in.sidebar-open nav.tabs.scroll {
   transform: translateX(0);
 }
 .signed-in header,
 .signed-in main {
   margin-left: 0;
+}
+.signed-in header {
+  border-bottom: 1px solid var(--shell-border);
+}
+body:not(.signed-in) header {
+  background: transparent;
+}
+.signed-in main {
+  padding-top: 12px;
 }
 .signed-in.sidebar-pinned header,
 .signed-in.sidebar-pinned main {
@@ -741,13 +762,6 @@ nav .sidebar-brand {
 }
 .signed-in .sidebar-toggle {
   display: inline-flex;
-}
-.sidebar-toggle svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
 }
 @media (max-width: 900px) {
   .signed-in.sidebar-pinned header,
@@ -819,11 +833,6 @@ nav.tabs.scroll .tab:hover {
   position: relative;
   z-index: 5;
 }
-header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-}
 .sidebar-theme {
   display: flex;
   justify-content: flex-start;
@@ -835,6 +844,20 @@ header {
   padding: 2px;
   display: flex;
   gap: 2px;
+}
+.workspace-tabs button,
+.workspace-tabs summary {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.workspace-tabs button,
+.workspace-tabs summary {
+  font-size: 14px;
+}
+button:not(.profile):not(:where(.pulse-financial-row, .pulse-profile-option)) {
+  border-radius: var(--field-radius);
 }
 .sidebar-theme .theme-switch button {
   min-height: 36px;
@@ -851,13 +874,6 @@ header {
   .sidebar-theme {
     padding-left: 0;
   }
-}
-.signed-in header {
-  border-bottom: 1px solid var(--shell-border);
-}
-.signed-in nav.tabs.scroll {
-  background: var(--shell-sidebar);
-  border-right: 1px solid var(--shell-border);
 }
 @media (min-width: 901px) {
   .signed-in:not(.sidebar-pinned) header,
@@ -988,16 +1004,9 @@ nav.tabs.scroll .sidebar-theme .theme-switch {
     display: none;
   }
 }
-.workspace-tabs button,
-.workspace-tabs summary {
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.workspace-tabs button,
-.workspace-tabs summary {
-  font-size: 14px;
+.workspace-tabs button:is([aria-selected="true"], [aria-current="page"]) {
+  color: var(--text);
+  border-bottom-color: #74b9e9;
 }
 nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
   background: var(--accent-soft);
@@ -1010,6 +1019,18 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
 }
 .profile:disabled {
   cursor: wait;
+}
+.profile:hover {
+  transform: none;
+}
+#profileList .profile {
+  overflow: visible;
+  min-width: 136px;
+  transition:
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: none;
+  background: transparent;
 }
 .profile-entering #profileList .profile:not(.profile-chosen) {
   opacity: 0.15;
@@ -1045,8 +1066,8 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
     sans-serif;
   color: #b7c5da;
 }
-[data-theme="light"] .profile-arrival-words {
-  color: #20354e;
+.profile-arrival-words > span:last-child {
+  display: none;
 }
 [data-theme="light"] .profile-arrival-words > span:first-child {
   color: #356eae;
@@ -1079,14 +1100,16 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
 #profileList {
   gap: 42px;
 }
-#profileList .profile {
-  overflow: visible;
-  min-width: 136px;
-  transition:
-    opacity 0.35s ease,
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+.profile .profile-avatar,
+.profile:nth-child(2n) .profile-avatar,
+.profile:nth-child(3n) .profile-avatar {
   box-shadow: none;
-  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  width: 80px;
+  height: 80px;
+  font-size: 28px;
+  font-family: var(--font-body);
 }
 #profileList .profile-avatar {
   border-radius: 50%;
@@ -1139,8 +1162,8 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
 .profile-arrival-words {
   animation: profile-words-in 0.7s 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.profile-arrival-words > span:last-child {
-  display: none;
+[data-theme="light"] .profile-arrival-words {
+  color: #20354e;
 }
 [data-theme="light"] .profile-arrival {
   background: transparent;
@@ -1240,13 +1263,6 @@ nav.tabs.scroll .sidebar-theme .theme-switch {
   align-items: center;
   justify-content: center;
 }
-nav.tabs.scroll .sidebar-theme .theme-switch button {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 8px;
-}
 nav.tabs.scroll .sidebar-theme .layout-sidebar-edit {
   order: 1;
   flex: none;
@@ -1276,6 +1292,9 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit {
   letter-spacing: 0;
   font-weight: 600;
 }
+#authView h2 {
+  margin: 18px 0;
+}
 nav.tabs.scroll {
   gap: 4px;
   padding: 96px 16px 24px;
@@ -1301,28 +1320,17 @@ nav.tabs.scroll .sidebar-brand {
   background: var(--shell-header);
   box-shadow: none;
 }
-.profile .profile-avatar,
-.profile:nth-child(2n) .profile-avatar,
-.profile:nth-child(3n) .profile-avatar {
-  box-shadow: none;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  width: 80px;
-  height: 80px;
-  font-size: 28px;
-  font-family: var(--font-body);
-}
 .brand h1 {
   font-size: 22px;
   letter-spacing: 0;
-}
-.brand-sub {
-  font-size: 12px;
 }
 #authView h2 {
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0;
+}
+.header-page-context p {
+  display: none;
 }
 #authView > p {
   max-width: 38ch;
@@ -1332,12 +1340,6 @@ nav.tabs.scroll .sidebar-brand {
 }
 #authView .profiles {
   gap: 32px;
-}
-button:not(.profile):not(:where(.pulse-financial-row, .pulse-profile-option)) {
-  border-radius: var(--field-radius);
-}
-.profile:hover {
-  transform: none;
 }
 @media (max-width: 600px) {
   .topbar {
@@ -1357,12 +1359,6 @@ button:not(.profile):not(:where(.pulse-financial-row, .pulse-profile-option)) {
   nav.tabs.scroll .tab {
     min-height: 44px;
   }
-}
-body.signed-in::after {
-  opacity: 0.45;
-}
-header {
-  --control-height: 38px;
 }
 @media (max-width: 700px) {
   header {
@@ -1397,6 +1393,9 @@ header {
   line-height: 20px;
   box-shadow: none;
 }
+.header-page-context > .workspace-tabs button {
+  white-space: nowrap;
+}
 .workspace-tabs
   > button:is([aria-selected="true"], [aria-current="page"]):not(.profile) {
   border-bottom-color: var(--accent);
@@ -1410,6 +1409,13 @@ header {
   color: var(--text);
   box-shadow: none;
 }
+nav.tabs.scroll .sidebar-theme .theme-switch button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 8px;
+}
 @media (max-width: 600px) {
   .workspace-tabs {
     gap: 20px;
@@ -1419,9 +1425,6 @@ header {
   .workspace-tabs > button:not(.profile) {
     flex: 0 0 auto;
   }
-}
-.signed-in main {
-  padding-top: 12px;
 }
 @media (max-width: 700px) {
   .signed-in main {
@@ -1625,19 +1628,19 @@ header {
 #dashboardReportingAction {
   display: none;
 }
-.signed-in[data-active-view="dashboard"] #dashboardHeaderActions,
-.signed-in[data-active-view="dashboard"] #dashboardReportingAction,
-.pulse-dashboard-direct-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 #dashboardHeaderActions {
   order: 2;
   flex: none;
 }
 #dashboardReportingAction {
   min-width: 0;
+}
+.signed-in[data-active-view="dashboard"] #dashboardHeaderActions,
+.signed-in[data-active-view="dashboard"] #dashboardReportingAction,
+.pulse-dashboard-direct-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .pulse-dashboard-overflow {
   display: none;
@@ -1749,10 +1752,6 @@ fieldset.theme-switch {
   letter-spacing: 0;
 }
 
-.header-page-context p {
-  display: none;
-}
-
 .header-page-local {
   flex-wrap: wrap;
 }
@@ -1767,10 +1766,6 @@ fieldset.theme-switch {
   width: auto;
   gap: 4px 14px;
   margin: 0;
-}
-
-.header-page-context > .workspace-tabs button {
-  white-space: nowrap;
 }
 
 .page-actions {

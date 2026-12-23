@@ -45,8 +45,6 @@ export { connectLedgerFilters } from "./ledger-filters";
 export { openLedgerRoute } from "./navigation";
 export { createLedgerWorkspace } from "./workspace";
 
-export const loadTransactionDetails = () => import("./detail-components");
-
 type Split = { category: string; person?: string; amount: number };
 type Category =
   import("../../components/financial/financial-identity").CategoryIdentity;

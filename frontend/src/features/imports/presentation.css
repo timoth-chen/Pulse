@@ -57,6 +57,9 @@
   cursor: pointer;
   padding: 8px 0;
 }
+#uploadBalancesPanel {
+  scroll-margin-top: calc(var(--app-header-height, 80px) + 16px);
+}
 #uploadBalancesPanel:has(#balanceImportList:empty) {
   display: none;
 }
@@ -94,16 +97,6 @@
 .import-ai-tools [data-chat-prompt].hidden {
   display: none;
 }
-.import-ai-tools details > label {
-  display: block;
-  margin-top: 14px;
-}
-#uploadBalancesPanel {
-  scroll-margin-top: calc(var(--app-header-height, 80px) + 16px);
-}
-#balanceImportList select {
-  max-width: 250px;
-}
 .cleanup-guide {
   margin-bottom: 24px;
 }
@@ -120,11 +113,12 @@
 .import-ai-tools details {
   margin: 16px 0;
 }
-.import-ai-tools details > summary {
-  font-weight: 600;
-}
 .import-ai-tools label {
   margin-top: 12px;
+}
+.import-ai-tools details > label {
+  display: block;
+  margin-top: 14px;
 }
 .import-ai-tools .toolbar-actions {
   gap: 10px;
@@ -244,9 +238,6 @@
 .provider-match-review > button {
   margin-top: 18px;
 }
-#providerCsvMapping h4 {
-  margin: 0 0 10px;
-}
 
 #view-import .cleanup-guide {
   box-shadow: none;
@@ -302,6 +293,20 @@
   border-radius: var(--field-radius);
   font: inherit;
   font-size: 13px;
+}
+.match-decision select {
+  flex: 1;
+  min-width: 0;
+}
+.match-bulk select {
+  min-width: 190px;
+}
+.match-review-body .match-bulk select {
+  width: 100%;
+  font-size: 13px;
+}
+#balanceImportList select {
+  max-width: 250px;
 }
 .match-comparison {
   border: 1px solid var(--border);
@@ -371,10 +376,6 @@
   border-top: 1px solid var(--border);
   font-size: 13px;
 }
-.match-decision select {
-  flex: 1;
-  min-width: 0;
-}
 .match-splits {
   font-size: 13px;
   margin-top: 12px;
@@ -399,6 +400,9 @@
   .match-versions {
     grid-template-columns: 1fr;
   }
+  .match-version {
+    padding: 16px;
+  }
   .match-versions > .match-version {
     border-right: 0;
     border-bottom: 1px solid var(--border);
@@ -411,18 +415,12 @@
   .match-row-heading {
     align-items: flex-start;
   }
-  .match-version {
-    padding: 16px;
-  }
 }
 
 .match-bulk button {
   white-space: nowrap;
   flex-shrink: 0;
   padding-inline: 14px;
-}
-.match-bulk select {
-  min-width: 190px;
 }
 #providerCsvMapping > p {
   font-size: 13px;
@@ -470,10 +468,6 @@
   background: var(--accent-soft);
   border: 1px solid var(--border);
   border-radius: var(--field-radius);
-}
-.match-review-body .match-bulk select {
-  width: 100%;
-  font-size: 13px;
 }
 @media (max-width: 700px) {
   .match-review-body .match-bulk {
@@ -551,6 +545,9 @@
   margin-bottom: 16px;
   padding-bottom: 0;
 }
+#view-import[data-upload-step="5"] .import-ai-tools {
+  display: none;
+}
 #view-import
   .import-ai-tools:not(
     :has(> details:not(.hidden), section:not([hidden]), ul[aria-label])
@@ -565,6 +562,9 @@
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
+}
+.import-ai-tools details > summary {
+  font-weight: 600;
 }
 .cleanup-overview[open] > summary {
   margin-bottom: 12px;
@@ -593,11 +593,12 @@
   font-weight: 400;
   margin-left: 8px;
 }
+.import-row-updated td {
+  background: var(--accent-soft);
+  transition: background 0.3s ease;
+}
 #view-import[data-upload-step="5"] .import-preview-scroll th:first-child,
 #view-import[data-upload-step="5"] .import-preview-scroll td:first-child {
-  display: none;
-}
-#view-import[data-upload-step="5"] .import-ai-tools {
   display: none;
 }
 #view-import #importMsg {
@@ -615,10 +616,6 @@
 .import-proposal .import-update-diff {
   margin: 14px 0;
 }
-.import-proposal .import-update-diff > div {
-  padding: 12px 0;
-  align-items: start;
-}
 .import-proposal .import-update-diff dt {
   font-size: 13px;
   font-weight: 600;
@@ -631,6 +628,12 @@
   color: var(--text-3);
   line-height: 1.5;
   max-width: 780px;
+}
+
+.existing-update-actions,
+.chat-review-step,
+.import-proposal {
+  scroll-margin-top: 110px;
 }
 
 .chatgpt-import-review .chat-review-step {
@@ -775,10 +778,6 @@
   color: var(--accent);
   margin: 12px 0;
 }
-.import-row-updated td {
-  background: var(--accent-soft);
-  transition: background 0.3s ease;
-}
 
 .import-preview-scroll .import-cell-button {
   font-weight: 400;
@@ -798,11 +797,6 @@
 .chatgpt-import-review [data-chat-open-original] {
   margin: 0 0 14px;
 }
-.existing-update-actions,
-.chat-review-step,
-.import-proposal {
-  scroll-margin-top: 110px;
-}
 
 .cleanup-overview {
   padding: 20px 0;
@@ -811,6 +805,9 @@
 }
 .cleanup-overview h4 {
   margin: 0 0 8px;
+}
+#providerCsvMapping h4 {
+  margin: 0 0 10px;
 }
 .cleanup-progress {
   max-width: 720px;
@@ -821,6 +818,10 @@
   justify-content: space-between;
   gap: 16px;
   font-size: 14px;
+}
+.import-proposal .import-update-diff > div {
+  padding: 12px 0;
+  align-items: start;
 }
 .cleanup-progress progress {
   display: block;
@@ -855,25 +856,9 @@
   padding: 0;
   font-size: 20px;
 }
-#providerCsvMapping > .formgrid {
-  margin: 20px 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 24px;
-}
-#providerCsvMapping label > small {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-3);
-  margin: 3px 0 6px;
-}
 #providerCsvMapping h4 {
   font-family: inherit;
   font-size: 16px;
-}
-@media (max-width: 600px) {
-  #providerCsvMapping > .formgrid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .match-view-controls {
@@ -896,6 +881,12 @@
   margin-left: auto;
   font-size: 12px;
   color: var(--text-2);
+}
+#providerCsvMapping label > small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+  margin: 3px 0 6px;
 }
 @media (max-width: 600px) {
   .match-view-controls small {
@@ -974,4 +965,7 @@
   border: 0;
   margin-inline: 0;
   padding-inline: 0;
+}
+#providerCsvMapping select[data-provider-account] {
+  margin-top: 0;
 }
