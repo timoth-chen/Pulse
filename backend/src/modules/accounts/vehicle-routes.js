@@ -1,7 +1,8 @@
 'use strict';
 const model=require('./vehicle-values');
+const { scheduleProviderJob } = require('../../infrastructure/provider-schedule');
 const {identityAt}=require('./asset-ownership.cts');
-module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,fetchImpl=fetch,key=()=>process.env.MARKETCHECK_API_KEY,cardogKey=()=>process.env.CARDOG_API_KEY,startScheduler=true})=>{
+module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,fetchImpl=fetch,key=()=>process.env.MARKETCHECK_API_KEY,cardogKey=()=>process.env.CARDOG_API_KEY,startScheduler=true,schedulerNotBefore=0})=>{
  const pending=new Set(),account=req=>{const a=readDb(req).accounts.find(a=>a.id===req.params.id&&a.type==='other');if(!a)throw Error('Choose a vehicle account in Other assets in this owner view.');return getDb().accounts.find(r=>r.id===a.id);};
  const route=(method,url,fn)=>app[method](url,requireAuth,async(req,res)=>{try{await fn(req,res);}catch(e){res.status(400).json({error:e.message});}}),publicData=a=>({profile:a.vehicle?.profile||null,estimates:a.vehicle?.estimates||[],lastAppliedEstimateId:a.vehicle?.lastAppliedEstimateId||null,schedule:a.vehicle?.schedule||{},providers:{marketcheck:!!key(),cardog:!!cardogKey()},configured:a.vehicle?.profile?.provider==='cardog'?!!cardogKey():!!key()});
  function applyValuation(a, quote) {
@@ -35,6 +36,8 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,fetchImpl=fetch,key=()=>
    }catch(e){s.lastError=e.message;}finally{pending.delete(a.id);saveDb();}
   }
  };
- if(startScheduler){const timer=setInterval(()=>runMonthly().catch(console.error),3600000);timer.unref();const initial=setTimeout(()=>runMonthly().catch(console.error),1000);initial.unref();}
+ if (startScheduler) scheduleProviderJob(() => runMonthly().catch(console.error), {
+  intervalMs: 3600000, startupMs: 1000, notBefore: schedulerNotBefore,
+ });
  return {runMonthly};
 };

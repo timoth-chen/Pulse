@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),model=require('./ibkr-flex');
-module.exports=(app,{requireAuth,getDb,readDb,saveDb,directory,backupDb=async()=>{}})=>{
+const { scheduleProviderJob } = require('../../infrastructure/provider-schedule');
+module.exports=(app,{requireAuth,getDb,readDb,saveDb,directory,backupDb=async()=>{},schedulerNotBefore=0})=>{
  const file=path.join(directory,'ibkr-flex.json');let busy=false;
  const load=()=>{if(!fs.existsSync(file))return [];const data=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(data))throw Error('IBKR connection settings could not be read.');return data;};
  const save=rows=>{fs.mkdirSync(directory,{recursive:true,mode:0o700});const temp=file+'.'+crypto.randomUUID()+'.tmp';fs.writeFileSync(temp,JSON.stringify(rows),{flag:'wx',mode:0o600});fs.renameSync(temp,file);fs.chmodSync(file,0o600);};
@@ -14,5 +15,6 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,directory,backupDb=async()=
  app.post('/api/ibkr/connections/:accountId/sync',requireAuth,async(req,res)=>{try{editable(req,req.params.accountId);res.json({result:await sync(req.params.accountId)});}catch(e){res.status(400).json({error:e.message});}});
  app.delete('/api/ibkr/connections/:accountId',requireAuth,(req,res)=>{try{editable(req,req.params.accountId);if(busy)throw Error('Wait until the current IBKR sync finishes.');save(load().filter(c=>c.accountId!==req.params.accountId));res.json({disconnected:true});}catch(e){res.status(400).json({error:e.message});}});
  const tick=async()=>{if(busy)return;let connections;try{connections=load();}catch{return;}for(const c of connections)if(model.due(c))try{await sync(c.accountId);}catch{/* The status endpoint exposes the error; tokens never enter logs. */}};
- const timer=setInterval(tick,60000);timer.unref();const startup=setTimeout(tick,10000);startup.unref();return {tick,sync};
+ scheduleProviderJob(tick, { intervalMs: 60000, startupMs: 10000, notBefore: schedulerNotBefore });
+ return {tick,sync};
 };

@@ -38,6 +38,10 @@ const HOST = verification ? '127.0.0.1' : process.env.HOST;
 const DATA_DIR = process.env.HF_DATA_DIR || path.join(__dirname, 'data');
 const SESSION_DAYS = 30;
 const requireExisting = process.env.PULSE_REQUIRE_EXISTING_DB === '1';
+const providerDelayMs = Number(process.env.PULSE_PROVIDER_STARTUP_DELAY_MS || 0);
+if (!Number.isInteger(providerDelayMs) || providerDelayMs < 0 || providerDelayMs > 600000)
+  throw Error('PULSE_PROVIDER_STARTUP_DELAY_MS must be an integer from 0 to 600000.');
+const providerStartTime = providerDelayMs ? Date.now() + providerDelayMs : 0;
 const release = /^[0-9a-f]{40}$/.test(process.env.PULSE_BUILD_REVISION || '') ? process.env.PULSE_BUILD_REVISION : undefined;
 const store = new Store(DATA_DIR,{requireExisting});
 let db = store.load();
@@ -322,11 +326,11 @@ require('./backend/src/modules/savings/routes')(app,{crud,requireAuth,getDb:()=>
 crud(app, '/api/holdings', 'holdings', ['name','symbol','assetType','account','shares','currentValue','costBasis','person']);
 crud(app, '/api/loans', 'loans', ['name','lender','type','originalAmount','balance','apr','monthlyPayment','nextDueDate','payFromAccountId','person','note','includeInOverview','balanceAsOf','startDate','repaymentStartDate','maturityDate','remainingTermMonths','sourceDocument','paymentEndOfMonth','owners','reportingShares','assetAccountId','amortizationMonths','mortgageTermMonths','renewalDate']);
 
-require('./backend/src/modules/accounts/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
+require('./backend/src/modules/accounts/vehicle-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,schedulerNotBefore:providerStartTime});
 require('./backend/src/modules/investments/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
 require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR,round});
 require('./backend/src/modules/investments/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
+require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,schedulerNotBefore:providerStartTime,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
 require('./backend/src/modules/bills/calendar-routes').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
   quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
