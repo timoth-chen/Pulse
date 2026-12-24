@@ -90,6 +90,7 @@ module.exports = function (
                   'credit',
                   'account',
                   'person',
+                  'id',
                 ].includes(k) && bank.headers.includes(v),
             ),
           ),

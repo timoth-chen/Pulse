@@ -115,6 +115,7 @@ try {
       "household-finance-v317",
       "household-finance-v318",
       "household-finance-v319",
+      "household-finance-v320",
     ]) {
       const previous = await caches.open(name);
       await previous.put("/app.js", new Response("previous shell"));
@@ -158,9 +159,11 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v320"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v321"));
   assert.ok(
-    !cache.some(({ name }) => /^household-finance-v(305|31[1-9])$/.test(name)),
+    !cache.some(({ name }) =>
+      /^household-finance-v(305|31[1-9]|320)$/.test(name),
+    ),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));
   assert.ok(

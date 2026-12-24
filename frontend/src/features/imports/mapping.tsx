@@ -11,6 +11,7 @@ const fields = [
   ["credit", "Money in"],
   ["account", "Account"],
   ["person", "Owner"],
+  ["id", "Source transaction ID"],
 ] as const;
 type Column = (typeof fields)[number][0];
 type Columns = Partial<Record<Column, string>>;
