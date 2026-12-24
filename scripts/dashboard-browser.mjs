@@ -37,6 +37,14 @@ async function json(request, method, path, data) {
   return response.json();
 }
 
+async function writeFinancialRecord(page, method, path, data) {
+  const saved = await json(page.request, method, path, data);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("pulse:financial-records-changed")),
+  );
+  return saved;
+}
+
 async function chooseOwner(page, name) {
   const direct = page.getByRole("button", {
     name: `View ${name}`,
@@ -681,14 +689,10 @@ try {
     );
   const [anchorResponse] = await Promise.all([
     awaitProjection(),
-    page.evaluate(
-      ({ id, cutoff }) =>
-        window.api(`/api/accounts/${id}`, {
-          method: "PUT",
-          body: JSON.stringify({ balance: 5300, balanceAsOf: cutoff }),
-        }),
-      { id: cash.id, cutoff: offsetDay(today, -1) },
-    ),
+    writeFinancialRecord(page, "PUT", `/api/accounts/${cash.id}`, {
+      balance: 5300,
+      balanceAsOf: offsetDay(today, -1),
+    }),
   ]);
   const anchored = await anchorResponse.json();
   await page
@@ -720,25 +724,13 @@ try {
         (await response.json()).startingBalance ===
           anchored.startingBalance - 200,
     ),
-    page
-      .evaluate(
-        async ({ date, account }) => {
-          const saved = await window.api("/api/transactions", {
-            method: "POST",
-            body: JSON.stringify({
-              date,
-              account,
-              amount: -200,
-              merchant: "Synthetic unexpected chequing expense",
-              category: "Groceries",
-            }),
-          });
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          return saved;
-        },
-        { date: today, account: cash.name },
-      )
-      .finally(() => release.resolve()),
+    writeFinancialRecord(page, "POST", "/api/transactions", {
+      date: today,
+      account: cash.name,
+      amount: -200,
+      merchant: "Synthetic unexpected chequing expense",
+      category: "Groceries",
+    }).finally(() => release.resolve()),
   ]);
   const updated = await updatedResponse.json();
   assert.equal(updated.startingBalance, anchored.startingBalance - 200);
@@ -752,9 +744,10 @@ try {
   assert.equal((await compactUpdate.json()).endBalance, updated.endBalance);
   const [restoredResponse] = await Promise.all([
     awaitProjection(),
-    page.evaluate(
-      (id) => window.api(`/api/transactions/${id}`, { method: "DELETE" }),
-      expenseRecord.transaction.id,
+    writeFinancialRecord(
+      page,
+      "DELETE",
+      `/api/transactions/${expenseRecord.transaction.id}`,
     ),
   ]);
   assert.equal((await restoredResponse.json()).endBalance, anchored.endBalance);
@@ -1034,7 +1027,7 @@ try {
   );
   assert.deepEqual(uncaught, []);
   console.log(
-    "Browser verified Dashboard workflows, forecast parity, legacy navigation, loading/error recovery and Dashboard axe checks.",
+    "Browser verified Dashboard workflows, forecast parity, workspace navigation, loading/error recovery and Dashboard axe checks.",
   );
 } finally {
   await browser?.close();
