@@ -170,7 +170,12 @@ function SourceSample({
   return (
     <>
       <h4>{info.preset ? "Saved column mapping" : "Match your columns"}</h4>
-      <div className="source-sample">
+      <section
+        className="source-sample"
+        aria-label="Scrollable source sample"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll region must be reachable by keyboard.
+        tabIndex={0}
+      >
         <table aria-label="Source sample">
           <thead>
             <tr>
@@ -194,7 +199,7 @@ function SourceSample({
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
       <label
         id="rememberBankFormatLabel"
         htmlFor="rememberBankFormat"

@@ -6,14 +6,14 @@ import verification from "../backend/src/database/verification-storage.js";
 export const { createVerificationDirectory, removeVerificationDirectory } =
   verification;
 
-export function startVerificationServer(directory, profileIds) {
+export function startVerificationServer(directory, profileIds, nodeOptions = []) {
   const env = {
     ...verification.verificationEnvironment(directory),
     PULSE_VERIFY_PROFILES: JSON.stringify(profileIds),
   };
   return spawn(
     process.execPath,
-    [fileURLToPath(new URL("./start-verification.js", import.meta.url))],
+    [...nodeOptions, fileURLToPath(new URL("./start-verification.js", import.meta.url))],
     { cwd: directory, env, stdio: ["ignore", "pipe", "inherit"] },
   );
 }

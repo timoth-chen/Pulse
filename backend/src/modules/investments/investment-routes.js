@@ -84,7 +84,47 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
    saveDb();
    return res.json({stage:saved});
   }
-  if(!require('../payroll/payroll').validDate(req.body.date))throw Error('Enter the statement/value date.');if(stage.kind==='positions'){const rows=req.body.positions||stage.positions;if(!Array.isArray(rows)||rows.length>500)throw Error('Invalid positions.');const prepared=rows.map(row=>values.position({...row,accountId:a.id,person:stage.owner,asOf:req.body.date,fxRate:row.fxRate||req.body.fxRate},db));if(new Set(prepared.map(h=>h.symbol+'|'+h.currency)).size!==prepared.length)throw Error('Consolidate duplicate symbols before saving.');for(const h of prepared){const old=db.holdings.find(v=>v.accountId===a.id&&v.symbol===h.symbol&&v.currency===h.currency);if(old){h.id=old.id;Object.assign(old,h);}else{h.id=id();db.holdings.push(h);}values.snapshot(db,h,id);}if(req.body.complete===true){const keep=new Set(prepared.map(h=>h.symbol+'|'+h.currency));db.holdings=db.holdings.filter(h=>h.accountId!==a.id||keep.has(h.symbol+'|'+h.currency));}require('./investment-review').updateValuation(db,db.accounts.find(v=>v.id===a.id),id);stage.savedCount=prepared.length;}else{const amount=Number(req.body.valueCAD);if(req.body.valueCAD===''||!Number.isFinite(amount)||amount<0)throw Error('Enter the verified total account value in CAD.');if(db.investmentSnapshots.some(s=>s.kind==='account'&&s.accountId===a.id&&s.date===req.body.date))throw Error('This account already has a snapshot for that date.');const contributions=req.body.contributions===''||req.body.contributions===undefined?null:Number(req.body.contributions);if(contributions!==null&&!Number.isFinite(contributions))throw Error('Enter valid net contributions or leave blank.');db.investmentSnapshots.push({id:id(),kind:'account',accountId:a.id,person:stage.owner,date:req.body.date,valueCAD:values.round(amount),contributions,source:stage.name,importId:stage.id});if(!a.balanceAsOf||req.body.date>=a.balanceAsOf){const account=db.accounts.find(v=>v.id===a.id);account.balance=values.round(amount);account.balanceAsOf=req.body.date;}stage.savedCount=1;}stage.status='saved';stage.valueDate=req.body.date;saveDb();res.json({stage});});
+  if(!require('../payroll/payroll').validDate(req.body.date))throw Error('Enter the statement/value date.');
+  if(stage.kind==='positions'){
+   const rows=req.body.positions||stage.positions;
+   if(!Array.isArray(rows)||rows.length>500)throw Error('Invalid positions.');
+   const prepared=rows.map(row=>values.position({
+    ...row,accountId:a.id,person:stage.owner,asOf:req.body.date,fxRate:row.fxRate||req.body.fxRate,
+   },db));
+   if(new Set(prepared.map(h=>h.symbol+'|'+h.currency)).size!==prepared.length)
+    throw Error('Consolidate duplicate symbols before saving.');
+
+   const account=db.accounts.find(row=>row.id===a.id);
+   const nextAccount={...account};
+   const accountHoldings=db.holdings.filter(row=>row.accountId===a.id);
+   const holdingIds=new Set(accountHoldings.map(row=>row.id));
+   const next={
+    holdings:accountHoldings.map(row=>({...row})),
+    investmentSnapshots:db.investmentSnapshots.map(row=>
+     row.accountId===a.id||holdingIds.has(row.holdingId)?{...row}:row),
+   };
+   for(const holding of prepared){
+    const old=next.holdings.find(row=>row.symbol===holding.symbol&&row.currency===holding.currency);
+    holding.id=old?.id||id();
+    if(old)Object.assign(old,holding);else next.holdings.push(holding);
+    values.snapshot(next,holding,id);
+   }
+   if(req.body.complete===true){
+    const keep=new Set(prepared.map(row=>row.id));
+    next.holdings=next.holdings.filter(row=>keep.has(row.id));
+   }
+   require('./investment-review').updateValuation(next,nextAccount,id);
+   const changed=new Map(next.holdings.map(row=>[row.id,row]));
+   db.holdings=db.holdings.flatMap(row=>{
+    if(row.accountId!==a.id)return [row];
+    const revised=changed.get(row.id);
+    return revised?[revised]:[];
+   });
+   db.holdings.push(...next.holdings.filter(row=>!holdingIds.has(row.id)));
+   db.investmentSnapshots=next.investmentSnapshots;
+   Object.assign(account,nextAccount);
+   stage.savedCount=prepared.length;
+  }else{const amount=Number(req.body.valueCAD);if(req.body.valueCAD===''||!Number.isFinite(amount)||amount<0)throw Error('Enter the verified total account value in CAD.');if(db.investmentSnapshots.some(s=>s.kind==='account'&&s.accountId===a.id&&s.date===req.body.date))throw Error('This account already has a snapshot for that date.');const contributions=req.body.contributions===''||req.body.contributions===undefined?null:Number(req.body.contributions);if(contributions!==null&&!Number.isFinite(contributions))throw Error('Enter valid net contributions or leave blank.');db.investmentSnapshots.push({id:id(),kind:'account',accountId:a.id,person:stage.owner,date:req.body.date,valueCAD:values.round(amount),contributions,source:stage.name,importId:stage.id});if(!a.balanceAsOf||req.body.date>=a.balanceAsOf){const account=db.accounts.find(v=>v.id===a.id);account.balance=values.round(amount);account.balanceAsOf=req.body.date;}stage.savedCount=1;}stage.status='saved';stage.valueDate=req.body.date;saveDb();res.json({stage});});
  const timer=setInterval(()=>{const db=getDb();if(db.holdings.some(h=>h.autoQuote)||db.holdings.some(h=>h.mode==='shares'&&h.currency==='USD')||(db.otherInvestments||[]).some(r=>r.kind==='silver'&&r.autoSpot))refresh().catch(()=>{});},3600000);timer.unref();
 
   app.get('/api/investments-overview', requireAuth, (req, res) => {

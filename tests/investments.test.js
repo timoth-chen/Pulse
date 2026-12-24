@@ -29,3 +29,48 @@ test('holdings keep absent prices unknown and require an evidenced quantity', ()
   assert.equal(positionsCsv(header + '\nAAA,2,CAD,0,')[0].lastPrice, 0);
   assert.throws(() => positionsCsv(header + '\nAAA,,CAD,5,'), /quantity/);
 });
+
+test('failed holdings valuation leaves the draft retryable and the portfolio untouched', async () => {
+  const account = {
+    id: 'broker', name: 'Synthetic brokerage', type: 'investment', person: 'Avery Demo',
+    balance: 10, balanceAsOf: '2026-12-01', investmentValuationMode: 'holdings',
+    investmentCash: { valueCAD: 10, date: '2026-12-01' },
+  };
+  const stage = {
+    id: 'draft', accountId: account.id, owner: account.person, userId: 'avery-demo',
+    kind: 'positions', status: 'review',
+    positions: [{ symbol: 'SYNTH', name: 'Synthetic holding', shares: 2, currency: 'USD', lastPrice: 10 }],
+  };
+  const db = {
+    users: [{ name: account.person }], accounts: [account],
+    holdings: [], investmentSnapshots: [], investmentImports: [stage],
+  };
+  const routes = new Map();
+  const app = Object.fromEntries(['get', 'post'].map(method => [
+    method, (url, ...handlers) => routes.set(method + url, handlers.at(-1)),
+  ]));
+  let writes = 0;
+  let sequence = 0;
+  require('../backend/src/modules/investments/investment-routes')(app, {
+    requireAuth() {}, getDb: () => db, readDb: () => db, saveDb() { writes++; },
+    id: () => String(++sequence), directory: '/private/tmp',
+  });
+  const approve = async (extra = {}) => {
+    const response = { code: 200, status(code) { this.code = code; return this; }, json() {} };
+    await routes.get('post/api/investments/imports/:id/commit')({
+      params: { id: stage.id }, user: { id: stage.userId },
+      body: { date: '2026-12-02', verified: true, ...extra },
+    }, response);
+    return response.code;
+  };
+  const before = structuredClone(db);
+  assert.equal(await approve(), 400);
+  assert.deepEqual(db, before);
+  assert.equal(writes, 0);
+  assert.equal(await approve({ fxRate: 1.4 }), 200);
+  assert.equal(writes, 1);
+  assert.equal(db.holdings.length, 1);
+  assert.equal(db.holdings[0].currentValue, 28);
+  assert.equal(account.balance, 38);
+  assert.equal(stage.status, 'saved');
+});
