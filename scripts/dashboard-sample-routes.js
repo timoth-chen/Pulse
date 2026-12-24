@@ -1,8 +1,8 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { find: findAccount } = require('../modules/accounts/account-names');
-const { addDays, addMonths } = require('../modules/dashboard/period.cts');
+const { find: findAccount } = require('../backend/src/modules/accounts/account-names');
+const { addDays, addMonths } = require('../backend/src/modules/dashboard/period.cts');
 
 function registerSampleRoutes(app, { requireAuth, getDb, saveDb, id, todayStr, nowIso, isTransferTx }) {
   app.post('/api/sample-data', requireAuth, (req, res) => {
@@ -63,11 +63,6 @@ function registerSampleRoutes(app, { requireAuth, getDb, saveDb, id, todayStr, n
     n += add('loans', { name: 'Car loan', lender: 'Demo Auto Finance', type: 'Auto', originalAmount: 24000, balance: 13800, apr: 5.9, monthlyPayment: 385, nextDueDate: addDays(todayStr(), 12), payFromAccountId: chqId, person: 'Household / Joint' }, ['name']);
     n += add('loans', { name: 'Student loan', lender: 'NSLSC', type: 'Student', originalAmount: 15000, balance: 6200, apr: 0, monthlyPayment: 180, nextDueDate: addDays(todayStr(), 20), payFromAccountId: chqId, person: 'Timothy' }, ['name']);
     saveDb(); res.json({ added: n });
-  });
-  app.delete('/api/sample-data', requireAuth, (_req, res) => {
-    const db = getDb();
-    for (const k of ['transactions','accounts','budgets','buckets','bills','holdings','loans','transfers']) db[k] = db[k].filter(x => x.source !== 'sample');
-    saveDb(); res.json({ ok: true });
   });
 }
 

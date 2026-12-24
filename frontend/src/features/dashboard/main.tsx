@@ -41,7 +41,6 @@ type DashboardProps = {
   layoutEditRequest: number;
   act: (action: Action) => Promise<void>;
   saveLayout: (value: Layout, scope: string) => Promise<void>;
-  sample: (action: "add" | "remove") => Promise<void>;
 };
 
 const LayoutEditor = lazy(() => import("./layout/editor"));
@@ -64,7 +63,6 @@ function Dashboard({
   layoutEditRequest,
   act,
   saveLayout,
-  sample,
 }: DashboardProps) {
   const [reporting, setReporting] = useState(() =>
     layout.defaultPeriod
@@ -74,7 +72,6 @@ function Dashboard({
   const [dismissedLayoutRequest, setDismissedLayoutRequest] = useState(0);
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [sampleBusy, setSampleBusy] = useState(false);
   const [grouping, setGrouping] = useState("auto");
   const [budgetMonth, setBudgetMonth] = useState("");
   const [worthPeriod, setWorthPeriod] = useState(layout.worthPeriod ?? "1m");
@@ -102,36 +99,6 @@ function Dashboard({
     }
   }
 
-  async function changeSample(action: "add" | "remove") {
-    setSampleBusy(true);
-    setActionError("");
-    try {
-      await sample(action);
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : "Sample data could not be changed.",
-      );
-    } finally {
-      setSampleBusy(false);
-    }
-  }
-
-  const sampleControls = (
-    <div className="tw:flex tw:flex-wrap tw:gap-2 tw:pt-2">
-      <Button disabled={sampleBusy} onClick={() => changeSample("add")}>
-        Load sample data
-      </Button>
-      <Button
-        variant="outline"
-        disabled={sampleBusy}
-        onClick={() => changeSample("remove")}
-      >
-        Remove sample data
-      </Button>
-    </div>
-  );
   const dataEmpty =
     !!home.data &&
     !!report.data &&
@@ -157,10 +124,7 @@ function Dashboard({
     else if (id === "recap")
       widget = (
         <Panel id="recap">
-          <Empty>
-            Import a bank CSV, add transactions or explore a sample household.
-          </Empty>
-          {sampleControls}
+          <Empty>Import a bank CSV or add transactions to get started.</Empty>
         </Panel>
       );
     else if (homeWidgets.has(id))
@@ -275,9 +239,8 @@ function Dashboard({
           <div>
             <strong>No financial data yet</strong>
             <p className="tw:text-sm tw:text-subtle">
-              Import transactions or load a sample household.
+              Import transactions to see your finances here.
             </p>
-            {sampleControls}
           </div>
           <Button
             variant="outline"

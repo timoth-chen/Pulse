@@ -475,7 +475,9 @@ export function createInvestmentsWorkspace({
             changed();
             if (!current()) return;
             importSaved(
-              "Investment data saved. No trades or cash transactions were created.",
+              stage.kind === "flex"
+                ? "Flex report saved. The linked investment account has been updated."
+                : "Investment data saved. No trades or cash transactions were created.",
             );
             void refreshUploadHistory();
             if (active()) void portfolio.enter({ fresh: true });

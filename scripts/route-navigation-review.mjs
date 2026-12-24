@@ -64,7 +64,7 @@ try {
   const navLink = (view) =>
     page.locator(`#shellNavLinks a[data-view="${view}"]`);
   const manifest = JSON.parse(
-    await readFile("public/dashboard-assets/.vite/manifest.json", "utf8"),
+    await readFile("public/dashboard-assets/precache-manifest.json", "utf8"),
   );
   async function supersedeModule(source, first, second) {
     const asset = manifest[source]?.file;

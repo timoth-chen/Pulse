@@ -441,12 +441,6 @@ export function createWorkspaceRuntime() {
       goView("goals");
       await savingsLifecycle.enter(id);
     },
-    async samples(action) {
-      if (action === "add") await post("/api/sample-data");
-      else await del("/api/sample-data");
-      await refreshOwnerChoices();
-      await refreshAccounts();
-    },
   });
   const calendarLifecycle = routes.createCalendarLifecycle({
     month: $("cashCalendarMonth"),
@@ -999,6 +993,22 @@ export function createWorkspaceRuntime() {
       await refreshAccounts();
       await pulseRouter.restore();
       void loadCoverage();
+    },
+    async resume() {
+      const retryOwner = ownerLifecycle.retryFailedView();
+      if (retryOwner) await retryOwner;
+      const deferredRoute = pulseRouter.resumeDeferredRoute();
+      if (deferredRoute || retryOwner) return deferredRoute;
+      if (view() === "dashboard") return loadDashboard();
+      if (view() === "funds") {
+        await loadCoverage();
+        return;
+      }
+      if (!$("view-account-detail").classList.contains("hidden")) {
+        await accountDetail.refresh();
+        return;
+      }
+      await pulseRouter.refreshScope();
     },
     leave() {
       accountControls.clearScope();

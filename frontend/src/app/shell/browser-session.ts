@@ -1,4 +1,8 @@
 import { createAuthLifecycle } from "../../features/settings/auth-lifecycle";
+import {
+  type ConnectionProblem,
+  mountConnectionStatus,
+} from "./connection-status";
 
 export type Profile = {
   id: string;
@@ -37,15 +41,39 @@ const loanPreview = /^\/api\/loans\/[^/]+\/preview$/;
 const ledgerWrite = /^\/api\/transactions\/[^/?]+(?:\/splits)?(?:\?|$)/;
 const ledgerReview = /^\/api\/transactions\/review(?:\?|$)/;
 const movementWrite = /^\/api\/(?:reimbursements|transfer-links)(?:[/?]|$)/;
+let reportConnection: ((problem: ConnectionProblem) => void) | undefined;
+let checkSession: (() => void) | undefined;
+
+class ConnectionError extends Error {
+  readonly problem = navigator.onLine ? "network" : "offline";
+
+  constructor(readOnly: boolean, cause: unknown) {
+    super(
+      readOnly
+        ? "Pulse couldn’t reach the server. Check your connection and try again."
+        : "Pulse lost the connection before confirming this change. Check the saved record after reconnecting before you try again.",
+      { cause },
+    );
+  }
+}
+
+class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 export async function request<T>(path: string, init: RequestInit = {}) {
-  const method = init.method ?? "GET";
+  const method = (init.method ?? "GET").toUpperCase();
+  const readOnly =
+    method === "GET" ||
+    (method === "POST" &&
+      (path === "/api/funds-check" || loanPreview.test(path)));
   const isScopedRead =
-    path.startsWith("/api/") &&
-    !globalRead.test(path) &&
-    (method === "GET" ||
-      path.startsWith("/api/funds-check") ||
-      loanPreview.test(path));
+    path.startsWith("/api/") && !globalRead.test(path) && readOnly;
   const isScopedWrite =
     ((method === "PUT" || method === "DELETE") && ledgerWrite.test(path)) ||
     (method === "POST" && ledgerReview.test(path)) ||
@@ -69,19 +97,33 @@ export async function request<T>(path: string, init: RequestInit = {}) {
       }
       url = scoped.pathname + scoped.search;
     }
-    const response = await fetch(url, {
-      headers: { "Content-Type": "application/json" },
-      ...init,
-    });
+    const disconnected = (cause: unknown) => {
+      const error = new ConnectionError(readOnly, cause);
+      if (path.startsWith("/api/")) reportConnection?.(error.problem);
+      return error;
+    };
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...init,
+        cache: "no-store",
+      });
+    } catch (reason) {
+      init.signal?.throwIfAborted();
+      throw disconnected(reason);
+    }
     let body: unknown;
     try {
       body = await response.json();
     } catch (reason) {
       init.signal?.throwIfAborted();
       if (isScopedRead && version !== ownerScope.version) continue;
+      if (reason instanceof TypeError || !navigator.onLine)
+        throw disconnected(reason);
       if (response.ok)
         throw new Error(
-          method === "GET"
+          readOnly
             ? "Pulse could not read the server response. Try again."
             : "Pulse could not read the confirmation. Reload and check the change before trying again.",
           { cause: reason },
@@ -100,7 +142,15 @@ export async function request<T>(path: string, init: RequestInit = {}) {
         typeof body.error === "string"
           ? body.error
           : "";
-      throw new Error(
+      if (
+        response.status === 401 &&
+        path !== "/api/me" &&
+        ownerScope.profile &&
+        version === ownerScope.version
+      )
+        checkSession?.();
+      throw new RequestError(
+        response.status,
         message ||
           (missingRoute
             ? "This feature needs the updated Pulse server. Restart Pulse and reload."
@@ -119,10 +169,12 @@ export function startBrowserSession({
   connectShell,
   leaveWorkspaces,
   enterWorkspace,
+  resumeWorkspace,
 }: {
   connectShell: () => Promise<void>;
   leaveWorkspaces: () => void;
   enterWorkspace: () => Promise<void>;
+  resumeWorkspace: () => Promise<void>;
 }) {
   const authView = document.getElementById("authView");
   const heading = authView?.querySelector("h2");
@@ -134,6 +186,7 @@ export function startBrowserSession({
   const userBar = document.getElementById("userBar");
   const who = document.getElementById("who");
   const initial = document.getElementById("signedInInitial");
+  const connectionHost = document.getElementById("connectionStatus");
   if (
     !authView ||
     !heading ||
@@ -144,7 +197,8 @@ export function startBrowserSession({
     !ownerControl ||
     !userBar ||
     !who ||
-    !initial
+    !initial ||
+    !connectionHost
   )
     throw new Error("Pulse’s session controls could not load.");
   const controls = {
@@ -159,9 +213,30 @@ export function startBrowserSession({
   };
   let invitation = new URLSearchParams(location.search).get("invite");
   const startup = new AbortController();
-  window.addEventListener("pagehide", () => startup.abort(), { once: true });
-  const message = (error: unknown) =>
-    error instanceof Error ? error.message : "Sign-in could not be loaded.";
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      if (!event.persisted) startup.abort();
+    },
+    { signal: startup.signal },
+  );
+  let problem: ConnectionProblem | undefined;
+  let pending: Promise<void> | undefined;
+  let connectionFailures = 0;
+  let entered = false;
+  let autoSelected = false;
+  let requiresSignIn = false;
+  const showConnection = mountConnectionStatus(connectionHost, () => {
+    void recover();
+  });
+  function setProblem(next?: ConnectionProblem) {
+    problem = next;
+    showConnection(problem, !!pending);
+  }
+  reportConnection = (next) => {
+    connectionFailures++;
+    setProblem(next);
+  };
 
   function paintSession(user: Profile | null) {
     ownerScope.profile = user;
@@ -180,10 +255,18 @@ export function startBrowserSession({
   }
   async function showApp(user: Profile, household: Profile[]) {
     if (invitation) return showAuth();
+    requiresSignIn = false;
     paintSession(user);
     controls.logout.classList.toggle("hidden", household.length < 2);
-    await connectShell();
-    if (!startup.signal.aborted) await enterWorkspace();
+    try {
+      await connectShell();
+      if (startup.signal.aborted) return;
+      await enterWorkspace();
+      entered = true;
+    } catch (error) {
+      paintSession(null);
+      throw error;
+    }
   }
   const auth = createAuthLifecycle({
     host,
@@ -199,53 +282,117 @@ export function startBrowserSession({
     reloadProfiles: loadProfiles,
   });
   async function loadProfiles() {
-    try {
-      const [profiles, configuration] = await Promise.all([
-        request<{ profiles: Profile[] }>("/api/profiles", {
-          signal: startup.signal,
-        }),
-        request<{ enabled: boolean }>("/api/auth/status", {
-          signal: startup.signal,
-        }),
-      ]);
-      if (!startup.signal.aborted) {
-        if (
-          profiles.profiles.length === 1 &&
-          !configuration.enabled &&
-          !invitation
-        ) {
-          const result = await send<{ user: Profile }>("/api/profiles/select", {
-            userId: profiles.profiles[0].id,
-          });
-          if (!startup.signal.aborted) await auth.complete(result);
-        } else await auth.render(profiles.profiles, configuration.enabled);
-      }
-    } catch (error) {
-      if (!startup.signal.aborted) controls.status.textContent = message(error);
+    const [profiles, configuration] = await Promise.all([
+      request<{ profiles: Profile[] }>("/api/profiles", {
+        signal: startup.signal,
+      }),
+      request<{ enabled: boolean }>("/api/auth/status", {
+        signal: startup.signal,
+      }),
+    ]);
+    if (startup.signal.aborted) return;
+    if (
+      profiles.profiles.length === 1 &&
+      !configuration.enabled &&
+      !invitation &&
+      !requiresSignIn &&
+      !autoSelected
+    ) {
+      autoSelected = true;
+      const result = await send<{ user: Profile }>("/api/profiles/select", {
+        userId: profiles.profiles[0].id,
+      });
+      if (!startup.signal.aborted) await auth.complete(result);
+    } else {
+      await auth.render(profiles.profiles, configuration.enabled);
+      controls.authView.hidden = false;
+      controls.status.textContent = requiresSignIn
+        ? "Your session expired. Sign in to continue."
+        : "";
     }
   }
   async function showAuth() {
-    ownerScope.version++;
-    leaveWorkspaces();
+    if (ownerScope.profile) {
+      ownerScope.version++;
+      leaveWorkspaces();
+      entered = false;
+    }
     paintSession(null);
     await connectShell();
     await loadProfiles();
   }
-  logout.onclick = async () => {
-    await send("/api/logout");
-    location.reload();
-  };
-  return (async () => {
+  async function restoreSession() {
+    if (invitation) return showAuth();
+    let me: SessionResponse;
     try {
-      if (invitation) return await showAuth();
-      const me = await request<SessionResponse>("/api/me", {
+      me = await request<SessionResponse>("/api/me", {
         signal: startup.signal,
       });
-      if (!startup.signal.aborted) await showApp(me.user, me.householdUsers);
-    } catch {
-      if (!startup.signal.aborted) await showAuth();
+    } catch (error) {
+      if (!(error instanceof RequestError) || error.status !== 401) throw error;
+      requiresSignIn ||= !!ownerScope.profile;
+      return showAuth();
     }
-  })().catch((error) => {
-    controls.status.textContent = message(error);
+    if (startup.signal.aborted) return;
+    if (entered && ownerScope.profile?.id === me.user.id) {
+      if (problem) await resumeWorkspace();
+      return;
+    }
+    if (ownerScope.profile && ownerScope.profile.id !== me.user.id) {
+      ownerScope.version++;
+      leaveWorkspaces();
+      entered = false;
+    }
+    await showApp(me.user, me.householdUsers);
+  }
+
+  function recover() {
+    if (pending || startup.signal.aborted) return pending;
+    if (!navigator.onLine) {
+      setProblem("offline");
+      return;
+    }
+    const failures = connectionFailures;
+    pending = restoreSession()
+      .then(() => {
+        if (
+          !startup.signal.aborted &&
+          navigator.onLine &&
+          failures === connectionFailures
+        )
+          setProblem();
+      })
+      .catch((error) => {
+        if (startup.signal.aborted) return;
+        setProblem(error instanceof ConnectionError ? error.problem : "server");
+      })
+      .finally(() => {
+        pending = undefined;
+        if (!startup.signal.aborted) showConnection(problem);
+      });
+    if (problem) showConnection(problem, true);
+    return pending;
+  }
+  checkSession = () => {
+    void recover();
+  };
+  window.addEventListener("offline", () => setProblem("offline"), {
+    signal: startup.signal,
   });
+  window.addEventListener(
+    "online",
+    () => {
+      if (problem && problem !== "server") void recover();
+    },
+    { signal: startup.signal },
+  );
+  logout.onclick = async () => {
+    try {
+      await send("/api/logout");
+      location.reload();
+    } catch (error) {
+      if (!(error instanceof ConnectionError)) setProblem("server");
+    }
+  };
+  return recover();
 }

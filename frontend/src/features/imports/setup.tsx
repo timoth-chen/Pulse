@@ -10,7 +10,7 @@ const uploadKinds = {
   transactions: "Transactions · CSV",
   balances: "Account balances and history · CSV",
   payroll: "Pay stub · PDF or photo",
-  investments: "Investments · holdings CSV, statement or photo",
+  investments: "Investments · holdings, statements and Flex reports",
   screenshot: "Transaction screenshot",
   receipt: "Receipt or document",
 };

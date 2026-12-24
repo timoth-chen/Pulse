@@ -302,7 +302,8 @@ try {
   await page
     .getByText("Complete Advanced setup to see your forecast.")
     .waitFor();
-  await page.getByRole("button", { name: "Load sample data" }).click();
+  assert.equal(await page.getByRole("button", { name: "Load sample data" }).count(), 0);
+  await writeFinancialRecord(page, "POST", "/api/sample-data", {});
   await page
     .getByText("Investment account balances", { exact: false })
     .waitFor();

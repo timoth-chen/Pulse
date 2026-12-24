@@ -41,6 +41,12 @@ export function createRouteController<Transaction>(
   let restoring = false;
   let suppressHistory = 0;
   let activeView: Page = "dashboard";
+  let deferred = false;
+
+  function deferIfOffline() {
+    deferred = !navigator.onLine;
+    return deferred;
+  }
 
   function record(path: string) {
     if (
@@ -89,6 +95,7 @@ export function createRouteController<Transaction>(
 
   async function restore() {
     const version = ++revision;
+    if (deferIfOffline()) return;
     if (document.readyState !== "complete")
       await new Promise<void>((resolve) =>
         window.addEventListener("load", () => resolve(), { once: true }),
@@ -112,7 +119,7 @@ export function createRouteController<Transaction>(
         await context.openAccount(route.key);
       } else {
         if ("canonical" in route) history.replaceState({}, "", route.canonical);
-        enter(route.id);
+        await enter(route.id);
       }
     } finally {
       if (version === revision) restoring = false;
@@ -139,6 +146,7 @@ export function createRouteController<Transaction>(
       context.closeDetail();
       const page = view as Page;
       record(pagePaths[page]);
+      if (deferIfOffline()) return;
       return enter(
         page,
         target,
@@ -149,6 +157,9 @@ export function createRouteController<Transaction>(
     refreshScope() {
       const feature = context.features[activeView];
       return feature.scopeRefresh ? feature.scopeRefresh() : feature.enter();
+    },
+    resumeDeferredRoute() {
+      if (deferred) return restore();
     },
     navigateLedgerTool(tab: string) {
       revision++;

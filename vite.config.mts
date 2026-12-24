@@ -11,7 +11,7 @@ export default defineConfig({
   },
   build: {
     outDir: "public/dashboard-assets",
-    manifest: true,
+    manifest: "precache-manifest.json",
     cssCodeSplit: false,
     copyPublicDir: false,
     rolldownOptions: {

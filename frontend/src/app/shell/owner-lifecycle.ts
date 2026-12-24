@@ -220,6 +220,9 @@ export function createOwnerLifecycle({
   return {
     initialize,
     change,
+    retryFailedView() {
+      if (!retryButton.hidden) return change(state().owner, { retry: true });
+    },
     async refreshChoices() {
       const profile = state().profile?.id;
       const [owners, me] = await Promise.all([

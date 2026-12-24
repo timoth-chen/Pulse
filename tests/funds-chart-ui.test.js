@@ -43,7 +43,12 @@ test("browser chrome derives from theme tokens and precaches the active entry po
   assert.match(source("frontend/src/app/shell/sidebar.tsx"), /getPropertyValue\("--shell-header"\)/);
   assert.match(source("frontend/src/app/bootstrap.ts"), /updateViaCache: "none"/);
   const serviceWorker = source("public/sw.js");
-  for (const entry of ["bootstrap", "shell", "forecast", "bills"]) assert.ok(serviceWorker.includes(`/dashboard-assets/${entry}.js`));
+  const vite = source("vite.config.mts");
+  assert.match(vite, /manifest: "precache-manifest\.json"/);
+  assert.match(serviceWorker, /manifest\[entry\]\.isEntry/);
+  assert.match(serviceWorker, /include\('style\.css'\)/);
+  assert.match(serviceWorker, /chunk\.imports/);
+  for (const entry of ["bootstrap", "shell", "forecast", "bills"]) assert.match(vite, new RegExp(`\\b${entry}:`));
   assert.doesNotMatch(serviceWorker, /funds-quick\.js|funds-chart\.js|funds-plan\.js/);
 });
 

@@ -1,5 +1,25 @@
-const CACHE='household-finance-v319';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/dashboard-assets/bootstrap.js','/dashboard-assets/dashboard.js','/dashboard-assets/shell.js','/dashboard-assets/session.js','/dashboard-assets/dashboard.css','/dashboard-assets/forecast.js','/dashboard-assets/bills.js','/dashboard-assets/calendar.js','/dashboard-assets/accounts.js','/dashboard-assets/budget.js','/dashboard-assets/transaction-summary.js','/dashboard-assets/transaction-ledger.js','/dashboard-assets/transaction-host.js','/dashboard-assets/expense-entry.js','/dashboard-assets/import-review.js','/manifest.webmanifest','/assets/pulse-logo-light.svg','/assets/pulse-logo-dark.svg','/assets/pulse-icon.svg'])));self.skipWaiting();});
+const CACHE='household-finance-v320';
+const ASSETS='/dashboard-assets/';
+const SHELL=['/','/manifest.webmanifest','/assets/pulse-logo-light.svg','/assets/pulse-logo-dark.svg','/assets/pulse-icon.svg'];
+async function precache(){
+ const response=await fetch(ASSETS+'precache-manifest.json',{cache:'no-store'});
+ if(!response.ok)throw Error('Pulse asset manifest is unavailable.');
+ const manifest=await response.json();
+ const files=new Set();
+ function include(entry){
+  const chunk=manifest[entry];
+  if(files.has(chunk.file))return;
+  files.add(chunk.file);
+  for(const file of [...(chunk.css||[]),...(chunk.assets||[])])files.add(file);
+  for(const imported of chunk.imports||[])include(imported);
+ }
+ include('style.css');
+ for(const entry of Object.keys(manifest))if(manifest[entry].isEntry)include(entry);
+ const cache=await caches.open(CACHE);
+ await cache.addAll([...SHELL,...Array.from(files,file=>ASSETS+file)]);
+ await self.skipWaiting();
+}
+self.addEventListener('install',e=>e.waitUntil(precache()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('household-finance-')&&k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);

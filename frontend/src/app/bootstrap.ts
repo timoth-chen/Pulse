@@ -29,4 +29,7 @@ void startBrowserSession({
   async enterWorkspace() {
     await workspace?.enter();
   },
+  async resumeWorkspace() {
+    await workspace?.resume();
+  },
 });

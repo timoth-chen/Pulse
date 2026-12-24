@@ -5,6 +5,7 @@ import {
   cadAmount,
 } from "../../components/financial/currency-input";
 import { FinancialDate } from "../../components/financial/financial-date";
+import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -29,8 +30,22 @@ type Stage = {
 } & (
   | { kind: "positions"; positions: Position[] }
   | { kind: "snapshot"; text?: string }
+  | {
+      kind: "flex";
+      flex: {
+        account: string;
+        date: string;
+        start: string;
+        positions: number;
+        activities: number;
+        valueCAD: number;
+        cashCAD: number;
+        stockCAD: number;
+      };
+    }
 );
 type Review =
+  | { verified: true }
   | {
       date: string;
       verified: true;
@@ -67,6 +82,12 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
   const [open, setOpen] = useState(true);
   const [error, setError] = useState("");
   const positions = stage.kind === "positions";
+  const title =
+    stage.kind === "flex"
+      ? "IBKR Flex report"
+      : positions
+        ? "investment positions"
+        : "investment account snapshot";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!verified || saving) return;
@@ -74,7 +95,9 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
     setError("");
     setSaving(true);
     try {
-      if (stage.kind === "positions") {
+      if (stage.kind === "flex") {
+        await save({ verified: true });
+      } else if (stage.kind === "positions") {
         const next = stage.positions.map((position, index) => {
           const currency = String(fields.get(`currency-${index}`) ?? "");
           return {
@@ -129,9 +152,7 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
     >
       <DialogContent>
         <div className="tw:min-w-0 tw:pr-8">
-          <DialogTitle>
-            Review investment {positions ? "positions" : "account snapshot"}
-          </DialogTitle>
+          <DialogTitle>Review {title}</DialogTitle>
           <DialogDescription className="tw:wrap-anywhere">
             {stage.name} · {stage.owner || "Account owner"}{" "}
             <a
@@ -140,7 +161,7 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              View original
+              {stage.kind === "flex" ? "Download original" : "View original"}
             </a>
           </DialogDescription>
         </div>
@@ -155,54 +176,87 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
               total.
             </p>
           )}
-          <div className="pulse-financial-fields">
-            <FinancialDate
-              label="Statement date"
-              value={date}
-              onChange={setDate}
-              required
-              disabled={saving}
-            />
-            {positions ? (
-              <div className="pulse-financial-field">
-                <label htmlFor={`${id}-fx`}>CAD per USD · optional</label>
-                <input
-                  id={`${id}-fx`}
-                  name="fxRate"
-                  type="number"
-                  min="0"
-                  step="any"
-                  disabled={saving}
-                />
-              </div>
-            ) : (
-              <>
+          {stage.kind === "flex" ? (
+            <div className="tw:grid tw:gap-2">
+              <p className="tw:m-0 tw:font-semibold tw:wrap-anywhere">
+                {stage.flex.account}
+              </p>
+              <p className="tw:m-0 tw:text-sm tw:text-subtle">
+                {dateText(stage.flex.start)} to {dateText(stage.flex.date)}
+              </p>
+              <dl className="tw:m-0 tw:grid tw:gap-1 tw:text-sm">
+                {[
+                  ["Account value", `${money(stage.flex.valueCAD)} CAD`],
+                  ["Stocks and ETFs", `${money(stage.flex.stockCAD)} CAD`],
+                  ["Cash", `${money(stage.flex.cashCAD)} CAD`],
+                  ["Closing positions", stage.flex.positions],
+                  ["Activity in report", stage.flex.activities],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-2"
+                  >
+                    <dt>{label}</dt>
+                    <dd className="tw:m-0 tw:whitespace-nowrap tw:tabular-nums">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="tw:m-0 tw:text-sm tw:text-subtle">
+                Saving updates the linked account from this closing statement.
+              </p>
+            </div>
+          ) : (
+            <div className="pulse-financial-fields">
+              <FinancialDate
+                label="Statement date"
+                value={date}
+                onChange={setDate}
+                required
+                disabled={saving}
+              />
+              {positions ? (
                 <div className="pulse-financial-field">
-                  <label htmlFor={`${id}-total`}>Account value · CAD</label>
-                  <CurrencyInput
-                    id={`${id}-total`}
-                    value={amount}
-                    onChange={setAmount}
-                    signed
+                  <label htmlFor={`${id}-fx`}>CAD per USD · optional</label>
+                  <input
+                    id={`${id}-fx`}
+                    name="fxRate"
+                    type="number"
+                    min="0"
+                    step="any"
                     disabled={saving}
                   />
                 </div>
-                <div className="pulse-financial-field">
-                  <label htmlFor={`${id}-contributions`}>
-                    Net contributions · CAD, optional
-                  </label>
-                  <CurrencyInput
-                    id={`${id}-contributions`}
-                    value={contributions}
-                    onChange={setContributions}
-                    signed
-                    required={false}
-                    disabled={saving}
-                  />
-                </div>
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <div className="pulse-financial-field">
+                    <label htmlFor={`${id}-total`}>Account value · CAD</label>
+                    <CurrencyInput
+                      id={`${id}-total`}
+                      value={amount}
+                      onChange={setAmount}
+                      signed
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="pulse-financial-field">
+                    <label htmlFor={`${id}-contributions`}>
+                      Net contributions · CAD, optional
+                    </label>
+                    <CurrencyInput
+                      id={`${id}-contributions`}
+                      value={contributions}
+                      onChange={setContributions}
+                      signed
+                      required={false}
+                      disabled={saving}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {stage.kind === "positions" ? (
             <>
               <p className="tw:text-sm tw:text-subtle">
@@ -307,7 +361,7 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
                 missing from it.
               </label>
             </>
-          ) : (
+          ) : stage.kind === "snapshot" ? (
             <>
               <p className="tw:text-sm tw:text-subtle">
                 Enter signed net contributions since the previous snapshot.
@@ -322,7 +376,7 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
                 </pre>
               </details>
             </>
-          )}
+          ) : null}
         </form>
         <div className="tw:grid tw:gap-3">
           <label
@@ -352,7 +406,12 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
               Cancel
             </Button>
             <Button type="submit" form={id} disabled={!verified || saving}>
-              Save reviewed {positions ? "positions" : "snapshot"}
+              Save reviewed{" "}
+              {stage.kind === "flex"
+                ? "Flex report"
+                : positions
+                  ? "positions"
+                  : "snapshot"}
             </Button>
           </div>
         </div>

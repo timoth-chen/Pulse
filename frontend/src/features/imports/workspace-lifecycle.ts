@@ -734,9 +734,9 @@ export function createImportsWorkspace<
     { accept: string; hint: string; help: string; destination: string }
   > = {
     investments: {
-      accept: ".csv,application/pdf,image/png,image/jpeg",
-      hint: "Holdings CSV, PDF, PNG or JPEG · up to 8 MB",
-      help: "Choose one investment account. Holdings CSV rows and account values are reviewed before saving. PDF/photos are saved as dated, verified account snapshots; no trades or cash transactions are created.",
+      accept: ".csv,.xml,application/pdf,image/png,image/jpeg",
+      hint: "Holdings CSV, IBKR Flex XML, PDF, PNG or JPEG · up to 8 MB",
+      help: "Choose one investment account and review the source before saving. PDF and photos are saved as dated account snapshots. A Flex report updates the linked account’s holdings, cash and investment activity.",
       destination: "View investments →",
     },
     transactions: {

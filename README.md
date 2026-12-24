@@ -235,10 +235,8 @@ acceptable ONLY on a private network:
   only see the same household data — there is no per-profile privacy).
 
 ## Try it safely first
-"Load sample data" (Dashboard) seeds a fake chequing account ($3,250),
-a Visa, a TFSA, budgets, buckets, bills, two ETF holdings and two loans, plus
-a fake month of transactions — so every page works before you touch real data.
-"Remove sample data" deletes only the sample items.
+Use the registered synthetic launcher described in [Testing standards](docs/TESTING_STANDARDS.md#verification-storage-isolation)
+to try the workspaces with fabricated records in isolated temporary storage.
 
 ## Hosting notes
 - Persist `data/` (including `pulse.sqlite` and its WAL files) — attach a
@@ -591,6 +589,8 @@ Physical silver and defined-benefit pensions are separate owner-scoped records u
 Under Investments → settings gear → IBKR nightly sync, enter an Activity Flex Query ID and a Flex Web Service token. Use XML, Last 365 Calendar Days, Open Positions (Summary), Trades (Executions), Cash Transactions (Detail), Cash Report, Transfers, Corporate Actions, and Net Asset Value in Base. Keep CAD as the account base currency. The account must already have its broker account ID linked by an import. Each connection targets that existing account; other accounts in the report are ignored.
 
 Pulse requests a fresh report at or after 2 a.m. America/Toronto once daily while running, including a catch-up after startup. Temporary failures retry hourly. Closing positions and cash come from IBKR, so no separate market-price key is needed. Earlier imported CSV history is retained. Unsupported instruments or incomplete reports stop the sync with a visible error and retain existing financial data. Check the last report date; token expiry requires renewal in IBKR.
+
+**Sync now** applies validated data on an authorized connection even while its nightly schedule is paused. Pulse archives the original XML before applying the report. To bring your own Flex XML, select Investments in Imports, choose the existing linked CAD account, review its closing values and activity counts, and select **Save reviewed Flex report**. The reviewed file stays in private import history.
 
 Tokens stay server-side in `data/ibkr-flex.json` (0600), outside the financial database and financial exports. Include this file only in a trusted private host backup. Disconnect removes credentials while retaining imported financial records. This reporting integration cannot place trades.
 

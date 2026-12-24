@@ -408,7 +408,7 @@ require('./backend/src/modules/forecast/coverage-routes').registerCoverageRoutes
 
 registerTransferRoutes(app, { requireAuth, getDb: () => db, readDb, saveDb, id, nowIso, round });
 
-require('./backend/src/app/sample-routes').registerSampleRoutes(app, { requireAuth, getDb: () => db, saveDb, id, todayStr, nowIso, isTransferTx });
+if (verification) require('./scripts/dashboard-sample-routes').registerSampleRoutes(app, { requireAuth, getDb: () => db, saveDb, id, todayStr, nowIso, isTransferTx });
 app.get('/api/export', requireAuth, (req, res) => {
   const view=readDb(req);
   res.setHeader('Content-Type', 'application/json');

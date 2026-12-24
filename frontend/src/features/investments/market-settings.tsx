@@ -21,8 +21,10 @@ type Connection = {
   queryId: string;
   tokenSaved: boolean;
   enabled: boolean;
+  lastAttemptAt?: string;
   lastReportDate?: string;
   lastError?: string;
+  sourceAvailable?: boolean;
 };
 type Input = { queryId: string; token: string; enabled: boolean };
 type Props = {
@@ -155,7 +157,10 @@ function Settings({
                 <section className="tw:grid tw:gap-2">
                   <h3 className="tw:m-0 tw:text-base">IBKR nightly sync</h3>
                   <p className="tw:m-0 tw:text-sm tw:text-subtle">
-                    Runs at 2 a.m. Toronto time while Pulse is available.
+                    Sync now and enabled nightly sync apply validated IBKR
+                    reports to the linked account. For a file you downloaded
+                    yourself, choose Investments in Imports to review it before
+                    saving.
                   </p>
                   {data.error ? (
                     <div className="tw:grid tw:justify-items-start tw:gap-2">
@@ -196,13 +201,19 @@ function Settings({
                                   : "Disconnected"}
                                 {connection?.lastReportDate
                                   ? " · Report " +
-                                    dateText(connection.lastReportDate)
+                                    dateText(connection.lastReportDate) +
+                                    (connection.sourceAvailable
+                                      ? " · Original XML archived"
+                                      : "")
                                   : connection
                                     ? " · First sync needed"
                                     : ""}
                               </p>
                               {connection?.lastError && (
                                 <p className="tw:m-0 tw:text-sm tw:text-negative tw:wrap-anywhere">
+                                  {connection.lastAttemptAt
+                                    ? `Sync failed on ${dateText(connection.lastAttemptAt.slice(0, 10))}. `
+                                    : ""}
                                   {connection.lastError}
                                 </p>
                               )}
@@ -214,8 +225,11 @@ function Settings({
                                   disabled={busy}
                                   onClick={() =>
                                     void run(async () => {
-                                      setStatus(await sync(account.id));
-                                      await data.refetch();
+                                      try {
+                                        setStatus(await sync(account.id));
+                                      } finally {
+                                        await data.refetch();
+                                      }
                                     })
                                   }
                                 >

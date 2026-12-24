@@ -26,7 +26,6 @@ export function createDashboardLifecycle({
   review,
   category,
   goal,
-  samples,
 }: {
   host: HTMLElement;
   forecast: HTMLElement;
@@ -47,7 +46,6 @@ export function createDashboardLifecycle({
     filters: { from: string; to: string },
   ) => Promise<unknown>;
   goal: (id: string) => Promise<unknown>;
-  samples: (action: "add" | "remove") => Promise<void>;
 }) {
   let dashboard: ReturnType<DashboardModule["mountDashboard"]> | undefined;
   let loading: Promise<DashboardModule> | undefined;
@@ -124,10 +122,6 @@ export function createDashboardLifecycle({
         layoutEditRequest,
         act,
         saveLayout: layout.saveDashboard,
-        async sample(action) {
-          await samples(action);
-          await refresh();
-        },
       },
       immediate,
     );
