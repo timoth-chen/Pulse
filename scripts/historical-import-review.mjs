@@ -297,11 +297,23 @@ const workflows = {
     assert.deepEqual(after.accounts, before.accounts);
     assert.deepEqual(after.transactions, before.transactions);
     assert.deepEqual(after.holdings, before.holdings);
+    const historyURL = `/api/accounts-overview?period=all&account=account%3Ahistory-statement`;
+    const reconciled = [];
+    for (const person of [morgan, "", avery]) {
+      const overview = await payload(await page.request.get(`${historyURL}&owner=${encodeURIComponent(person)}`));
+      const point = overview.history.find(({ date }) => date === day(-5));
+      const expected = person === avery ? null : 975;
+      assert.equal(point?.value ?? null, expected);
+      assert.equal(overview.netWorth, person === avery ? 0 : 1000);
+      reconciled.push({ owner: person || "Everyone", statementValueCAD: point?.value ?? null, currentCAD: overview.netWorth });
+    }
+    const portfolio = await payload(await page.request.get(`/api/investments/portfolio?scopeOwner=${encodeURIComponent(morgan)}`));
+    assert.equal(portfolio.snapshots.find(({ importId }) => importId === stage.id)?.valueCAD, 975);
     const replay = await stageInvestment(file, "Synthetic Group RRSP", true, morgan);
     assert.equal(replay.status(), 400);
     assert.match((await replay.json()).error, /already saved/);
     evidence["sun-life"] = {
-      engine: stage.engine, originalBytes: true, approval: true, replay: true,
+      engine: stage.engine, originalBytes: true, approval: true, replay: true, reconciled,
       expected: { valueCAD: 975, netContributions: 125 - 25, anchorCAD: 1000 },
       actual: { valueCAD: observation.valueCAD, netContributions: observation.contributions,
         anchorCAD: after.accounts.find(({ id }) => id === "history-statement").balance },

@@ -74,3 +74,41 @@ test('failed holdings valuation leaves the draft retryable and the portfolio unt
   assert.equal(account.balance, 38);
   assert.equal(stage.status, 'saved');
 });
+
+test('Net Worth includes dated approved statement evidence under its recorded owner', () => {
+  const { overview } = require('../backend/src/modules/accounts/overview');
+  const account = {
+    id: 'statement-account', type: 'investment', name: 'Synthetic plan',
+    person: 'Morgan Demo', balance: 1000, balanceAsOf: '2026-12-22',
+  };
+  const snapshot = {
+    kind: 'account', accountId: account.id, importId: 'statement-import',
+    person: account.person, date: '2026-12-19', valueCAD: 975,
+  };
+  const db = {
+    accounts: [account], loans: [], transactions: [], investmentSnapshots: [
+      snapshot, { ...snapshot, date: '2026-12-20', valueCAD: 900, importId: 'unconfirmed' },
+    ],
+    investmentImports: [
+      { id: snapshot.importId, accountId: account.id, kind: 'snapshot', status: 'saved', valueDate: snapshot.date },
+      { id: 'unconfirmed', accountId: account.id, kind: 'snapshot', status: 'review', valueDate: '2026-12-20' },
+    ],
+    balanceHistory: [
+      { key: 'account:' + account.id, at: '2026-12-22T00:00:00.000Z',
+        person: account.person, balanceCents: 100000, group: 'investments' },
+    ],
+  };
+  const before = structuredClone(db);
+  const selection = { account: 'account:' + account.id, today: '2026-12-24', period: 'all' };
+  for (const owner of ['', account.person]) {
+    const result = overview(db, { ...selection, owner });
+    assert.equal(result.history.find(({ date }) => date === snapshot.date).value, 975);
+    assert.equal(result.history.some(({ date }) => date === '2026-12-20'), false);
+    assert.equal(result.netWorth, 1000);
+  }
+  assert.deepEqual(overview(db, { ...selection, owner: 'Avery Demo' }).history, []);
+  assert.deepEqual(db, before);
+  db.balanceHistory.unshift({ ...db.balanceHistory[0], at: snapshot.date + 'T01:00:00.000Z',
+    source: 'balance-csv', balanceCents: 96000 });
+  assert.equal(overview(db, selection).history.find(({ date }) => date === snapshot.date).value, 960);
+});

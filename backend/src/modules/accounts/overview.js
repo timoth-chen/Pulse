@@ -1,5 +1,6 @@
 'use strict';
 const {reportingMatch,reportingCents,observationIdentity}=require('./asset-ownership.cts');
+const { validDate } = require('../payroll/payroll');
 const cents = value => Math.round((Number(value) || 0) * 100);
 const GROUPS = [
   { id: 'investments', label: 'Investments' },
@@ -41,6 +42,42 @@ function historyDate(point){
   const observed=new Date(point.at);
   return Number.isFinite(observed.getTime())?torontoDate.format(observed):point.at.slice(0,10);
 }
+function withStatementObservations(db, history, today) {
+  const approved = new Map((db.investmentImports || [])
+    .filter(stage => stage.kind === 'snapshot' && stage.status === 'saved')
+    .map(stage => [stage.id, stage]));
+  if (!approved.size) return history;
+  const accounts = new Set(db.accounts.filter(account => account.type === 'investment')
+    .map(account => 'account:' + account.id));
+  const existing = new Set(history.filter(point => accounts.has(point.key))
+    .map(point => JSON.stringify([point.key, historyDate(point)])));
+  const statements = new Map();
+  for (const snapshot of db.investmentSnapshots || []) {
+    const source = approved.get(snapshot.importId);
+    if (snapshot.kind !== 'account' || !source || source.accountId !== snapshot.accountId ||
+        source.valueDate !== snapshot.date || !snapshot.person ||
+        !validDate(snapshot.date) || snapshot.date > today ||
+        !Number.isFinite(snapshot.valueCAD) || snapshot.valueCAD < 0) continue;
+    const key = 'account:' + snapshot.accountId;
+    const dateKey = JSON.stringify([key, snapshot.date]);
+    if (!accounts.has(key) || existing.has(dateKey)) continue;
+    const value = cents(snapshot.valueCAD);
+    if (!Number.isSafeInteger(value)) continue;
+    const previous = statements.get(dateKey);
+    if (previous === null || previous &&
+        (previous.balanceCents !== value || previous.person !== snapshot.person)) {
+      statements.set(dateKey, null);
+    } else if (!previous) {
+      statements.set(dateKey, {
+        key, at: snapshot.date + 'T00:00:00.000Z', balanceCents: value,
+        ...observationIdentity(snapshot), group: 'investments', deleted: false,
+        source: 'Verified investment statement',
+      });
+    }
+  }
+  return [...history, ...[...statements.values()].filter(Boolean)]
+    .sort((left, right) => left.at.localeCompare(right.at));
+}
 function signed(h, owner) { return (h.group === 'credit' || h.group === 'loans' ? -1 : 1) * reportingCents(h,h.balanceCents,owner); }
 function overview(db, { owner = '', group = '', account = '', query = '', minAmount, maxAmount, period, range, frequency='monthly', days = 30, includeAttribution = false, today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) } = {}) {
   const all = records(db);
@@ -51,7 +88,7 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
   const match = a => reportingMatch(a,owner) && (!group || a.group === group) && ((!account&&!query&&!validMin&&!validMax)||keys.has(a.key));
   const hiddenKeys=new Set(all.filter(a=>a.includeInOverview===false).map(a=>a.key));
   const graphMatch=a=>match(a)&&(!hiddenKeys.has(a.key)||!!account);
-  const history = require('./account-ledger').history(db,today);
+  const history = withStatementObservations(db, require('./account-ledger').history(db,today), today);
   const latest = new Map(history.map(h => [h.key, h]));
   const items = all.filter(a=>!a.archived&&match(a)).map(a => ({ ...a, balance: cents(a.balance) / 100, reportingBalance: reportingCents(a,cents(a.balance),owner)/100,
     balanceRecordedAt: latest.get(a.key)?.at || null,
