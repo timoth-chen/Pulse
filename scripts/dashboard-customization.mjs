@@ -25,29 +25,23 @@ async function verifyTransactionRefresh(
   const [before, home, forecast] = await read();
   const merchant = "Synthetic continuing education payment";
   const amount = 1234.56;
-  const { transaction } = await page.evaluate(
-    ({ date, merchant, amount, account }) =>
-      window.api("/api/transactions", {
-        method: "POST",
-        body: JSON.stringify({
-          date,
-          merchant,
-          amount: -amount,
-          category: "Education",
-          account,
-        }),
-      }),
-    { date: today, merchant, amount, account: forecast.account.name },
-  );
-  try {
-    await page.evaluate(
-      (id) =>
-        window.api(`/api/transactions/${id}`, {
-          method: "PUT",
-          body: JSON.stringify({ reviewRequired: true }),
-        }),
-      transaction.id,
+  const { transaction } = await send(request, "POST", "/api/transactions", {
+    date: today,
+    merchant,
+    amount: -amount,
+    category: "Education",
+    account: forecast.account.name,
+  });
+  // The live workspace listens for this event after its own successful writes.
+  const refreshDashboard = () =>
+    page.evaluate(() =>
+      document.dispatchEvent(new Event("pulse:financial-records-changed")),
     );
+  try {
+    await send(request, "PUT", `/api/transactions/${transaction.id}`, {
+      reviewRequired: true,
+    });
+    await refreshDashboard();
     const [after, updatedHome, updatedForecast] = await read();
     for (const [prior, next] of [
       [before.spending, after.spending],
@@ -138,10 +132,8 @@ async function verifyTransactionRefresh(
       stable: ["bills", "investments", "savings"],
     };
   } finally {
-    await page.evaluate(
-      (id) => window.api(`/api/transactions/${id}`, { method: "DELETE" }),
-      transaction.id,
-    );
+    await send(request, "DELETE", `/api/transactions/${transaction.id}`);
+    await refreshDashboard();
     await widget("activity")
       .getByText(merchant, { exact: true })
       .waitFor({ state: "detached" });
@@ -161,9 +153,11 @@ export async function customizeFixture({
   purchaseDay,
 }) {
   const request = page.request;
+  const selectedOwner = () =>
+    page.locator("#scopeStatus").getAttribute("data-owner");
   const preferences = async () => {
     const saved = await send(request, "GET", "/api/preferences");
-    const owner = await page.evaluate(() => selectedOwner);
+    const owner = await selectedOwner();
     return {
       ...saved,
       layout: {
@@ -392,7 +386,7 @@ export async function customizeFixture({
     dashboard: expectedDashboard,
   });
   assert.deepEqual(
-    reset.dashboardScopes?.[await page.evaluate(() => selectedOwner)],
+    reset.dashboardScopes?.[await selectedOwner()],
     expectedDashboard,
   );
   assert.deepEqual(await readRecords(), baseline);

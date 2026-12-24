@@ -354,15 +354,24 @@ async function reviewActions(page, baseURL, fixture) {
   const budget = page.locator('[data-widget="budgets"]');
   const getReport = () => send(request, "GET", "/api/dashboard");
   const baseline = await getReport();
+  const month = today.slice(0, 7);
+  // The fixture uses relative due dates, which can fall into the next month.
+  const scheduledCents =
+    (fixture.day(5).startsWith(month) ? 14278 : 0) +
+    (fixture.day(9).startsWith(month) ? 8500 : 0);
+  const planned = (267000 + scheduledCents) / 100;
   assert.deepEqual(baseline.budgetSummary.overall, {
-    planned: 2897.78,
-    available: 2897.78,
+    planned,
+    available: planned,
     actual: 2542,
-    remaining: 355.78,
+    remaining: (12800 + scheduledCents) / 100,
   });
   assert.equal(baseline.budgetSummary.unallocatedSpending, 44);
   assert.equal(baseline.budgetSummary.configuredAllocation, 2670);
-  assert.equal(baseline.budgetSummary.scheduledBillAllocation, 227.78);
+  assert.equal(
+    baseline.budgetSummary.scheduledBillAllocation,
+    scheduledCents / 100,
+  );
   assert.deepEqual(
     baseline.budgetSummary.other.map(({ kind, actual, planned }) => [
       kind,
@@ -370,7 +379,7 @@ async function reviewActions(page, baseURL, fixture) {
       planned,
     ]),
     [
-      ["Flexible", 767, 947.78],
+      ["Flexible", 767, (72000 + scheduledCents) / 100],
       ["Non-monthly", 125, 250],
     ],
   );
