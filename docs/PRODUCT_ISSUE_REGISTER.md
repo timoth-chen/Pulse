@@ -50,3 +50,11 @@ Scope starts at `1febba505e00c36857fe1251db351dac96f97fe2`. Use the [product acc
 | INV-04 | A saved investment statement could appear in Investments while Accounts and Net Worth omitted the same historical observation. The read projection now includes approved dated statement evidence for its recorded owner while preserving same-day recorded balance evidence and the current anchor. The synthetic Sun Life replay verifies Morgan, Avery and Everyone. | Fixed and verified |
 | IMP-07 | Some original institution CSVs and historical workbook conversion details remain unavailable. The compatibility matrix lists evidenced source shapes, successful replays and the files still needed. | Open source coverage |
 | EXT-02, EXT-03, EXT-04, EXT-06 | Spoken VoiceOver, physical-device PWA, authorized live Flex retrieval and independent per-workspace acceptance remain open. Isolated Chromium verified cache v320 to v321. | External checks outstanding |
+
+## Supplied-source import verification
+
+| ID | Finding and verification | Status |
+| --- | --- | --- |
+| IMP-08 | The exact TD single-row file could be read as a header, generic defaults gave Amex purchases the wrong sign, and Scotia and Rogers needed source-specific directions or references. Original-layout Chromium approvals, date and cents checks, replay, and representative Firefox imports passed. | Fixed and verified |
+| IMP-09 | Wealthsimple tags were retained only as raw evidence, and a chequing withdrawal with an explicit card-payment statement could appear as ordinary spending. The ledger now retains the tags. It classifies the card-payment debit, offers only eligible card links and keeps screenshots with matching saved debits in explicit review. | Fixed. Synthetic PNG, JPEG and WebP approval passed. Original connected extraction open. |
+| INV-05 | The IBKR holdings workflow accepted a full CSV without explaining the scope of approval. The preview now identifies sections retained in the original, shows the source closing date when available and checks configured broker identity. The 18 original positions passed Chromium approval and replay rejection. | Holdings verified. Full CSV activity reconstruction remains unsupported. |

@@ -28,7 +28,12 @@ type Stage = {
   owner?: string;
   extractionError?: string;
 } & (
-  | { kind: "positions"; positions: Position[] }
+  | {
+      kind: "positions";
+      positions: Position[];
+      evidenceSections?: string[];
+      statementDate?: string;
+    }
   | { kind: "snapshot"; text?: string }
   | {
       kind: "flex";
@@ -74,7 +79,9 @@ type Props = {
 
 function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
   const id = useId();
-  const [date, setDate] = useState("");
+  const sourceDate =
+    stage.kind === "positions" ? stage.statementDate : undefined;
+  const [date, setDate] = useState(sourceDate ?? "");
   const [amount, setAmount] = useState("");
   const [contributions, setContributions] = useState("");
   const [verified, setVerified] = useState(false);
@@ -223,7 +230,7 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
                 value={date}
                 onChange={setDate}
                 required
-                disabled={saving}
+                disabled={saving || !!sourceDate}
               />
               {positions ? (
                 <div className="pulse-financial-field">
@@ -268,6 +275,21 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
           )}
           {stage.kind === "positions" ? (
             <>
+              {!!stage.evidenceSections?.length && (
+                <div className="tw:text-sm tw:text-subtle tw:wrap-anywhere">
+                  <p className="tw:m-0">
+                    This review saves only Open Positions. To import supported
+                    account activity and closing values, use an IBKR Activity
+                    Flex XML report.
+                  </p>
+                  <details className="tw:mt-1">
+                    <summary>Other sections in the original file</summary>
+                    <p className="tw:m-0">
+                      {stage.evidenceSections.join(", ")}
+                    </p>
+                  </details>
+                </div>
+              )}
               <p className="tw:text-sm tw:text-subtle">
                 Quantities replace matching positions. Confirm currency and any
                 complete snapshot against the source.

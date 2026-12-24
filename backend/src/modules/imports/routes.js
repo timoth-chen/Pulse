@@ -46,13 +46,20 @@ module.exports = function (
               req.body.bankOptions,
             )
           : { csvText: req.body.csvText }),
+      view = readDb(req),
       stage = prepareCsv(db, input.csvText, req.body.filename, {
         excludeAccounts: req.body.excludeAccounts || [],
         account: req.body.bankOptions?.account || '',
         owner: req.body.bankOptions?.owner || '',
         sourceColumns: input.headers?.map((h) => h.trim().toLowerCase()),
-        visibleTransactions: readDb(req).transactions,
+        visibleTransactions: view.transactions,
       });
+    if (input.profile) {
+      const { matches } = require('../accounts/account-names');
+      if (stage.rows.some((row) => !row.excluded && !view.accounts.some((account) =>
+        account.type === 'credit' && matches(account, row.transaction.account))))
+        throw Error('Choose an existing credit-card account in this owner view.');
+    }
     if (stage.rows.some((r) => !r.error && !r.excluded && !r.pulseId && !r.transaction.account))
       throw Error(
         'Choose an account for transaction rows without an Account value.',
@@ -63,10 +70,10 @@ module.exports = function (
       stage,
       providerInput ? matching.wealthsimpleStatementInput(db, stage, providerInput) :
         (req.body.format === 'bank' || stage.rows.some(({ original, pulseId }) => !pulseId && (original.sourceHasPending || !original.monarchId))
-          ? matching.bankInput(db, stage) : null),
-      readDb(req).transactions,
+          ? matching.bankInput(db, stage, input.evidence) : null),
+      view.transactions,
     );
-    capture.annotate(db, stage, readDb(req).transactions);
+    capture.annotate(db, stage, view.transactions);
     require('./merchant-normalization').proposeKnown(stage, db);
     require('./owner').assertAccounts(db, stage.rows, req.query.importOwner);
     stage.importOwner = req.query.importOwner || null;
@@ -94,8 +101,8 @@ module.exports = function (
                 ].includes(k) && bank.headers.includes(v),
             ),
           ),
-          dateFormat: req.body.bankOptions.dateFormat || 'auto',
-          amountSign: req.body.bankOptions.amountSign || 'signed',
+          dateFormat: req.body.bankOptions.dateFormat || bank.dateFormat || 'auto',
+          amountSign: req.body.bankOptions.amountSign || bank.amountSign || 'signed',
         };
       db.importFormats ||= [];
       let preset = db.importFormats.find(
@@ -139,12 +146,13 @@ module.exports = function (
               )?.id || null
             : null,
       })),
-      suggestedAccountId:
-        require('./wealthsimple-csv').suggestAccount(
+      suggestedAccountId: (info.kind
+        ? require('./wealthsimple-csv').suggestAccount(
           readDb(req).accounts,
           info.kind,
           info.sources,
-        )?.id || null,
+        )
+        : require('./bank-csv').suggestBankAccount(readDb(req).accounts, bank.profile))?.id || null,
       accounts: readDb(req).accounts.map((a) => ({
         id: a.id,
         name: a.name,

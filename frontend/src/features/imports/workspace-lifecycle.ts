@@ -1411,8 +1411,9 @@ export function createImportsWorkspace<
     inspectedBankFile = info;
     importMappingView.render(info);
     importSetup.write({
-      dateFormat: info.preset?.dateFormat || "auto",
-      amountSign: info.preset?.amountSign || "signed",
+      hasHeader: info.bank.hasHeader,
+      dateFormat: info.preset?.dateFormat || info.bank.dateFormat || "auto",
+      amountSign: info.preset?.amountSign || info.bank.amountSign || "signed",
       account: importStageFlow.suggestedDestination(uploadSelection(), info),
     });
     renderImportContext();

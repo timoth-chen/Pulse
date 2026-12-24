@@ -79,12 +79,7 @@ export function suggestedDestination(fields: Fields, info?: Inspection | null) {
   const accounts = destinationAccounts(fields, info);
   if (accounts.some(({ name }) => name === fields.account))
     return fields.account;
-  if (
-    fields.kind !== "transactions" ||
-    !info ||
-    !["credit", "chequing"].includes(info.kind ?? "")
-  )
-    return "";
+  if (fields.kind !== "transactions" || !info) return "";
   const bound = accounts.filter(({ sourceIdentifiers }) =>
     info.sources?.some(({ source }) =>
       sourceIdentifiers?.some(

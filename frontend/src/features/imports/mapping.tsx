@@ -32,7 +32,14 @@ type Account = {
 export type Inspection = {
   kind?: string;
   suggestedAccountId?: string;
-  bank: { headers: string[]; columns: Columns; samples: string[][] };
+  bank: {
+    headers: string[];
+    columns: Columns;
+    samples: string[][];
+    hasHeader: boolean;
+    dateFormat?: string;
+    amountSign?: string;
+  };
   preset?: { columns: Columns; dateFormat?: string; amountSign?: string };
   accounts: Account[];
   sources: Source[];
@@ -254,7 +261,7 @@ export function mountImportMapping(
         );
       }
       if (info && !info.kind) {
-        const suggested = info.preset?.columns ?? info.bank.columns;
+        const suggested = { ...info.bank.columns, ...info.preset?.columns };
         current.columns = Object.fromEntries(
           fields.map(([key]) => [
             key,

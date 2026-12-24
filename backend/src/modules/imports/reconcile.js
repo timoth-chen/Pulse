@@ -171,8 +171,9 @@ function annotate(db, stage, input, visible = db.transactions) {
   stage.statementFingerprint = input.statementFingerprint;
   const consumed = new Set();
   for (const [i, row] of stage.rows.entries()) {
-    if (row.pulseId || row.error || row.excluded) continue;
     const meta = input.meta[i];
+    if (meta.raw) row.providerSource = meta;
+    if (row.pulseId || row.error || row.excluded) continue;
     row.providerSource = meta;
     row.recognized = meta.investment || row.recognized;
     if (meta.excluded) {
@@ -459,7 +460,7 @@ function statementIdentity(db, stage) {
   return fingerprint([stage.filename, rows]);
 }
 
-function bankInput(db, stage) {
+function bankInput(db, stage, evidence) {
   const statementFingerprint = statementIdentity(db, stage);
   const legacyReplay = (db.transactionImports || []).some(
     (prior) =>
@@ -476,7 +477,7 @@ function bankInput(db, stage) {
     kind: "transactions",
     mappings: [],
     statementFingerprint,
-    meta: stage.rows.map(({ original }) => {
+    meta: stage.rows.map(({ original }, index) => {
       const accountId = db.accounts.find((account) =>
         matches(account, original.account),
       )?.id;
@@ -490,8 +491,9 @@ function bankInput(db, stage) {
       const ordinal = (counts.get(hash) || 0) + 1;
       counts.set(hash, ordinal);
       const legacyKey = "bank-row:" + hash + ":" + ordinal;
+      const raw = evidence?.[index];
       return original.monarchId
-        ? { key: original.monarchId, accountId, investment: false }
+        ? { key: original.monarchId, accountId, investment: false, raw }
         : {
             key: legacyKey + ":statement:" + statementFingerprint,
             legacyKey,
@@ -499,6 +501,7 @@ function bankInput(db, stage) {
             weak: true,
             accountId,
             investment: false,
+            raw,
           };
     }),
   };

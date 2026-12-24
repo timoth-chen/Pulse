@@ -17,6 +17,17 @@ function matchingAccounts(db, from, to) {
   if (!fromAccount || !toAccount || fromAccount.id === toAccount.id) return null;
   const settlementSource = [from, to].find(hasSettlement);
   if ([from, to].some(row => row.splits?.length && row !== settlementSource)) return null;
+  if (!settlementSource && toAccount.type === 'credit' &&
+      [from, to].every(row => row.source !== 'manual-transfer') &&
+      [from, to].some(row => row.category === 'Credit Card Payment')) {
+    const fromOwners = recordOwners(from, db).map(ownerKey);
+    const toOwners = recordOwners(to, db).map(ownerKey);
+    if (!fromOwners.some(owner => owner !== '__unassigned__' && toOwners.includes(owner))) return null;
+    const { bank, isCardPaymentDebit } = require('./payment-names');
+    const statement = from.originalStatement || from.merchant || '';
+    const destination = bank([toAccount.name, toAccount.institution].join(' '));
+    if (destination && isCardPaymentDebit(statement, from.amount) && bank(statement) !== destination) return null;
+  }
   if (settlementSource) {
     const owners = [fromAccount, toAccount].map(account => recordOwners(account, db).map(ownerKey));
     const fromOwner = owners[0][0];

@@ -45,7 +45,13 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
    createdAt:new Date().toISOString(),status:'review',kind:csv?'positions':xml?'flex':'snapshot',
   };
   if(alreadySaved(stage))throw Error('This file is already saved for that account.');
-  if(csv)stage.positions=require('./investment-import').positionsCsv(bytes.toString('utf8'));
+  if(csv){
+   const report=require('./investment-import').positionReport(bytes.toString('utf8'));
+   const sourceAccount=report.positions[0]?.sourceAccount;
+   if(sourceAccount&&account.brokerAccountId&&sourceAccount!==account.brokerAccountId)
+    throw Error('The report account does not match the broker account linked to this investment account.');
+   Object.assign(stage,report);
+  }
   if(xml){
    const report=parseFlex(bytes,flexAccount(req,account));
    const totals=report.nav.at(-1);
@@ -86,6 +92,7 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
   }
   if(!require('../payroll/payroll').validDate(req.body.date))throw Error('Enter the statement/value date.');
   if(stage.kind==='positions'){
+   if(stage.statementDate&&req.body.date!==stage.statementDate)throw Error('Use the closing date printed on the statement.');
    const rows=req.body.positions||stage.positions;
    if(!Array.isArray(rows)||rows.length>500)throw Error('Invalid positions.');
    const prepared=rows.map(row=>values.position({

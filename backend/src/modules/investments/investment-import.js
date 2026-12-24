@@ -2,7 +2,7 @@
 
 const { parseCsv } = require("../imports/csv");
 
-function positionsCsv(text) {
+function positionReport(text) {
   const rows = parseCsv(text.replace(/^\uFEFF/, ""));
   if (!rows.length) throw Error("No positions found.");
 
@@ -85,7 +85,24 @@ function positionsCsv(text) {
     });
   }
   if (!positions.length) throw Error("No positions found.");
-  return positions;
+  const evidenceSections = positionsHeader
+    ? [...new Set(rows.filter((row) => normalize(row[1]) === "header")
+        .map((row) => row[0].trim())
+        .filter((name) => !["open positions", "statement", "account information"].includes(normalize(name))))]
+    : [];
+  const period = positionsHeader ? rows.find((row) =>
+    section(row, "statement", "data") && normalize(row[2]) === "period",
+  )?.[3]?.trim() : undefined;
+  const closing = period?.split(/\s+[-–]\s+/).at(-1);
+  const date = closing && /^(?:[A-Za-z]+ \d{1,2}, \d{4}|\d{4}-\d{2}-\d{2})$/.test(closing)
+    ? Date.parse(`${closing} 12:00:00 UTC`)
+    : NaN;
+  const statementDate = Number.isFinite(date) ? new Date(date).toISOString().slice(0, 10) : undefined;
+  return { positions, evidenceSections, statementDate };
 }
 
-module.exports = { positionsCsv };
+function positionsCsv(text) {
+  return positionReport(text).positions;
+}
+
+module.exports = { positionsCsv, positionReport };
