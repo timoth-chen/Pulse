@@ -52,7 +52,7 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
    stage.flex={
     account:account.name,date:report.end,start:report.from,
     positions:report.positions.length,activities:report.activities.length,
-    valueCAD:totals.valueCAD,cashCAD:report.cashCAD,stockCAD:totals.stockCAD,
+    valueCAD:totals.valueCAD,cashCAD:report.cashCAD,stockCAD:totals.stockCAD,accruedCAD:report.accruedCAD,
    };
   }
   fs.mkdirSync(folder,{recursive:true,mode:0o700});

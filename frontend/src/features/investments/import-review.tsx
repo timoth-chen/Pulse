@@ -41,6 +41,7 @@ type Stage = {
         valueCAD: number;
         cashCAD: number;
         stockCAD: number;
+        accruedCAD: number;
       };
     }
 );
@@ -189,6 +190,14 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
                   ["Account value", `${money(stage.flex.valueCAD)} CAD`],
                   ["Stocks and ETFs", `${money(stage.flex.stockCAD)} CAD`],
                   ["Cash", `${money(stage.flex.cashCAD)} CAD`],
+                  ...(stage.flex.accruedCAD
+                    ? [
+                        [
+                          "Interest and dividend accruals",
+                          `${money(stage.flex.accruedCAD)} CAD`,
+                        ],
+                      ]
+                    : []),
                   ["Closing positions", stage.flex.positions],
                   ["Activity in report", stage.flex.activities],
                 ].map(([label, value]) => (

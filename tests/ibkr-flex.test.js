@@ -15,6 +15,13 @@ test('ambiguous Flex accounts, nested source accounts and closing totals stop be
   assert.throws(() => model.parse(original.replace(cash, cash + cash), 'U1'), /conflicting closing balances/);
   const valuation = original.match(/<EquitySummaryByReportDateInBase .*?\/>/)[0];
   assert.throws(() => model.parse(original.replace(valuation, valuation + valuation), 'U1'), /conflicting dates/);
+  assert.throws(() => model.parse(original.replace('markPrice="10"', 'markPrice="11"'), 'U1'), /holdings or cash do not reconcile/);
+  const withAccruals = report({total: 36});
+  assert.throws(() => model.parse(withAccruals, 'U1'), /net asset value does not reconcile/);
+  const parsed = model.parse(withAccruals.replace('total="36"', 'total="36" interestAccruals="0.25" dividendAccruals="0.75"'), 'U1');
+  const draft = db();
+  model.apply(draft, 'a', parsed);
+  assert.equal(draft.accounts[0].investmentAccruedIncomeCAD, 1);
 });
 test('Flex financial state stays intact if original source preservation fails', () => {
   const draft = db();

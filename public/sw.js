@@ -33,7 +33,7 @@ self.addEventListener('fetch',event=>{
    }
    return response;
   }catch{
-   return await caches.match(request,{ignoreSearch:true})||(request.mode==='navigate'?await caches.match('/'):Response.error());
+   return await caches.match(request,{ignoreSearch:true,cacheName:CACHE})||(request.mode==='navigate'?await caches.match('/',{cacheName:CACHE}):Response.error());
   }
  })());
 });
