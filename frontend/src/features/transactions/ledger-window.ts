@@ -12,9 +12,10 @@ export function useLedgerWindow<Entry extends LedgerEntry>(
   entries: Entry[],
   enabled: boolean,
   retained: Set<string>,
+  layoutVersion?: number,
 ) {
   const body = useRef<HTMLTableSectionElement>(null);
-  const [geometry, setGeometry] = useState(emptyGeometry);
+  const [geometry, setGeometry] = useState({ ...emptyGeometry, layoutVersion });
   const [focused, setFocused] = useState<string>();
   const indexes = useMemo(
     () => new Map(entries.map(({ key }, index) => [key, index])),
@@ -32,8 +33,10 @@ export function useLedgerWindow<Entry extends LedgerEntry>(
         top: bounds.top + window.scrollY,
         width: bounds.width,
         visible: bounds.width > 0,
+        layoutVersion,
       };
       setGeometry((old) =>
+        old.layoutVersion === layoutVersion &&
         old.visible === next.visible &&
         Math.abs(old.top - next.top) < 1 &&
         Math.abs(old.width - next.width) < 1
@@ -52,7 +55,7 @@ export function useLedgerWindow<Entry extends LedgerEntry>(
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [hasEntries]);
+  }, [hasEntries, layoutVersion]);
   const rangeExtractor = useCallback(
     (range: Range) => {
       const result = new Set(defaultRangeExtractor(range));

@@ -23,7 +23,7 @@ The current direct and contextual workspace checks are listed in [Product accept
 
 ## Authored stylesheet ownership after consolidation
 
-The [component catalogue](COMPONENT_CATALOG.md#authored-stylesheet-ownership) records native financial controls, ledger stickiness, import comparisons, chart integration and responsive shell ownership. The five application-wide important declarations enforce hidden hosts and the system reduced-motion preference. The quality audit preserves necessary native input, keyboard focus, compact rail, chart and responsive conditional rules. It documents individual remaining Biome warnings with the matching selectors and reasons. Reevaluate a rule when its consuming component or verified behavior changes.
+The [component catalogue](COMPONENT_CATALOG.md#authored-stylesheet-ownership) records native financial controls, ledger stickiness, import comparisons, chart integration and responsive shell ownership. The five application-wide important declarations enforce hidden hosts and the system reduced-motion preference. The release audit reduced Biome's 31 warnings to 20 and documents each retained diagnostic with its selector, consumer and removal condition. Reevaluate a rule when its consuming component or verified behavior changes.
 
 ## External verification and deferred improvements
 

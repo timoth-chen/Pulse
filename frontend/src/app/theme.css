@@ -46,6 +46,7 @@
 
 :root {
   --surface: #f5f6fa;
+  --profile-arrival-ink: #20354e;
   --surface-muted: #eceef5;
   --surface-elevated: #fff;
   --text: #202538;
@@ -159,6 +160,7 @@
 
 [data-theme="dark"] {
   --surface: #17181b;
+  --profile-arrival-ink: var(--text);
   --surface-muted: #2b2d32;
   --surface-elevated: #222327;
   --text: #f1f1f4;

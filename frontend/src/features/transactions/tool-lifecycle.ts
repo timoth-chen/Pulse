@@ -66,6 +66,8 @@ export function createTransactionToolsLifecycle({
   recordTab,
   hideFilters,
   resetLedger,
+  rememberLedger,
+  restoreLedger,
   clearRule,
   editRule,
   previewRule,
@@ -91,6 +93,8 @@ export function createTransactionToolsLifecycle({
   recordTab: (tab: Tab) => void;
   hideFilters: () => void;
   resetLedger: () => void;
+  rememberLedger: () => void;
+  restoreLedger: () => boolean;
   clearRule: () => void;
   editRule: (rule?: Rule) => void;
   previewRule: (id: string) => void;
@@ -397,8 +401,12 @@ export function createTransactionToolsLifecycle({
     );
   }
   function userSelect(tab: string) {
-    if (tab === "all") resetLedger();
-    void select(tab);
+    if (tab !== "all" && selected === "all") rememberLedger();
+    const returning = tab === "all" && selected !== "all";
+    if (tab === "all" && !returning) resetLedger();
+    const result = select(tab);
+    if (returning && !restoreLedger()) resetLedger();
+    void result;
   }
   function render(initialEdit?: string) {
     clear();

@@ -496,6 +496,199 @@ try {
     );
   inline.initiallyMounted = initiallyMounted;
   inline.mountedAfterWindow = mountedAfterWindow;
+  const returns = [];
+  const returnSearch = page.getByRole("searchbox", {
+    name: "Search transactions",
+  });
+  const nav = async (destination, width) => {
+    if (width === 390)
+      await page.getByRole("button", { name: "Show navigation" }).click();
+    await page.locator(`#shellNavLinks a[data-view="${destination}"]`).click();
+  };
+  const painted = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+  for (const { theme, width, query, target } of [
+    { theme: "light", width: 1440, query: "Synthetic", target: 2000 },
+    { theme: "dark", width: 390, query: "Synthetic café", target: 600 },
+  ]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    const sortOrder = width === 1440 ? "date-desc" : "amount-asc";
+    await page
+      .getByLabel("Sort transactions", { exact: true })
+      .selectOption(sortOrder);
+    await page.locator("#openTransactionDates").click();
+    await page.getByLabel("From", { exact: true }).fill(fixture.day(-610));
+    await page.getByRole("button", { name: "Apply dates" }).click();
+    assert.equal(await page.locator("#txFrom").inputValue(), fixture.day(-610));
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const filters = page.getByRole("dialog", { name: "Transaction filters" });
+    await filters
+      .getByRole("button", { name: "Accounts", exact: true })
+      .click();
+    await filters.getByRole("checkbox", { name: "Juniper Chequing" }).check();
+    await filters.getByRole("button", { name: "Apply filters" }).click();
+    const accountFilter = page
+      .locator("#activeTxFilters")
+      .getByRole("button", { name: /Accounts: Juniper Chequing/ });
+    await accountFilter.waitFor();
+    await returnSearch.fill(query);
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#txTable")?.getAttribute("aria-busy") ===
+        "false",
+    );
+    for (let loaded = 200; loaded < target; loaded += 200) {
+      await page.locator("#transactionScrollSentinel").scrollIntoViewIfNeeded();
+      await page.waitForFunction(
+        (count) =>
+          Number(
+            document.querySelector("#txTable table")?.dataset.loadedRowCount,
+          ) >= count,
+        loaded + 200,
+      );
+    }
+    await page.evaluate(() =>
+      window.scrollTo({ top: 7600, behavior: "instant" }),
+    );
+    await painted();
+    const loaded = Number(await table.getAttribute("data-loaded-row-count"));
+    let before;
+    let anchor;
+    const captureAnchor = async () => {
+      before = await page.evaluate(() => window.scrollY);
+      anchor = await table
+        .locator("[data-transaction-row]")
+        .evaluateAll((rows) => {
+          const edge = document
+            .querySelector("header")
+            .getBoundingClientRect().bottom;
+          const row = rows.find(
+            (item) => item.getBoundingClientRect().bottom > edge,
+          );
+          return (
+            row && {
+              id: row.getAttribute("data-transaction-row"),
+              y: row.getBoundingClientRect().top,
+            }
+          );
+        });
+      assert.ok(anchor && before > 0);
+    };
+    await captureAnchor();
+    const verifyReturn = async (handoff) => {
+      await table.waitFor();
+      await page.waitForFunction(({ id, y }) => {
+        const row = document.querySelector(
+          `[data-transaction-row="${CSS.escape(id)}"]`,
+        );
+        return row && Math.abs(row.getBoundingClientRect().top - y) <= 3;
+      }, anchor);
+      await painted();
+      const after = await page.evaluate(() => window.scrollY);
+      assert.equal(await returnSearch.inputValue(), query);
+      assert.ok(await accountFilter.isVisible());
+      assert.equal(
+        await page
+          .getByLabel("Sort transactions", { exact: true })
+          .inputValue(),
+        sortOrder,
+      );
+      assert.equal(
+        await page.locator("#txFrom").inputValue(),
+        fixture.day(-610),
+      );
+      assert.equal(
+        Number(await table.getAttribute("data-loaded-row-count")),
+        loaded,
+      );
+      const position = await table
+        .locator(`[data-transaction-row="${anchor.id}"]`)
+        .evaluate((item) => item.getBoundingClientRect().top);
+      assert.ok(
+        Math.abs(position - anchor.y) <= 3,
+        JSON.stringify({ width, before, after, position, anchor, handoff }),
+      );
+      returns.push({
+        width,
+        theme,
+        handoff,
+        query,
+        loaded,
+        before,
+        after,
+        anchorDelta: position - anchor.y,
+      });
+    };
+    await nav("accounts", width);
+    await page.locator("#accountList [data-open-account]").first().waitFor();
+    await page.goBack();
+    await verifyReturn("Browser Back");
+    await captureAnchor();
+    await page.goForward();
+    await page.locator("#accountList [data-open-account]").first().waitFor();
+    await nav("transactions", width);
+    await verifyReturn("Sidebar after Browser Forward");
+    if (width === 1440) {
+      await captureAnchor();
+      const visibleId = await table
+        .locator("[data-transaction-row]")
+        .evaluateAll((rows) =>
+          rows
+            .find((row) => row.getBoundingClientRect().top > 300)
+            ?.getAttribute("data-transaction-row"),
+        );
+      assert.ok(visibleId);
+      const amountCell = await table
+        .locator(`[data-transaction-row="${visibleId}"] .tx-money`)
+        .boundingBox();
+      assert.ok(amountCell);
+      await page.mouse.click(
+        amountCell.x + amountCell.width / 2,
+        amountCell.y + amountCell.height / 2,
+      );
+      await page
+        .getByRole("button", { name: "More transaction actions" })
+        .click();
+      await page.getByRole("menuitem", { name: "Account details" }).click();
+      await page.locator("#detailBalanceChart").waitFor();
+      await nav("transactions", width);
+      await verifyReturn("Sidebar after Transaction Account Detail");
+      await captureAnchor();
+      await page.getByRole("button", { name: "Rules", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Create rule", exact: true })
+        .waitFor();
+      await page.goBack();
+      await verifyReturn("Browser Back from Rules");
+      await captureAnchor();
+      await page.getByRole("button", { name: "Rules", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Create rule", exact: true })
+        .waitFor();
+      await page.getByRole("button", { name: "All", exact: true }).click();
+      await verifyReturn("All after closing Rules");
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await nav("accounts", 1440);
+  await page
+    .getByRole("button", { name: "View Avery Demo", exact: true })
+    .click();
+  await page.waitForFunction(
+    () => !document.getElementById("mainNavigation").inert,
+  );
+  await page.goBack();
+  await table.waitFor();
+  await painted();
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
   if (output) {
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: join(output, "ledger-volume.png") });
@@ -510,6 +703,7 @@ try {
           loadedSelectionPaintMilliseconds,
           inline,
           measures,
+          returns,
           method:
             "Local loopback. Server read timings use three HTTP/JSON samples. Playwright timings include local driver, keyboard, DOM, render and response overhead. The induced failure waits for a separate row edit before rolling back.",
         },

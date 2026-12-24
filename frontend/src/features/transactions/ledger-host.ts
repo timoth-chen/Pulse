@@ -207,6 +207,19 @@ export function connectTransactionLedger(context: Context) {
     void load();
   };
   const model = createLedgerWorkspace<RawTransaction, Page>(request);
+  const scopeKey = () =>
+    JSON.stringify([
+      context.profile(),
+      context.owner(),
+      context.scopeVersion(),
+    ]);
+  const summaryDisclosure = table
+    .closest("#view-transactions")
+    ?.querySelector<HTMLDetailsElement>(".transaction-statistics");
+  document.addEventListener(
+    "pulse:financial-records-changed",
+    model.invalidateReturn,
+  );
   const ledger = mountTransactionLedger(table, element("transactionColumns"));
   const summary = mountTransactionSummary(element("transactionStats"));
   const selection = new Set<string>();
@@ -252,7 +265,8 @@ export function connectTransactionLedger(context: Context) {
     summary.render({ ...page.summary, total: page.total });
   }
 
-  function renderRows(scope: number) {
+  let layoutVersion = 0;
+  function renderRows(scope: number, returnAnchor?: string) {
     const categories = context.catalog();
     const accounts = context.accounts();
     const accountsById = new Map(
@@ -266,6 +280,8 @@ export function connectTransactionLedger(context: Context) {
     );
     const authorized = () => scope === context.scopeVersion();
     ledger.render({
+      layoutVersion,
+      returnAnchor,
       rows: model.state.rows.map((row) => ({
         ...row,
         ...transactionPresentation(row),
@@ -356,18 +372,21 @@ export function connectTransactionLedger(context: Context) {
 
   async function load(append = false) {
     if (append && model.state.loading) return;
+    if (!append && !context.listVisible()) model.invalidateReturn();
     if (!append) renderControls();
     const scope = context.scopeVersion();
     const requestVersion = version;
     const current = () =>
       scope === context.scopeVersion() && version === requestVersion;
     const params = filters.params();
+    if (!append && context.listVisible() && !context.hasInsight())
+      model.forgetChangedFilters(scopeKey(), params.toString());
     const showInsight = append ? undefined : context.prepareInsight(params);
     table.setAttribute("aria-busy", "true");
     await model.load(
       params,
       append,
-      JSON.stringify([context.profile(), scope]),
+      scopeKey(),
       current,
       async (page) => {
         const scroll = window.scrollY;
@@ -486,6 +505,91 @@ export function connectTransactionLedger(context: Context) {
 
   return {
     load,
+    remember() {
+      if (!context.listVisible() || context.hasInsight()) return;
+      const edge =
+        document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const row = [
+        ...table.querySelectorAll<HTMLElement>("[data-transaction-row]"),
+      ].find((item) => item.getBoundingClientRect().bottom > edge);
+      const id = row?.dataset.transactionRow;
+      model.remember(scopeKey(), filters.params().toString(), {
+        top: window.scrollY,
+        width: innerWidth,
+        summaryOpen: summaryDisclosure?.open ?? true,
+        anchor:
+          id && row ? { id, top: row.getBoundingClientRect().top } : undefined,
+      });
+    },
+    restore() {
+      if (!context.listVisible() || context.hasInsight()) return false;
+      const key = scopeKey();
+      const saved = model.restore(key);
+      if (!saved) return false;
+      updateFilterChoices(saved.page);
+      filters.applySaved(
+        Object.fromEntries(new URLSearchParams(saved.filters)),
+        false,
+      );
+      if (summaryDisclosure) summaryDisclosure.open = saved.view.summaryOpen;
+      select([]);
+      renderFilterChips();
+      const restoringLayout = ++layoutVersion;
+      renderRows(context.scopeVersion(), saved.view.anchor?.id);
+      renderSummary({ ...saved.page, total: model.state.total });
+      table.setAttribute("aria-busy", "false");
+      message.textContent = saved.page.total
+        ? `${model.state.rows.length.toLocaleString()} of ${model.state.total.toLocaleString()} transactions loaded`
+        : "0 transactions";
+      const { top, anchor, width } = saved.view;
+      const anchorRow = () =>
+        anchor &&
+        table.querySelector(
+          `[data-transaction-row="${CSS.escape(anchor.id)}"]`,
+        );
+      const initialRow = anchorRow();
+      window.scrollTo({
+        top:
+          initialRow && anchor
+            ? initialRow.getBoundingClientRect().top +
+              window.scrollY -
+              anchor.top
+            : top,
+        behavior: "instant",
+      });
+      if (anchor) {
+        let stable = false;
+        let frames = 0;
+        const restoreAnchor = () => {
+          if (
+            (window.scrollY === 0 && top > 0) ||
+            restoringLayout !== layoutVersion ||
+            key !== scopeKey() ||
+            !context.listVisible() ||
+            filters.params().toString() !== saved.filters
+          )
+            return;
+          const row = anchorRow();
+          const delta = row ? row.getBoundingClientRect().top - anchor.top : 0;
+          if (Math.abs(delta) > 0.75) {
+            window.scrollBy({
+              top: delta,
+              behavior: "instant",
+            });
+          } else if (!row && width === innerWidth) {
+            window.scrollTo({ top, behavior: "instant" });
+          }
+          const settled = Math.abs(delta) <= 0.75;
+          if ((!settled || !stable) && ++frames < 6) {
+            stable = settled;
+            requestAnimationFrame(restoreAnchor);
+          }
+        };
+        requestAnimationFrame(restoreAnchor);
+      }
+      updateScroll();
+      return true;
+    },
     rows: () => model.state.rows,
     params: filters.params,
     renderFilterChips,

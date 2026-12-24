@@ -53,7 +53,7 @@ export function connectLedgerFilters(
   const control = (id: string) =>
     document.getElementById(id) as HTMLInputElement | HTMLSelectElement;
   return {
-    applySaved(saved: Record<string, string>) {
+    applySaved(saved: Record<string, string>, refresh = true) {
       let facets: Record<string, string[]> = {};
       try {
         const parsed: unknown = JSON.parse(saved.facets || "{}");
@@ -80,7 +80,12 @@ export function connectLedgerFilters(
       for (const [key, id] of fields) control(id).value = saved[key] || "";
       control("txSort").value = saved.sort || "date-desc";
       if (!control("txSort").value) control("txSort").value = "date-desc";
-      actions.refresh();
+      if (saved.includePending !== undefined) {
+        const pending = control("summaryIncludePending");
+        if (pending instanceof HTMLInputElement)
+          pending.checked = saved.includePending === "true";
+      }
+      if (refresh) actions.refresh();
     },
     params() {
       const { merchant, categoryGroup, facets, range } = actions.readContext();

@@ -13,7 +13,7 @@ For each workspace, inspect light and dark views on desktop and mobile. Check vi
 | Cash Outlook and Cash Forecast | Inspect opening balance, money in, money out and closing balance. Open dense day evidence, switch owner, and verify a hypothetical purchase leaves recorded cash intact. |
 | Bills | Distinguish estimated, confirmed, matched and overdue amounts. Change one occurrence and confirm the forecast includes it once. |
 | Calendar | Inspect date and event chip bounds. Confirm a dated payment and create a synthetic planned transfer with the correct direction. |
-| Transactions | Search, filter and restore scroll. Edit merchant, category, account and owner directly, including a rejected write and retry. Confirm keyboard access to the fully mounted table. |
+| Transactions | Search, apply an account and date filter, sort, and load more pages. Verify the visible transaction anchor after Back, Forward, sidebar, Account Detail and closing a contextual view. Change owner or filters and verify the corresponding current list. Edit merchant, category, account and owner directly, including a rejected write and retry. Confirm keyboard access to the fully mounted table. |
 | Transaction Detail | Copy the recorded statement, save tags, and review signed splits and the persistent reconciliation footer at 390 px. |
 | Categories | Change family and subcategory colours. Verify inherited reset, readable glyphs and consistent identity across Ledger, Budget and Reports. |
 | Rules | Preview the affected existing rows. Confirm the separate apply step and check source statement preservation. |
@@ -33,7 +33,7 @@ For each workspace, inspect light and dark views on desktop and mobile. Check vi
 | Reports | Save a profile scoping preference, change reporting periods, and open filtered evidence, CSV export and protected document review. Verify an unreadable synthetic response displays Retry and restores the report without a page-level crash. |
 | Investments | Verify portfolio totals, allocation grouping, and owner-scoped account visibility. Expand holdings and operate quote confirmation on a synthetic stand-in. |
 | Payroll | Verify a recorded statement, a matched deposit and year and employer controls. Exercise manual entry and Upload Pay Stub handoffs. |
-| Imports | Inspect file, owner and destination mapping. Recover from an invalid preview and confirm staging, duplicate protection and explicit approval before posting. |
+| Imports | Inspect file, owner and destination mapping. Recover from an invalid preview and confirm staging, duplicate protection and explicit approval before posting. Compare both records for a changed authorization and overlapped identical purchases. Verify a cancelled decision leaves the source and ledger intact, a confirmed replacement settles the original once, and a separate purchase remains independently recorded. |
 | Debt Payoff | Compare an earlier or larger payment and confirm that only applying the proposal writes a plan change. |
 | Savings Goals | Exercise an allocation and withdrawal, and confirm they do not post spending. A confirmed synthetic purchase posts one expense. |
 | Financial Calculators | Check inputs, rounding, source dates and empty states across salary, tax, pension and registered contribution scenarios. |

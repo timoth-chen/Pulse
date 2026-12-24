@@ -405,9 +405,6 @@ nav .tab.active {
   .page-heading > button {
     font-size: 12px;
   }
-  #authView h2 {
-    font-size: 38px;
-  }
   #authView.card {
     padding: 40px 0;
   }
@@ -584,12 +581,10 @@ button:not(.profile):not(
   align-items: center;
   box-sizing: border-box;
 }
-.theme-switch {
-  padding: 2px;
-}
 .theme-switch button {
   width: 44px;
   padding: 0;
+  justify-content: center;
 }
 .theme-switch svg {
   width: 20px;
@@ -615,9 +610,6 @@ nav .tab svg {
   stroke-width: 1.7;
 }
 
-.theme-switch button {
-  justify-content: center;
-}
 .topbar > .theme-switch {
   margin-left: auto;
 }
@@ -1034,7 +1026,7 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
 }
 .profile-arrival-words strong {
   font:
-    500 clamp(22px, 5vw, 30px) "IBM Plex Sans",
+    500 22px "IBM Plex Sans",
     sans-serif;
   letter-spacing: -0.035em;
 }
@@ -1121,9 +1113,6 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
 }
 .profile-arrival-words {
   animation: profile-words-in 0.7s 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-[data-theme="light"] .profile-arrival-words {
-  color: #20354e;
 }
 [data-theme="light"] .profile-arrival:before {
   background: #f5f7ff;
@@ -1249,9 +1238,6 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit {
   letter-spacing: 0;
   font-weight: 600;
 }
-#authView h2 {
-  margin: 18px 0;
-}
 nav.tabs.scroll {
   gap: 4px;
   padding: 96px 16px 24px;
@@ -1282,6 +1268,7 @@ nav.tabs.scroll .sidebar-brand {
   letter-spacing: 0;
 }
 #authView h2 {
+  margin: 18px 0;
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0;
@@ -1535,14 +1522,10 @@ nav.tabs.scroll .sidebar-theme .theme-switch button {
   text-align: center;
   transform: translate(-50%, 8px);
   opacity: 0;
-  color: var(--text);
+  color: var(--profile-arrival-ink);
   transition:
     opacity 220ms var(--pulse-ease),
     transform 220ms var(--pulse-ease);
-}
-.profile-arrival-words strong {
-  font-size: 22px;
-  font-weight: 500;
 }
 .profile-arrival.is-active .profile-arrival-words {
   opacity: 1;

@@ -36,7 +36,7 @@ export function createEntityInsightLifecycle({
   activateLedger: () => void;
   withRoute: (restore: boolean, configure: () => void) => void;
   record: (kind: Kind, name: string, filters?: Filters | null) => void;
-  backToLedger: () => void;
+  backToLedger: () => boolean;
   refreshLedger: () => Promise<unknown>;
   openAccount: (id: string) => Promise<void>;
   editCategory: (name: string) => Promise<unknown>;
@@ -223,8 +223,7 @@ export function createEntityInsightLifecycle({
           back() {
             if (!current()) return;
             clear();
-            backToLedger();
-            void refreshLedger();
+            if (!backToLedger()) void refreshLedger();
           },
           edit() {
             if (!current()) return;

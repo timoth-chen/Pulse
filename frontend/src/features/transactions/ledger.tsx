@@ -370,6 +370,8 @@ function Annotations({ row }: { row: LedgerTransaction }) {
 }
 
 type LedgerProps = {
+  layoutVersion?: number;
+  returnAnchor?: string;
   rows: LedgerTransaction[];
   categories: Category[];
   selected: string[];
@@ -436,6 +438,8 @@ function Ledger({
   onSelection,
   selectionEvents,
   columnsHost,
+  layoutVersion,
+  returnAnchor,
   accountActivity = false,
   edits,
 }: LedgerProps) {
@@ -489,11 +493,17 @@ function Ledger({
       new Set([
         ...Object.values(retainedEditors),
         ...reviewing.map((id) => `row:${id}`),
+        ...(returnAnchor ? [`row:${returnAnchor}`] : []),
       ]),
-    [retainedEditors, reviewing],
+    [retainedEditors, reviewing, returnAnchor],
   );
   const windowed = rows.length >= 150 && !allRows;
-  const ledgerWindow = useLedgerWindow(entries, windowed, retained);
+  const ledgerWindow = useLedgerWindow(
+    entries,
+    windowed,
+    retained,
+    layoutVersion,
+  );
   const toggleAllRows = (next: boolean) => {
     setAllRows(next);
     try {

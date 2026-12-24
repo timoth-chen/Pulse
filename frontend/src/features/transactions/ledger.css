@@ -184,6 +184,17 @@
   grid-column: 1 / -1;
   margin: 0;
 }
+.transaction-statistics {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .has-entity-insight .transaction-statistics {
   align-self: start;
 }
@@ -204,6 +215,9 @@
   font-size: 12px;
   text-align: right;
   white-space: nowrap;
+}
+#view-transactions #transactionListWorkspace > .card {
+  padding-top: 12px;
 }
 .has-entity-insight #transactionListWorkspace > .card:has(#txTable) {
   grid-column: 1;
@@ -312,17 +326,6 @@
 }
 .has-entity-insight #transactionInsight {
   margin-bottom: 16px;
-}
-.transaction-statistics {
-  display: block;
-  width: 100%;
-  padding: 0;
-  margin: 0 0 16px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
 }
 .transaction-statistics:not([open]),
 .has-entity-insight .transaction-statistics:not([open]) {
@@ -571,9 +574,6 @@
   box-shadow: 0 8px 24px #00000020;
   max-height: 60dvh;
   overflow: auto;
-}
-#view-transactions #transactionListWorkspace > .card {
-  padding-top: 12px;
 }
 #transactionListControls {
   margin-bottom: 0;

@@ -20,6 +20,8 @@ type RouteContext<Transaction> = {
   onSwitch: () => void;
   closeAccountDetail: () => void;
   resetLedger: () => void;
+  rememberLedger: () => void;
+  restoreLedger: () => boolean;
   features: Record<
     Page,
     {
@@ -49,7 +51,12 @@ export function createRouteController<Transaction>(
       history.pushState({}, "", path);
   }
 
-  function enter(view: Page, target?: BillTarget, load = true) {
+  function enter(
+    view: Page,
+    target?: BillTarget,
+    load = true,
+    returnToLedger = false,
+  ) {
     const previous = activeView;
     if (previous !== view) {
       context.onSwitch();
@@ -58,11 +65,14 @@ export function createRouteController<Transaction>(
     activeView = view;
     document.body.dataset.activeView = view;
     if (view === "transactions") {
+      if (location.pathname === "/transactions")
+        history.scrollRestoration = "manual";
       const summary = document.querySelector<HTMLDetailsElement>(
         ".transaction-statistics",
       );
       if (summary) summary.open = true;
-      if (!restoring && !suppressHistory) context.resetLedger();
+      if (returnToLedger || (!restoring && !suppressHistory))
+        context.resetLedger();
     }
     for (const id of [...Object.keys(pagePaths), "account-detail"])
       document
@@ -71,6 +81,7 @@ export function createRouteController<Transaction>(
     document.querySelector(".page-heading")?.removeAttribute("hidden");
     context.closeAccountDetail();
     context.renderNavigation();
+    if (returnToLedger && context.restoreLedger()) return;
     const result = load ? context.features[view].enter(target) : undefined;
     window.scrollTo({ top: 0, behavior: "instant" });
     return result;
@@ -87,7 +98,9 @@ export function createRouteController<Transaction>(
     try {
       context.closeDetail();
       const route = resolveRoute(location.pathname);
-      if (route.kind === "ledger") {
+      if (route.kind === "ledger" && route.path === "/transactions") {
+        await enter("transactions", undefined, true, true);
+      } else if (route.kind === "ledger") {
         const scope = context.scopeVersion();
         await openLedgerRoute(route.path, location.search, {
           ...context.ledger,
@@ -126,7 +139,12 @@ export function createRouteController<Transaction>(
       context.closeDetail();
       const page = view as Page;
       record(pagePaths[page]);
-      return enter(page, target);
+      return enter(
+        page,
+        target,
+        true,
+        page === "transactions" && activeView !== page,
+      );
     },
     refreshScope() {
       const feature = context.features[activeView];
@@ -136,6 +154,7 @@ export function createRouteController<Transaction>(
       revision++;
       restoring = false;
       context.closeDetail();
+      if (tab !== "all") context.rememberLedger();
       context.ledger.enter(tab);
     },
     enterLedger() {

@@ -73,6 +73,7 @@ export function createTransactionLifecycle(options: Options) {
   let openEntry: Entry | undefined;
   let detailRequest = 0;
   let entryRequest = 0;
+  let returningFromSheet = false;
 
   function setCatalog(value: Catalog) {
     catalog = value;
@@ -180,6 +181,7 @@ export function createTransactionLifecycle(options: Options) {
     const request = ++detailRequest;
     const scope = options.scopeVersion();
     const view = options.view();
+    if (view === "transactions") ledger?.remember();
     const current = () =>
       request === detailRequest &&
       scope === options.scopeVersion() &&
@@ -196,6 +198,7 @@ export function createTransactionLifecycle(options: Options) {
           catalog: () => catalog,
           setCatalog,
           openEntity: (kind, value, id) => {
+            returningFromSheet = options.view() === "transactions";
             void options.entity().open(kind, value, id);
           },
           viewMerchant(name) {
@@ -267,6 +270,11 @@ export function createTransactionLifecycle(options: Options) {
     isDetailOpen: () => detail?.isOpen() ?? false,
     params: () => ledger?.params() ?? new URLSearchParams(),
     hideFilters: () => ledger?.hideFilters(),
+    remember() {
+      if (!returningFromSheet) ledger?.remember();
+      returningFromSheet = false;
+    },
+    restore: () => ledger?.restore() ?? false,
     resetFilters,
     setMerchant: (value: string) => {
       merchant = value;
@@ -300,6 +308,7 @@ export function createTransactionLifecycle(options: Options) {
       };
     },
     clear() {
+      returningFromSheet = false;
       ledger?.clear();
       options.clearRelated();
       entryRequest++;

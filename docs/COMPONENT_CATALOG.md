@@ -141,7 +141,7 @@ Base UI Select and category Combobox share their panel and option styling throug
 | Ledger, Accounts and Imports | `features/transactions/ledger.css`, `features/accounts/presentation.css` and `features/imports/presentation.css` retain sticky scrolling and responsive rows, account evidence geometry and import comparisons. | Keep the virtualized native table, account evidence and file-selection semantics. Verify column alignment, keyboard and staged approval when updating these groups. |
 | Cash Outlook and Dashboard | `features/cash-forecast/presentation.css` handles the shared full and compact forecast composition. `features/dashboard/dashboard.css` owns configured container layouts. | Retain container behavior, authoritative equation presentation and ECharts integration. |
 
-The independent audit checked profile focus and arrival, shared financial controls, staged duplicate review, Cash Outlook heading geometry and the ledger flag. Retained selectors and reduced-motion rules have live consumers in the [issue register](PRODUCT_ISSUE_REGISTER.md).
+The independent audit checked profile focus and arrival, shared financial controls, staged duplicate review, Cash Outlook headings and ledger layout. Labelled financial controls share one input sizing rule and use tokens for adornment padding. Import comparison decisions retain native labelled selection, the approved ledger presentation and the explicit staged approval. The [issue register](PRODUCT_ISSUE_REGISTER.md) links these consumers to the release archive's selector-level warning review and removal conditions.
 
 ## Phase 4 component compliance
 

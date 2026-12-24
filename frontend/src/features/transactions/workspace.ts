@@ -21,8 +21,21 @@ export function createLedgerWorkspace<
     appendFailed: false,
   });
   let state = initialState();
+  let lastPage: { scope: string; filters: string; page: Result } | undefined;
   let revision = 0;
   let writeRevision = 0;
+  const returnKey = ["ledger-return"];
+  queries.setQueryDefaults(returnKey, { gcTime: Infinity });
+  type ReturnView = {
+    top: number;
+    width: number;
+    anchor?: { id: string; top: number };
+    summaryOpen: boolean;
+  };
+  type Snapshot = NonNullable<typeof lastPage> & {
+    state: ReturnType<typeof initialState>;
+    view: ReturnView;
+  };
 
   return {
     get state() {
@@ -32,7 +45,34 @@ export function createLedgerWorkspace<
       revision++;
       writeRevision++;
       state = initialState();
+      lastPage = undefined;
       queries.clear();
+    },
+    remember(scope: string, filters: string, view: ReturnView) {
+      if (!lastPage || lastPage.scope !== scope || lastPage.filters !== filters)
+        return;
+      queries.setQueryData<Snapshot>(returnKey, {
+        ...lastPage,
+        view,
+        state: { ...state, rows: [...state.rows], loading: false },
+      });
+    },
+    restore(scope: string) {
+      const saved = queries.getQueryData<Snapshot>(returnKey);
+      if (!saved || saved.scope !== scope) return;
+      revision++;
+      lastPage = saved;
+      state = { ...saved.state, rows: [...saved.state.rows] };
+      return saved;
+    },
+    invalidateReturn() {
+      lastPage = undefined;
+      queries.removeQueries({ queryKey: returnKey, exact: true });
+    },
+    forgetChangedFilters(scope: string, filters: string) {
+      const saved = queries.getQueryData<Snapshot>(returnKey);
+      if (saved && (saved.scope !== scope || saved.filters !== filters))
+        queries.removeQueries({ queryKey: returnKey, exact: true });
     },
     async load(
       filters: URLSearchParams,
@@ -66,6 +106,7 @@ export function createLedgerWorkspace<
           : result.transactions;
         state.total = result.total;
         state.nextOffset = result.offset + result.transactions.length;
+        lastPage = { scope, filters: filters.toString(), page: result };
         await show(result, current);
       } catch (error) {
         if (!current()) return;
@@ -137,6 +178,8 @@ export function createLedgerWorkspace<
         if (changed) onRow(removed);
         if (currentWrite === writeRevision) {
           state.total = response.total;
+          if (lastPage)
+            lastPage = { ...lastPage, page: { ...lastPage.page, ...response } };
           onSummary(response, previous);
         }
       } catch {

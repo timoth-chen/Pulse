@@ -213,6 +213,7 @@ function BalanceDraft({
                   </th>
                   <td className="tw:min-w-32 tw:p-1">
                     <select
+                      className="tw:max-w-[250px]"
                       name={`type-${index}`}
                       aria-label={`Account type for ${account.name}`}
                       defaultValue={account.type}
@@ -227,6 +228,7 @@ function BalanceDraft({
                   </td>
                   <td className="tw:min-w-36 tw:p-1">
                     <select
+                      className="tw:max-w-[250px]"
                       name={`owner-${index}`}
                       aria-label={`Owner for ${account.name}`}
                       defaultValue={
@@ -247,6 +249,7 @@ function BalanceDraft({
                   </td>
                   <td className="tw:min-w-32 tw:p-1">
                     <select
+                      className="tw:max-w-[250px]"
                       aria-label={`Include ${account.name}`}
                       value={includes[index]}
                       disabled={saving || !!item.scoped}

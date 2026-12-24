@@ -511,6 +511,8 @@ export function createWorkspaceRuntime() {
     parameters: transactionLifecycle.params,
     recordTab: recordTransactionTab,
     hideFilters: transactionLifecycle.hideFilters,
+    rememberLedger: transactionLifecycle.remember,
+    restoreLedger: transactionLifecycle.restore,
     resetLedger() {
       entityLifecycle.clear();
       transactionLifecycle.resetFilters();
@@ -729,11 +731,16 @@ export function createWorkspaceRuntime() {
     activateLedger() {
       void transactionToolsLifecycle.select("all");
     },
-    withRoute: (restore, configure) =>
-      pulseRouter.withEntityRoute(restore, configure),
+    withRoute: (restore, configure) => {
+      if (!restore) transactionLifecycle.remember();
+      pulseRouter.withEntityRoute(restore, configure);
+    },
     record: (kind, name, filters) =>
       pulseRouter.recordEntity(kind, name, filters),
-    backToLedger: () => pulseRouter.recordTransactionTab("all"),
+    backToLedger() {
+      pulseRouter.recordTransactionTab("all");
+      return transactionLifecycle.restore();
+    },
     refreshLedger: loadTransactions,
     async openAccount(id) {
       goView("accounts");
@@ -789,6 +796,8 @@ export function createWorkspaceRuntime() {
       analysisLifecycle.clear();
     },
     closeAccountDetail: accountDetail.close,
+    rememberLedger: transactionLifecycle.remember,
+    restoreLedger: transactionLifecycle.restore,
     resetLedger() {
       entityLifecycle.clear();
       void transactionToolsLifecycle.select("all");
@@ -809,6 +818,7 @@ export function createWorkspaceRuntime() {
             ? loadTransactions()
             : transactionToolsLifecycle.refresh(),
         leave() {
+          transactionLifecycle.remember();
           transactionToolsLifecycle.clear();
           transactionLifecycle.hideFilters();
           entityLifecycle.clear();

@@ -134,7 +134,10 @@
 }
 
 .cleanup-guide p {
+  font-size: 13px;
+  color: var(--text-3);
   line-height: 1.6;
+  max-width: 760px;
 }
 
 .import-update-diff {
@@ -253,16 +256,6 @@
   font-size: 20px;
   letter-spacing: -0.3px;
 }
-#view-import .cleanup-guide p {
-  font-size: 13px;
-  color: var(--text-3);
-  max-width: 760px;
-}
-#view-import .provider-match-review > p {
-  font-size: 13px;
-  color: var(--text-3);
-  max-width: 720px;
-}
 
 #view-import .provider-match-review {
   overscroll-behavior: contain;
@@ -299,16 +292,6 @@
 .match-decision select {
   flex: 1;
   min-width: 0;
-}
-.match-bulk select {
-  min-width: 190px;
-}
-.match-review-body .match-bulk select {
-  width: 100%;
-  font-size: 13px;
-}
-#balanceImportList select {
-  max-width: 250px;
 }
 .match-comparison {
   border: 1px solid var(--border);
@@ -492,6 +475,8 @@
 .match-bulk-controls select {
   flex: 1;
   min-width: 0;
+  width: 100%;
+  font-size: 13px;
 }
 .match-bulk-controls button {
   flex: none;
