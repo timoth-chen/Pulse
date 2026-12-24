@@ -70,8 +70,9 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
  });
  route('get','/api/investments/imports/:id',(req,res)=>res.json({stage:stageFor(req)}));
  route('get','/api/investments/imports/:id/source',(req,res)=>{const s=stageFor(req);res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type',s.mime);res.setHeader('X-Content-Type-Options','nosniff');if(s.kind==='flex')return res.download(path.join(folder,s.id),s.name);res.sendFile(path.join(folder,s.id));});
- route('post','/api/investments/imports/:id/commit',(req,res)=>{const stage=stageFor(req),db=getDb(),a=visible(req,stage.accountId);if(stage.status!=='review'||req.body.verified!==true)throw Error('Review the source and confirm its amounts before saving.');if(stage.kind==='flex'){
-   if(alreadySaved(stage))throw Error('This file is already saved for that account.');
+ route('post','/api/investments/imports/:id/commit',(req,res)=>{const stage=stageFor(req),db=getDb(),a=visible(req,stage.accountId);if(stage.status!=='review'||req.body.verified!==true)throw Error('Review the source and confirm its amounts before saving.');
+  if(alreadySaved(stage))throw Error('This file is already saved for that account.');
+  if(stage.kind==='flex'){
    const bytes=fs.readFileSync(path.join(folder,stage.id));
    if(crypto.createHash('sha256').update(bytes).digest('hex')!==stage.hash)throw Error('The original Flex file changed. Upload it again for review.');
    const account=flexAccount(req,a);
