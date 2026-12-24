@@ -23,7 +23,14 @@ The current direct and contextual workspace checks are listed in [Product accept
 
 ## Authored stylesheet ownership after consolidation
 
-The [component catalogue](COMPONENT_CATALOG.md#authored-stylesheet-ownership) records native financial controls, ledger stickiness, import comparisons, chart integration and responsive shell ownership. The five application-wide important declarations enforce hidden hosts and the system reduced-motion preference. The release audit reduced Biome's 31 warnings to 20 and documents each retained diagnostic with its selector, consumer and removal condition. Reevaluate a rule when its consuming component or verified behavior changes.
+The [component catalogue](COMPONENT_CATALOG.md#authored-stylesheet-ownership) records native financial controls, ledger stickiness, import comparisons, chart integration and responsive shell ownership. The final cleanup reduced Biome's 20 warnings to four. The following rules preserve application-wide browser behavior.
+
+| Source | Active consumer and requirement | Alternative and retirement condition |
+| --- | --- | --- |
+| [native.css, visibility](../frontend/src/app/native.css#L40) | Route mounts, shell slots and native hidden import controls must stay out of layout and keyboard traversal while inactive. Flex and grid declarations would otherwise override ordinary hiding. | Browser-default hiding and a plain utility lose to component display rules. Retire this override after every host can guarantee hiding through its controlling component or the cascade. |
+| [native.css, animation](../frontend/src/app/native.css#L73) | With reduced motion enabled, profile arrival and other animations, including pseudo-elements, honor the operating system preference. | Per-component overrides need complete coverage of authored and library keyframes. Retire the blanket rule only with equivalent verified coverage. |
+| [native.css, transition](../frontend/src/app/native.css#L74) | With reduced motion enabled, the sidebar, buttons and overlays skip transitions even when their styles specify timing. | Setting motion tokens alone leaves literal durations and framework styles. Retire when the affected standard controls and application styles all honor reduced motion. |
+| [native.css, scrolling](../frontend/src/app/native.css#L75) | With reduced motion enabled, document and scroll-container styles resolve to immediate scrolling. | A root-only default leaves independently styled scroll containers. Retire when every smooth-scrolling consumer honors the preference locally. |
 
 ## External verification and deferred improvements
 

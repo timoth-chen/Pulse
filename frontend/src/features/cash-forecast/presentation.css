@@ -20,13 +20,6 @@
   max-width: 760px;
   color: var(--text-2);
 }
-.dashboard-funds .widget-head h3 {
-  margin: 2px 0 4px;
-}
-.dashboard-funds .widget-head h3 {
-  font-size: 17px;
-  font-weight: 650;
-}
 :where(#view-funds) h3:not(:where(.cash-forecast-heading *)) {
   font-size: 22px;
 }
@@ -216,12 +209,12 @@
 .cash-forecast-heading p {
   margin: 0;
 }
-.dashboard-funds .widget-head p {
-  margin: 0;
-}
 .cash-forecast-heading h3 {
   font-size: 1rem;
   font-weight: 650;
+}
+.dashboard-funds .cash-forecast-heading h3 {
+  margin: 2px 0 4px;
 }
 .cash-forecast-heading .dashboard-funds-period {
   width: auto;
@@ -475,13 +468,6 @@
     align-items: center;
   }
 }
-@media (max-width: 600px) {
-  .dashboard-funds .widget-head h3 {
-    font-size: 17px;
-    font-weight: 650;
-  }
-}
-
 @media (max-width: 800px) {
   .funds-forecast-panel {
     padding: 16px 12px 10px;

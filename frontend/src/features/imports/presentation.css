@@ -116,6 +116,14 @@
 .import-ai-tools label {
   margin-top: 12px;
 }
+.chat-prompt-actions > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  margin: 0;
+  min-width: 160px;
+}
 .import-ai-tools details > label {
   display: block;
   margin-top: 14px;
@@ -407,6 +415,16 @@
   flex-shrink: 0;
   padding-inline: 14px;
 }
+.import-proposal > p {
+  font-size: 13px;
+  color: var(--text-3);
+  line-height: 1.5;
+  max-width: 780px;
+}
+.cleanup-progress p {
+  font-size: 13px;
+  color: var(--text-2);
+}
 #providerCsvMapping > p {
   font-size: 13px;
   max-width: 720px;
@@ -600,12 +618,6 @@
 .import-proposal .import-after {
   color: var(--accent);
 }
-.import-proposal > p {
-  font-size: 13px;
-  color: var(--text-3);
-  line-height: 1.5;
-  max-width: 780px;
-}
 
 .existing-update-actions,
 .chat-review-step,
@@ -630,14 +642,6 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 14px;
-}
-.chat-prompt-actions > label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  margin: 0;
-  min-width: 160px;
 }
 .chat-prompt-actions .toolbar-actions {
   margin: 0;
@@ -807,10 +811,6 @@
   margin: 12px 0;
   accent-color: var(--accent);
 }
-.cleanup-progress p {
-  font-size: 13px;
-  color: var(--text-2);
-}
 .import-saved-notice {
   position: fixed;
   bottom: 24px;
@@ -870,10 +870,6 @@
     width: 100%;
     margin-left: 0;
   }
-}
-.chat-response-actions,
-.chat-prompt-actions {
-  flex-wrap: wrap;
 }
 .import-preview-scroll {
   max-width: 100%;

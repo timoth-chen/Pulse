@@ -288,9 +288,6 @@ nav .tab.active {
   stroke: currentColor;
   stroke-width: 1.6;
 }
-.sidebar-bottom {
-  margin-top: auto;
-}
 .sidebar-bottom .tab {
   width: 100%;
 }
@@ -298,13 +295,6 @@ nav .tab.active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.page-heading h2 {
-  margin-top: 10px;
-}
-.page-heading p {
-  margin: 10px 0 0;
-  font-size: 14px;
 }
 #authView.card {
   background: transparent;
@@ -351,9 +341,6 @@ nav .tab.active {
   .topbar {
     padding: 18px 20px;
   }
-  .page-heading h2 {
-    font-size: 28px;
-  }
 }
 @media (max-width: 700px) {
   .signed-in header,
@@ -395,15 +382,6 @@ nav .tab.active {
   }
   nav .tab {
     padding: 10px 12px;
-  }
-  .sidebar-bottom {
-    padding: 0;
-  }
-  .page-heading {
-    flex-wrap: wrap;
-  }
-  .page-heading > button {
-    font-size: 12px;
   }
   #authView.card {
     padding: 40px 0;
@@ -650,9 +628,7 @@ nav a.tab:focus-visible {
 .brand-sub {
   font-size: 12px;
 }
-.signed-in #pageSubtitle,
-.signed-in .brand-sub,
-.signed-in .page-heading .eyebrow {
+.signed-in .brand-sub {
   display: none;
 }
 nav.tabs.scroll {
@@ -668,11 +644,18 @@ nav.tabs.scroll {
   transform: translateX(-100%);
   transition: transform 0.2s ease;
   box-sizing: border-box;
+  gap: 4px;
+  padding: 96px 16px 24px;
 }
 nav.tabs.scroll .tab {
   align-self: stretch;
   justify-content: flex-start;
   flex-shrink: 0;
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 14px;
+  border-radius: 8px;
+  gap: 8px;
 }
 nav .sidebar-bottom {
   margin-top: auto;
@@ -702,6 +685,8 @@ nav .sidebar-brand {
 }
 .signed-in header {
   border-bottom: 1px solid var(--shell-border);
+  background: var(--shell-header);
+  box-shadow: none;
 }
 body:not(.signed-in) header {
   background: transparent;
@@ -753,7 +738,6 @@ body:not(.signed-in) header {
     max-height: 100dvh;
     position: fixed;
     top: 0;
-    gap: 5px;
   }
   .signed-in.sidebar-open nav.tabs.scroll {
     transform: translateX(0);
@@ -779,10 +763,6 @@ body:not(.signed-in) header {
     width: 38px;
     padding: 8px;
   }
-  .page-heading {
-    margin-top: 16px;
-    margin-bottom: 16px;
-  }
 }
 nav.tabs.scroll .tab {
   transition:
@@ -796,9 +776,6 @@ nav.tabs.scroll .tab:hover {
 @media (max-width: 700px) {
   .page-heading {
     align-items: flex-start;
-  }
-  .page-heading h2 {
-    font-size: 27px;
   }
   .workspace-tabs {
     overflow: visible;
@@ -1004,8 +981,8 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
   overflow: visible;
   min-width: 136px;
   transition:
-    opacity 0.35s ease,
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--motion-profile) ease,
+    transform var(--motion-profile) cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: none;
   background: transparent;
 }
@@ -1066,9 +1043,9 @@ nav.tabs:has([data-view="forecast"].active) [data-view="tools"] {
   font-family: var(--font-body);
   box-shadow: 0 14px 40px #2856a523;
   transition:
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.45s ease,
-    border-color 0.3s ease;
+    transform var(--motion-profile) cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow var(--motion-profile) ease,
+    border-color var(--motion-profile) ease;
   will-change: transform;
 }
 #profileList .profile-name {
@@ -1219,35 +1196,10 @@ nav.tabs.scroll .sidebar-theme .layout-sidebar-edit {
   margin: 0;
   padding: 7px;
 }
-#pageSubtitle:empty {
-  display: none;
-}
 .topbar {
   min-height: 64px;
   padding: 12px 24px;
   gap: 12px 16px;
-}
-.page-heading {
-  gap: 16px;
-  margin: 0 0 24px;
-}
-.page-heading h2 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.2;
-  letter-spacing: 0;
-  font-weight: 600;
-}
-nav.tabs.scroll {
-  gap: 4px;
-  padding: 96px 16px 24px;
-}
-nav.tabs.scroll .tab {
-  min-height: 36px;
-  padding: 8px 12px;
-  font-size: 14px;
-  border-radius: 8px;
-  gap: 8px;
 }
 nav.tabs.scroll .sidebar-brand {
   top: 24px;
@@ -1256,25 +1208,9 @@ nav.tabs.scroll .sidebar-brand {
   letter-spacing: 0;
   gap: 8px;
 }
-.sidebar-bottom {
-  padding-top: 24px;
-}
-.signed-in header {
-  background: var(--shell-header);
-  box-shadow: none;
-}
 .brand h1 {
   font-size: 22px;
   letter-spacing: 0;
-}
-#authView h2 {
-  margin: 18px 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.header-page-context p {
-  display: none;
 }
 #authView > p {
   max-width: 38ch;
@@ -1293,12 +1229,6 @@ nav.tabs.scroll .sidebar-brand {
   }
   .page-heading {
     align-items: flex-start;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
-  }
-  .page-heading h2 {
-    font-size: 24px;
   }
   nav.tabs.scroll .tab {
     min-height: 44px;
@@ -1337,6 +1267,11 @@ nav.tabs.scroll .sidebar-brand {
   line-height: 20px;
   box-shadow: none;
 }
+.header-actions-menu[data-compact="true"] button {
+  width: 100%;
+  min-height: 40px;
+  justify-content: flex-start;
+}
 .header-page-context > .workspace-tabs button {
   white-space: nowrap;
 }
@@ -1352,13 +1287,6 @@ nav.tabs.scroll .sidebar-brand {
   background: transparent;
   color: var(--text);
   box-shadow: none;
-}
-nav.tabs.scroll .sidebar-theme .theme-switch button {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 8px;
 }
 @media (max-width: 600px) {
   .workspace-tabs {
@@ -1474,10 +1402,6 @@ nav.tabs.scroll .sidebar-theme .theme-switch button {
   .signed-in.sidebar-pinned main {
     --workspace-rail: var(--sidebar-width);
   }
-}
-#profileList .profile,
-#profileList .profile-avatar {
-  transition-duration: var(--motion-profile);
 }
 .profile-arrival {
   position: fixed;
@@ -1668,10 +1592,17 @@ fieldset.theme-switch {
   flex: 0 0 auto;
 }
 
-.header-page-context .page-heading h2 {
+.page-heading h2 {
   margin: 0;
   font-size: 20px;
   line-height: 1.25;
+  letter-spacing: 0;
+}
+
+#authView h2 {
+  margin: 18px 0;
+  font-size: 28px;
+  font-weight: 600;
   letter-spacing: 0;
 }
 
@@ -1763,10 +1694,12 @@ fieldset.theme-switch {
   gap: 4px;
 }
 
-.header-actions-menu[data-compact="true"] button {
-  width: 100%;
-  min-height: 40px;
-  justify-content: flex-start;
+nav.tabs.scroll .sidebar-theme .theme-switch button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 8px;
 }
 
 .signed-in .topbar > #ownerSwitcher {
@@ -1814,7 +1747,7 @@ fieldset.theme-switch {
     order: 1;
     flex: 1 1 0;
   }
-  .header-page-context .page-heading h2 {
+  .page-heading h2 {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1840,7 +1773,7 @@ fieldset.theme-switch {
 }
 
 @media (max-width: 700px) {
-  .header-page-context .page-heading h2 {
+  .page-heading h2 {
     font-size: 16px;
   }
   .signed-in .topbar > #ownerSwitcher {

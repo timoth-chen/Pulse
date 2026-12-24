@@ -43,26 +43,23 @@ Keep feature-specific files together. Use descriptive kebab-case filenames and T
 pulse/
 ├── frontend/
 │   ├── public/                 # Directly served, static assets
-│   ├── src/
-│   │   ├── app/                # Shell, routes and providers
-│   │   ├── components/         # Shared UI, layout, financial, chart and form components
-│   │   └── features/           # Dashboard, Cash Forecast, Bills, Transactions, Imports,
-│   │                           # Accounts, Budgets, Investments, Savings and Reporting
-│   └── tests/                  # When frontend-only suites warrant it
+│   └── src/
+│       ├── app/                # Bootstrap, shell, theme and browser foundations
+│       ├── components/         # Shared UI, financial controls, charts and evidence
+│       └── features/           # React workspaces and typed lifecycles
 ├── backend/
-│   ├── src/
-│   │   ├── app/                # Express composition
-│   │   ├── config/             # Server environment configuration
-│   │   ├── database/           # SQLite lifecycle and persistence
-│   │   ├── middleware/         # Shared authentication and request policy
-│   │   └── modules/           # Domain-owned routes, validation and calculation entry points
-│   ├── migrations/             # When persistence adopts separately managed migrations
-│   └── tests/                  # Domain and API tests as they move with their modules
-├── shared/                     # Cross-boundary contracts and validation, when needed
+│   └── src/
+│       ├── app/                # Startup, owner scope and application-wide routes
+│       ├── database/           # SQLite persistence and verification storage
+│       ├── financial/          # Server rules shared by financial domains
+│       ├── infrastructure/     # Document extraction and operational adapters
+│       └── modules/            # Domain routes, validation and calculations
+├── shared/                     # Browser and server contracts and registries
+├── public/                     # HTML, web manifest and worker, plus generated dashboard-assets/
+├── server.js                   # Express composition
 ├── docs/
 ├── scripts/
-├── tests/
-│   └── e2e/                    # Cross-boundary scenarios as the suites are reorganized
+├── tests/                      # Domain, API and integration regression suites
 ├── AGENTS.md
 ├── package.json
 ├── Dockerfile
@@ -181,9 +178,7 @@ The Transactions auxiliary lifecycle owns selection, scoped category and rule li
 
 ## Asset ownership, financing and contractual commitments
 
-The next asset increment extends Accounts, Loans and Bills. Existing `other` accounts already represent recorded non-cash asset values, and vehicle evidence applies a dated observed value through the existing account valuation workflow. Loans carry recorded principal, APR, payment dates and principal reconciliation. Bills already support start/end dates, recurring occurrences, `linkedLoanId` deduplication, and independently confirmed budget payment percentages. Savings Goals and purchase scenarios already distinguish earmarked funds and hypothetical cash events from recorded assets.
-
-The remaining boundaries are explicit asset identity and financing relationships, reporting ownership allocation, and lease contract evidence. An owned vehicle or property remains an `other` account with optional typed asset metadata and an authoritative dated account balance. Multiple loans may reference the same asset by stable account ID. The loan retains its full recorded principal and its own contractual borrowers and payment schedule. A lease is a dated recurring Bill, with contract identity, provider and any optional buyout information. Its schedule remains the authoritative commitment. An optional buyout is informational or a separate purchase scenario until explicitly acquired. Ownership and liability reporting shares are validated against household profiles and total exactly 100%. Bill payment percentages continue to use the existing Budget allocation and actual settlement evidence.
+Accounts records a vehicle or property as an `other` account with typed asset metadata and dated valuation evidence. Multiple loans may reference the same asset by stable account ID. Each loan retains its full recorded principal, contractual borrowers and payment schedule. Bills owns dated recurring lease commitments, contract identity, provider and any optional buyout information. An optional buyout is informational or a separate purchase scenario until explicitly acquired. Ownership and liability reporting shares are validated against household profiles and total exactly 100%. Bill payment percentages use the Budget allocation and actual settlement evidence.
 
 Personal Net Worth reporting must allocate recognized asset and liability values from explicit recorded shares, using integer cents and a deterministic residual allocation. Combined household and joint reporting retain each recorded asset and debt once. The actual account and loan detail always retains the full recorded balance. Historical attribution requires the ownership information recorded with its observation. Existing joint records without configured percentages retain established behavior and are identified as having no explicit allocation. No historic percentages, purchase prices or provider valuations are inferred. An ownership allocation update does not post cash or change the original statement balance. Shared payment schedules, actual contributions and reimbursements continue to reconcile through the independent Bills, Budget and shared obligations engines.
 

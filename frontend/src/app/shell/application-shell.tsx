@@ -216,16 +216,9 @@ function Shell({
           )}
           {portal(
             "shellTitle",
-            <>
-              <h2 id="pageTitle">
-                {active === "dashboard" ? "Overview" : route?.label}
-              </h2>
-              <p id="pageSubtitle" className="muted">
-                {active === "dashboard"
-                  ? "Accounts, spending and investments"
-                  : ""}
-              </p>
-            </>,
+            <h2 id="pageTitle">
+              {active === "dashboard" ? "Overview" : route?.label}
+            </h2>,
           )}
           {portal(
             "shellNavLinks",
