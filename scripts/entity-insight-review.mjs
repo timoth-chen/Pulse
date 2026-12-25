@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import storage from "../backend/src/database/storage.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 import {
   createVerificationDirectory,
@@ -18,6 +19,42 @@ const today = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 }).format(new Date());
 const { avery, morgan } = seedAcceptance(directory, today, false);
+const store = new storage.Store(directory);
+try {
+  const db = store.load();
+  db.bills.push({
+    id: "shared-parking-review",
+    name: "Synthetic parking pass",
+    category: "Parking & Tolls",
+    amount: 175,
+    person: avery,
+    frequency: "monthly",
+    nextDueDate: "2026-11-08",
+    budgetShares: { [avery]: 50, [morgan]: 50 },
+    budgetRepayments: [
+      { transactionId: "parking-advance", person: morgan, month: "2026-11" },
+    ],
+  });
+  for (const [id, date, amount] of [
+    ["parking-advance", "2026-11-03", 87.5],
+    ["parking-charge", "2026-11-08", -175],
+    ["parking-refund", "2026-11-10", 20],
+  ]) {
+    db.transactions.push({
+      id,
+      date,
+      amount,
+      originalStatement: `SYNTHETIC ${id.toUpperCase()}`,
+      merchant: id,
+      category: "Parking & Tolls",
+      person: avery,
+      accountId: "avery-cash",
+    });
+  }
+  store.save(db);
+} finally {
+  store.close();
+}
 const server = startVerificationServer(directory, [
   "avery-demo",
   "morgan-demo",
@@ -195,6 +232,99 @@ try {
     path: join(output, "restored-dated-category.png"),
     animations: "disabled",
   });
+  const dates = { from: "2026-11-01", to: "2026-11-30" };
+  const category = "Parking & Tolls";
+  await page.goto(
+    `/transactions/categories/${encodeURIComponent(category)}?${new URLSearchParams(dates)}`,
+  );
+  const amounts = page.locator("#entityInsightRoot");
+  await amounts.getByText("View period amounts", { exact: true }).click();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 950 });
+      await amounts.screenshot({
+        path: join(output, `parking-insight-${theme}-${width}.png`),
+        animations: "disabled",
+      });
+    }
+  }
+  const scoped = [];
+  for (const owner of ["", avery, morgan]) {
+    const query = new URLSearchParams({
+      ...dates,
+      category,
+      scopeOwner: owner,
+    });
+    const insight = await context.request.get(
+      `/api/transaction-insight?${query}`,
+    );
+    const ledger = await context.request.get(`/api/transactions?${query}`);
+    assert.ok(insight.ok());
+    assert.ok(ledger.ok());
+    const totals = ({
+      income,
+      spending,
+      expenseRefunds,
+      transfersExcluded,
+    }) => ({
+      income,
+      spending,
+      expenseRefunds,
+      transfersExcluded,
+    });
+    const { summary, timeline } = await insight.json();
+    scoped.push({
+      owner,
+      insight: totals(summary),
+      period: timeline.map(totals),
+      ledger: totals((await ledger.json()).summary),
+    });
+  }
+  const preCharge = new URLSearchParams({
+    ...dates,
+    category,
+    to: "2026-11-07",
+  });
+  const advanceOnly = await (
+    await context.request.get(`/api/transaction-insight?${preCharge}`)
+  ).json();
+  const original = await (
+    await context.request.get("/api/transactions/parking-advance")
+  ).json();
+  await writeFile(
+    join(output, "parking-contribution.json"),
+    JSON.stringify(
+      {
+        scoped,
+        advanceOnly: advanceOnly.summary,
+        original: original.transaction.amount,
+      },
+      null,
+      2,
+    ),
+  );
+  for (const { owner, insight, period, ledger } of scoped) {
+    const expected = {
+      income: 0,
+      spending: owner === morgan ? 0 : 155,
+      expenseRefunds: owner === morgan ? 0 : 20,
+      transfersExcluded: owner === morgan ? 0 : 1,
+    };
+    assert.deepEqual(insight, expected);
+    assert.deepEqual(ledger, expected);
+    assert.deepEqual(period, owner === morgan ? [] : [expected]);
+  }
+  assert.equal(advanceOnly.summary.spending, 0);
+  assert.equal(advanceOnly.summary.income, 0);
+  assert.equal(advanceOnly.summary.expenseRefunds, 0);
+  assert.equal(original.transaction.amount, 87.5);
+  assert.equal(
+    original.transaction.originalStatement,
+    "SYNTHETIC PARKING-ADVANCE",
+  );
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, "verified.json"),

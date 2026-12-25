@@ -1,6 +1,8 @@
 'use strict';
 
 const { existsSync } = require('node:fs');
+const { transactionTimeline } = require('./insight');
+const { filterTransactions } = require('./query');
 const compiledPage = require('node:path').join(__dirname, '../../../dist/modules/transactions/ledger-page.cjs');
 const { ledgerCsv, ledgerPage, matchingLedgerRow, orderLedger } = existsSync(compiledPage)
   ? require(compiledPage)
@@ -40,7 +42,7 @@ module.exports = (
       }));
     const { sort = 'date-desc' } = req.query;
     try {
-      list = require('./query').filterTransactions(
+      list = filterTransactions(
         list,
         req.query,
         catalog,
@@ -126,6 +128,26 @@ module.exports = (
         ...new Set(view.transactions.map((t) => t.account).filter(Boolean)),
       ].sort(),
     });
+  });
+
+  app.get('/api/transaction-insight', requireAuth, (req, res) => {
+    try {
+      const db = getDb();
+      const rows = filterTransactions(
+        readDb(req).transactions.map(t => ({ ...t, personResolved: resolvedPerson(t) })),
+        req.query,
+        categoryCatalog(db),
+      );
+      const period = req.query.period || 'monthly';
+      const includePending = req.query.includePending === 'true';
+      res.json({
+        period,
+        timeline: transactionTimeline(rows, period, db.categories, includePending),
+        summary: summarise(rows, { includePending }),
+      });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
   });
   app.get('/api/transaction-tags', requireAuth, (req, res) =>
     res.json({

@@ -66,10 +66,13 @@ function ColumnMapping({
   const { headers, samples } = info.bank;
   const [columns, setColumns] = useState(mapping.columns);
   return fields.map(([key, label]) => (
-    <label className="tw:min-w-0 tw:text-[13px]" key={key}>
-      {label}
+    <label
+      className="tw:m-0 tw:grid tw:min-w-0 tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-[13px] tw:max-[500px]:grid-cols-[minmax(6rem,1fr)_minmax(0,2fr)]"
+      key={key}
+    >
+      <span>{label}</span>
       <select
-        className="tw:w-full"
+        className="tw:min-w-0 tw:w-full"
         data-bank-column={key}
         value={columns[key] ?? ""}
         onChange={(event) => {
@@ -80,7 +83,7 @@ function ColumnMapping({
       >
         <option value="">
           {key === "account" || key === "person"
-            ? `Use selected ${label.toLowerCase()}`
+            ? `Selected ${label.toLowerCase()}`
             : "Not in this file"}
         </option>
         {[...new Set(headers)].filter(Boolean).map((header) => (
@@ -88,7 +91,7 @@ function ColumnMapping({
         ))}
       </select>
       {columns[key] && (
-        <small className="tw:mt-1 tw:block tw:min-h-5 tw:truncate tw:font-normal tw:text-subtle">
+        <small className="tw:wrap-anywhere tw:font-normal tw:text-subtle tw:max-[500px]:col-start-2">
           {samples[0]?.[headers.indexOf(columns[key])]}
         </small>
       )}
@@ -177,6 +180,10 @@ function SourceSample({
   return (
     <>
       <h4>{info.preset ? "Saved column mapping" : "Match your columns"}</h4>
+      <p className="tw:my-2 tw:text-sm tw:text-subtle">
+        Confirm the suggested date, description and amount columns. If the file
+        separates payments and deposits, match Money out and Money in.
+      </p>
       <section
         className="source-sample"
         aria-label="Scrollable source sample"

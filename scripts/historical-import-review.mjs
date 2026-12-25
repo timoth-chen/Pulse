@@ -665,7 +665,7 @@ const workflows = {
     const before = read(fin);
     const accessibility = [];
     await page.goto("/import");
-    for (const [width, theme] of [[390, "dark"], [1440, "light"]]) {
+    for (const [width, theme] of [[390, "dark"], [390, "light"], [430, "dark"], [430, "light"], [768, "dark"], [768, "light"], [1440, "dark"], [1440, "light"]]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate((mode) => localStorage.setItem("hf-theme", mode), theme);
       await setup("transactions", file);
@@ -674,8 +674,20 @@ const workflows = {
       const violations = (await new AxeBuilder({ page }).include("#view-import").analyze()).violations;
       assert.deepEqual(violations.map(({ id }) => id), []);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
-      await page.screenshot({ path: join(output, `bank-mapping-${width}-${theme}.png`) });
-      accessibility.push({ width, theme, axeViolations: violations.length });
+      const mapping = page.locator("#bankColumnMapping");
+      await mapping.screenshot({ path: join(output, `bank-mapping-${width}-${theme}.png`) });
+      const clipped = await mapping.locator("select").evaluateAll((selects) => {
+        const measure = document.createElement("canvas").getContext("2d");
+        return selects.flatMap((select) => {
+          const style = getComputedStyle(select);
+          const text = select.selectedOptions[0].label;
+          measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return measure.measureText(text).width > available + 1 ? [text] : [];
+        });
+      });
+      assert.deepEqual(clipped, [], `Selected CSV column names must fit at ${width}px in ${theme}`);
+      accessibility.push({ width, theme, axeViolations: violations.length, clipped });
     }
     const stage = await stageTransaction(file, configure);
     assert.deepEqual(read(fin), before);
