@@ -1,6 +1,7 @@
 services:
   finance:
-    build: .
+    image: ${PULSE_IMAGE:-pulse:local}
+    pull_policy: never
     ports:
       - "8080:8080"
     volumes:

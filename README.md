@@ -212,9 +212,12 @@ There is deliberately **no bank connection** — same snapshot model as v1.
 
 ## Run it
 ```bash
-docker compose up -d --build     # then open http://localhost:8080
+node scripts/build-release-image.mjs "$(git rev-parse HEAD)" --build
+docker compose up -d             # then open http://localhost:8080
 # or:  npm install && npm start
 ```
+Build from an approved full commit ID. Use `--check` to validate the proposed context without running Docker. The builder sends only the checked application archive to Docker. Compose starts the resulting local image and mounts the data directory at runtime. Set `PULSE_IMAGE` to use a different local tag. Use `npm run dev` to exercise uncommitted edits.
+
 Open it and you get a Netflix-style profile picker: **"Who's using it?"**
 Tap your name (or your partner's) and you're in — **no password, by the
 owner's choice (v3.3)**. First run, add a profile by name; both profiles
@@ -372,7 +375,7 @@ Payroll Upload, account-detail Import transactions, and transaction Attach recei
 
 The Imports page checks the processing host’s local tools. Run `npm run imports:check` on the server to print readiness for PDF text, photo OCR and scanned PDF OCR. Native Windows installations can put Poppler and Tesseract on PATH, or set `PULSE_PDFINFO`, `PULSE_PDFTOTEXT`, `PULSE_PDFTOPPM` and `PULSE_TESSERACT` to full executable paths in `.env`; see `.env.example`. Paths with spaces are passed as executable arguments without a shell. Missing readers leave manual review/text entry available and never trigger a cloud fallback. The readiness check verifies tool availability, not extraction quality on every payroll layout.
 
-For a Windows host, the prepared Docker route uses Linux containers and bundles Poppler, Tesseract and English OCR data. In PowerShell from the project directory, run `docker compose up --build -d`, then open `http://localhost:8080`. The `./data` volume retains SQLite and documents across container recreation. Docker Desktop must be configured for Linux containers; Windows-hosted operation has not been verified in this Mac test environment. Compose forwards the optional OpenAI key/model from the host `.env` for explicitly consented transaction screenshot/cleanup features; pay-stub extraction does not use it. Windows executable paths are for native hosting and are not forwarded into Linux containers. See [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
+For a Windows host, the prepared Docker route uses Linux containers and bundles Poppler, Tesseract and English OCR data. In PowerShell from the project directory, run `node scripts/build-release-image.mjs (git rev-parse HEAD) --build` and `docker compose up -d`, then open `http://localhost:8080`. The `./data` volume retains SQLite and documents across container recreation. Docker Desktop must be configured for Linux containers; Windows-hosted operation has not been verified in this Mac test environment. Compose forwards the optional OpenAI key/model from the host `.env` for explicitly consented transaction screenshot/cleanup features; pay-stub extraction does not use it. Windows executable paths are for native hosting and are not forwarded into Linux containers. See [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
 
 
 ## Purchase planning and daily capture
