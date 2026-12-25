@@ -11,6 +11,7 @@ const settlementDate = transaction => postedDate(transaction) || transaction.dat
 function isOccurrence(bill, date) {
   if (typeof date !== 'string' || !require('../payroll/payroll').validDate(date)) return false;
   const schedule = require('./schedule');
+  if (schedule.active(bill, date) && require('./payment-corrections').reopenedDates(bill).includes(date)) return true;
   const anchor = bill.scheduleAnchorDate || bill.startDate || bill.nextDueDate;
   return !!anchor && date >= anchor && schedule.active(bill, date) &&
     schedule.dates({ ...bill, nextDueDate: anchor }, date, date).includes(date);
@@ -148,7 +149,7 @@ function sharedOccurrences(db, today, owner, visibleTransactions, { historical =
     if (!bill.settlementCounterparty || !ownerMatches([bill.person, bill.settlementCounterparty], owner)) continue;
     const from = bill.scheduleAnchorDate || bill.startDate || bill.nextDueDate;
     const scheduled = from ? dates({ ...bill, nextDueDate: from }, from, end) : [];
-    const dated = Object.keys(bill.settlementOccurrences || {}).filter(date => date <= end);
+    const dated = [...Object.keys(bill.settlementOccurrences || {}), ...require('./payment-corrections').reopenedDates(bill)].filter(date => date <= end);
     for (const date of new Set([...scheduled, ...dated])) {
       if (!bill.settlementOccurrences?.[date] && !active(bill, date)) continue;
       const state = sharedOccurrence(bill, date, explicit, payments, visibleTransactions, historical ? today : undefined);

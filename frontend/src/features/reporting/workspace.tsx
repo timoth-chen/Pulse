@@ -27,6 +27,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { Menu, MenuActions, menuItemClass } from "../../components/ui/menu";
 import { CategoryBreakdown, type Kind } from "./category-breakdown";
 import { cashMovements, type FlowNode } from "./flow-model.mjs";
 import { history, movementChart } from "./report-charts";
@@ -56,7 +57,11 @@ type Host = {
     params: Record<string, string>,
     signal: AbortSignal,
   ) => Promise<T>;
-  save: (body: { name: string; config: Settings }) => Promise<{ item: Saved }>;
+  save: (
+    body: { name: string; config: Settings },
+    target?: Saved,
+  ) => Promise<{ item: Saved }>;
+  remove: (target: Saved) => Promise<unknown>;
   transaction: (id: string) => Promise<void>;
   entity: (kind: string, name: string, filters: Filters) => void;
 };
@@ -332,32 +337,56 @@ function FlowList({
 }
 function SaveDialog({
   settings,
-  save,
+  target,
+  mode,
+  host,
   close,
 }: {
   settings: Settings;
-  save: Host["save"];
-  close: (id?: string) => void;
+  target?: Saved;
+  mode: "create" | "edit" | "copy" | "remove";
+  host: Host;
+  close: (result?: Saved | null) => void;
 }) {
   const field = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const query = useQueryClient();
+  const removing = mode === "remove";
+  const label = {
+    create: "Save report",
+    edit: "Save changes",
+    copy: "Save as new",
+    remove: "Delete saved report",
+  }[mode];
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(
       new FormData(event.currentTarget).get("name") || "",
     ).trim();
-    if (!name) {
+    if (!removing && !name) {
       setError("Name the report.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const { item } = await save({ name, config: settings });
-      await query.invalidateQueries({ queryKey: ["report-views"] });
-      close(item.id);
+      let item: Saved | null;
+      if (removing && target) {
+        await host.remove(target);
+        item = null;
+      } else {
+        item = (
+          await host.save(
+            { name, config: settings },
+            mode === "edit" ? target : undefined,
+          )
+        ).item;
+      }
+      await query.invalidateQueries({
+        queryKey: ["report-views", host.scope[0]],
+      });
+      close(item);
     } catch (error) {
       setError(errorText(error));
       setBusy(false);
@@ -366,29 +395,35 @@ function SaveDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => {
-        if (!open && !busy) close();
+      onOpenChange={(open, event) => {
+        if (busy) event.cancel();
+        else if (!open) close();
       }}
     >
       <DialogContent>
-        <DialogTitle>Save report</DialogTitle>
+        <DialogTitle>{label}</DialogTitle>
         <DialogDescription>
-          Save this configuration to your profile.
+          {removing
+            ? `Delete “${target?.name}” from your saved reports? Financial records are kept.`
+            : "Save this configuration to your profile."}
         </DialogDescription>
         <form
           className="pulse-financial-form"
           onSubmit={(event) => void submit(event)}
         >
-          <div className="pulse-financial-field">
-            <label htmlFor={field}>Report name</label>
-            <input
-              id={field}
-              name="name"
-              required
-              maxLength={80}
-              disabled={busy}
-            />
-          </div>
+          {!removing && (
+            <div className="pulse-financial-field">
+              <label htmlFor={field}>Report name</label>
+              <input
+                id={field}
+                name="name"
+                defaultValue={mode === "edit" ? target?.name : ""}
+                required
+                maxLength={80}
+                disabled={busy}
+              />
+            </div>
+          )}
           {error && (
             <p role="alert" className="tw:text-negative">
               {error}
@@ -403,8 +438,13 @@ function SaveDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={busy}>
-              Save report
+            <Button
+              type="submit"
+              disabled={busy}
+              variant={removing ? "outline" : "default"}
+              className={removing ? "tw:text-negative" : undefined}
+            >
+              {label}
             </Button>
           </div>
         </form>
@@ -531,8 +571,10 @@ function Workspace(host: Host) {
   const [settings, setSettings] = useState(defaults);
   const [selected, setSelected] = useState("");
   const [drill, setDrill] = useState<Detail>();
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [saved, setSaved] = useState("");
+  const [saveMode, setSaveMode] = useState<
+    "create" | "edit" | "copy" | "remove"
+  >();
+  const [saved, setSaved] = useState<Saved>();
   const [exportError, setExportError] = useState("");
   const chartId = useId();
   const filterDisclosure = useRef<HTMLDetailsElement>(null);
@@ -590,7 +632,6 @@ function Workspace(host: Host) {
       host.read<{ items: Saved[] }>("/api/report-views", {}, signal),
   });
   function change(update: Partial<Settings>) {
-    setSaved("");
     setExportError("");
     setSettings((previous) => ({ ...previous, ...update }));
     if (
@@ -752,7 +793,7 @@ function Workspace(host: Host) {
               {!cash && (
                 <SelectField
                   label="Saved reports"
-                  value={saved}
+                  value={saved?.id ?? ""}
                   options={[
                     { value: "", label: "Choose a saved report" },
                     ...(savedReports.data?.items || []).map((item) => ({
@@ -768,7 +809,7 @@ function Workspace(host: Host) {
                       setSettings({ ...defaults, ...item.config });
                       setExportError("");
                     }
-                    setSaved(id);
+                    setSaved(item);
                   }}
                 />
               )}
@@ -796,11 +837,28 @@ function Workspace(host: Host) {
             <>
               <Button
                 variant="outline"
-                disabled={!!invalid}
-                onClick={() => setSaveOpen(true)}
+                disabled={invalid}
+                onClick={() => setSaveMode(saved ? "edit" : "create")}
               >
-                Save report
+                {saved ? "Save changes" : "Save report"}
               </Button>
+              {saved && (
+                <MenuActions label="Saved report actions">
+                  <Menu.Item
+                    className={menuItemClass}
+                    disabled={invalid}
+                    onClick={() => setSaveMode("copy")}
+                  >
+                    Save as new
+                  </Menu.Item>
+                  <Menu.Item
+                    className={menuItemClass}
+                    onClick={() => setSaveMode("remove")}
+                  >
+                    Delete saved report
+                  </Menu.Item>
+                </MenuActions>
+              )}
               <Button variant="outline" onClick={host.taxDocuments}>
                 Tax documents
               </Button>
@@ -946,13 +1004,15 @@ function Workspace(host: Host) {
           close={() => setDrill(undefined)}
         />
       )}
-      {saveOpen && (
+      {saveMode && (
         <SaveDialog
           settings={settings}
-          save={host.save}
-          close={(id) => {
-            setSaveOpen(false);
-            if (id) setSaved(id);
+          mode={saveMode}
+          target={saved}
+          host={host}
+          close={(item) => {
+            setSaveMode(undefined);
+            if (item !== undefined) setSaved(item ?? undefined);
           }}
         />
       )}

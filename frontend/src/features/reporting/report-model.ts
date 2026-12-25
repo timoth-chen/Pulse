@@ -32,7 +32,12 @@ export type CashFlow = Coverage & {
   selected: Summary & { key: string };
 };
 export type Report = Coverage & { summary: Summary; categories: string[] };
-export type Saved = { id: string; name: string; config: Partial<Settings> };
+export type Saved = {
+  id: string;
+  name: string;
+  config: Partial<Settings>;
+  revision?: number;
+};
 export type Selector = { label: string; grouping: string; kind: Kind };
 export type Detail = {
   title: string;

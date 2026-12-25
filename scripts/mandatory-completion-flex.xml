@@ -1,0 +1,8 @@
+<FlexQueryResponse><FlexStatements>
+<FlexStatement accountId="U000DEMO" fromDate="20261201" toDate="20261205">
+  <OpenPositions><OpenPosition accountId="U000DEMO" assetCategory="STK" symbol="DEMO" description="Synthetic security" currency="USD" conid="11" position="2" markPrice="10" positionValue="20" fxRateToBase="1.4" reportDate="20261205" side="Long" levelOfDetail="SUMMARY" listingExchange="NASDAQ"/></OpenPositions>
+  <CashReport><CashReportCurrency currency="BASE_SUMMARY" endingCash="7" toDate="20261205"/><CashReportCurrency currency="USD" endingCash="5" toDate="20261205"/></CashReport>
+  <Trades/><CashTransactions><CashTransaction transactionID="DEMOCASH" reportDate="20261205" currency="CAD" amount="10" type="Deposits/Withdrawals" levelOfDetail="DETAIL"/></CashTransactions>
+  <Transfers/><CorporateActions/>
+  <EquitySummaryInBase><EquitySummaryByReportDateInBase currency="CAD" reportDate="20261205" stock="28" cash="7" total="36" dividendAccruals="0.75" interestAccruals="0.25"/></EquitySummaryInBase>
+</FlexStatement></FlexStatements></FlexQueryResponse>

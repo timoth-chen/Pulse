@@ -101,7 +101,8 @@ export type AgendaRow = {
   settled?: number;
   offset?: number;
   timing?: "early" | "on-time" | "late";
-  manualConfirmation?: unknown;
+  manualConfirmation?: { id?: string } | boolean;
+  correction?: boolean;
   priority?: BillPriority;
   statement?: {
     date: string;
@@ -153,6 +154,7 @@ export type TransferEntry = {
 
 export type Agenda = {
   offsets?: AgendaRow[];
+  corrections?: AgendaRow[];
   date: string;
   end: string;
   accounts: Account[];

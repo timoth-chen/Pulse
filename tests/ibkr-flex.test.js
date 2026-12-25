@@ -38,7 +38,7 @@ test('nightly schedule follows Toronto DST, catches up after startup, and thrott
 test('connection settings enforce owner access, retain saved tokens, redact credentials and use private file permissions',async()=>{const directory=createVerificationDirectory('flex-test'),d=db(),routes={},app=Object.fromEntries(['get','post','delete'].map(method=>[method,(url,...f)=>routes[method+' '+url]=f.at(-1)]));require('../backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth:()=>{},getDb:()=>d,readDb:()=>d,saveDb:()=>{},directory});const call=async(key,body,user=d.users[0])=>{let status=200,payload;await routes[key]({params:{accountId:'a'},body,user},{setHeader:()=>{},status:n=>{status=n;return {json:v=>payload=v};},json:v=>payload=v});return {status,payload};};const token='123456789123456789';const saved=await call('post /api/ibkr/connections/:accountId',{queryId:'77',token,enabled:false});assert.equal(saved.status,200);assert(!JSON.stringify(saved.payload).includes(token));await call('post /api/ibkr/connections/:accountId',{queryId:'88',token:'',enabled:false});assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'ibkr-flex.json')))[0].token,token);assert.equal(fs.statSync(path.join(directory,'ibkr-flex.json')).mode&0o777,0o600);const listed=await call('get /api/ibkr/connections',{});assert(!JSON.stringify(listed.payload).includes(token));assert.equal((await call('post /api/ibkr/connections/:accountId',{queryId:'99',token},d.users[1])).status,400);await call('delete /api/ibkr/connections/:accountId',{});assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'ibkr-flex.json'))).length,0);assert.equal(d.accounts[0].balance,20);removeVerificationDirectory(directory);});
 test('generic market refresh never changes Flex-managed USD prices, exchange rates or account totals',async()=>{const d=db();model.apply(d,'a',model.parse(report(),'U1'));d.marketRates=[{id:'fx',pair:'USDCAD',rate:1.9,date:'2026-11-14',checkedDate:'2026-11-14'}];const before=structuredClone(d.holdings[0]);await require('../backend/src/modules/investments/investment-market').refresh(d,{id:()=>Math.random().toString(),today:'2026-11-14',key:'',fetchJson:async()=>{throw Error('unexpected network');}});assert.deepEqual(d.holdings[0],before);assert.equal(d.accounts[0].balance,35);});
 
-test('connected sync archives before saving, deduplicates and rejects a conflicting provider report', async (t) => {
+test('connected and scheduled retrieval stage evidence once and require separate approval', async (t) => {
   const directory = createVerificationDirectory('connected-flex');
   t.after(() => removeVerificationDirectory(directory));
   const d = db();
@@ -49,19 +49,17 @@ test('connected sync archives before saving, deduplicates and rejects a conflict
   const text = report({transactions: transaction});
   let returned = text;
   let saves = 0;
-  let backups = 0;
   t.mock.method(model, 'report', async () => returned);
-  require('../backend/src/modules/investments/ibkr-flex-routes')(app, {
+  const routesInstalled = require('../backend/src/modules/investments/ibkr-flex-routes')(app, {
     requireAuth: () => {},
     getDb: () => d,
     readDb: () => d,
     directory,
-    backupDb: async () => { backups++; },
     saveDb: () => {
       const folder = path.join(directory, 'investment-documents');
       const archived = fs.readdirSync(folder);
-      assert.equal(archived.length, 1);
-      assert.equal(fs.readFileSync(path.join(folder, archived[0]), 'utf8'), text);
+      assert.ok(archived.length >= 1);
+      assert.ok(archived.some(file => fs.readFileSync(path.join(folder, file), 'utf8') === text));
       saves++;
     },
   });
@@ -79,18 +77,66 @@ test('connected sync archives before saving, deduplicates and rejects a conflict
   }
   assert.equal((await send('', { queryId: '77', token: '123456789', enabled: false })).status, 200);
   assert.equal(saves, 0);
-  assert.equal((await send('/sync')).payload.result.addedActivities, 1);
-  assert.equal((await send('/sync')).payload.result.addedActivities, 0);
-  assert.equal(saves, 2);
-  assert.equal(backups, 2);
+  const service = require('../backend/src/modules/investments/ibkr-flex-import').createFlexImports({
+    getDb: () => d, saveDb: () => saves++, directory,
+  });
+  const first = (await send('/sync')).payload.result;
+  assert.equal(first.status, 'review');
+  const stage = d.investmentImports[0];
+  assert.equal(first.stageId, stage.id);
+  assert.deepEqual((await send('/sync')).payload.result, first);
+  assert.equal(saves, 1);
+  assert.equal(d.accounts[0].balance, 20);
+  assert.equal(d.holdings.length, 0);
+  assert.equal(d.investmentActivities.length, 1);
+
+  const manual = service.stage({
+    bytes: Buffer.from(text), account: d.accounts[0], user: d.users[0], name: 'Synthetic.xml',
+  });
+  assert.deepEqual(manual.stage.flex, stage.flex);
+  assert.equal(manual.stage.id, stage.id);
+  assert.throws(() => service.approve(stage, d.accounts[0], d.users[1]), /owner/);
+
+  await send('', { queryId: '77', enabled: true });
+  const connectionFile = path.join(directory, 'ibkr-flex.json');
+  const [configuration] = JSON.parse(fs.readFileSync(connectionFile));
+  delete configuration.lastAttemptAt;
+  delete configuration.lastSuccessDay;
+  fs.writeFileSync(connectionFile, JSON.stringify([configuration]));
+  t.mock.method(model, 'due', () => true);
+  const next = report({date: '20261114', positions: '', stock: 0, cash: 36, total: 36});
+  returned = next;
+  await routesInstalled.tick();
+  assert.equal(d.investmentImports.length, 2);
+  assert.equal(d.investmentImports[0].status, 'review');
+  assert.equal(d.investmentImports[1].status, 'review');
+  assert.equal(d.accounts[0].balance, 20);
+
+  assert.equal(service.approve(stage, d.accounts[0], d.users[0]).savedCount, 1);
   assert.equal(d.accounts[0].balance, 35);
+  assert.equal(d.accounts[0].investmentCash.valueCAD, 7);
+  assert.equal(d.holdings[0].currentValue, 28);
   assert.equal(d.accounts[1].balance, 500);
+  assert.throws(() => service.approve(stage, d.accounts[0], d.users[0]), /already saved/);
+  service.approve(d.investmentImports[1], d.accounts[0], d.users[0]);
+  assert.equal(d.accounts[0].balance, 36);
+  assert.equal(d.holdings.length, 0);
+
   const before = structuredClone(d);
   returned = report({stock: 900});
   const rejected = await send('/sync');
   assert.equal(rejected.status, 400);
   assert.match(rejected.payload.error, /reconcile/);
   assert.deepEqual(d, before);
-  assert.equal(saves, 2);
-  assert.equal(backups, 2);
+});
+
+test('Flex keeps absent cost basis unknown and rejects mixed-account original evidence', () => {
+  const original = report();
+  const withoutCost = original.replace(/ costBasis(?:Money|Price)="[^"]+"/g, '');
+  const d = db();
+  model.apply(d, 'a', model.parse(withoutCost, 'U1'));
+  assert.equal(d.holdings[0].costBasis, null);
+  assert.equal(d.holdings[0].nativeBookCost, null);
+  const statement = original.match(/<FlexStatement .*?<\/FlexStatement>/)[0];
+  assert.throws(() => model.parse(original.replace(statement, statement + statement.replaceAll('U1', 'U2')), 'U1', { singleAccount: true }), /one broker account/);
 });

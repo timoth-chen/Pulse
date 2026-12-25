@@ -19,10 +19,15 @@ export async function billsRequest<T>(
   return result;
 }
 
-export function loadAgenda(owner: string, days: string, signal: AbortSignal) {
+export function loadAgenda(
+  owner: string,
+  days: string,
+  signal: AbortSignal,
+  history = "30",
+) {
   return Promise.all([
     billsRequest<Agenda>(
-      `/api/bills-agenda?date=${today()}&days=${days}`,
+      `/api/bills-agenda?date=${today()}&days=${days}&history=${history}`,
       owner,
       { signal },
     ),

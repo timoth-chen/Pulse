@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { positiveCad } from "../../components/financial/currency-input";
 import {
@@ -19,6 +19,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { Menu, MenuActions, menuItemClass } from "../../components/ui/menu";
 import type { SelectOption } from "../../components/ui/select";
 import { readUploadBase64 } from "../imports/upload-routing";
 
@@ -31,6 +32,7 @@ type Item = {
   outcome?: string;
   amount?: number;
   addedAt: string;
+  revision?: number;
 };
 type Upload = {
   year: string;
@@ -41,12 +43,16 @@ type Upload = {
   outcome: string;
   amount?: number;
 };
+type Update = Pick<Upload, "type" | "outcome" | "amount"> &
+  Partial<Pick<Upload, "filename" | "data">>;
 type Props = {
   scope: readonly [string, string];
   owners: SelectOption[];
   owner: string;
   read: (year: string, signal: AbortSignal) => Promise<{ items: Item[] }>;
   upload: (body: Upload) => Promise<void>;
+  update: (item: Item, body: Update) => Promise<void>;
+  remove: (item: Item) => Promise<void>;
   link: (item: Item) => string;
   close: () => void;
 };
@@ -90,6 +96,13 @@ function TaxDocuments(props: Props) {
   const [file, setFile] = useState<File>();
   const [fileVersion, resetFile] = useState(0);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<{ item: Item; replace: boolean }>();
+  const [removing, setRemoving] = useState<Item>();
+  const [removeError, setRemoveError] = useState("");
+  const heading = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (editing) heading.current?.focus();
+  }, [editing]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -121,14 +134,55 @@ function TaxDocuments(props: Props) {
       0,
     ) / 100;
   const canOutcome = type === "Tax return" || type === "Notice of assessment";
+  function resetEditor() {
+    setEditing(undefined);
+    setFile(undefined);
+    resetFile((value) => value + 1);
+    setType("Tax return");
+    setOutcome("");
+    setAmount("");
+    setError("");
+  }
+  function edit(item: Item, replace: boolean) {
+    resetEditor();
+    setEditing({ item, replace });
+    setType(item.type);
+    setOutcome(item.outcome || "");
+    setAmount(item.amount === undefined ? "" : item.amount.toFixed(2));
+    setStatus("");
+    setOpen(true);
+  }
+  const refresh = () =>
+    query.invalidateQueries({
+      queryKey: ["tax-documents", ...props.scope, year],
+    });
+
+  async function removeDocument(item: Item) {
+    setBusy(true);
+    setRemoveError("");
+    try {
+      await props.remove(item);
+      if (editing?.item.id === item.id) resetEditor();
+      await refresh();
+      setRemoving(undefined);
+      setStatus("Document removed.");
+    } catch (error) {
+      setRemoveError(errText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
     setStatus("");
     try {
-      if (!valid || !person) throw Error("Choose a tax year and person.");
-      if (!file || file.size > 10 * 1024 * 1024)
+      if (!valid || (!editing && !person))
+        throw Error("Choose a tax year and person.");
+      const needsFile = !editing || editing.replace;
+      if (needsFile && (!file || file.size > 10 * 1024 * 1024))
         throw Error("Choose a PDF up to 10 MB.");
       const value =
         outcome && outcome !== "even"
@@ -136,24 +190,22 @@ function TaxDocuments(props: Props) {
           : outcome === "even"
             ? 0
             : undefined;
-      await props.upload({
-        year,
-        person,
+      const metadata = {
         type,
-        filename: file.name,
-        data: await readUploadBase64(file),
         outcome,
         ...(value === undefined ? {} : { amount: value }),
-      });
-      setFile(undefined);
-      resetFile(fileVersion + 1);
-      setType("Tax return");
-      setOutcome("");
-      setAmount("");
-      await query.invalidateQueries({
-        queryKey: ["tax-documents", ...props.scope, year],
-      });
-      setStatus("Document saved.");
+      };
+      const upload =
+        needsFile && file
+          ? { filename: file.name, data: await readUploadBase64(file) }
+          : undefined;
+      if (editing) await props.update(editing.item, { ...metadata, ...upload });
+      else if (upload)
+        await props.upload({ ...metadata, ...upload, year, person });
+      resetEditor();
+      if (editing) setOpen(false);
+      await refresh();
+      setStatus(editing?.replace ? "Document replaced." : "Document saved.");
     } catch (error) {
       setError(errText(error));
     } finally {
@@ -190,7 +242,7 @@ function TaxDocuments(props: Props) {
                 step="1"
                 onChange={(event) => {
                   setYear(event.currentTarget.value);
-                  setError("");
+                  resetEditor();
                   setStatus("");
                 }}
               />
@@ -260,13 +312,41 @@ function TaxDocuments(props: Props) {
                           {item.person} · {item.filename}
                         </p>
                       </div>
-                      <a
-                        href={props.link(item)}
-                        className="tw:text-sm tw:font-medium tw:text-accent"
-                        aria-label={`Download ${item.filename}`}
-                      >
-                        Download
-                      </a>
+                      <div className="tw:flex tw:items-center tw:gap-2">
+                        <a
+                          href={props.link(item)}
+                          className="tw:text-sm tw:font-medium tw:text-accent"
+                          aria-label={`Download ${item.filename}`}
+                        >
+                          Download
+                        </a>
+                        <MenuActions label={`Actions for ${item.filename}`}>
+                          <Menu.Item
+                            className={menuItemClass}
+                            disabled={busy}
+                            onClick={() => edit(item, false)}
+                          >
+                            Edit details
+                          </Menu.Item>
+                          <Menu.Item
+                            className={menuItemClass}
+                            disabled={busy}
+                            onClick={() => edit(item, true)}
+                          >
+                            Replace PDF
+                          </Menu.Item>
+                          <Menu.Item
+                            className={menuItemClass}
+                            disabled={busy}
+                            onClick={() => {
+                              setRemoveError("");
+                              setRemoving(item);
+                            }}
+                          >
+                            Remove document
+                          </Menu.Item>
+                        </MenuActions>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -282,21 +362,32 @@ function TaxDocuments(props: Props) {
             open={open}
             onToggle={(event) => setOpen(event.currentTarget.open)}
           >
-            <summary className="tw:cursor-pointer tw:font-medium">
-              Add document
+            <summary ref={heading} className="tw:cursor-pointer tw:font-medium">
+              {editing
+                ? editing.replace
+                  ? "Replace PDF"
+                  : "Edit document details"
+                : "Add document"}
             </summary>
+            {editing && (
+              <p className="tw:my-2 tw:text-sm tw:wrap-anywhere">
+                {editing.item.filename}
+              </p>
+            )}
             <form
               className="pulse-financial-form tw:mt-2"
               onSubmit={(event) => void submit(event)}
             >
               <div className="pulse-financial-fields">
-                <SelectField
-                  label="Person"
-                  value={person}
-                  disabled={busy}
-                  options={props.owners}
-                  change={setPerson}
-                />
+                {!editing && (
+                  <SelectField
+                    label="Person"
+                    value={person}
+                    disabled={busy}
+                    options={props.owners}
+                    change={setPerson}
+                  />
+                )}
                 <SelectField
                   label="Document type"
                   value={type}
@@ -308,20 +399,22 @@ function TaxDocuments(props: Props) {
                     setAmount("");
                   }}
                 />
-                <div className="pulse-financial-field tw:col-span-full">
-                  <label htmlFor={`${id}-file`}>PDF document</label>
-                  <input
-                    id={`${id}-file`}
-                    key={fileVersion}
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    disabled={busy}
-                    required
-                    onChange={(event) =>
-                      setFile(event.currentTarget.files?.[0])
-                    }
-                  />
-                </div>
+                {(!editing || editing.replace) && (
+                  <div className="pulse-financial-field tw:col-span-full">
+                    <label htmlFor={`${id}-file`}>PDF document</label>
+                    <input
+                      id={`${id}-file`}
+                      key={fileVersion}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      disabled={busy}
+                      required
+                      onChange={(event) =>
+                        setFile(event.currentTarget.files?.[0])
+                      }
+                    />
+                  </div>
+                )}
                 {canOutcome && (
                   <SelectField
                     label="Return result"
@@ -342,9 +435,29 @@ function TaxDocuments(props: Props) {
                     />
                   )}
               </div>
-              <div>
-                <Button type="submit" disabled={busy || !valid || !person}>
-                  Save document
+              <div className="tw:flex tw:flex-wrap tw:gap-2">
+                {editing && (
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => {
+                      resetEditor();
+                      setOpen(false);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  disabled={busy || !valid || (!editing && !person)}
+                >
+                  {editing
+                    ? editing.replace
+                      ? "Replace PDF"
+                      : "Save changes"
+                    : "Save document"}
                 </Button>
               </div>
             </form>
@@ -360,6 +473,45 @@ function TaxDocuments(props: Props) {
             </p>
           )}
         </div>
+        {removing && (
+          <Dialog
+            open
+            onOpenChange={(open, event) => {
+              if (busy) event.cancel();
+              else if (!open) setRemoving(undefined);
+            }}
+          >
+            <DialogContent>
+              <DialogTitle>Remove tax document</DialogTitle>
+              <DialogDescription className="tw:wrap-anywhere">
+                Remove “{removing.filename}” from Pulse? Historical backups may
+                still contain this PDF.
+              </DialogDescription>
+              {removeError && (
+                <p role="alert" className="tw:text-negative">
+                  {removeError}
+                </p>
+              )}
+              <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setRemoving(undefined)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="outline"
+                  className="tw:text-negative"
+                  disabled={busy}
+                  onClick={() => void removeDocument(removing)}
+                >
+                  Remove document
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </DialogContent>
     </Dialog>
   );

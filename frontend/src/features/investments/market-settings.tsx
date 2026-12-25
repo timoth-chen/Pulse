@@ -26,12 +26,15 @@ type Connection = {
   lastError?: string;
   sourceAvailable?: boolean;
 };
+type Pending = { id: string; accountId: string; date: string; start: string };
 type Input = { queryId: string; token: string; enabled: boolean };
 type Props = {
   scope: string;
   accounts: Account[];
   configured: boolean;
-  read: (signal: AbortSignal) => Promise<{ connections: Connection[] }>;
+  read: (
+    signal: AbortSignal,
+  ) => Promise<{ connections: Connection[]; pending: Pending[] }>;
   save: (
     accountId: string,
     input: Input,
@@ -39,6 +42,7 @@ type Props = {
   sync: (accountId: string) => Promise<string>;
   remove: (accountId: string) => Promise<void>;
   quotes: () => Promise<string>;
+  review: (id: string) => Promise<void>;
   close: () => void;
 };
 const client = new QueryClient({
@@ -56,6 +60,7 @@ function Settings({
   sync,
   remove,
   quotes,
+  review,
   close,
 }: Props) {
   const id = useId();
@@ -106,9 +111,7 @@ function Settings({
       const input = form.elements.namedItem("token");
       if (input instanceof HTMLInputElement) input.value = "";
       setSavedConnection(result.connection);
-      setStatus("Connection saved. Requesting the latest IBKR report…");
-      await data.refetch();
-      setStatus(await sync(account.id));
+      setStatus("Connection saved.");
       await data.refetch();
       setSelection(undefined);
     });
@@ -155,12 +158,10 @@ function Settings({
               </section>
               {!!accounts.length && (
                 <section className="tw:grid tw:gap-2">
-                  <h3 className="tw:m-0 tw:text-base">IBKR nightly sync</h3>
+                  <h3 className="tw:m-0 tw:text-base">IBKR Flex</h3>
                   <p className="tw:m-0 tw:text-sm tw:text-subtle">
-                    Sync now and enabled nightly sync apply validated IBKR
-                    reports to the linked account. For a file you downloaded
-                    yourself, choose Investments in Imports to review it before
-                    saving.
+                    Retrieve a report now or schedule nightly retrieval. Each
+                    report needs approval before it updates the linked account.
                   </p>
                   {data.error ? (
                     <div className="tw:grid tw:justify-items-start tw:gap-2">
@@ -181,6 +182,9 @@ function Settings({
                   ) : (
                     <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0">
                       {accounts.map((account) => {
+                        const pending = data.data.pending.filter(
+                          (row) => row.accountId === account.id,
+                        );
                         const connection = data.data.connections.find(
                           (row) => row.accountId === account.id,
                         );
@@ -196,8 +200,8 @@ function Settings({
                               <p className="tw:m-0 tw:text-sm tw:text-subtle">
                                 {connection
                                   ? connection.enabled
-                                    ? "Nightly sync on"
-                                    : "Automatic sync paused"
+                                    ? "Nightly retrieval on"
+                                    : "Nightly retrieval paused"
                                   : "Disconnected"}
                                 {connection?.lastReportDate
                                   ? " · Report " +
@@ -206,13 +210,33 @@ function Settings({
                                       ? " · Original XML archived"
                                       : "")
                                   : connection
-                                    ? " · First sync needed"
+                                    ? " · Waiting for the first report"
                                     : ""}
                               </p>
+                              {!!pending.length && (
+                                <ul
+                                  aria-label={`Pending Flex reports for ${account.name}`}
+                                  className="tw:mt-2 tw:grid tw:list-none tw:gap-1 tw:p-0"
+                                >
+                                  {pending.map((draft) => (
+                                    <li key={draft.id}>
+                                      <Button
+                                        variant="link"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          void run(() => review(draft.id))
+                                        }
+                                      >
+                                        Review {dateText(draft.date)}
+                                      </Button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
                               {connection?.lastError && (
                                 <p className="tw:m-0 tw:text-sm tw:text-negative tw:wrap-anywhere">
                                   {connection.lastAttemptAt
-                                    ? `Sync failed on ${dateText(connection.lastAttemptAt.slice(0, 10))}. `
+                                    ? `Retrieval failed on ${dateText(connection.lastAttemptAt.slice(0, 10))}. `
                                     : ""}
                                   {connection.lastError}
                                 </p>
@@ -233,7 +257,7 @@ function Settings({
                                     })
                                   }
                                 >
-                                  Sync now
+                                  Retrieve report
                                 </Button>
                               )}
                               <Button
@@ -321,8 +345,9 @@ function Settings({
               {confirm ? (
                 <div className="tw:grid tw:justify-items-start tw:gap-2">
                   <p className="tw:m-0 tw:text-sm">
-                    Disconnect Flex and stop scheduled updates for this account?
-                    Imported records are retained.
+                    Disconnect Flex and stop scheduled retrieval? Reports
+                    already retrieved will remain available for review. Imported
+                    records are retained.
                   </p>
                   <div className="tw:flex tw:flex-wrap tw:gap-2">
                     <Button
@@ -376,7 +401,7 @@ function Settings({
                     </Button>
                   )}
                   <Button type="submit" disabled={busy}>
-                    Save &amp; sync
+                    Save connection
                   </Button>
                 </div>
               )}

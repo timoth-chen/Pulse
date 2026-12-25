@@ -143,12 +143,17 @@ function prepare(db,setup,date,viewer){db=require("../budget/budget-repayments")
  input.extra=input.extra.filter(row=>row.amount!==0);
  for(const row of setup.charges||[]){const card=db.accounts.find(a=>a.id===row.cardId);if(!card)continue;const amount=Math.round(row.amount*(1+row.feePercent/100)*100)/100;for(const on of recurring(row.date,row.frequency,date,end)){if(matches(db,card,on,-amount,row.label,date,false,used)){confirmed.push({label:row.label,date:on,amount:-amount});continue;}input.plannedCharges.push({...row,date:on,amount});}}
  const known=new Set(input.extra.map(row=>row.id));
- for(const b of db.bills.filter(bill=>bill.payFromAccountId===account.id&&bill.direction!=='incoming'&&bill.nextDueDate&&bill.nextDueDate<date)){
-  const key='bill:'+b.id+':'+b.nextDueDate;
-  if(!require('../bills/schedule').active(b,b.nextDueDate)||known.has(key)||input.plannedCharges.some(row=>row.id===key))continue;
-  const remaining=settlements.remainingScheduled(db,b,b.nextDueDate,splitSettlements,date);
-  if(remaining&&!b.settlementCounterparty&&splitSettlements.some(row=>row.billId===b.id&&row.dueDate===b.nextDueDate))
-   unscheduled.push({id:key,label:b.name,amount:-remaining,dueDate:b.nextDueDate});
+ const { reopenedDates }=require('../bills/payment-corrections');
+ for(const b of db.bills.filter(bill=>bill.payFromAccountId===account.id&&bill.direction!=='incoming'&&!bill.settlementCounterparty)){
+  const corrected=reopenedDates(b);
+  for(const dueDate of new Set([b.nextDueDate,...corrected])){
+   if(!dueDate||dueDate>=date||!require('../bills/schedule').active(b,dueDate))continue;
+   const key='bill:'+b.id+':'+dueDate;
+   if(known.has(key)||input.plannedCharges.some(row=>row.id===key))continue;
+   if(!corrected.includes(dueDate)&&!splitSettlements.some(row=>row.billId===b.id&&row.dueDate===dueDate))continue;
+   const remaining=settlements.remainingScheduled(db,b,dueDate,splitSettlements,date);
+   if(remaining)unscheduled.push({id:key,label:b.name,amount:-remaining,dueDate});
+  }
  }
  input.unscheduledObligations=unscheduled;
  input.unscheduledReserve=unscheduled.reduce((total,entry)=>total+Math.max(0,-settlements.cents(entry.amount)),0)/100;

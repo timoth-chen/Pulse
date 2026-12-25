@@ -89,3 +89,60 @@ for (const [label, domain] of [
     }
   });
 }
+
+test("protected replacements are versioned and an unpublished file cannot hide the current PDF", () => {
+  const directory = createVerificationDirectory("tax-document-replacement");
+  try {
+    const store = compiled.createTaxDocumentStore(directory);
+    const saved = store.save(
+      compiled.prepareDocument(input, people, owner, id),
+    );
+    const oldPath = store.find("2026", id, owner).path;
+    const incomplete = path.join(
+      path.dirname(oldPath),
+      `${id}.52ce2f4f-163d-456b-85ba-9124894a3f79.pdf`,
+    );
+    fs.writeFileSync(incomplete, "Unpublished synthetic bytes", {
+      mode: 0o600,
+    });
+    assert.deepEqual(store.list("2026", owner), [saved]);
+    assert.deepEqual(fs.readFileSync(store.find("2026", id, owner).path), pdf);
+    const metadata = {
+      revision: 0,
+      type: "Notice of assessment",
+      amount: 50,
+      outcome: "refund",
+    };
+    assert.equal(store.change("2026", id, () => false, metadata).status, 404);
+    assert.throws(
+      () => store.change("2026", id, owner, { ...metadata, data: "YQ==" }),
+      /Choose a PDF/,
+    );
+    assert.deepEqual(fs.readFileSync(oldPath), pdf);
+    const replacement = Buffer.from(
+      "%PDF-1.4\n% Synthetic replacement\n%%EOF\n",
+    );
+    const changed = store.change("2026", id, owner, {
+      ...metadata,
+      filename: "..\\protected-replacement.pdf",
+      data: replacement.toString("base64"),
+    });
+    assert.equal(changed.status, 200);
+    assert.equal(changed.item.id, id);
+    assert.equal(changed.item.filename, "protected-replacement.pdf");
+    assert.equal(changed.item.addedAt, saved.addedAt);
+    assert.equal(changed.item.amount, 50);
+    assert.equal(changed.item.revision, 1);
+    assert.equal(Object.hasOwn(changed.item, "blob"), false);
+    assert.equal(fs.existsSync(oldPath), false);
+    const current = store.find("2026", id, owner).path;
+    assert.deepEqual(fs.readFileSync(current), replacement);
+    assert.equal(store.remove("2026", id, owner, "0"), 409);
+    assert.equal(store.remove("2026", id, owner, "1"), 200);
+    assert.equal(store.remove("2026", id, owner, "1"), 404);
+    assert.equal(fs.existsSync(current), false);
+    assert.deepEqual(store.list("2026", owner), []);
+  } finally {
+    removeVerificationDirectory(directory);
+  }
+});

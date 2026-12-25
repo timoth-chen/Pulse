@@ -154,6 +154,7 @@ export type DashboardReport = {
       statementDate: string;
     }[];
     reviewTransactions: number;
+    flexReports?: number;
     staleAccounts: {
       id: string;
       name: string;

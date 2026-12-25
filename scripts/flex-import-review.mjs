@@ -84,7 +84,7 @@ try {
   assert.equal((await context.request.post(`${endpoint}/commit`, { data: {} })).status(), 400);
   const dialog = page.getByRole("dialog", { name: "Review IBKR Flex report" });
   await dialog.getByText("$43.00 CAD", { exact: true }).waitFor();
-  const approve = dialog.getByRole("button", { name: "Save reviewed Flex report" });
+  const approve = dialog.getByRole("button", { name: "Approve Flex report" });
   assert.equal(await approve.isDisabled(), true);
   await page.screenshot({ path: join(output, "flex-approval-390.png") });
   await dialog.getByRole("checkbox", { name: /I checked the account/ }).click();

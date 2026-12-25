@@ -162,10 +162,10 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v324"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v325"));
   assert.ok(
     !cache.some(({ name }) =>
-      /^household-finance-v(305|31[1-9]|32[0-3])$/.test(name),
+      /^household-finance-v(305|31[1-9]|32[0-4])$/.test(name),
     ),
   );
   assert.ok(cache.some((item) => item.name === "pulse-unrelated-review"));

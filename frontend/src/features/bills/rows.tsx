@@ -17,6 +17,7 @@ import {
 import { ActionTooltip } from "../../components/ui/action-tooltip";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Menu, MenuActions, menuItemClass } from "../../components/ui/menu";
 import { type AmountScope, OccurrenceAmount } from "./occurrence-amount";
 import { BillPriorityBadge } from "./priority-badge";
 import type { Account, AgendaRow, Bill, BillPriority } from "./types";
@@ -49,6 +50,7 @@ export function PaymentAction({
 
 export type RowActions = {
   edit: (bill: Bill) => void;
+  correct: (bill: Bill, row: AgendaRow) => void;
   pay: (bill: Bill, row: AgendaRow) => void;
   saveAmount: (
     id: string,
@@ -68,6 +70,7 @@ type BillListProps = {
   collapsed?: boolean;
   sectionState?: BillPriority["state"];
   canPay?: boolean;
+  allowCorrections?: boolean;
   confirmStatement?: (row: AgendaRow) => Promise<void>;
   checking?: string;
   statementTarget?: (row: AgendaRow) => Ref<HTMLButtonElement> | undefined;
@@ -114,6 +117,7 @@ export function BillList({
   collapsed,
   sectionState,
   canPay,
+  allowCorrections,
   confirmStatement,
   checking,
   statementTarget,
@@ -293,91 +297,125 @@ export function BillList({
                     </a>
                   )
                 )}
-                {bill && (
-                  <Popover.Root>
-                    <ActionTooltip label="Bill details">
-                      <Popover.Trigger
-                        render={<Button variant="ghost" size="icon" />}
-                        aria-label={`Details for ${row.name}`}
-                      >
-                        <Ellipsis aria-hidden />
-                      </Popover.Trigger>
-                    </ActionTooltip>
-                    <Popover.Portal>
-                      <Popover.Positioner
-                        sideOffset={6}
-                        align="end"
-                        className="tw:z-[150]"
-                      >
-                        <Popover.Popup className="pulse-dashboard-ui pulse-panel tw:grid tw:w-72 tw:max-w-[calc(100vw-2rem)] tw:gap-2 tw:text-sm tw:shadow-xl">
-                          <Popover.Title className="tw:m-0 tw:font-semibold">
-                            {row.name}
-                          </Popover.Title>
-                          {account && (
-                            <AccountLabel
-                              name={account.name}
-                              type={account.type}
-                            />
-                          )}
-                          {row.dueDate && row.dueDate !== date && (
-                            <span>Due {dateText(row.dueDate)}</span>
-                          )}
-                          {row.providerDueDate && (
-                            <span>
-                              Provider receives {dateText(row.providerDueDate)}
-                            </span>
-                          )}
-                          {row.statementCloseDate && (
-                            <span>
-                              Statement closed{" "}
-                              {dateText(row.statementCloseDate)}
-                            </span>
-                          )}
-                          {row.statement && (
-                            <span>
-                              Statement {dateText(row.statement.date)}
-                              {row.statement.needsReview
-                                ? " · Review amount"
-                                : row.statement.reviewed
-                                  ? " · Checked"
-                                  : ""}
-                            </span>
-                          )}
-                          {!!row.offset && (
-                            <span>
-                              {money(row.offset)} settled through an offset
-                            </span>
-                          )}
-                          {!!row.processingFee && (
-                            <span>
-                              Provider {money(row.baseAmount ?? 0)} · Fee{" "}
-                              {money(row.processingFee)}
-                            </span>
-                          )}
-                          {row.endDate && (
-                            <span>Last charge {dateText(row.endDate)}</span>
-                          )}
-                          {row.note && (
-                            <p className="tw:m-0 tw:wrap-anywhere">
-                              {row.note}
-                            </p>
-                          )}
-                          <div className="tw:flex tw:flex-wrap tw:gap-2">
-                            {bill && (
-                              <Popover.Close
-                                render={
-                                  <Button variant="outline" size="compact" />
-                                }
-                                onClick={() => actions.edit(bill)}
-                              >
-                                Edit bill
-                              </Popover.Close>
+                {allowCorrections && bill && row.billId && !row.correction ? (
+                  <MenuActions label={`Payment actions for ${row.name}`}>
+                    <Menu.Item
+                      className={menuItemClass}
+                      onClick={() => actions.correct(bill, row)}
+                    >
+                      {row.transactionId
+                        ? "Remove payment link"
+                        : "Undo payment confirmation"}
+                    </Menu.Item>
+                    {typeof row.manualConfirmation === "object" &&
+                      row.manualConfirmation.id && (
+                        <Menu.Item
+                          className={menuItemClass}
+                          onClick={() => {
+                            const manual =
+                              typeof row.manualConfirmation === "object"
+                                ? row.manualConfirmation.id
+                                : undefined;
+                            if (manual)
+                              actions.correct(bill, {
+                                ...row,
+                                id: manual,
+                                transactionId: undefined,
+                              });
+                          }}
+                        >
+                          Undo payment confirmation
+                        </Menu.Item>
+                      )}
+                  </MenuActions>
+                ) : (
+                  bill && (
+                    <Popover.Root>
+                      <ActionTooltip label="Bill details">
+                        <Popover.Trigger
+                          render={<Button variant="ghost" size="icon" />}
+                          aria-label={`Details for ${row.name}`}
+                        >
+                          <Ellipsis aria-hidden />
+                        </Popover.Trigger>
+                      </ActionTooltip>
+                      <Popover.Portal>
+                        <Popover.Positioner
+                          sideOffset={6}
+                          align="end"
+                          className="tw:z-[150]"
+                        >
+                          <Popover.Popup className="pulse-dashboard-ui pulse-panel tw:grid tw:w-72 tw:max-w-[calc(100vw-2rem)] tw:gap-2 tw:text-sm tw:shadow-xl">
+                            <Popover.Title className="tw:m-0 tw:font-semibold">
+                              {row.name}
+                            </Popover.Title>
+                            {account && (
+                              <AccountLabel
+                                name={account.name}
+                                type={account.type}
+                              />
                             )}
-                          </div>
-                        </Popover.Popup>
-                      </Popover.Positioner>
-                    </Popover.Portal>
-                  </Popover.Root>
+                            {row.dueDate && row.dueDate !== date && (
+                              <span>Due {dateText(row.dueDate)}</span>
+                            )}
+                            {row.providerDueDate && (
+                              <span>
+                                Provider receives{" "}
+                                {dateText(row.providerDueDate)}
+                              </span>
+                            )}
+                            {row.statementCloseDate && (
+                              <span>
+                                Statement closed{" "}
+                                {dateText(row.statementCloseDate)}
+                              </span>
+                            )}
+                            {row.statement && (
+                              <span>
+                                Statement {dateText(row.statement.date)}
+                                {row.statement.needsReview
+                                  ? " · Review amount"
+                                  : row.statement.reviewed
+                                    ? " · Checked"
+                                    : ""}
+                              </span>
+                            )}
+                            {!!row.offset && (
+                              <span>
+                                {money(row.offset)} settled through an offset
+                              </span>
+                            )}
+                            {!!row.processingFee && (
+                              <span>
+                                Provider {money(row.baseAmount ?? 0)} · Fee{" "}
+                                {money(row.processingFee)}
+                              </span>
+                            )}
+                            {row.endDate && (
+                              <span>Last charge {dateText(row.endDate)}</span>
+                            )}
+                            {row.note && (
+                              <p className="tw:m-0 tw:wrap-anywhere">
+                                {row.note}
+                              </p>
+                            )}
+                            <div className="tw:flex tw:flex-wrap tw:gap-2">
+                              {bill && (
+                                <Popover.Close
+                                  render={
+                                    <Button variant="outline" size="compact" />
+                                  }
+                                  onClick={() => actions.edit(bill)}
+                                >
+                                  Edit bill
+                                </Popover.Close>
+                              )}
+                            </div>
+                          </Popover.Popup>
+                        </Popover.Positioner>
+                      </Popover.Portal>
+                    </Popover.Root>
+                  )
                 )}
               </div>
             }

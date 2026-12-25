@@ -64,6 +64,14 @@ test("release preflight excludes local canaries and refuses committed private fi
   assert.match(blocked.stderr, /preflight rejected/);
 
   git("checkout", "--quiet", approved);
+  write("frontend/src/document-canary.ts", "%PDF-1.4\nSynthetic mislabeled document");
+  git("add", "frontend/src/document-canary.ts");
+  git("commit", "--quiet", "-m", "Synthetic protected content in an allowed path");
+  const content = spawnSync(process.execPath, [command, git("rev-parse", "HEAD"), "--check"], { encoding: "utf8" });
+  assert.equal(content.status, 1);
+  assert.match(content.stderr, /protected content/);
+
+  git("checkout", "--quiet", approved);
   symlinkSync("../../package.json", join(work, "frontend/src/canary.ts"));
   git("add", "frontend/src/canary.ts");
   git("commit", "--quiet", "-m", "Synthetic symbolic link");

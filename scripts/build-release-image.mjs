@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, rmSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,7 @@ const assetPath =
 const privateDirectory =
   /(?:^|[\/._-])(?:data|backups?|restore|recovery|rehearsal|receipts?|credentials?|private|secrets?|logs?|outputs|attachments|(?:tax|payroll|investment)-documents)(?=$|[\/._-])/i;
 const privateFile =
-  /(?:^|\/)(?:\.env[^/]*|\.npmrc|\.netrc|pulse\.env|ibkr-flex\.json|db(?:\.pre-sqlite[^/]*)?\.json)$|\.(?:db|sqlite3?|pdf|csv|ofx|qfx|xlsx?|zip|gz|log|pem|key|p12|pfx)(?:-(?:wal|shm))?$/i;
+  /(?:^|\/)(?:\.env[^/]*|\.npmrc|\.netrc|pulse\.env|ibkr-flex\.json|(?:secrets?|credentials?)\.json|db(?:\.pre-sqlite[^/]*)?\.json)$|\.(?:db|sqlite3?|pdf|csv|ofx|qfx|xlsx?|zip|gz|log|pem|key|p12|pfx)(?:-(?:wal|shm)|\.(?:bak|old))?$/i;
 
 function git(...args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" });
@@ -52,6 +52,7 @@ function build(revision, mode, image) {
     const regular = type === "blob" && ["100644", "100755"].includes(permissions);
     const knownNonBuildFixture = path === ".env.example" || path === "sample-monarch-export.csv";
     const prohibited = (privateFile.test(path) && !knownNonBuildFixture) ||
+      /(?:^|\/)(?:\.ssh|\.aws)\//i.test(path) ||
       (!entryFiles.has(path) && privateDirectory.test(path.split("/").slice(0, -1).join("/"))) ||
       (application && !entryFiles.has(path) && /(?:^|\/)(?:private|secrets?|credentials?)[_.-]/i.test(path));
     if (prohibited || application && !approved || approved && !regular) {
@@ -72,6 +73,12 @@ function build(revision, mode, image) {
       .split("\n").filter((path) => path && !path.endsWith("/")).sort();
     if (JSON.stringify(actual) !== JSON.stringify(paths.sort()))
       throw new Error("Release archive differs from the approved file manifest.");
+    const inspected = join(work, "inspect");
+    mkdirSync(inspected, { mode: 0o700 });
+    execFileSync("tar", ["-xf", archive, "-C", inspected]);
+    const protectedContent = /^(?:SQLite format 3\0|%PDF-)|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-(?:proj|svcacct)-[A-Za-z0-9_-]{30,}/;
+    if (paths.some((path) => protectedContent.test(readFileSync(join(inspected, path), "utf8"))))
+      throw new Error("Release preflight rejected protected content in an approved path.");
     console.log(`Release preflight passed for ${revision} (${paths.length} files).`);
     if (mode === "--check") return;
     if (mode === "--manifest") {

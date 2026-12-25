@@ -97,3 +97,65 @@ export function RecordPayment({
     </Dialog>
   );
 }
+
+export function CorrectBillPayment({
+  row,
+  submit,
+  close,
+}: {
+  row: AgendaRow;
+  submit: () => Promise<void>;
+  close: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const label = row.transactionId
+    ? "Remove payment link"
+    : "Undo payment confirmation";
+  const due = row.dueDate || row.date;
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      await submit();
+      close();
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Unable to correct payment",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open, event) => {
+        if (saving) event.cancel();
+        else if (!open) close();
+      }}
+    >
+      <DialogContent>
+        <div className="tw:pr-8">
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>
+            {row.name}
+            {due && ` · Due ${dateText(due)}`}.
+            {row.transactionId
+              ? " The recorded bank transaction stays in Transactions. Any separate confirmation or other payment remains in place."
+              : " Pulse will recalculate the remaining amount for this occurrence."}
+          </DialogDescription>
+        </div>
+        {error && <FormStatus>{error}</FormStatus>}
+        <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+          <Button variant="outline" disabled={saving} onClick={close}>
+            Cancel
+          </Button>
+          <Button disabled={saving} onClick={() => void save()}>
+            {label}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

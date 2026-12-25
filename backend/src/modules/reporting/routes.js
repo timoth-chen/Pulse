@@ -64,17 +64,42 @@ module.exports = (app, { requireAuth, readFinancialDb, getDb, saveDb, id }) => {
     } catch (error) {
       return res.status(400).json({ error: error.message });
     }
-    const item = { id: id(), userId: req.user.id, ...input };
+    const item = { id: id(), userId: req.user.id, revision: 1, ...input };
     getDb().reportViews.push(item);
+    saveDb();
+    res.json({ item });
+  });
+  const stale = (res) =>
+    res.status(409).json({ error: "This report changed. Reopen it before trying again." });
+  const ownView = (req) => getDb().reportViews.find(
+    (view) => view.id === req.params.id && view.userId === req.user.id,
+  );
+  app.put("/api/report-views/:id", requireAuth, (req, res) => {
+    const item = ownView(req);
+    if (!item) return res.sendStatus(404);
+    const revision = item.revision ?? 0;
+    if (req.body?.revision !== revision) return stale(res);
+    let input;
+    try {
+      input = reportViewInput(req.body);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+    Object.assign(item, input, { revision: revision + 1 });
     saveDb();
     res.json({ item });
   });
   app.delete("/api/report-views/:id", requireAuth, (req, res) => {
     const db = getDb();
-    db.reportViews = db.reportViews.filter(
-      (view) => view.id !== req.params.id || view.userId !== req.user.id,
-    );
-    saveDb();
+    const item = ownView(req);
+    const { revision } = req.query;
+    if (!item && revision !== undefined) return res.sendStatus(404);
+    if (item) {
+      if (revision !== undefined && revision !== String(item.revision ?? 0))
+        return stale(res);
+      db.reportViews.splice(db.reportViews.indexOf(item), 1);
+      saveDb();
+    }
     res.json({ ok: true });
   });
 };

@@ -87,7 +87,7 @@ function MappingPreview({ state }: { state: SampleState }) {
                   <span className="tw:text-subtle">{dateText(date)}</span>
                 </div>
                 {error || amount === null ? (
-                  <span className="tw:text-subtle">
+                  <span className="tw:font-medium tw:text-negative">
                     {error || "Amount unavailable"}
                   </span>
                 ) : (
@@ -133,10 +133,17 @@ function ColumnMapping({
       className="tw:m-0 tw:grid tw:min-w-0 tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-[13px] tw:max-[500px]:grid-cols-[minmax(6rem,1fr)_minmax(0,2fr)]"
       key={key}
     >
-      <span>{label}</span>
+      <span>
+        {label}
+        {(key === "date" || key === "merchant") && (
+          <span className="tw:block tw:text-xs tw:text-subtle">Required</span>
+        )}
+      </span>
       <select
         className="tw:min-w-0 tw:w-full"
         data-bank-column={key}
+        aria-label={label}
+        required={key === "date" || key === "merchant"}
         value={columns[key] ?? ""}
         onChange={(event) => {
           const next = { ...columns, [key]: event.currentTarget.value };
@@ -245,7 +252,8 @@ function SourceSample({
       <h4>{info.preset ? "Saved column mapping" : "Match your columns"}</h4>
       <p className="tw:my-2 tw:text-sm tw:text-subtle">
         Confirm the suggested date, description and amount columns. If the file
-        separates payments and deposits, match Money out and Money in.
+        separates payments and deposits, match Money out and Money in. Date,
+        Description and an amount mapping are required.
       </p>
       <section
         className="source-sample"

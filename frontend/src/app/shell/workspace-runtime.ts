@@ -688,6 +688,8 @@ export function createWorkspaceRuntime() {
     active: () => view() === "reports",
     read: api,
     post,
+    put,
+    remove: del,
     error: $("reportingError"),
   });
   const settingsLifecycle = routes.createSettingsLifecycle({
@@ -756,7 +758,17 @@ export function createWorkspaceRuntime() {
       return page === "cashflow" || page === "reports" ? page : undefined;
     },
     read: api,
-    save: (body) => post("/api/report-views", body),
+    save: (body, target) =>
+      target
+        ? put(`/api/report-views/${encodeURIComponent(target.id)}`, {
+            ...body,
+            revision: target.revision ?? 0,
+          })
+        : post("/api/report-views", body),
+    remove: (target) =>
+      del(
+        `/api/report-views/${encodeURIComponent(target.id)}?revision=${target.revision ?? 0}`,
+      ),
     openTransaction(transaction) {
       goView("transactions");
       void openTransactionDetail(transaction);

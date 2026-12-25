@@ -11,6 +11,7 @@ export function createReportingLifecycle<Transaction>({
   activeView,
   read,
   save,
+  remove,
   openTransaction,
   entity,
   taxDocuments,
@@ -22,6 +23,7 @@ export function createReportingLifecycle<Transaction>({
   activeView: () => Host["view"] | undefined;
   read: <T>(path: string, options?: { signal: AbortSignal }) => Promise<T>;
   save: Host["save"];
+  remove: Host["remove"];
   openTransaction: (transaction: Transaction) => void;
   entity: Host["entity"];
   taxDocuments: Host["taxDocuments"];
@@ -83,11 +85,16 @@ export function createReportingLifecycle<Transaction>({
           check();
           return data;
         },
-        async save(body) {
+        async save(body, target) {
           check();
-          const result = await save(body);
+          const result = await save(body, target);
           check();
           return result;
+        },
+        async remove(target) {
+          check();
+          await remove(target);
+          check();
         },
         async transaction(id) {
           try {

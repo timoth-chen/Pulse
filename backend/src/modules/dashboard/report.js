@@ -121,6 +121,19 @@ function dashboardReport({
     isTransferTx,
     alertStates,
   );
+  const { owns } = require("../investments/ibkr-flex-import");
+  const reviewAccounts = new Set(
+    view.accounts
+      .filter((account) => owns(account, viewer))
+      .map(({ id }) => id),
+  );
+  attention.flexReports = (db.investmentImports || []).filter(
+    (row) =>
+      row.connected &&
+      row.status === "review" &&
+      row.userId === viewer.id &&
+      reviewAccounts.has(row.accountId),
+  ).length;
   const transfersInPeriod = view.transfers.filter(
     (t) => t.date >= p.start && t.date <= p.end,
   );

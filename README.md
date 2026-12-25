@@ -216,7 +216,7 @@ node scripts/build-release-image.mjs "$(git rev-parse HEAD)" --build
 docker compose up -d             # then open http://localhost:8080
 # or:  npm install && npm start
 ```
-Build from an approved full commit ID. Use `--check` to validate the proposed context without running Docker. The builder sends only the checked application archive to Docker. Compose starts the resulting local image and mounts the data directory at runtime. Set `PULSE_IMAGE` to use a different local tag. Use `npm run dev` to exercise uncommitted edits.
+Build from an approved full commit ID. Use `--check` to validate the proposed context without running Docker. The builder sends only the checked application archive to Docker. Compose starts the resulting local image and mounts the data directory at runtime. Set `PULSE_IMAGE` to use a different local tag. Use `npm run dev` to exercise uncommitted edits. See [the checked build and recovery procedure](docs/MANDATORY_COMPLETION.md#docker-release-builds).
 
 Open it and you get a Netflix-style profile picker: **"Who's using it?"**
 Tap your name (or your partner's) and you're in — **no password, by the

@@ -94,8 +94,9 @@ try {
   const taxId = "8d8b1910-cf43-4f0d-a80c-79a678b9c910";
   const taxOwner = "Backup Demo";
   const taxScope = (name) => name === taxOwner;
-  const taxBytes = Buffer.from("%PDF-1.4\n% Synthetic backup fixture\n%%EOF\n");
-  const taxRecord = createTaxDocumentStore(source).save(
+  let taxBytes = Buffer.from("%PDF-1.4\n% Synthetic backup fixture\n%%EOF\n");
+  const taxStore = createTaxDocumentStore(source);
+  taxStore.save(
     prepareDocument(
       {
         year: "2026",
@@ -111,6 +112,19 @@ try {
       taxId,
     ),
   );
+  taxBytes = Buffer.from(
+    "%PDF-1.4\n% Synthetic replaced tax document\n%%EOF\n",
+  );
+  const taxReplacement = taxStore.change("2026", taxId, taxScope, {
+    revision: 0,
+    type: "Notice of assessment",
+    outcome: "refund",
+    amount: 91.23,
+    filename: "synthetic-tax-replacement.pdf",
+    data: taxBytes.toString("base64"),
+  });
+  assert.equal(taxReplacement.status, 200);
+  const taxRecord = taxReplacement.item;
   const flexSettings = Buffer.from(
     JSON.stringify([
       {

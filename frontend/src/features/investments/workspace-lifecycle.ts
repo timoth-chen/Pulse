@@ -466,6 +466,17 @@ export function createInvestmentsWorkspace({
         openInvestmentImportReview({
           stage,
           sourceUrl: scoped(`${endpoint}/source`),
+          async dismiss() {
+            if (!current())
+              throw Error(
+                "The import view changed. Reopen the investment review.",
+              );
+            await remove(scoped(endpoint));
+            if (current()) {
+              void refreshUploadHistory();
+              void refreshDashboard();
+            }
+          },
           async save(review) {
             if (!current())
               throw Error(
@@ -474,13 +485,20 @@ export function createInvestmentsWorkspace({
             await write(scoped(`${endpoint}/commit`), review);
             changed();
             if (!current()) return;
-            importSaved(
+            const result =
               stage.kind === "flex"
-                ? "Flex report saved. The linked investment account has been updated."
-                : "Investment data saved. No trades or cash transactions were created.",
-            );
+                ? "Flex report approved. The linked investment account has been updated."
+                : "Investment data saved. No trades or cash transactions were created.";
             void refreshUploadHistory();
-            if (active()) void portfolio.enter({ fresh: true });
+            if (active()) {
+              await portfolio.enter({ fresh: true });
+              if (current())
+                status.textContent = [result, status.textContent]
+                  .filter(Boolean)
+                  .join(" ");
+            } else {
+              importSaved(result);
+            }
           },
         }),
       );
@@ -680,14 +698,31 @@ export function createInvestmentsWorkspace({
           async sync(id) {
             capture.check();
             const { result } = await write<{
-              result: { date: string; holdings: number; valueCAD: number };
+              result: {
+                date: string;
+                status: "review" | "saved" | "discarded";
+              };
             }>(capture.scoped(`${path}/${encodeURIComponent(id)}/sync`), {});
-            changed();
-            if (capture.current()) {
-              await portfolio.enter({ fresh: true });
-              void refreshDashboard();
-            }
-            return `IBKR updated through ${dateText(result.date)}. ${result.holdings} holdings · ${money(result.valueCAD)} CAD.`;
+            capture.check();
+            void refreshUploadHistory();
+            void refreshDashboard();
+            const date = dateText(result.date);
+            if (result.status === "saved")
+              return `The report through ${date} was already approved.`;
+            if (result.status === "discarded")
+              return `The report through ${date} was previously dismissed.`;
+            return `Report through ${date} is ready for review.`;
+          },
+          async review(id) {
+            capture.check();
+            const { stage } = await read<{ stage: Stage }>(
+              capture.scoped(
+                `/api/investments/imports/${encodeURIComponent(id)}`,
+              ),
+            );
+            capture.check();
+            close("settings");
+            await openImport(stage);
           },
           async quotes() {
             capture.check();

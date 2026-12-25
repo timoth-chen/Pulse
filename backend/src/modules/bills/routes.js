@@ -8,6 +8,7 @@ const cost = require('./cost');
 const { sync } = require('./matching');
 const { active, agenda, dates } = require('./schedule');
 const { isOccurrence, occurrence, splitPayments } = require('./settlements');
+const { correct } = require('./payment-corrections');
 const { candidates } = require('./candidates');
 
 const fields = [
@@ -41,7 +42,9 @@ module.exports = (app, {
     const days = Number(req.query.days);
     sync(getDb(), date);
     const view = readDb(req);
-    const result = agenda(view, date, [30, 60, 90].includes(days) ? days : 30);
+    const history = Number(req.query.history);
+    const result = agenda(view, date, [30, 60, 90].includes(days) ? days : 30,
+      req.query.history === "all" ? null : [90, 365].includes(history) ? history : 30);
     const owner = String(req.query.scopeOwner || '');
     const sharedTransfers = calendar.transferEntries(getDb(), view, result.historyFrom,
       result.end, owner, req.user.name, date, { includeUndated: true });
@@ -124,11 +127,13 @@ module.exports = (app, {
       name: bill.name,
       person: bill.person || '',
       date: paidDate,
+      recordedAt: new Date().toISOString(),
       amount: bill.lastAmount,
       accountId: bill.payFromAccountId || '',
       direction: bill.direction || 'outgoing',
       timing: paidDate < dueDate ? 'early' : paidDate > dueDate ? 'late' : 'on-time',
       dueDate,
+      ...(bill.frequency === 'one-time' && { closure: { status: bill.status || 'active' } }),
       ...(bill.paymentMethod === 'chexy' ? { providerDueDate: providerDate(bill, dueDate) } : {}),
     };
     db.billPayments.push(payment);
@@ -139,12 +144,30 @@ module.exports = (app, {
       const next = dates(bill, addDays(dueDate, 1), addDays(dueDate, 370))[0];
       bill.nextDueDate = next || step(dueDate);
     } else if (!step) {
+      if (payment.closure) bill.paymentClosureId = payment.id;
       bill.status = 'cancelled';
     }
     if (bill.paymentMethod === 'chexy')
       bill.providerDueDate = providerDate(bill, bill.nextDueDate) || bill.providerDueDate;
     saveDb();
     res.json({ ok: true, bill, payment });
+  });
+
+  app.post('/api/bills/:id/payments/:paymentId/correct', requireAuth, (req, res) => {
+    const db = getDb();
+    const bill = readDb(req).bills.find(row => row.id === req.params.id);
+    if (!bill) return res.status(404).json({ error: 'Bill unavailable in this owner view.' });
+    const result = correct(db, bill, req.params.paymentId, {
+      transactionId: String(req.body?.transactionId || ''),
+      today: todayStr(), actor: req.user.name, id: id(),
+    });
+    if (result.error) return res.status(409).json(result);
+    try {
+      saveDb();
+    } catch {
+      return res.status(500).json({ error: 'Could not correct the payment. Reload and try again.' });
+    }
+    res.json(result);
   });
 
   app.get('/api/bills-overview', requireAuth, (req, res) => {

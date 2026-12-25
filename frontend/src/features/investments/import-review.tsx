@@ -27,6 +27,7 @@ type Stage = {
   name: string;
   owner?: string;
   extractionError?: string;
+  status?: string;
 } & (
   | {
       kind: "positions";
@@ -47,6 +48,17 @@ type Stage = {
         cashCAD: number;
         stockCAD: number;
         accruedCAD: number;
+        closingPositions?: {
+          id: string;
+          symbol: string;
+          shares: number;
+          price: number;
+          currency: string;
+          fxRate: number;
+          bookCost: number | null;
+        }[];
+        closingCash?: { currency: string; amount: number }[];
+        activityCounts?: Record<string, number>;
       };
     }
 );
@@ -75,9 +87,16 @@ type Props = {
   sourceUrl: string;
   save: (review: Review) => Promise<void>;
   close: () => void;
+  dismiss?: () => Promise<void>;
 };
 
-function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
+function InvestmentImportReview({
+  stage,
+  sourceUrl,
+  save,
+  close,
+  dismiss,
+}: Props) {
   const id = useId();
   const sourceDate =
     stage.kind === "positions" ? stage.statementDate : undefined;
@@ -89,6 +108,25 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState("");
+  const [confirmDismiss, setConfirmDismiss] = useState(false);
+  const readOnly =
+    stage.kind === "flex" &&
+    (stage.status === "discarded" || stage.status === "saved");
+  async function discard() {
+    setSaving(true);
+    setError("");
+    try {
+      await dismiss?.();
+      setOpen(false);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not dismiss the report.",
+      );
+      setSaving(false);
+    }
+  }
   const positions = stage.kind === "positions";
   const title =
     stage.kind === "flex"
@@ -219,8 +257,53 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
                   </div>
                 ))}
               </dl>
+              {stage.flex.closingPositions && (
+                <details>
+                  <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">
+                    Positions and native prices
+                  </summary>
+                  <ul className="tw:my-1 tw:grid tw:gap-1 tw:ps-4 tw:text-sm">
+                    {stage.flex.closingPositions.map((row) => (
+                      <li key={row.id} className="tw:wrap-anywhere">
+                        {row.symbol} · {row.shares} shares · {row.price}{" "}
+                        {row.currency} per share
+                        {row.currency !== "CAD" &&
+                          ` · ${row.fxRate} CAD per ${row.currency}`}
+                        {row.bookCost === null
+                          ? " · Book cost unavailable"
+                          : ` · Book cost ${money(row.bookCost)} ${row.currency}`}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {stage.flex.closingCash?.map(({ currency, amount }) => (
+                <p className="tw:m-0 tw:text-sm" key={currency}>
+                  Closing cash · {money(amount)} {currency}
+                </p>
+              ))}
+              {stage.flex.activityCounts && !!stage.flex.activities && (
+                <details>
+                  <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">
+                    Activity by type
+                  </summary>
+                  <ul className="tw:my-1 tw:grid tw:gap-1 tw:ps-4 tw:text-sm">
+                    {Object.entries(stage.flex.activityCounts).map(
+                      ([type, count]) => (
+                        <li key={type}>
+                          {type} · {count}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                </details>
+              )}
               <p className="tw:m-0 tw:text-sm tw:text-subtle">
-                Saving updates the linked account from this closing statement.
+                {readOnly
+                  ? stage.status === "saved"
+                    ? "This report was approved."
+                    : "This report was dismissed."
+                  : "Approval updates the linked account from this closing statement. Confirm the account before posting. Correct the broker mapping in Accounts if it is wrong."}
               </p>
             </div>
           ) : (
@@ -410,21 +493,30 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
           ) : null}
         </form>
         <div className="tw:grid tw:gap-3">
-          <label
-            htmlFor={`${id}-verified`}
-            className="tw:flex tw:items-start tw:gap-2 tw:text-sm"
-          >
-            <Checkbox
-              id={`${id}-verified`}
-              checked={verified}
-              disabled={saving}
-              onCheckedChange={setVerified}
-            />
-            I checked the account, date, values and currency against the source.
-          </label>
+          {!readOnly && !confirmDismiss && (
+            <label
+              htmlFor={`${id}-verified`}
+              className="tw:flex tw:items-start tw:gap-2 tw:text-sm"
+            >
+              <Checkbox
+                id={`${id}-verified`}
+                checked={verified}
+                disabled={saving}
+                onCheckedChange={setVerified}
+              />
+              I checked the account, date, values and currency against the
+              source.
+            </label>
+          )}
           {error && (
             <p role="alert" className="tw:text-negative">
               {error}
+            </p>
+          )}
+          {confirmDismiss && (
+            <p className="tw:m-0 tw:text-sm">
+              Dismiss this draft? Its source remains in import history and the
+              portfolio stays unchanged.
             </p>
           )}
           <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
@@ -432,18 +524,33 @@ function InvestmentImportReview({ stage, sourceUrl, save, close }: Props) {
               type="button"
               variant="outline"
               disabled={saving}
-              onClick={() => setOpen(false)}
+              onClick={() =>
+                confirmDismiss ? setConfirmDismiss(false) : setOpen(false)
+              }
             >
-              Cancel
+              {readOnly ? "Close" : "Cancel"}
             </Button>
-            <Button type="submit" form={id} disabled={!verified || saving}>
-              Save reviewed{" "}
-              {stage.kind === "flex"
-                ? "Flex report"
-                : positions
-                  ? "positions"
-                  : "snapshot"}
-            </Button>
+            {!readOnly && stage.kind === "flex" && dismiss && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() =>
+                  confirmDismiss ? void discard() : setConfirmDismiss(true)
+                }
+              >
+                {confirmDismiss ? "Confirm dismissal" : "Dismiss draft"}
+              </Button>
+            )}
+            {!readOnly && !confirmDismiss && (
+              <Button type="submit" form={id} disabled={!verified || saving}>
+                {stage.kind === "flex"
+                  ? "Approve Flex report"
+                  : positions
+                    ? "Save reviewed positions"
+                    : "Save reviewed snapshot"}
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

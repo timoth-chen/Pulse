@@ -82,3 +82,16 @@ Scope starts at `1febba505e00c36857fe1251db351dac96f97fe2`. Use the [product acc
 | Case | Observation | Verification | Status |
 | --- | --- | --- | --- |
 | OPS-02 | IBKR Flex settings are stored beside SQLite. The backup captured the database and document folders while omitting the Flex connection file. | Include a private `.sqlite.ibkr-flex.json` companion when settings exist. The synthetic restore checks mode 0600 and matches the exact bytes. | Fixed in candidate |
+
+## Mandatory workflow implementation
+
+| Area | Change and verification | Status |
+| --- | --- | --- |
+| Docker context | Release builds use a checked commit archive. The synthetic canary test rejects committed protected material and verifies exclusion of local staging files. | Implemented |
+| Bill history | Manual assertions and posted links can be corrected separately. Synthetic checks cover recurrence, partial payments, shared credits, and concurrent correction. | Implemented |
+| Connected Flex | Manual and scheduled retrieval prepare pending drafts. The common approval path applies reconciled evidence after confirmation. | Authorized live connection verification remains open |
+| Reports | Profile-owned configurations support in-place changes, copying and confirmed deletion. Stale edits are rejected. | Implemented |
+| Protected tax documents | Details can be corrected, PDF bytes replaced and active documents removed. A synthetic restore reopened the updated version. | Implemented |
+| Firefox mapping | The stable workflow passed computed contrast and accessibility-tree checks. The scoped Axe frame traversal still crashed on this Firefox environment. | Full Firefox Axe coverage remains open |
+
+See [workflow behavior and release operation](MANDATORY_COMPLETION.md).

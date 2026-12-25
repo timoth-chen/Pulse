@@ -14,6 +14,8 @@ export function createTaxDocumentLifecycle({
   active,
   read,
   post,
+  put,
+  remove,
   error,
 }: {
   scope: () => Scope | undefined;
@@ -23,6 +25,11 @@ export function createTaxDocumentLifecycle({
     path: string,
     body: Parameters<Props["upload"]>[0],
   ) => Promise<unknown>;
+  put: (
+    path: string,
+    body: Parameters<Props["update"]>[1] & { revision: number },
+  ) => Promise<unknown>;
+  remove: (path: string) => Promise<unknown>;
   error: HTMLElement;
 }) {
   let pending: Promise<typeof import("./tax-documents")> | undefined;
@@ -45,6 +52,8 @@ export function createTaxDocumentLifecycle({
       };
       const url = (endpoint: string, fields: Record<string, string> = {}) =>
         `${endpoint}?${new URLSearchParams({ ...fields, scopeOwner: context.owner })}`;
+      const documentPath = (item: Parameters<Props["link"]>[0]) =>
+        `${path}/${encodeURIComponent(item.year)}/${encodeURIComponent(item.id)}`;
       try {
         pending ??= import("./tax-documents").catch((reason) => {
           pending = undefined;
@@ -76,10 +85,20 @@ export function createTaxDocumentLifecycle({
             check();
             await post(url(path), body);
           },
-          link: (item) =>
-            url(
-              `${path}/${encodeURIComponent(item.year)}/${encodeURIComponent(item.id)}`,
-            ),
+          async update(item, body) {
+            check();
+            await put(url(documentPath(item)), {
+              ...body,
+              revision: item.revision ?? 0,
+            });
+          },
+          async remove(item) {
+            check();
+            await remove(
+              url(documentPath(item), { revision: String(item.revision ?? 0) }),
+            );
+          },
+          link: (item) => url(documentPath(item)),
         });
       } catch (reason) {
         if (current())

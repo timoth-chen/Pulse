@@ -46,14 +46,16 @@ const release = /^[0-9a-f]{40}$/.test(process.env.PULSE_BUILD_REVISION || '') ? 
 const store = new Store(DATA_DIR,{requireExisting});
 let db = store.load();
 function saveDb(confirmedAccountId) {
-  syncOwnerProfiles(db);
-  require('./backend/src/modules/transactions/chexy-fee-splits').apply(db,{id:()=>crypto.randomUUID()});
-  require('./backend/src/modules/accounts/account-ledger').sync(db, undefined, confirmedAccountId);
-  require('./backend/src/modules/accounts/account-ledger').recordHistory(db);
-  require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
-  syncLoanLedger(db);
-  captureBalances(db);
-  try { store.save(db); } catch(e) { db=store.load(); throw e; }
+  try {
+    syncOwnerProfiles(db);
+    require('./backend/src/modules/transactions/chexy-fee-splits').apply(db,{id:()=>crypto.randomUUID()});
+    require('./backend/src/modules/accounts/account-ledger').sync(db, undefined, confirmedAccountId);
+    require('./backend/src/modules/accounts/account-ledger').recordHistory(db);
+    require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+    syncLoanLedger(db);
+    captureBalances(db);
+    store.save(db);
+  } catch(e) { db=store.load(); throw e; }
 }
 const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(syncLoanLedger(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
 const markContributions = require('./backend/src/modules/budget/budget-repayments').markContributions;
@@ -209,6 +211,10 @@ function crud(app, route, key, fields) {
     if(key==='bills'&&['direction','person','category','payFromAccountId','settlementCounterparty'].some(field=>req.body[field]!==undefined&&(req.body[field]||(field==='direction'?'outgoing':''))!==(item[field]||(field==='direction'?'outgoing':'')))&&hasBillAllocations(item.id))return res.status(409).json({error:'Remove the linked allocations before changing the direction, owner, category, counterparty or funding account.'});
     if(key==='accounts'&&req.body.owners!==undefined)req.body.person=req.body.owners.length>1?'Household / Joint':req.body.owners[0]||'';
     if(key==='bills'&&req.body.providerDueDate&&req.body.providerDueDate!==item.providerDueDate)req.body.providerScheduleAnchorDate=req.body.providerDueDate;
+    if(key==='bills'&&['status','frequency','nextDueDate','providerDueDate','startDate','endDate'].some(field=>req.body[field]!==undefined&&req.body[field]!==item[field])){
+      item.scheduleEditedAt=nowIso();
+      delete item.paymentClosureId;
+    }
     if(key==='bills'&&req.body.nextDueDate!==undefined&&req.body.nextDueDate!==item.nextDueDate)item.scheduleAnchorDate=req.body.nextDueDate;
     if(key==='loans'&&req.body.balance!==undefined&&(Number(req.body.balance)!==Number(item.balance)||req.body.balanceAsOf&&req.body.balanceAsOf!==item.balanceAsOf)){delete item.paymentBalanceAnchor;item.balanceAsOf=req.body.balanceAsOf||todayStr();}
     if(key==='loans'&&item.paymentBalanceAnchor&&req.body.nextDueDate&&req.body.nextDueDate!==item.nextDueDate)item.paymentBalanceAnchor.nextDueDate=req.body.nextDueDate;
@@ -224,7 +230,7 @@ function crud(app, route, key, fields) {
     const item = db[key].find(x => x.id === req.params.id);
     if (!item || !available(item, String(req.query.scopeOwner || ''))) return res.status(404).json({ error: 'Not found' });
     if(key==='accounts'&&db.loans.some(loan=>loan.assetAccountId===item.id))return res.status(409).json({error:'Unlink financing before deleting the owned asset.'});
-    if(key==='bills'&&hasBillAllocations(item.id))return res.status(409).json({error:'Pause this bill to retain its linked payment history.'});
+    if(key==='bills'&&(hasBillAllocations(item.id)||item.paymentCorrections?.length))return res.status(409).json({error:'Pause this bill to retain its linked payment history.'});
     const before = db[key].length;
     db[key] = db[key].filter(x => x.id !== req.params.id);
     if (db[key].length === before) return res.status(404).json({ error: 'Not found' });
@@ -336,7 +342,7 @@ require('./backend/src/modules/accounts/vehicle-routes')(app,{requireAuth,getDb:
 require('./backend/src/modules/investments/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
 require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR,round});
 require('./backend/src/modules/investments/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,schedulerNotBefore:providerStartTime,backupDb:async()=>{const folder=path.join(DATA_DIR,'backups');fs.mkdirSync(folder,{recursive:true,mode:0o700});await store.backup(path.join(folder,'before-ibkr-flex-'+Date.now()+'.sqlite'));}});
+require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,schedulerNotBefore:providerStartTime});
 require('./backend/src/modules/bills/calendar-routes').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
   quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };

@@ -15,7 +15,7 @@ import { billsRequest, loadAgenda } from "./api";
 import { RecurringCandidates } from "./candidates";
 import { BillEditor } from "./editor";
 import type { AmountScope } from "./occurrence-amount";
-import { RecordPayment } from "./payment";
+import { CorrectBillPayment, RecordPayment } from "./payment";
 import { BillList, FormStatus } from "./rows";
 import { ScheduledTransfers } from "./transfers";
 import type { Account, AgendaRow, Bill, TransferSchedule } from "./types";
@@ -82,8 +82,14 @@ function BillsWorkspace({ context }: { context: Context }) {
   const [group, setGroup] = useState("");
   const [kind, setKind] = useState("");
   const [days, setDays] = useState("30");
+  const [history, setHistory] = useState("30");
+  const historyDays = mode === "paid" ? history : "30";
   const [order, setOrder] = useState("priority");
   const [editor, setEditor] = useState<Bill>();
+  const [correction, setCorrection] = useState<{
+    bill: Bill;
+    row: AgendaRow;
+  }>();
   const [payment, setPayment] = useState<{ bill: Bill; row: AgendaRow }>();
   const [checking, setChecking] = useState("");
   const [notice, setNotice] = useState("");
@@ -102,8 +108,8 @@ function BillsWorkspace({ context }: { context: Context }) {
   }, [context.initialBill, context.target]);
 
   const query = useQuery({
-    queryKey: [...keyFor(profile, owner), days, today()],
-    queryFn: ({ signal }) => loadAgenda(owner, days, signal),
+    queryKey: [...keyFor(profile, owner), days, historyDays, today()],
+    queryFn: ({ signal }) => loadAgenda(owner, days, signal, historyDays),
   });
   useEffect(() => {
     if (
@@ -249,18 +255,33 @@ function BillsWorkspace({ context }: { context: Context }) {
                       <option value="paid">Completed payments</option>
                     </select>
                   </label>
-                  <label>
-                    Look ahead
-                    <select
-                      id="billsDays"
-                      value={days}
-                      onChange={(event) => setDays(event.target.value)}
-                    >
-                      <option value="30">30 days</option>
-                      <option value="60">60 days</option>
-                      <option value="90">90 days</option>
-                    </select>
-                  </label>
+                  {mode === "paid" ? (
+                    <label>
+                      Payment history
+                      <select
+                        value={history}
+                        onChange={(event) => setHistory(event.target.value)}
+                      >
+                        <option value="30">30 days</option>
+                        <option value="90">90 days</option>
+                        <option value="365">1 year</option>
+                        <option value="all">All payments</option>
+                      </select>
+                    </label>
+                  ) : (
+                    <label>
+                      Look ahead
+                      <select
+                        id="billsDays"
+                        value={days}
+                        onChange={(event) => setDays(event.target.value)}
+                      >
+                        <option value="30">30 days</option>
+                        <option value="60">60 days</option>
+                        <option value="90">90 days</option>
+                      </select>
+                    </label>
+                  )}
                   <label>
                     Order
                     <select
@@ -388,6 +409,7 @@ function BillsWorkspace({ context }: { context: Context }) {
     .filter(accepts);
   const actions = {
     edit: setEditor,
+    correct: (bill: Bill, row: AgendaRow) => setCorrection({ bill, row }),
     pay: (bill: Bill, row: AgendaRow) => setPayment({ bill, row }),
     saveAmount: async (
       id: string,
@@ -541,7 +563,17 @@ function BillsWorkspace({ context }: { context: Context }) {
           )}
           {mode === "paid" && (
             <>
-              <BillList {...list} title="Completed payments" rows={paid} />
+              <BillList
+                {...list}
+                title="Completed payments"
+                rows={paid}
+                allowCorrections
+              />
+              <BillList
+                {...list}
+                title="Payment corrections"
+                rows={(agenda?.corrections || []).filter(accepts)}
+              />
               {!!agenda?.offsets?.length && (
                 <BillList
                   {...list}
@@ -556,6 +588,7 @@ function BillsWorkspace({ context }: { context: Context }) {
               {...list}
               title="Completed payments"
               rows={paid}
+              allowCorrections
               collapsed
             />
           )}
@@ -625,6 +658,19 @@ function BillsWorkspace({ context }: { context: Context }) {
             write(`/api/bills/${encodeURIComponent(editor.id || "")}`, "DELETE")
           }
           repayments={() => editor.id && context.repayments(editor.id)}
+        />
+      )}
+      {correction && (
+        <CorrectBillPayment
+          row={correction.row}
+          close={() => setCorrection(undefined)}
+          submit={() =>
+            write(
+              `/api/bills/${encodeURIComponent(correction.bill.id || "")}/payments/${encodeURIComponent(correction.row.id)}/correct`,
+              "POST",
+              { transactionId: correction.row.transactionId },
+            )
+          }
         />
       )}
       {payment && (

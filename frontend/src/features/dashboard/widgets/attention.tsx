@@ -24,6 +24,7 @@ export function Attention({
     billsNeedingConfirmation,
     statementReviews,
     reviewTransactions,
+    flexReports = 0,
     staleAccounts,
   } = report.attention;
   const balances = staleAccounts.filter(active);
@@ -31,6 +32,7 @@ export function Attention({
   const hasItems =
     statementReviews.length +
       reviewTransactions +
+      flexReports +
       balances.length +
       billsNeedingConfirmation >
     0;
@@ -158,6 +160,15 @@ export function Attention({
                 name={`${billsNeedingConfirmation} ${billsNeedingConfirmation === 1 ? "bill needs" : "bills need"} confirmation`}
                 detail="Check payment status and posted transactions in Bills"
                 open={() => run({ type: "navigate", view: "bills" })}
+              />
+            </ul>
+          )}
+          {!!flexReports && (
+            <ul>
+              <LedgerRow
+                name={`${flexReports} ${flexReports === 1 ? "Flex report needs" : "Flex reports need"} approval`}
+                detail="Review the retrieved reports in Imports"
+                open={() => run({ type: "navigate", view: "import" })}
               />
             </ul>
           )}

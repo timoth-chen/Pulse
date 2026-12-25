@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),values=require('./investment-values');
-const flex=require('./ibkr-flex');
-module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let refreshing=false;const folder=path.join(directory,'investment-documents'),visible=(req,accountId)=>readDb(req).accounts.find(a=>a.id===accountId&&a.type==='investment'),stageFor=req=>{const s=getDb().investmentImports.find(s=>s.id===req.params.id&&s.userId===req.user.id);if(!s||!visible(req,s.accountId))throw Error('Investment import not available in this owner view.');return s;},route=(method,url,fn)=>app[method](url,requireAuth,async(req,res)=>{try{await fn(req,res);}catch(e){res.status(400).json({error:e.message});}});
+const { createFlexImports, owns }=require('./ibkr-flex-import');
+module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let refreshing=false;const flexImports=createFlexImports({getDb,saveDb,directory,id});const folder=path.join(directory,'investment-documents'),visible=(req,accountId)=>readDb(req).accounts.find(a=>a.id===accountId&&a.type==='investment'),stageFor=req=>{const s=getDb().investmentImports.find(s=>s.id===req.params.id&&s.userId===req.user.id);if(!s||!visible(req,s.accountId)||(s.kind==='flex'&&!owns(visible(req,s.accountId),req.user)))throw Error('Investment import not available in this owner view.');return s;},route=(method,url,fn)=>app[method](url,requireAuth,async(req,res)=>{try{await fn(req,res);}catch(e){res.status(400).json({error:e.message});}});
  async function refresh(){if(refreshing)return {messages:['A refresh is already running.']};refreshing=true;try{const result=await require('./investment-market').refresh(getDb(),{id});const sectors=await require('./investment-sectors').refresh(getDb());result.sectorsUpdated=sectors.updated;result.messages.push(...sectors.messages);const silver=await require('./silver-market').refresh(getDb(),{id});result.messages.push(...silver.messages);result.silverUpdated=silver.updated;saveDb();return result;}finally{refreshing=false;}}
  route('get','/api/investments/portfolio',(req,res)=>{
   const start=performance.now();
@@ -16,16 +16,6 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
  route('post','/api/investments/activities/:id/classify',(req,res)=>{const db=getDb(),activity=db.investmentActivities.find(a=>a.id===req.params.id);if(!activity||!visible(req,activity.accountId))throw Error('Activity not found in this owner view.');if(!['external','internal','investment','review'].includes(req.body.classification))throw Error('Choose an activity classification.');activity.flowClassification=req.body.classification;saveDb();res.json({review:require('./investment-review').review(db.accounts.find(a=>a.id===activity.accountId),db.investmentActivities)});});
  route('post','/api/investments/positions',(req,res)=>{const db=getDb(),old=req.body.id?db.holdings.find(h=>h.id===req.body.id&&readDb(req).holdings.some(v=>v.id===h.id)):null;if(req.body.id&&!old)throw Error('Holding not found.');if(!visible(req,req.body.accountId))throw Error('Choose an account in this owner view.');const holding=values.position(req.body,db,old||{});if(!old&&db.holdings.some(h=>h.accountId===holding.accountId&&holding.mode==='shares'&&h.symbol===holding.symbol&&(h.currency||'CAD')===holding.currency))throw Error('That position already exists. Edit its quantity instead.');holding.id=old?.id||id();if(old)Object.assign(old,holding);else db.holdings.push(holding);values.snapshot(db,old||holding,id);require('./investment-review').updateValuation(db,db.accounts.find(a=>a.id===holding.accountId),id);saveDb();res.json({holding});});
  route('post','/api/investments/refresh',async(_req,res)=>res.json(await refresh()));
- function flexAccount(req, account) {
-  if (
-   !account?.brokerAccountId ||
-   account.currency !== 'CAD' ||
-   (account.person !== req.user.name && !account.owners?.includes(req.user.name))
-  ) throw Error('Choose a linked CAD-based IBKR account from its owner’s profile.');
-  return account;
- }
- const parseFlex = (bytes, account) =>
-  flex.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes), account.brokerAccountId);
  const alreadySaved = stage => getDb().investmentImports.some(saved =>
   saved.hash === stage.hash && saved.accountId === stage.accountId && saved.status === 'saved');
  route('post','/api/investments/imports',async(req,res)=>{
@@ -39,10 +29,11 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
   const csv=/\.csv$/i.test(name),xml=/\.xml$/i.test(name);
   const mime=csv?'text/csv':xml?'application/xml':bytes.subarray(0,5).toString()==='%PDF-'?'application/pdf':bytes[0]===137&&bytes[1]===80?'image/png':bytes[0]===255&&bytes[1]===216?'image/jpeg':'';
   if(!mime)throw Error('Use a holdings CSV, IBKR Flex XML, PDF, PNG or JPEG.');
+  if(xml)return res.json({stage:flexImports.stage({bytes,account,user:req.user,name}).stage});
   const stage={
-   id:id(),userId:req.user.id,accountId:account.id,owner:xml?account.person:req.body.owner||account.person||'',
+   id:id(),userId:req.user.id,accountId:account.id,owner:req.body.owner||account.person||'',
    name,mime,hash:crypto.createHash('sha256').update(bytes).digest('hex'),
-   createdAt:new Date().toISOString(),status:'review',kind:csv?'positions':xml?'flex':'snapshot',
+   createdAt:new Date().toISOString(),status:'review',kind:csv?'positions':'snapshot',
   };
   if(alreadySaved(stage))throw Error('This file is already saved for that account.');
   if(csv){
@@ -51,15 +42,6 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
    if(sourceAccount&&account.brokerAccountId&&sourceAccount!==account.brokerAccountId)
     throw Error('The report account does not match the broker account linked to this investment account.');
    Object.assign(stage,report);
-  }
-  if(xml){
-   const report=parseFlex(bytes,flexAccount(req,account));
-   const totals=report.nav.at(-1);
-   stage.flex={
-    account:account.name,date:report.end,start:report.from,
-    positions:report.positions.length,activities:report.activities.length,
-    valueCAD:totals.valueCAD,cashCAD:report.cashCAD,stockCAD:totals.stockCAD,accruedCAD:report.accruedCAD,
-   };
   }
   fs.mkdirSync(folder,{recursive:true,mode:0o700});
   fs.writeFileSync(path.join(folder,stage.id),bytes,{flag:'wx',mode:0o600});
@@ -76,20 +58,16 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
  });
  route('get','/api/investments/imports/:id',(req,res)=>res.json({stage:stageFor(req)}));
  route('get','/api/investments/imports/:id/source',(req,res)=>{const s=stageFor(req);res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type',s.mime);res.setHeader('X-Content-Type-Options','nosniff');if(s.kind==='flex')return res.download(path.join(folder,s.id),s.name);res.sendFile(path.join(folder,s.id));});
+ route('delete','/api/investments/imports/:id',(req,res)=>{
+  const stage=stageFor(req);
+  if(stage.kind!=='flex'||stage.status!=='review')throw Error('Only a pending Flex report can be dismissed.');
+  stage.status='discarded';
+  saveDb();
+  res.json({ok:true});
+ });
  route('post','/api/investments/imports/:id/commit',(req,res)=>{const stage=stageFor(req),db=getDb(),a=visible(req,stage.accountId);if(stage.status!=='review'||req.body.verified!==true)throw Error('Review the source and confirm its amounts before saving.');
   if(alreadySaved(stage))throw Error('This file is already saved for that account.');
-  if(stage.kind==='flex'){
-   const bytes=fs.readFileSync(path.join(folder,stage.id));
-   if(crypto.createHash('sha256').update(bytes).digest('hex')!==stage.hash)throw Error('The original Flex file changed. Upload it again for review.');
-   const account=flexAccount(req,a);
-   if(account.person!==stage.owner)throw Error('Account ownership changed. Upload the report again.');
-   const report=parseFlex(bytes,account);
-   const result=flex.apply(db,account.id,report);
-   const saved=db.investmentImports.find(row=>row.id===stage.id);
-   Object.assign(saved,{status:'saved',valueDate:result.date,savedCount:result.addedActivities});
-   saveDb();
-   return res.json({stage:saved});
-  }
+  if(stage.kind==='flex')return res.json({stage:flexImports.approve(stage,a,req.user)});
   if(!require('../payroll/payroll').validDate(req.body.date))throw Error('Enter the statement/value date.');
   if(stage.kind==='positions'){
    if(stage.statementDate&&req.body.date!==stage.statementDate)throw Error('Use the closing date printed on the statement.');
