@@ -173,6 +173,11 @@ function SplitEditor(props: EditorProps) {
     0,
   );
   const remainder = total - allocated;
+  const incoming = parts.reduce(
+    (sum, part) => sum + Math.max(0, partValue(part.amount) ?? 0),
+    0,
+  );
+  const outgoing = allocated - incoming;
   const valid =
     (parts.length >= 2 || !!parts[0]?.settlement) &&
     parts.every((part) => partValue(part.amount)) &&
@@ -222,12 +227,21 @@ function SplitEditor(props: EditorProps) {
       >
         <div className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-3 tw:gap-y-1">
           <span>
-            <span className="tw:text-subtle">Total</span>{" "}
+            <span className="tw:text-subtle">Bank amount</span>{" "}
             <strong>
               {Number.isFinite(total) ? signedMoney(total / 100) : "Invalid"}
             </strong>
           </span>
-          {!!remainder && Number.isFinite(remainder) && (
+          <span>
+            In <strong>{signedMoney(incoming / 100)}</strong>
+          </span>
+          <span>
+            Out <strong>{signedMoney(outgoing / 100)}</strong>
+          </span>
+          <span>
+            Allocated <strong>{signedMoney(allocated / 100)}</strong>
+          </span>
+          {Number.isFinite(remainder) && (
             <span>
               <span className="tw:text-subtle">Remaining</span>{" "}
               <strong>{signedMoney(remainder / 100)}</strong>

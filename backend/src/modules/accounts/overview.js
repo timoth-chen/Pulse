@@ -186,7 +186,7 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
       if (date <= closingDate) closing.set(entry.key, entry);
     }
     const included = entry => entry && !entry.deleted && graphMatch(entry);
-    if (includeAttribution) for (const record of all.filter(row => row.type === 'investment' && graphMatch(row))) {
+    if (includeAttribution) for (const record of all.filter(row => graphMatch(row))) {
       const boundary = point => included(point) ? { date: historyDate(point), amount: signed(point,owner) / 100, source: point.source || 'Recorded balance' } : null;
       observations.set(record.key, [boundary(opening.get(record.key)), boundary(closing.get(record.key))]);
     }

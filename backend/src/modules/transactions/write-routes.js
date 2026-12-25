@@ -4,6 +4,7 @@ const { createHash } = require("node:crypto");
 const { canonicalCategory } = require("../categories/settings.js");
 const { validate: validateSplits, revision: splitRevision } = require("./split-validation");
 const settlements = require("./settlements");
+const { flowKind } = require("../categories/categories");
 
 function validTransaction(tx, res) {
   const date = tx.date;
@@ -312,6 +313,14 @@ module.exports = function registerTransactionWriteRoutes(
         .json({
           error: "Remove or update the split before changing the total amount.",
         });
+    const next = { ...tx, ...req.body, splits: savedSplits ?? tx.splits };
+    if (req.body.creditKind !== undefined &&
+        (!["", "insurance", "merchant-refund"].includes(req.body.creditKind) ||
+          next.splits?.length || Number(next.amount) <= 0 || linked ||
+          flowKind(next, db.categories) !== "expense" ||
+          db.bills.some(bill => bill.budgetRepayments?.some(row => row.transactionId === tx.id)))) {
+      return res.status(400).json({ error: "Choose a credit type for a positive, unallocated expense." });
+    }
     const before = structuredClone(tx);
     tx.originalName ||= tx.originalStatement || tx.merchant;
     if (req.body.merchant !== undefined) tx.displayName = req.body.merchant;
@@ -333,6 +342,9 @@ module.exports = function registerTransactionWriteRoutes(
     if (destination) tx.accountId = destination.id;
     if (req.body.amount !== undefined) tx.amount = Number(req.body.amount);
     if (savedSplits !== undefined) tx.splits = savedSplits;
+    if (req.body.creditKind) tx.creditKind = req.body.creditKind;
+    if (req.body.creditKind === "" || tx.splits?.length || tx.amount <= 0 ||
+        flowKind(tx, db.categories) !== "expense") delete tx.creditKind;
     if (req.body.purchaseDetails !== undefined)
       tx.purchaseDetails = req.body.purchaseDetails;
     if (req.body.hidden !== undefined) tx.hidden = req.body.hidden === true;

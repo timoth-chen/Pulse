@@ -33,6 +33,7 @@ type SplitDraft = {
 type RecordDetails = Omit<EditorProps["transaction"], "splits"> & {
   id: string;
   displayName?: string;
+  flow?: string;
   merchant?: string;
   bankOriginalStatement?: string;
   originalStatement?: string;
@@ -145,6 +146,8 @@ export function connectTransactionSheetHost(context: Context) {
           partial,
           amount: t.amount,
           account: t.account,
+          date: t.date,
+          flow: t.flow,
           category: t.category,
           activeSplit: split,
           hidden: t.hidden,
@@ -335,6 +338,11 @@ export function connectTransactionSheetHost(context: Context) {
       panel.scrollIntoView({ block: "nearest" });
     };
     const transfer = () => relationship(requests.transfer(linkAndRefresh));
+    const transferAction = $("linkTransactionTransfer");
+    if (transferAction) {
+      transferAction.hidden = locked || split || !!t.pending || !!t.hidden;
+      transferAction.onclick = transfer;
+    }
     const share = async () => {
       try {
         relationship(await requests.purchase(linkAndRefresh));
@@ -432,6 +440,7 @@ export function connectTransactionSheetHost(context: Context) {
     $("createTransactionRule").onclick = leave(() =>
       context.editRule({
         name,
+        merchantHint: name,
         match: t.alreadySeparated
           ? { merchantName: t.merchant || name }
           : { merchant: t.originalStatement || t.merchant || name },

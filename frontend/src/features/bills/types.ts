@@ -114,6 +114,7 @@ export type AgendaRow = {
 };
 
 export type TransferSchedule = {
+  revision?: number;
   id: string;
   label: string;
   date: string | null;
@@ -145,6 +146,7 @@ export type TransferEntry = {
   paid: boolean;
   settled: boolean;
   recorded: boolean;
+  counterpartPending?: boolean;
   cancelled: boolean;
   partial: boolean;
   transactionId: string | null;

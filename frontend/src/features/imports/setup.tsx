@@ -12,7 +12,7 @@ const uploadKinds = {
   payroll: "Pay stub · PDF or photo",
   investments: "Investments · holdings, statements and Flex reports",
   screenshot: "Transaction screenshot",
-  receipt: "Receipt or document",
+  receipt: "Receipt or document · attachment only",
 };
 export type UploadKind = keyof typeof uploadKinds;
 type Choice = { value: string; label: string };
@@ -179,6 +179,12 @@ function ImportDestination({
             onChange={(kind) => change({ kind: kind as UploadKind })}
           />
         </div>
+        {fields.kind === "receipt" && (
+          <p className="tw:mt-2 tw:text-sm tw:text-subtle">
+            Attach a bill or statement to an existing transaction. Enter the
+            obligation in Bills and import the posted payment separately.
+          </p>
+        )}
       </div>
     );
   if (stage !== 2) return null;

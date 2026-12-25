@@ -28,6 +28,8 @@ type EditorRecord = {
   bankAmount?: number;
   account?: string;
   category: string;
+  creditKind?: string;
+  flow?: string;
   person?: string;
   notes?: string;
   tags?: string;
@@ -46,6 +48,7 @@ type TransactionEdit = {
   amount?: number;
   date?: string;
   category?: string;
+  creditKind?: string;
   person?: string;
   account?: string;
   splits?: SplitPart[];
@@ -98,6 +101,7 @@ function EditorFields({
   const [tagsChanged, setTagsChanged] = useState(false);
   const [date, setDate] = useState(transaction.date);
   const [category, setCategory] = useState(transaction.category);
+  const [creditKind, setCreditKind] = useState(transaction.creditKind || "");
   const [account, setAccount] = useState(transaction.account || "");
   const [owner, setOwner] = useState(transaction.person || "");
   const [goal, setGoal] = useState(transaction.goalId || "");
@@ -128,6 +132,15 @@ function EditorFields({
   if (goal && !goalOptions.some((item) => item.value === goal))
     goalOptions.push({ value: goal, label: "Linked goal" });
   const split = !!transaction.splits?.length && !splitRemoved;
+  const expenseCredit =
+    !split &&
+    !locked &&
+    Number(amount) > 0 &&
+    (category === transaction.category
+      ? transaction.flow === "expense"
+      : categories.some(
+          (item) => item.name === category && item.type === "expense",
+        ));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || partial) return;
@@ -161,6 +174,8 @@ function EditorFields({
         payload.date = date;
         if (!split) {
           payload.category = category;
+          if (expenseCredit && creditKind !== (transaction.creditKind || ""))
+            payload.creditKind = creditKind;
           payload.person = owner;
           if (account && account !== transaction.account)
             payload.account = account;
@@ -182,8 +197,8 @@ function EditorFields({
       className="tw:grid tw:gap-3"
     >
       <div className="tw:grid tw:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] tw:items-start tw:gap-2">
-        <label htmlFor="editTxAmount">
-          Amount
+        <div className="pulse-financial-field">
+          <label htmlFor="editTxAmount">Amount</label>
           <CurrencyInput
             id="editTxAmount"
             value={amount}
@@ -195,7 +210,7 @@ function EditorFields({
               setAmount(next);
             }}
           />
-        </label>
+        </div>
         <FinancialDate
           label="Transaction date"
           value={date}
@@ -209,22 +224,6 @@ function EditorFields({
       </div>
       <input id="editTxDate" value={date} type="hidden" />
       <input id="editTxCategory" value={category} type="hidden" />
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
-        {split && (
-          <span>Split across {transaction.splits?.length} categories</span>
-        )}
-        <Button
-          type="button"
-          id="inlineSplitShortcut"
-          onClick={openSplit}
-          variant="outline"
-          size="compact"
-          disabled={locked}
-        >
-          {split ? "Edit split" : "Split"}
-        </Button>
-      </div>
-      <div id="inlineSplitPanel" className="hidden" />
       {!split && (
         <CategorySelect
           label="Category"
@@ -236,6 +235,27 @@ function EditorFields({
           categories={categories}
           disabled={locked}
         />
+      )}
+      {expenseCredit && (
+        <div>
+          <span id="expenseCreditLabel" className="tw:block tw:text-sm">
+            Expense credit
+          </span>
+          <FieldSelect
+            labelledBy="expenseCreditLabel"
+            portal={portal}
+            value={creditKind}
+            options={[
+              { value: "", label: "Unspecified credit" },
+              { value: "merchant-refund", label: "Merchant refund" },
+              { value: "insurance", label: "Insurance reimbursement" },
+            ]}
+            onChange={(value) => {
+              setCreditKind(value);
+              markChanged();
+            }}
+          />
+        </div>
       )}
       <div className="tw:grid tw:grid-cols-2 tw:items-start tw:gap-2">
         <div>
@@ -290,6 +310,37 @@ function EditorFields({
           <input id="editTxPerson" type="hidden" value={owner} />
         </div>
       </div>
+      <h3 className="tw:m-0 tw:border-t tw:border-line tw:pt-3 tw:text-sm tw:font-semibold">
+        Allocation and reconciliation
+      </h3>
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-start tw:gap-2">
+        {split && (
+          <span>Split across {transaction.splits?.length} categories</span>
+        )}
+        <Button
+          type="button"
+          id="inlineSplitShortcut"
+          onClick={openSplit}
+          variant="outline"
+          size="compact"
+          disabled={locked}
+        >
+          {split ? "Edit split" : "Split"}
+        </Button>
+        <Button
+          type="button"
+          id="linkTransactionTransfer"
+          variant="outline"
+          size="compact"
+          hidden
+        >
+          Link transfer
+        </Button>
+      </div>
+      <div id="inlineSplitPanel" className="hidden" />
+      <h3 className="tw:m-0 tw:border-t tw:border-line tw:pt-3 tw:text-sm tw:font-semibold">
+        Tags and notes
+      </h3>
       <TagPicker
         values={tags}
         choices={tagChoices}

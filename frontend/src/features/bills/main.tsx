@@ -426,6 +426,7 @@ function BillsWorkspace({ context }: { context: Context }) {
     },
   };
   const list = {
+    scope: { profile, owner },
     accounts,
     bills,
     actions,
@@ -467,6 +468,32 @@ function BillsWorkspace({ context }: { context: Context }) {
               {dateText(agenda.date)} – {dateText(agenda.end)}
             </p>
             <dl className="pulse-bills-summary tw:mt-3 tw:flex tw:flex-wrap tw:gap-x-8 tw:gap-y-3 tw:[&>div]:flex-[1_1_10rem] tw:[&_dt]:text-[0.8125rem] tw:[&_dt]:text-subtle">
+              <div>
+                <dt>Upcoming bills</dt>
+                <dd className="pulse-money tw:text-xl tw:font-[650]">
+                  {money(
+                    tally(
+                      charges.filter(
+                        (row) =>
+                          row.type === "bill" && row.direction !== "incoming",
+                      ),
+                    ),
+                  )}
+                </dd>
+                <dd className="tw:text-sm tw:text-subtle">
+                  Past amounts to check{" "}
+                  {money(
+                    tally(
+                      priorityRows.filter(
+                        (row) =>
+                          row.type === "bill" &&
+                          row.status === "unconfirmed" &&
+                          row.direction !== "incoming",
+                      ),
+                    ),
+                  )}
+                </dd>
+              </div>
               <div>
                 <dt>Cash needed</dt>
                 <dd className="pulse-money tw:text-xl tw:font-[650]">
@@ -625,6 +652,7 @@ function BillsWorkspace({ context }: { context: Context }) {
             </Disclosure>
           )}
           <ScheduledTransfers
+            scope={list.scope}
             entries={transfers}
             categories={list.categories}
             open={context.openTransfer}

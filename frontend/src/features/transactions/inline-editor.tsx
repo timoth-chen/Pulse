@@ -69,6 +69,15 @@ export function scopedEditOptions(context: EditContext) {
   };
 }
 
+export function merchantChoices(value: string, merchants: string[]): Choice[] {
+  const names = new Map<string, string>();
+  for (const name of [value, ...merchants]) {
+    const key = name.trim().toLocaleLowerCase("en-CA");
+    if (key && !names.has(key)) names.set(key, name);
+  }
+  return [...names.values()].map((name) => ({ value: name, label: name }));
+}
+
 function optionsFor(
   field: Exclude<Field, "amount">,
   value: string,
@@ -107,13 +116,8 @@ function optionsFor(
           ),
         })),
       ];
-    case "displayName": {
-      const names = new Map<string, string>();
-      for (const name of [value, ...(data?.merchants ?? [])])
-        if (name && !names.has(name.toLocaleLowerCase("en-CA")))
-          names.set(name.toLocaleLowerCase("en-CA"), name);
-      return [...names.values()].map((name) => ({ value: name, label: name }));
-    }
+    case "displayName":
+      return merchantChoices(value, data?.merchants ?? []);
   }
 }
 

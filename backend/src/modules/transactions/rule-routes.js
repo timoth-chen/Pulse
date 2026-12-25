@@ -42,7 +42,7 @@ module.exports = function (
     const db = getDb(),
       rule = draft || db.transactionRules.find((r) => r.id === req.params.id);
     if (!rule) throw Error('Rule not found.');
-    return readDb(req)
+    const eligible = readDb(req)
       .transactions.filter(
         (t) =>
           !t.scopePartial &&
@@ -50,15 +50,18 @@ module.exports = function (
           !t.transferLinkId &&
           !t.repaymentOriginal &&
           !t.sharedClaimId &&
+          !t.sharedContribution &&
+          !db.reimbursements?.some(claim => claim.transactionId === t.id) &&
+          !db.bills?.some(bill => bill.budgetRepayments?.some(row => row.transactionId === t.id)) &&
           matches(t, rule),
-      )
-      .map((t) => ({
+      );
+    const rows = eligible.map((t) => ({
         id: t.id,
-        merchant: t.merchant,
+        merchant: t.displayName || t.merchant,
         date: t.date,
         before: Object.fromEntries(
           [...Object.keys(rule.set), ...(rule.split ? ['splits'] : [])].map(
-            (k) => [k, t[k] ?? null],
+            (k) => [k, k === "merchant" ? t.displayName || t.merchant : t[k] ?? null],
           ),
         ),
         after: applyRules(t, [rule], {
@@ -80,17 +83,18 @@ module.exports = function (
           ),
         ),
       }));
+    return { matched: eligible.length, total: rows.length, rows };
   };
   route('post', '/api/transaction-rules/preview-draft', (req, res) => {
-    const rows = previewRule(req, validateRule({ ...req.body, enabled: true }));
-    res.json({ total: rows.length, rows: rows.slice(0, 2000) });
+    const { matched, rows } = previewRule(req, validateRule({ ...req.body, enabled: true }));
+    res.json({ matched, total: rows.length, rows: rows.slice(0, 2000) });
   });
   route('post', '/api/transaction-rules/:id/preview', (req, res) => {
-    const rows = previewRule(req);
-    res.json({ total: rows.length, rows: rows.slice(0, 2000) });
+    const { matched, rows } = previewRule(req);
+    res.json({ matched, total: rows.length, rows: rows.slice(0, 2000) });
   });
   route('post', '/api/transaction-rules/:id/apply', (req, res) => {
-    const rows = previewRule(req),
+    const { rows } = previewRule(req),
       ids = req.body.ids;
     if (
       !Array.isArray(ids) ||

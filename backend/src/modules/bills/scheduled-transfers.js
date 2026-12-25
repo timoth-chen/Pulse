@@ -66,10 +66,14 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
     posted.push(...(match.transactions||[match.transaction]).map(item=>item.id));
    }
   }
+  const counterpartPending = direction === 'shared' && !row.contact && !obligation &&
+    !!row.fromAccountId && !!row.toAccountId && posted.length > 0 &&
+    !posted.some(id => db.transactions.find(tx => tx.id === id)?.transferLinkId) &&
+    new Set(posted.map(id => db.transactions.find(tx => tx.id === id)?.accountId)).size < 2;
   const settled=remaining===0;
   const recorded=settled&&posted.length>0;
   return {id:row.id,date, label:row.label, amount:row.amount, remaining, paid:paid||settled,
-   settled,recorded,cancelled:!!row.cancelledOn&&!paid&&!settled,partial:remaining>0&&remaining<row.amount,
+   settled,recorded,counterpartPending,cancelled:!!row.cancelledOn&&!paid&&!settled,partial:remaining>0&&remaining<row.amount,
    transactionId:posted[0]||null, category:row.category||'', frequency:row.frequency, direction,
    fromPerson:row.fromPerson||row.contact,toPerson:row.toPerson||row.contact,
    kind:row.contact?'Outside e-transfer':'Household e-transfer',obligation:obligation?.label,

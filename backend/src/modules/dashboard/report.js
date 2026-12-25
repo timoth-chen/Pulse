@@ -35,7 +35,7 @@ function dashboardReport({
 }) {
   const { categories } = db;
   const inPeriod = view.transactions.filter(
-    (t) => t.date >= p.start && t.date <= p.end,
+    (t) => t.date >= p.start && t.date <= p.end && t.date <= today,
   );
   const s = summarise(inPeriod);
   const expenseGroups = new Map();
@@ -93,13 +93,22 @@ function dashboardReport({
         deficit,
     ),
   };
-  const trend = reportingTrend(inPeriod, categories, p, grouping);
+  const trend = reportingTrend(inPeriod, categories, p, grouping, today);
   const monthKey = budgetMonth || today.slice(0, 7);
   const budgetData = budgetView(db, owner, today);
   const { legacy: budgets, ...budgetSummary } = dashboardBudget(
     budgetData,
     monthKey,
     today,
+  );
+  const { movementBreakdown } = require("../reporting/movement-breakdown");
+  const movements = movementBreakdown(inPeriod, categories);
+  movements.advances = round(
+    (budgetData.budgetContributions || [])
+      .filter(
+        (row) => row.date >= p.start && row.date <= p.end && row.date <= today,
+      )
+      .reduce((sum, row) => sum + row.amount, 0),
   );
   const currentBudget =
     monthKey === today.slice(0, 7)
@@ -192,6 +201,7 @@ function dashboardReport({
     spendingMonth: p,
     sankey,
     ...trend,
+    movements,
     budgets,
     budgetSummary,
     budgetMonth: monthKey,

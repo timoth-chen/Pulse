@@ -6,12 +6,18 @@ import {
   type CategoryIdentity,
   CategoryLabel,
 } from "../../components/financial/financial-identity";
-import { money, signedMoney } from "../../components/financial/format";
+import {
+  dateText,
+  money,
+  signedMoney,
+} from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 
 type DetailLayout = {
   name: string;
   account?: string;
+  date: string;
+  flow?: string;
   category: string;
   activeSplit: boolean;
   amount: number;
@@ -29,7 +35,7 @@ type DetailLayout = {
 function OriginalStatement({ value }: { value: string }) {
   const [message, setMessage] = useState("");
   return (
-    <div className="tw:mt-1 tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-2">
+    <div className="tw:mt-2 tw:rounded-lg tw:bg-quiet tw:p-3 tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-x-2">
       <div>
         <h3 className="tw:m-0 tw:text-xs tw:font-medium tw:text-subtle">
           Original statement
@@ -74,6 +80,8 @@ export function mountTransactionDetailLayout(
   {
     name,
     account,
+    date,
+    flow,
     category,
     activeSplit,
     amount,
@@ -106,11 +114,29 @@ export function mountTransactionDetailLayout(
             defaultValue={name}
             readOnly={partial}
           />
-          <strong className="tw:text-3xl tw:font-semibold tw:tabular-nums">
-            {signedMoney(amount)}
-          </strong>
+          <div className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-2">
+            <strong
+              className={`tw:text-3xl tw:font-semibold tw:tabular-nums ${amount > 0 ? "tw:text-positive" : amount < 0 ? "tw:text-negative" : ""}`}
+            >
+              {signedMoney(amount)}
+            </strong>
+            <span className="tw:text-sm tw:text-subtle">
+              {amount > 0
+                ? "Money in"
+                : amount < 0
+                  ? "Money out"
+                  : "No movement"}
+              {flow === "transfer"
+                ? " · Transfer"
+                : flow === "expense" && amount > 0
+                  ? " · Expense credit"
+                  : flow === "income"
+                    ? " · Income"
+                    : ""}
+            </span>
+          </div>
           <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:text-subtle">
-            {account || "No account"}
+            {account || "No account"} · {dateText(date)}
             {pending && " · Pending"}
             {hidden && " · Excluded"}
           </p>
@@ -132,6 +158,28 @@ export function mountTransactionDetailLayout(
               : `Selected portion: ${money(amount)}. Choose Everyone and clear category filters to edit the full purchase.`}
           </p>
         )}
+        <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
+          <Button
+            id="createTransactionRule"
+            type="button"
+            variant="outline"
+            size="compact"
+            disabled={partial}
+          >
+            Create rule from transaction
+          </Button>
+          <Button
+            id="viewMerchantTransactions"
+            type="button"
+            variant="link"
+            size="compact"
+          >
+            View merchant transactions
+          </Button>
+        </div>
+        <h3 className="tw:mt-4 tw:mb-3 tw:border-t tw:border-line tw:pt-3 tw:text-sm tw:font-semibold">
+          Transaction information
+        </h3>
         <div id="transactionEditorFields" />
         {!!splits?.length && (
           <ul
@@ -158,25 +206,6 @@ export function mountTransactionDetailLayout(
         <div id="moneyMovementPanel" className="hidden" />
         {attachable && <div id="drawerAttachmentHost" />}
         {contribution && <div id="drawerContributionHost" />}
-        <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
-          <Button
-            id="createTransactionRule"
-            type="button"
-            variant="link"
-            size="compact"
-            disabled={partial}
-          >
-            Create rule
-          </Button>
-          <Button
-            id="viewMerchantTransactions"
-            type="button"
-            variant="link"
-            size="compact"
-          >
-            View merchant transactions
-          </Button>
-        </div>
         <div id="txDeleteConfirm" className="hidden">
           <p>Delete this transaction?</p>
           <div className="tw:flex tw:flex-wrap tw:gap-2">

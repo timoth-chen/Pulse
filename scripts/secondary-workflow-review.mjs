@@ -448,7 +448,7 @@ try {
         exact: true,
       });
       await preview
-        .getByText("1 existing transaction would change.", { exact: true })
+        .getByText("1 matched · 1 would change · 0 already up to date", { exact: true })
         .waitFor();
       assert.notEqual((await tx()).notes, "Synthetic verified rule outcome");
       await preview

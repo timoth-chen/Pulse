@@ -139,24 +139,16 @@ export function Trend({
         />
       }
     >
-      {latest?.hasRecords && (
-        <dl className="pulse-summary" data-columns="3">
-          <Metric
-            label="Income"
-            detail={
-              latest.start === latest.end
-                ? dateText(latest.start)
-                : `${dateText(latest.start)} – ${dateText(latest.end)}`
-            }
-          >
-            {money(latest.income)}
-          </Metric>
-          <Metric label="Spending">{money(latest.spending)}</Metric>
-          <Metric label="Net cash flow" tone={latest.income - latest.spending}>
-            {signedMoney(latest.income - latest.spending)}
-          </Metric>
-        </dl>
-      )}
+      <dl className="pulse-summary" data-columns="3">
+        <Metric label="Income">{money(report.income)}</Metric>
+        <Metric label={report.spending < 0 ? "Net recovery" : "Net spending"}>
+          {money(Math.abs(report.spending))}
+        </Metric>
+        <Metric label="Net savings" tone={report.net}>
+          {signedMoney(report.net)}
+        </Metric>
+      </dl>
+      {report.movements && <MovementDetails amounts={report.movements} />}
       {!latest && (
         <p className="tw:text-sm tw:text-subtle">
           No recorded activity in this reporting period
@@ -166,7 +158,7 @@ export function Trend({
         <SeriesKey
           series={[
             { label: "Income", color: "var(--dash-income)" },
-            { label: "Spending", color: "var(--dash-spending)" },
+            { label: "Net spending", color: "var(--dash-spending)" },
           ]}
         />
       )}
@@ -176,13 +168,20 @@ export function Trend({
       />
       <Disclosure label="Income and spending by interval">
         <ValuesTable
-          columns={["Period", "Income", "Spending", "Coverage"]}
+          columns={[
+            "Period",
+            "Income",
+            "Net spending",
+            "Expense credits",
+            "Coverage",
+          ]}
           rows={report.trend.map((row) => [
             row.start === row.end
               ? intervalLabel(row.start)
               : `${dateText(row.start)} – ${dateText(row.end)}`,
             row.hasRecords ? money(row.income) : "—",
             row.hasRecords ? money(row.spending) : "—",
+            row.hasRecords ? money(row.expenseRefunds ?? 0) : "—",
             row.hasRecords
               ? row.partial
                 ? "Recorded · partial interval"
@@ -192,5 +191,52 @@ export function Trend({
         />
       </Disclosure>
     </Panel>
+  );
+}
+
+function MovementDetails({
+  amounts: a,
+}: {
+  amounts: NonNullable<DashboardReport["movements"]>;
+}) {
+  const rows = [
+    ["Incoming", a.incoming],
+    ["Outgoing", -a.outgoing],
+    ["Net movement", a.incoming - a.outgoing],
+    ["Gross spending", a.grossSpending],
+    ["Merchant refunds", a.refunds],
+    ["Insurance reimbursements", a.insurance],
+    ["Other expense credits", a.otherCredits],
+    ["Shared payments received", a.sharedReceived],
+    ["Shared payments sent", a.sharedSent],
+    ["Of which unapplied advances", a.advances],
+    ["Other transfers in", a.internalIn],
+    ["Other transfers out", a.internalOut],
+    ["Credit card payments", a.cardPayments],
+    ["Investment transfers in", a.investmentIn],
+    ["Investment transfers out", a.investmentOut],
+  ] as const;
+  return (
+    <Disclosure label="Money in, out and expense credits">
+      <p className="tw:my-2">
+        Recorded ledger entries include card activity and both sides of
+        transfers. Credits reduce spending. Shared payments and transfers are
+        excluded from savings.
+      </p>
+      <dl className="tw:my-2 tw:grid tw:gap-1">
+        {rows.map(
+          ([label, value], index) =>
+            (index < 4 || value !== 0) && (
+              <div
+                key={label}
+                className="tw:flex tw:flex-wrap tw:justify-between tw:gap-2"
+              >
+                <dt>{label}</dt>
+                <dd className="tw:m-0 pulse-money">{money(value)}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+    </Disclosure>
   );
 }

@@ -12,6 +12,7 @@ import {
   tipMoney,
   utcDate,
 } from "../../../components/charts/options";
+import { dateText } from "../../../components/financial/format";
 import type { DashboardReport } from "../types";
 
 const monthAxis = new Intl.DateTimeFormat("en-CA", {
@@ -43,19 +44,40 @@ export function trendChart(
       axisLine: { lineStyle: { color: palette.line } },
     },
     yAxis: amountAxis(palette),
-    tooltip: { ...axisTip, axisPointer: { type: "shadow" } },
+    tooltip: {
+      ...axisTip,
+      axisPointer: { type: "shadow" },
+      formatter: (params) => {
+        const points = Array.isArray(params) ? params : [params];
+        const row = report.trend[points[0]?.dataIndex];
+        if (!row?.hasRecords) return "No records";
+        const dates =
+          row.start === row.end
+            ? dateText(row.start)
+            : `${dateText(row.start)} – ${dateText(row.end)}`;
+        const spend = row.spending < 0 ? "Net recovery" : "Net spending";
+        return [
+          dates,
+          `Income ${tipMoney(row.income)}`,
+          `${spend} ${tipMoney(Math.abs(row.spending))}`,
+          ...(row.expenseRefunds
+            ? [`Expense credits ${tipMoney(row.expenseRefunds)}`]
+            : []),
+        ].join("<br>");
+      },
+    },
     series: [
       {
         name: "Income",
         type: "bar",
         data: report.trend.map((row) => (row.hasRecords ? row.income : null)),
-        barMaxWidth: 18,
+        barMaxWidth: 36,
       },
       {
-        name: "Spending",
+        name: "Net spending",
         type: "bar",
         data: report.trend.map((row) => (row.hasRecords ? row.spending : null)),
-        barMaxWidth: 18,
+        barMaxWidth: 36,
       },
     ],
   };

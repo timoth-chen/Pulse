@@ -24,6 +24,26 @@ import {
 import { Badge } from "../../../components/ui/badge";
 import type { NetWorthAttribution } from "../types";
 
+const componentNames: Record<string, string> = {
+  employment: "Employment income",
+  otherIncome: "Other income",
+  expenses: "Expenses and credits",
+  fees: "Fees",
+  realized: "Realized gain or loss",
+  unrealized: "Unrealized change",
+  interest: "Interest",
+  dividends: "Dividends",
+  fx: "Currency effects",
+  principal: "Debt principal",
+  internal: "Internal movement",
+  boundary: "Movement across selected accounts",
+  sharedFunding: "Shared purchases",
+  sharedSettlement: "Shared payments",
+  balanceAdjustment: "Balance adjustments",
+  revaluation: "Asset valuation",
+  coverage: "Coverage change",
+};
+
 export function WorthGrowth({
   result,
   heading = true,
@@ -38,6 +58,7 @@ export function WorthGrowth({
       .reduce((sum, row) => sum + Math.round(row.amount * 100), 0);
   }
   const income = total("employment", "otherIncome", "cashback");
+  const savings = result.savings;
   const expenses = total("expenses", "fees");
   const investmentIncome = total("dividends", "interest");
   const realized = total("realized");
@@ -172,27 +193,54 @@ export function WorthGrowth({
         ))}
       </dl>
       <Disclosure label="Savings details">
-        <dl className="pulse-summary">
-          <Metric label="Income" tone={income}>
-            {signedMoney(income / 100)}
-          </Metric>
-          <Metric
-            label={expenses > 0 ? "Net expense credits" : "Expenses and fees"}
-            tone={expenses}
-          >
-            {signedMoney(expenses / 100)}
-          </Metric>
+        <dl className="tw:my-2 tw:grid tw:gap-2">
+          {[
+            ["Recognized income", income / 100],
+            ["Gross spending", savings?.grossSpending],
+            ["Merchant refunds", savings?.refunds],
+            ["Insurance reimbursements", savings?.insurance],
+            ["Other expense credits", savings?.otherCredits],
+            ["Net spending", -expenses / 100],
+            ["Net savings", (income + expenses) / 100],
+          ].map(
+            ([label, value]) =>
+              typeof value === "number" && (
+                <div
+                  key={label}
+                  className="tw:flex tw:justify-between tw:gap-2"
+                >
+                  <dt>{label}</dt>
+                  <dd className="tw:m-0 pulse-money">{money(value)}</dd>
+                </div>
+              ),
+          )}
         </dl>
+        <p>
+          Dividends and interest appear separately. Credits reduce gross
+          spending. Shared repayments are transfers.
+        </p>
+        {!!(savings?.sharedReceived || savings?.sharedSent) && (
+          <p>
+            Shared payments received {money(savings.sharedReceived)} · Sent{" "}
+            {money(savings.sharedSent)}
+          </p>
+        )}
       </Disclosure>
     </section>
   );
 }
 
-export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
+export function WorthAttribution({
+  result,
+  heading = true,
+}: {
+  result: NetWorthAttribution;
+  heading?: boolean;
+}) {
   const shared = result.shared;
   return (
     <div className="tw:mt-3 tw:grid tw:max-w-3xl tw:gap-2">
-      <WorthGrowth result={result} />
+      <WorthGrowth result={result} heading={heading} />
       {shared?.adjustedClosing != null &&
         (shared.closing.payables > 0 ||
           shared.closing.receivables > 0 ||
@@ -252,10 +300,73 @@ export function WorthAttribution({ result }: { result: NetWorthAttribution }) {
               >
                 {money(result.closing)}
               </Metric>
-              <Metric label="Unexplained change" tone={result.unexplained ?? 0}>
-                {signedMoney(result.unexplained ?? 0)}
+              <Metric label="Recorded change" tone={result.change ?? 0}>
+                {signedMoney(result.change ?? 0)}
               </Metric>
             </dl>
+            {!!result.accounts?.length && (
+              <Disclosure label="Reconcile by account">
+                {result.accounts.map((item) => (
+                  <Disclosure
+                    key={item.key}
+                    label={`${item.name} · ${item.change === null ? "Missing boundary" : signedMoney(item.change)}`}
+                  >
+                    <dl className="tw:my-2 tw:grid tw:gap-1">
+                      {[
+                        ["Opening", item.opening],
+                        ["Closing", item.closing],
+                      ].map(([label, value]) => (
+                        <div
+                          key={String(label)}
+                          className="tw:flex tw:flex-wrap tw:justify-between tw:gap-2"
+                        >
+                          <dt>
+                            {String(label)}{" "}
+                            {value &&
+                              typeof value === "object" &&
+                              dateText(value.date)}
+                          </dt>
+                          <dd className="tw:m-0 pulse-money">
+                            {value && typeof value === "object"
+                              ? money(value.amount)
+                              : "No observation"}
+                          </dd>
+                        </div>
+                      ))}
+                      <div className="tw:my-1 tw:text-xs tw:text-subtle">
+                        Posted ledger movement · In {money(item.incoming)} · Out{" "}
+                        {money(item.outgoing)}
+                      </div>
+                      {Object.entries(item.components).map(([kind, value]) => (
+                        <div
+                          key={kind}
+                          className="tw:flex tw:justify-between tw:gap-2"
+                        >
+                          <dt>{componentNames[kind] ?? kind}</dt>
+                          <dd className="tw:m-0 pulse-money">
+                            {signedMoney(value)}
+                          </dd>
+                        </div>
+                      ))}
+                      <div className="tw:flex tw:justify-between tw:gap-2">
+                        <dt>Unexplained</dt>
+                        <dd className="tw:m-0 pulse-money">
+                          {item.unexplained === null
+                            ? "Unavailable"
+                            : signedMoney(item.unexplained)}
+                        </dd>
+                      </div>
+                    </dl>
+                    {!!item.unexplained && (
+                      <p>
+                        Compare the observation dates with the complete posted
+                        activity and any missing valuations.
+                      </p>
+                    )}
+                  </Disclosure>
+                ))}
+              </Disclosure>
+            )}
             <ul className="tw:list-none tw:p-0 tw:divide-y tw:divide-border">
               {result.rows.map((row) => (
                 <li key={row.id} className="tw:py-2">

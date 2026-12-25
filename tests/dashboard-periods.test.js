@@ -19,7 +19,8 @@ test("reporting range boundaries and financial totals hold across grouping chang
     { date: "2027-01-05", category: "Paychecks", amount: 425.13 },
     { date: "2027-01-06", category: "Groceries", amount: -20 },
   ];
-  const { trend: daily } = reportingTrend(entries, [], period);
+  assert.equal(reportingTrend(entries, [], period).trendGrouping, "weekly");
+  const { trend: daily } = reportingTrend(entries, [], period, "daily");
   assert.equal(daily.length, 9);
   assert.equal(daily[1].hasRecords, false);
   assert.equal(daily[2].hasRecords, true);

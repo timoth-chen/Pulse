@@ -82,6 +82,10 @@ function prepare(db,setup,date,viewer){db=require("../budget/budget-repayments")
    if(bill.amount>0)unscheduled.push({id:bill.billId+':'+expectedDate,label:bill.name,amount:bill.direction==='incoming'?bill.amount:-bill.amount,dueDate:expectedDate});
    continue;
   }
+  if(bill.settlementStatus==='partial'&&bill.amount>0){
+   unscheduled.push({id:'bill:'+bill.billId+':'+expectedDate,label:bill.name,amount:-bill.amount,dueDate:expectedDate});
+   continue;
+  }
   if(!coveredThrough||expectedDate<=coveredThrough)continue;
   const row={id:'bill:'+bill.billId+':'+expectedDate,label:bill.name,amount:-Math.abs(bill.amount)};
   const amount=reconcile(funding,expectedDate,row,{partial:true});
@@ -149,7 +153,7 @@ function prepare(db,setup,date,viewer){db=require("../budget/budget-repayments")
   for(const dueDate of new Set([b.nextDueDate,...corrected])){
    if(!dueDate||dueDate>=date||!require('../bills/schedule').active(b,dueDate))continue;
    const key='bill:'+b.id+':'+dueDate;
-   if(known.has(key)||input.plannedCharges.some(row=>row.id===key))continue;
+   if(known.has(key)||input.plannedCharges.some(row=>row.id===key)||unscheduled.some(row=>row.id===key))continue;
    if(!corrected.includes(dueDate)&&!splitSettlements.some(row=>row.billId===b.id&&row.dueDate===dueDate))continue;
    const remaining=settlements.remainingScheduled(db,b,dueDate,splitSettlements,date);
    if(remaining)unscheduled.push({id:key,label:b.name,amount:-remaining,dueDate});

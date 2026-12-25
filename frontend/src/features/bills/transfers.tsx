@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { FinancialCategory } from "../../components/financial/category-select";
-import { LedgerRow } from "../../components/financial/display";
+import { LedgerRow, Metric } from "../../components/financial/display";
 import {
   CategoryGlyph,
   IdentityGlyph,
@@ -15,10 +15,12 @@ import {
   dateText,
   money,
   signedMoney,
+  today,
 } from "../../components/financial/format";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
+import { PaymentPicker } from "./payment-picker";
 import type { TransferEntry, TransferSchedule } from "./types";
 
 const views = [
@@ -30,10 +32,12 @@ const views = [
 ];
 
 export function ScheduledTransfers({
+  scope,
   entries,
   categories,
   open,
 }: {
+  scope: { profile: string; owner: string };
   entries: TransferEntry[];
   categories: FinancialCategory[];
   open: (row?: TransferSchedule) => void;
@@ -49,15 +53,43 @@ export function ScheduledTransfers({
     return true;
   });
   if (view === "history") rows.reverse();
+  const expected = entries.filter(
+    (row) => !row.cancelled && !row.paid && row.date,
+  );
+  const sum = (direction: TransferEntry["direction"]) =>
+    expected
+      .filter(
+        (row) => row.direction === direction || row.direction === "shared",
+      )
+      .reduce((total, row) => total + Math.round(row.remaining * 100), 0) / 100;
+  const incomingTotal = sum("in");
+  const outgoingTotal = sum("out");
+  const householdNet =
+    expected
+      .filter((row) => !row.transfer.contact)
+      .reduce(
+        (total, row) =>
+          total +
+          Math.round(row.remaining * 100) *
+            (row.direction === "in" ? 1 : row.direction === "out" ? -1 : 0),
+        0,
+      ) / 100;
   return (
     <section className="pulse-panel">
       <div className="pulse-widget-header tw:flex-wrap tw:gap-2">
-        <h2 className="pulse-heading">E-transfers</h2>
+        <h2 className="pulse-heading">Expected e-transfers</h2>
         <Button variant="outline" size="compact" onClick={() => open()}>
           <Plus aria-hidden />
           Add e-transfer
         </Button>
       </div>
+      <dl className="pulse-summary tw:my-3" data-columns="3">
+        <Metric label="Expected in">{money(incomingTotal)}</Metric>
+        <Metric label="Expected out">{money(outgoingTotal)}</Metric>
+        <Metric label="Household settlement" tone={householdNet}>
+          {signedMoney(householdNet)}
+        </Metric>
+      </dl>
       <div className="tw:my-2 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
         <FieldSelect
           label="Show e-transfers"
@@ -82,17 +114,23 @@ export function ScheduledTransfers({
                 : ArrowLeftRight;
             const status = row.cancelled
               ? "Cancelled"
-              : row.recorded
-                ? "Recorded"
-                : row.settled
-                  ? "Settled obligation"
-                  : row.paid
-                    ? "Awaiting bank transaction"
-                    : row.partial
-                      ? "Partial"
-                      : row.date
-                        ? ""
-                        : "No date";
+              : row.counterpartPending
+                ? "Other side awaiting evidence"
+                : row.recorded
+                  ? "Recorded"
+                  : row.settled
+                    ? "Settled obligation"
+                    : row.paid
+                      ? "Awaiting bank transaction"
+                      : row.partial
+                        ? "Partial"
+                        : row.date
+                          ? row.date < today()
+                            ? "Overdue"
+                            : row.date === today()
+                              ? "Due today"
+                              : "Expected"
+                          : "No date";
             const detail = [
               row.date && dateText(row.date),
               `${row.fromPerson} → ${row.toPerson}`,
@@ -161,14 +199,21 @@ export function ScheduledTransfers({
                       View payment
                     </a>
                   ) : !row.cancelled && !row.paid ? (
-                    <Button
-                      variant="ghost"
-                      size="compact"
-                      aria-label={`Edit ${row.label}`}
-                      onClick={() => open(row.transfer)}
-                    >
-                      Edit
-                    </Button>
+                    <div className="tw:flex tw:flex-wrap tw:gap-2">
+                      <PaymentPicker
+                        name={row.label}
+                        direction={row.direction}
+                        scope={scope}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="compact"
+                        aria-label={`Edit ${row.label}`}
+                        onClick={() => open(row.transfer)}
+                      >
+                        Edit
+                      </Button>
+                    </div>
                   ) : undefined
                 }
               />

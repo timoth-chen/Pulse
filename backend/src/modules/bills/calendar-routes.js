@@ -80,6 +80,9 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   if(endDate&&(!validDate(endDate)||!validDate(date)||endDate<date||frequency==='once')){
    return res.status(400).json({error:'Choose an end date on or after the first payment date for a repeating transfer.'});
   }
+  if(existing?.cancelledOn)return res.status(409).json({error:'This transfer has already been cancelled.'});
+  if(existing&&req.body.revision!==undefined&&req.body.revision!==(existing.revision||0))
+   return res.status(409).json({error:'This transfer changed. Reopen it before saving.'});
   if(endDate&&existing?.paidDates?.some(paid=>paid>endDate)){
    return res.status(400).json({error:'The end date must include all recorded payments.'});
   }
@@ -97,7 +100,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
    (fromAccountId&&fromAccountId===toAccountId)||!['once','weekly','biweekly','monthly','quarterly','yearly'].includes(frequency)||
    !validSide(fromPerson,fromAccountId)||!validSide(toPerson,toAccountId))return res.status(400).json({error:'Enter an amount and different payer and recipient. Payment accounts must belong to the person on that side.'});
   const row={...existing,id:existing?.id||id(),label,category,date,fromPerson,toPerson,contact:external?contact:'',fromAccountId,toAccountId,frequency,endDate:endDate||null,
-   amount:Math.round(amount*100)/100,paidDates:existing?.paidDates||[],obligationId,
+   revision:(existing?.revision||0)+1,amount:Math.round(amount*100)/100,paidDates:existing?.paidDates||[],obligationId,
    note:String(input.note||'').trim().slice(0,500),tags:String(input.tags||'').trim().slice(0,300)};
   const obligation=linkedObligation(db,row,localDay.format(new Date()));
   if(obligationId&&(external||frequency!=='once'||!obligation||

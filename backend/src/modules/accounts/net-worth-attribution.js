@@ -180,9 +180,25 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     return { ...position, shared, rows: [], unexplained: null, complete: false, warnings: ['Two recorded position dates are required to attribute changes.'] };
   }
   if (coverageEntries.length) warnings.add('Selected balance coverage changed during this period.');
-  const view = scopedDb(db, owner);
+  const view = scopedDb(require("../budget/budget-repayments").markContributions(db), owner);
+  const byAccount = new Map();
+  const cashByAccount = new Map();
+  const savings = { grossSpending: 0, refunds: 0, insurance: 0, otherCredits: 0, sharedReceived: 0, sharedSent: 0 };
+  function allocate(key, kind, amount) {
+    if (!key) return;
+    const totals = byAccount.get(key) || {};
+    totals[kind] = (totals[kind] || 0) + amount;
+    byAccount.set(key, totals);
+  }
   const rows = new Map();
   function add(key, amount, source, category) {
+    allocate(source.account, key, amount);
+    if (key === "expenses" || key === "fees") {
+      if (amount < 0) savings.grossSpending -= amount;
+      else if (source.creditKind === "insurance") savings.insurance += amount;
+      else if (source.creditKind === "merchant-refund") savings.refunds += amount;
+      else savings.otherCredits += amount;
+    }
     const id = category ? `${key}:${category}` : key;
     if (!rows.has(id)) rows.set(id, { id, kind: key, label: category || labels[key], cents: 0, sources: [], sourceCount: 0 });
     const row = rows.get(id);
@@ -214,8 +230,15 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     const account = transaction.accountId ? byId.get(transaction.accountId) : selectedAccounts.find(account => belongsToAccount(transaction, account));
     const loanMovement = loans.get(transaction.id);
     const loanIncluded = loanMovement && included.has('loan:' + loanMovement.loan.id);
-    const source = { date, transactionId: transaction.id, name: transaction.displayName || transaction.merchant };
+    const source = { date, account: account?.key, transactionId: transaction.id, name: transaction.displayName || transaction.merchant };
     if (!account && !loanIncluded) continue;
+    if (account) {
+      const cash = cashByAccount.get(account.key) || { incoming: 0, outgoing: 0 };
+      const amount = cents(transaction.bankAmount ?? transaction.amount);
+      if (amount > 0) cash.incoming += amount;
+      else cash.outgoing -= amount;
+      cashByAccount.set(account.key, cash);
+    }
     for (const key of [transaction.investmentActivityId, transaction.providerKey].filter(Boolean)) importedLedgerIds.add(key);
     if (loanMovement) {
       const { payment,loan } = loanMovement;
@@ -229,16 +252,21 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
         continue;
       }
       if (account && loanIncluded) {
+        allocate(account.key, "principal", -cents(payment.principal));
+        allocate("loan:" + loan.id, "principal", cents(payment.principal));
         if (payment.interest) add('expenses', -cents(payment.interest), source, 'Loan interest');
         if (payment.fee) add('fees', -cents(payment.fee), source);
       } else if (account) add('boundary', cents(transaction.bankAmount ?? transaction.amount), source);
-      else add('boundary', cents(payment.principal), source);
+      else add('boundary', cents(payment.principal), { ...source, account: 'loan:' + loan.id });
       continue;
     }
     const link = linked.get(transaction.transferLinkId);
     if (link) {
       if (included.has('account:' + link.fromAccountId) && included.has('account:' + link.toAccountId)) {
-        if (link.kind !== 'household-settlement' || transaction.id !== link.settlementTransactionId) continue;
+        if (link.kind !== 'household-settlement' || transaction.id !== link.settlementTransactionId) {
+          allocate(account?.key, "internal", cents(transaction.bankAmount ?? transaction.amount));
+          continue;
+        }
         if (transaction.splits?.some(part => part.settlement?.recognizeExpense)) warnings.add('A verified household settlement also includes expense allocations. The cash counterpart is an internal transfer.');
       } else {
         add('boundary', cents(transaction.bankAmount ?? transaction.amount), source);
@@ -259,6 +287,11 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       const name = part.displayName || part.merchant || source.name;
       const value = cents(part.amount);
       if (kind === 'transfer') {
+        if (part.sharedContribution && owner) add('sharedSettlement', value, { ...source, name });
+        if (part.sharedContribution || part.settlement?.type === 'claim' || part.settlement?.type === 'bill') {
+          if (value > 0) savings.sharedReceived += value;
+          else savings.sharedSent -= value;
+        }
         if ((!transaction.splits?.length && transaction.source === 'manual' && category === 'Balance Adjustments') && !transaction.transferLinkId)
           add('balanceAdjustment', value, { ...source, name });
         if (owner && (part.settlement?.type === 'claim' || part.claimId ||
@@ -271,7 +304,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       else if (category === 'Interest' && kind === 'income') add('interest', value, { ...source, name });
       else if (category === 'Financial Fees') add('fees', value, { ...source, name });
       else if (kind === 'income') add(['Paychecks', 'Salary'].includes(category) ? 'employment' : 'otherIncome', value, { ...source, name });
-      else add('expenses', value, { ...source, name }, category);
+      else add('expenses', value, { ...source, name, creditKind: part.creditKind }, category);
     }
   }
   if(owner && owner !== '__joint__')for(const {loan,payment} of loans.values()){
@@ -293,7 +326,22 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   const explained = lines.reduce((sum, row) => sum + row.cents, 0);
   const unexplained = cents(position.change) - explained;
   const coverageChange = coverageEntries.reduce((sum, row) => sum + row.cents, 0);
-  return { ...position, shared, coverageChange: dollars(coverageChange), comparableChange: dollars(cents(position.change) - coverageChange),
+  const accounts = [...records, ...coverageEntries].map(record => {
+    const [opening, closing] = observations.get(record.key) || [null, null];
+    const components = byAccount.get(record.key) || {};
+    const supported = Object.values(components).reduce((sum, amount) => sum + amount, 0);
+    const change = opening && closing ? cents(closing.amount) - cents(opening.amount) : null;
+    return {
+      key: record.key, name: record.name, opening, closing, change: dollars(change),
+      incoming: dollars(cashByAccount.get(record.key)?.incoming || 0),
+      outgoing: dollars(cashByAccount.get(record.key)?.outgoing || 0),
+      supported: dollars(supported), unexplained: change === null ? null : dollars(change - supported),
+      components: Object.fromEntries(Object.entries(components).map(([kind, value]) => [kind, dollars(value)])),
+    };
+  });
+  return { ...position, shared, accounts,
+    savings: Object.fromEntries(Object.entries(savings).map(([kind, amount]) => [kind, dollars(amount)])),
+    coverageChange: dollars(coverageChange), comparableChange: dollars(cents(position.change) - coverageChange),
     explained: dollars(explained), unexplained: dollars(unexplained), complete: !warnings.size && unexplained === 0,
     rows: lines.map(({ cents: amount, ...row }) => ({ ...row, amount: dollars(amount),
       ...(row.kind === 'expenses' && { categoryIdentity: categoryInfo(row.label, db.categories) }) })), warnings: [...warnings],

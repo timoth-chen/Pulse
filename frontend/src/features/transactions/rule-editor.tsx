@@ -1,5 +1,5 @@
-import { Switch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
+import { ChevronDown, Filter, ListChecks } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -10,8 +10,12 @@ import {
   CurrencyInput,
   cadAmount,
 } from "../../components/financial/currency-input";
+import { Disclosure } from "../../components/financial/display";
 import { Button } from "../../components/ui/button";
+import { ChoicePicker } from "../../components/ui/choice-picker";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+import { Switch } from "../../components/ui/switch";
+import { merchantChoices } from "./inline-editor";
 
 const textConditions = {
   merchant: "Original statement",
@@ -67,8 +71,10 @@ type Rule = {
   match?: Record<string, string | number | TextMatch | Amount>;
   set?: Draft["set"];
   split?: Split;
+  merchantHint?: string;
 };
 type Preview = {
+  matched: number;
   total: number;
   rows: {
     id: string;
@@ -79,6 +85,7 @@ type Preview = {
   }[];
 };
 type Options = {
+  merchants: string[];
   categories: FinancialCategory[];
   owners: string[];
   accounts: { id: string; name: string }[];
@@ -143,24 +150,26 @@ function RuleSection({
   const id = useId();
   return (
     <section className="tw:grid tw:gap-2">
-      <div className="tw:flex tw:items-center tw:justify-between">
-        <span id={id}>{label}</span>
-        <Switch.Root
+      <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
+        <span
+          id={id}
+          className={enabled ? "tw:font-medium tw:text-ink" : "tw:text-subtle"}
+        >
+          {label}
+        </span>
+        <Switch
           aria-labelledby={id}
           checked={enabled}
           onCheckedChange={(next) => {
             setEnabled(next);
             changed();
           }}
-          className="tw:h-6 tw:min-h-0! tw:w-10 tw:min-w-0! tw:rounded-full! tw:border-control! tw:bg-quiet! tw:p-0.5! tw:data-checked:bg-primary!"
-        >
-          <Switch.Thumb className="tw:block tw:size-4 tw:rounded-full tw:bg-panel tw:transition-transform tw:data-checked:translate-x-4" />
-        </Switch.Root>
+        />
       </div>
       <fieldset
         disabled={!enabled}
         hidden={!enabled}
-        className="tw:m-0 tw:border-0 tw:p-0"
+        className="tw:m-0 tw:min-w-0 tw:border-0 tw:p-0"
       >
         {children()}
       </fieldset>
@@ -187,6 +196,15 @@ function RuleEditor({
   const form = useRef<HTMLFormElement>(null);
   const match = rule.match ?? {};
   const updates = rule.set ?? {};
+  const moreConditions = Object.keys(match).some(
+    (key) => !["merchant", "merchantName"].includes(key),
+  );
+  const moreActions =
+    !!rule.split ||
+    Object.keys(updates).some((key) => !["merchant", "category"].includes(key));
+  const [merchant, setMerchant] = useState(
+    String(updates.merchant ?? rule.merchantHint ?? ""),
+  );
   const legacyMin =
     typeof match.minAmount === "number" ? match.minAmount : undefined;
   const legacyMax =
@@ -262,6 +280,8 @@ function RuleEditor({
             ? value(`set-${key}`) === "true"
             : value(`set-${key}`);
     }
+    if (data.has("set-merchant") && !merchant.trim())
+      throw Error("Choose a merchant name.");
     const split = data.has("multiplier")
       ? {
           multiplier: Number(value("multiplier")),
@@ -304,7 +324,9 @@ function RuleEditor({
           if (!active) return;
           setPreview(result);
           setPreviewMessage(
-            `${result.total} existing transaction${result.total === 1 ? "" : "s"} would change`,
+            result.matched
+              ? `${result.matched} matched · ${result.total} would change · ${result.matched - result.total} already up to date`
+              : "No transactions match these conditions.",
           );
         } catch (cause) {
           if (!active) return;
@@ -363,17 +385,29 @@ function RuleEditor({
           >
             <Tabs.List
               aria-label="Rule editing"
-              className="tw:flex tw:flex-wrap tw:gap-2"
+              className="tw:flex tw:flex-wrap tw:gap-2 tw:border-b tw:border-line tw:pb-2"
             >
               <Tabs.Tab
                 value="settings"
-                render={<Button type="button" variant="ghost" />}
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="tw:aria-selected:bg-quiet tw:aria-selected:text-accent"
+                  />
+                }
               >
                 Settings
               </Tabs.Tab>
               <Tabs.Tab
                 value="preview"
-                render={<Button type="button" variant="ghost" />}
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="tw:aria-selected:bg-quiet tw:aria-selected:text-accent"
+                  />
+                }
               >
                 Preview changes
               </Tabs.Tab>
@@ -393,201 +427,290 @@ function RuleEditor({
                   defaultValue={rule.name}
                 />
               </label>
-              <div className="tw:grid tw:gap-5 tw:py-3 tw:sm:grid-cols-2">
-                <section className="tw:grid tw:content-start tw:gap-3">
-                  <h3 className="tw:text-sm tw:font-semibold">
-                    Match all conditions
+              <div className="tw:grid tw:gap-3 tw:py-3 tw:sm:grid-cols-2">
+                <section className="tw:grid tw:content-start tw:gap-3 tw:rounded-lg tw:bg-quiet tw:p-3">
+                  <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-sm tw:font-semibold">
+                    <Filter size={16} aria-hidden /> Match all conditions
                   </h3>
-                  {Object.entries(textConditions).map(([key, label]) => {
-                    const raw = match[key];
-                    const existing =
-                      typeof raw === "object" && "operator" in raw
-                        ? raw
-                        : undefined;
-                    return (
-                      <RuleSection
-                        key={key}
-                        label={label}
-                        active={raw !== undefined}
-                        changed={refresh}
-                      >
-                        {() => (
-                          <div className="tw:grid tw:gap-1">
-                            <select
-                              name={`operator-${key}`}
-                              aria-label={`${label} matching option`}
-                              defaultValue={
-                                existing?.operator ??
-                                (key === "merchant" ? "contains" : "equals")
-                              }
-                            >
-                              <OptionsList items={textOperators} />
-                            </select>
-                            <input
-                              className="pulse-field"
-                              aria-label={label}
-                              name={`match-${key}`}
-                              defaultValue={String(
-                                existing?.value ?? raw ?? "",
-                              )}
-                              list={
-                                ["category", "person", "account"].includes(key)
-                                  ? `rule-${key}`
-                                  : undefined
-                              }
-                            />
-                          </div>
+                  {[true, false].map((common) => {
+                    const fields = (
+                      <div key={String(common)} className="tw:grid tw:gap-2">
+                        {Object.entries(textConditions)
+                          .filter(
+                            ([key]) =>
+                              ["merchant", "merchantName"].includes(key) ===
+                              common,
+                          )
+                          .map(([key, label]) => {
+                            const raw = match[key];
+                            const existing =
+                              typeof raw === "object" && "operator" in raw
+                                ? raw
+                                : undefined;
+                            return (
+                              <RuleSection
+                                key={key}
+                                label={label}
+                                active={raw !== undefined}
+                                changed={refresh}
+                              >
+                                {() => (
+                                  <div className="tw:grid tw:gap-1">
+                                    <select
+                                      name={`operator-${key}`}
+                                      aria-label={`${label} matching option`}
+                                      defaultValue={
+                                        existing?.operator ??
+                                        (key === "merchant"
+                                          ? "contains"
+                                          : "equals")
+                                      }
+                                    >
+                                      <OptionsList items={textOperators} />
+                                    </select>
+                                    <input
+                                      className="pulse-field"
+                                      aria-label={label}
+                                      name={`match-${key}`}
+                                      defaultValue={String(
+                                        existing?.value ?? raw ?? "",
+                                      )}
+                                      list={
+                                        [
+                                          "category",
+                                          "person",
+                                          "account",
+                                        ].includes(key)
+                                          ? `rule-${key}`
+                                          : undefined
+                                      }
+                                    />
+                                  </div>
+                                )}
+                              </RuleSection>
+                            );
+                          })}
+                        {!common && (
+                          <RuleSection
+                            label="Amount"
+                            changed={refresh}
+                            active={
+                              match.amount !== undefined ||
+                              legacyMin !== undefined ||
+                              legacyMax !== undefined
+                            }
+                          >
+                            {() => (
+                              <div className="tw:grid tw:gap-2">
+                                <select
+                                  name="direction"
+                                  aria-label="Amount direction"
+                                  defaultValue={amountRule.direction}
+                                >
+                                  <OptionsList
+                                    items={{
+                                      any: "Debit or credit",
+                                      debit: "Debit",
+                                      credit: "Credit",
+                                    }}
+                                  />
+                                </select>
+                                <select
+                                  aria-label="Amount matching option"
+                                  value={operator}
+                                  onChange={(event) =>
+                                    setOperator(event.target.value)
+                                  }
+                                >
+                                  <OptionsList items={amountOperators} />
+                                </select>
+                                <label htmlFor="rule-amount">
+                                  Amount
+                                  <CurrencyInput
+                                    id="rule-amount"
+                                    value={amount}
+                                    onChange={setAmount}
+                                    required={false}
+                                  />
+                                </label>
+                                {operator === "between" && (
+                                  <label htmlFor="rule-upper">
+                                    Maximum amount
+                                    <CurrencyInput
+                                      id="rule-upper"
+                                      value={upper}
+                                      onChange={setUpper}
+                                      required={false}
+                                    />
+                                  </label>
+                                )}
+                              </div>
+                            )}
+                          </RuleSection>
                         )}
-                      </RuleSection>
+                      </div>
+                    );
+                    return common || moreConditions ? (
+                      <div key={String(common)}>{fields}</div>
+                    ) : (
+                      <Disclosure key="more" label="More conditions">
+                        {fields}
+                      </Disclosure>
                     );
                   })}
-                  <RuleSection
-                    label="Amount"
-                    changed={refresh}
-                    active={
-                      match.amount !== undefined ||
-                      legacyMin !== undefined ||
-                      legacyMax !== undefined
-                    }
-                  >
-                    {() => (
-                      <div className="tw:grid tw:gap-2">
-                        <select
-                          name="direction"
-                          aria-label="Amount direction"
-                          defaultValue={amountRule.direction}
-                        >
-                          <OptionsList
-                            items={{
-                              any: "Debit or credit",
-                              debit: "Debit",
-                              credit: "Credit",
-                            }}
-                          />
-                        </select>
-                        <select
-                          aria-label="Amount matching option"
-                          value={operator}
-                          onChange={(event) => setOperator(event.target.value)}
-                        >
-                          <OptionsList items={amountOperators} />
-                        </select>
-                        <label htmlFor="rule-amount">
-                          Amount
-                          <CurrencyInput
-                            id="rule-amount"
-                            value={amount}
-                            onChange={setAmount}
-                            required={false}
-                          />
-                        </label>
-                        {operator === "between" && (
-                          <label htmlFor="rule-upper">
-                            Maximum amount
-                            <CurrencyInput
-                              id="rule-upper"
-                              value={upper}
-                              onChange={setUpper}
-                              required={false}
-                            />
-                          </label>
+                </section>
+                <section className="tw:grid tw:content-start tw:gap-3 tw:rounded-lg tw:border tw:border-line tw:p-3">
+                  <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-sm tw:font-semibold">
+                    <ListChecks size={16} aria-hidden /> Apply these updates
+                  </h3>
+                  {[true, false].map((common) => {
+                    const fields = (
+                      <div key={String(common)} className="tw:grid tw:gap-2">
+                        {Object.entries(actions)
+                          .filter(
+                            ([key]) =>
+                              ["merchant", "category"].includes(key) === common,
+                          )
+                          .map(([key, label]) => (
+                            <RuleSection
+                              key={key}
+                              label={label}
+                              active={updates[key] !== undefined}
+                              changed={refresh}
+                            >
+                              {() =>
+                                key === "hidden" || key === "reviewed" ? (
+                                  <select
+                                    aria-label={label}
+                                    name={`set-${key}`}
+                                    defaultValue={String(updates[key] ?? true)}
+                                  >
+                                    <OptionsList
+                                      items={
+                                        key === "hidden"
+                                          ? {
+                                              true: "Hide from totals",
+                                              false: "Include in totals",
+                                            }
+                                          : {
+                                              true: "Mark as reviewed",
+                                              false: "Flag for review",
+                                            }
+                                      }
+                                    />
+                                  </select>
+                                ) : key === "merchant" ? (
+                                  <>
+                                    <ChoicePicker
+                                      label="Merchants"
+                                      value={merchant}
+                                      choices={merchantChoices(
+                                        merchant,
+                                        options?.merchants ?? [],
+                                      )}
+                                      loading={!options}
+                                      newNameLimit={200}
+                                      choose={(value) => {
+                                        setMerchant(value);
+                                        refresh();
+                                      }}
+                                      trigger={
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          aria-label="Choose merchant"
+                                          className="tw:h-auto! tw:min-h-control tw:w-full tw:justify-between tw:whitespace-normal tw:wrap-anywhere"
+                                        >
+                                          {merchant || "Choose merchant"}{" "}
+                                          <ChevronDown aria-hidden />
+                                        </Button>
+                                      }
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="set-merchant"
+                                      value={merchant}
+                                    />
+                                  </>
+                                ) : key === "category" ? (
+                                  <RuleCategory
+                                    label={label}
+                                    field="set-category"
+                                    initial={String(updates.category ?? "")}
+                                    categories={options?.categories ?? []}
+                                    changed={refresh}
+                                  />
+                                ) : (
+                                  <input
+                                    className="pulse-field"
+                                    name={`set-${key}`}
+                                    aria-label={label}
+                                    defaultValue={String(updates[key] ?? "")}
+                                    list={
+                                      ["category", "person", "goalId"].includes(
+                                        key,
+                                      )
+                                        ? `rule-${key}`
+                                        : undefined
+                                    }
+                                  />
+                                )
+                              }
+                            </RuleSection>
+                          ))}
+                        {!common && (
+                          <RuleSection
+                            label="Split transaction"
+                            active={!!rule.split}
+                            changed={refresh}
+                          >
+                            {() => (
+                              <div className="tw:grid tw:gap-2">
+                                <label>
+                                  Fee multiplier
+                                  <input
+                                    name="multiplier"
+                                    type="number"
+                                    min="1.0001"
+                                    step=".0001"
+                                    defaultValue={
+                                      rule.split?.multiplier ?? 1.0175
+                                    }
+                                  />
+                                </label>
+                                <RuleCategory
+                                  label="Base category"
+                                  field="baseCategory"
+                                  initial={
+                                    rule.split?.baseCategory ??
+                                    "Credit Card Payment"
+                                  }
+                                  categories={options?.categories ?? []}
+                                  changed={refresh}
+                                />
+                                <RuleCategory
+                                  label="Fee category"
+                                  field="feeCategory"
+                                  initial={
+                                    rule.split?.feeCategory ?? "Financial Fees"
+                                  }
+                                  categories={options?.categories ?? []}
+                                  changed={refresh}
+                                />
+                              </div>
+                            )}
+                          </RuleSection>
                         )}
                       </div>
-                    )}
-                  </RuleSection>
-                </section>
-                <section className="tw:grid tw:content-start tw:gap-3">
-                  <h3 className="tw:text-sm tw:font-semibold">
-                    Apply these updates
-                  </h3>
-                  {Object.entries(actions).map(([key, label]) => (
-                    <RuleSection
-                      key={key}
-                      label={label}
-                      active={updates[key] !== undefined}
-                      changed={refresh}
-                    >
-                      {() =>
-                        key === "hidden" || key === "reviewed" ? (
-                          <select
-                            aria-label={label}
-                            name={`set-${key}`}
-                            defaultValue={String(updates[key] ?? true)}
-                          >
-                            <OptionsList
-                              items={
-                                key === "hidden"
-                                  ? {
-                                      true: "Hide from totals",
-                                      false: "Include in totals",
-                                    }
-                                  : {
-                                      true: "Mark as reviewed",
-                                      false: "Flag for review",
-                                    }
-                              }
-                            />
-                          </select>
-                        ) : key === "category" ? (
-                          <RuleCategory
-                            label={label}
-                            field="set-category"
-                            initial={String(updates.category ?? "")}
-                            categories={options?.categories ?? []}
-                            changed={refresh}
-                          />
-                        ) : (
-                          <input
-                            className="pulse-field"
-                            name={`set-${key}`}
-                            aria-label={label}
-                            defaultValue={String(updates[key] ?? "")}
-                            list={
-                              ["category", "person", "goalId"].includes(key)
-                                ? `rule-${key}`
-                                : undefined
-                            }
-                          />
-                        )
-                      }
-                    </RuleSection>
-                  ))}
-                  <RuleSection
-                    label="Split transaction"
-                    active={!!rule.split}
-                    changed={refresh}
-                  >
-                    {() => (
-                      <div className="tw:grid tw:gap-2">
-                        <label>
-                          Fee multiplier
-                          <input
-                            name="multiplier"
-                            type="number"
-                            min="1.0001"
-                            step=".0001"
-                            defaultValue={rule.split?.multiplier ?? 1.0175}
-                          />
-                        </label>
-                        <RuleCategory
-                          label="Base category"
-                          field="baseCategory"
-                          initial={
-                            rule.split?.baseCategory ?? "Credit Card Payment"
-                          }
-                          categories={options?.categories ?? []}
-                          changed={refresh}
-                        />
-                        <RuleCategory
-                          label="Fee category"
-                          field="feeCategory"
-                          initial={rule.split?.feeCategory ?? "Financial Fees"}
-                          categories={options?.categories ?? []}
-                          changed={refresh}
-                        />
-                      </div>
-                    )}
-                  </RuleSection>
+                    );
+                    return common || moreActions ? (
+                      <div key={String(common)}>{fields}</div>
+                    ) : (
+                      <Disclosure key="more" label="More actions">
+                        {fields}
+                      </Disclosure>
+                    );
+                  })}
                 </section>
               </div>
               <datalist id="rule-category">

@@ -514,7 +514,9 @@ try {
     .click();
   await editor.getByRole("tab", { name: "Preview changes" }).click();
   await editor
-    .getByText("1 existing transaction would change", { exact: true })
+    .getByText("1 matched · 1 would change · 0 already up to date", {
+      exact: true,
+    })
     .waitFor();
   if (output)
     await editor.screenshot({ path: join(output, "rule-draft-preview.png") });
@@ -524,7 +526,9 @@ try {
     exact: true,
   });
   await rulePreview
-    .getByText("1 existing transaction would change.", { exact: true })
+    .getByText("1 matched · 1 would change · 0 already up to date", {
+      exact: true,
+    })
     .waitFor();
   if (output)
     await rulePreview.screenshot({

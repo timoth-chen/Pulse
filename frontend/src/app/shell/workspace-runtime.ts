@@ -473,6 +473,7 @@ export function createWorkspaceRuntime() {
       void Promise.allSettled(refreshes);
     },
   });
+  $("createLedgerRule").onclick = () => ruleLifecycle.edit();
   const ruleLifecycle = routes.createRuleLifecycle({
     scope: signedScope,
     ledgerActive: () =>

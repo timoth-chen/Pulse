@@ -22,6 +22,8 @@ function correct(db, bill, paymentId, { transactionId, today, actor, id }) {
     return { error: "This payment changed or was already corrected." };
 
   const { dueDate, source } = payment;
+  if (payment.manualConfirmation && records.some(row => row !== payment && row.dueDate === dueDate && row.source === "transaction-match"))
+    return { error: "Undo the separate manual confirmation before removing this payment link." };
   const key = `${bill.id}:${dueDate}`;
   if (hasPendingOffset(db, value => value === key))
     return { error: "Resolve the pending reimbursement offset for this occurrence before correcting its payment." };

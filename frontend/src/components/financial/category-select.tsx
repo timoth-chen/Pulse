@@ -15,6 +15,7 @@ import {
 } from "./financial-identity";
 
 export type FinancialCategory = CategoryIdentity & {
+  type?: string;
   group: string;
   groupColor?: string;
 };

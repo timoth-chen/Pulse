@@ -32,6 +32,7 @@ function reportingTrend(
   categories,
   { start, end },
   requested = "auto",
+  through = end,
 ) {
   const days = Math.round((day(end) - day(start)) / dayMs) + 1;
   const year = day(start);
@@ -39,11 +40,11 @@ function reportingTrend(
   const threeYears = day(start);
   threeYears.setUTCFullYear(threeYears.getUTCFullYear() + 3);
   const auto =
-    days <= 31
+    days <= 7
       ? "daily"
-      : days <= 90
+      : days <= 93
         ? "weekly"
-        : day(end) < year
+        : day(end) < year || days <= 366
           ? "monthly"
           : day(end) < threeYears
             ? "quarterly"
@@ -58,9 +59,11 @@ function reportingTrend(
           : true,
   );
   const grouping = allowed.includes(requested) ? requested : auto;
+  // biome-ignore lint/complexity/useMathMinMax: Dates are ISO calendar strings.
+  const cutoff = through < end ? through : end;
   const grouped = new Map();
   for (const row of transactions) {
-    if (row.date < start || row.date > end || row.pending || row.hidden)
+    if (row.date < start || row.date > cutoff || row.pending || row.hidden)
       continue;
     const key = bucketStart(row.date, grouping);
     const entries = grouped.get(key);
@@ -68,15 +71,18 @@ function reportingTrend(
     else grouped.set(key, [row]);
   }
   const trend = [];
-  for (let from = bucketStart(start, grouping); from <= end; ) {
+  for (let from = bucketStart(start, grouping); from <= cutoff; ) {
     const next = nextBucket(from, grouping);
     const last = addDays(next, -1);
     const entries = grouped.get(from) || [];
-    const { income, spending } = financialSummary(entries, categories);
+    const { income, spending, expenseRefunds } = financialSummary(
+      entries,
+      categories,
+    );
     // biome-ignore lint/complexity/useMathMinMax: Dates are ISO calendar strings.
     const actualStart = from < start ? start : from;
     // biome-ignore lint/complexity/useMathMinMax: Dates are ISO calendar strings.
-    const actualEnd = last > end ? end : last;
+    const actualEnd = last > cutoff ? cutoff : last;
     trend.push({
       label: actualStart,
       start: actualStart,
@@ -84,6 +90,7 @@ function reportingTrend(
       partial: actualStart !== from || actualEnd !== last,
       income,
       spending,
+      expenseRefunds,
       hasRecords: entries.length > 0,
     });
     from = next;

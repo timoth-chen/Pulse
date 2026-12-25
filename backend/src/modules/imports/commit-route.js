@@ -170,7 +170,12 @@ module.exports = (
         activities.map((a) => a.accountId),
         { id, actor: req.user.name },
       );
+    const billReconciliation = require("../bills/matching").importFeedback(
+      db, transactions, new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date()),
+      s.rows.filter(row => row.duplicate),
+    );
     s.result = {
+      billReconciliation,
       investmentReconciliation,
       merchantRulesSaved: merchantRules.length,
       imported: transactions.length,

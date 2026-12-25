@@ -19,6 +19,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Menu, MenuActions, menuItemClass } from "../../components/ui/menu";
 import { type AmountScope, OccurrenceAmount } from "./occurrence-amount";
+import { PaymentPicker } from "./payment-picker";
 import { BillPriorityBadge } from "./priority-badge";
 import type { Account, AgendaRow, Bill, BillPriority } from "./types";
 
@@ -61,6 +62,7 @@ export type RowActions = {
 };
 
 type BillListProps = {
+  scope: { profile: string; owner: string };
   title: string;
   rows: AgendaRow[];
   accounts: Account[];
@@ -116,6 +118,7 @@ export function BillList({
   actions,
   collapsed,
   sectionState,
+  scope,
   canPay,
   allowCorrections,
   confirmStatement,
@@ -229,6 +232,15 @@ export function BillList({
             }
             action={
               <div className="tw:ms-auto tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1">
+                {bill?.settlementCounterparty &&
+                  row.type === "bill" &&
+                  !row.transactionId && (
+                    <PaymentPicker
+                      name={row.name}
+                      direction={bill.direction === "incoming" ? "in" : "out"}
+                      scope={scope}
+                    />
+                  )}
                 {!canEditAmount &&
                   row.priority?.state === "statement" &&
                   row.statement?.needsReview &&

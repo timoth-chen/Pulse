@@ -15,6 +15,7 @@ import {
 } from "../../components/ui/dialog";
 
 type Preview = {
+  matched: number;
   total: number;
   rows: {
     id: string;
@@ -96,9 +97,9 @@ function RulePreview({
           ) : result ? (
             <>
               <p role="status">
-                {result.total
-                  ? `${result.total} existing ${result.total === 1 ? "transaction would" : "transactions would"} change.`
-                  : "No existing transactions need this update."}
+                {result.matched
+                  ? `${result.matched} matched · ${result.total} would change · ${result.matched - result.total} already up to date`
+                  : "No transactions match these conditions."}
               </p>
               {result.rows.length > 0 && (
                 <>

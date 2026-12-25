@@ -28,8 +28,8 @@ const workspaces = [
   ["cash-outlook", "/funds-check", "#fcQuickResults .cash-outlook-chart svg"],
   ...(!baseline
     ? [
-        ["cash-flow", "/cash-flow", "#flowBreakdown ul"],
-        ["reports", "/reports", "#reportBreakdown ul"],
+        ["cash-flow", "/cash-flow", '#reportingRoot [aria-label="Income and spending breakdown"]'],
+        ["reports", "/reports", '#reportingRoot [aria-label="Income and spending breakdown"]'],
       ]
     : []),
   ["bills", "/recurring", ".pulse-bills-summary"],

@@ -27,6 +27,7 @@ export type Frequency =
   | "quarterly"
   | "yearly";
 export type Transfer = {
+  revision?: number;
   id: string;
   label: string;
   amount: number;
@@ -59,6 +60,7 @@ export type TransferOptions = {
   }[];
 };
 type TransferUpdate = {
+  revision?: number;
   label: string;
   amount: number;
   date: string | null;
@@ -282,6 +284,7 @@ function TransferEditor({
           "Choose an end date on or after the first payment date.",
         );
       await save({
+        ...(existing && { revision: existing.revision ?? 0 }),
         label: value("label"),
         amount: positiveCad(amount),
         date: undated ? null : date,

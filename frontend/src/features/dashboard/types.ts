@@ -105,6 +105,22 @@ export type DashboardReport = {
   byAccount: Total[];
   largest: Transaction[];
   sankey: { sources: Total[]; destinations: Total[]; deficit: number };
+  movements?: {
+    incoming: number;
+    outgoing: number;
+    grossSpending: number;
+    refunds: number;
+    insurance: number;
+    otherCredits: number;
+    sharedReceived: number;
+    sharedSent: number;
+    advances: number;
+    internalIn: number;
+    internalOut: number;
+    cardPayments: number;
+    investmentIn: number;
+    investmentOut: number;
+  };
   trend: {
     label: string;
     start: string;
@@ -113,6 +129,7 @@ export type DashboardReport = {
     income: number;
     spending: number;
     hasRecords: boolean;
+    expenseRefunds?: number;
   }[];
   trendGrouping: string;
   trendGroupings: string[];
@@ -181,6 +198,27 @@ export type DashboardReport = {
 };
 
 export type NetWorthAttribution = {
+  savings?: Pick<
+    NonNullable<DashboardReport["movements"]>,
+    | "grossSpending"
+    | "refunds"
+    | "insurance"
+    | "otherCredits"
+    | "sharedReceived"
+    | "sharedSent"
+  >;
+  accounts?: {
+    key: string;
+    name: string;
+    opening: { date: string; amount: number } | null;
+    closing: { date: string; amount: number } | null;
+    change: number | null;
+    incoming: number;
+    outgoing: number;
+    supported: number;
+    unexplained: number | null;
+    components: Record<string, number>;
+  }[];
   opening: number | null;
   closing: number | null;
   openingDate: string | null;

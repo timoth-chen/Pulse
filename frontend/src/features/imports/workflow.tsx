@@ -285,6 +285,14 @@ export async function openCommittedDestination(
     providerKind?: string;
     result?: {
       imported?: number;
+      duplicates?: number;
+      billReconciliation?: {
+        paid: number;
+        partial: number;
+        review: number;
+        unmatched: number;
+        previouslyReconciled?: number;
+      };
       updated?: number;
       investmentActivities?: number;
       investmentReconciliation?: { needsReview?: boolean; applied?: boolean }[];
@@ -316,6 +324,10 @@ export async function openCommittedDestination(
     open("investments");
   } else {
     message = `Import saved · ${result.imported ?? 0} new · ${result.updated ?? 0} updated`;
+    const bills = result.billReconciliation;
+    if (bills) {
+      message += ` · Bills paid ${bills.paid} · Partial ${bills.partial} · Review ${bills.review} · Unmatched debits ${bills.unmatched} · Earlier payment links ${bills.previouslyReconciled ?? 0} · Duplicates skipped ${result.duplicates ?? 0}`;
+    }
     if (accountId) await openAccount(accountId);
     else open("transactions");
   }
