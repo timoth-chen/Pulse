@@ -95,3 +95,14 @@ Scope starts at `1febba505e00c36857fe1251db351dac96f97fe2`. Use the [product acc
 | Firefox mapping | The stable workflow passed computed contrast and accessibility-tree checks. The scoped Axe frame traversal still crashed on this Firefox environment. | Full Firefox Axe coverage remains open |
 
 See [workflow behavior and release operation](MANDATORY_COMPLETION.md).
+
+## Consolidated owner corrections
+
+| Area | Verification and remaining evidence |
+| --- | --- |
+| Dashboard | The period summary stays fixed through hover and grouping. Weekly monthly views end at the observation cutoff. Explicit expense credits and shared payments have separate totals. The accounting source is required to distinguish an insurance reimbursement from an unspecified credit. |
+| Net worth | Growth opens in a bounded dialog with account observations, attributed activity and individual differences. Reconciliation retains uncovered amounts. Missing statements and prices remain open evidence. |
+| Bills | A shared transfer has one schedule and opposite personal directions. The posted side and the unverified counterpart stay distinct. Partial payments reduce the expected amount. Reversal retains the bank entry. Import feedback counts prior links for duplicate source rows. |
+| Household settlements | The signed four-part receipt, later sender link, interruption, retry, stale revision and isolated backup restoration have dedicated synthetic checks. A second case reopens two obligations after an allocation is removed. |
+| Transactions | Rule creation is available from the ledger and transaction detail. The searchable merchant selector supports a new name. The preview counts matches and actual changes. The sheet retains the original statement, credit type, allocation summary and explicit Save. |
+| Acceptance | Physical-device, spoken VoiceOver, connected provider and independent owner checks remain open. Promotion requires the agreed release gates and separate authorization. |
