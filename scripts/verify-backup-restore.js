@@ -111,6 +111,20 @@ try {
       taxId,
     ),
   );
+  const flexSettings = Buffer.from(
+    JSON.stringify([
+      {
+        accountId: "account",
+        userId: "profile",
+        queryId: "7",
+        token: "synthetic-backup-fixture",
+        enabled: false,
+      },
+    ]),
+  );
+  fs.writeFileSync(path.join(source, "ibkr-flex.json"), flexSettings, {
+    mode: 0o600,
+  });
   execFileSync(process.execPath, [path.join(__dirname, "backup-db.js")], {
     env: {
       ...verificationEnvironment(source),
@@ -125,6 +139,11 @@ try {
   assert.ok(snapshot);
   const database = path.join(restored, "pulse.sqlite");
   fs.copyFileSync(path.join(backups, snapshot), database);
+  const savedFlexSettings = path.join(backups, `${snapshot}.ibkr-flex.json`);
+  assert.equal(fs.statSync(savedFlexSettings).mode & 0o777, 0o600);
+  const recoveredFlexSettings = path.join(restored, "ibkr-flex.json");
+  fs.copyFileSync(savedFlexSettings, recoveredFlexSettings);
+  assert.ok(fs.readFileSync(recoveredFlexSettings).equals(flexSettings));
   for (const [folder, files] of Object.entries(documents)) {
     fs.cpSync(
       path.join(backups, `${snapshot}.${folder}`),
@@ -171,7 +190,7 @@ try {
     recovered.close();
   }
   console.log(
-    "Synthetic backup restored. SQLite integrity, configuration, import provenance, attachments, import sources, payroll and investment documents, and scoped tax PDF bytes and metadata matched.",
+    "Synthetic backup restored. SQLite integrity, configuration, private Flex settings, import provenance, attachments, import sources, payroll and investment documents, and scoped tax PDF bytes and metadata matched.",
   );
 } finally {
   removeVerificationDirectory(restored);

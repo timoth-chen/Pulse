@@ -76,3 +76,9 @@ Scope starts at `1febba505e00c36857fe1251db351dac96f97fe2`. Use the [product acc
 | OPS-01 | High | The host SQLite backup omitted protected tax documents and their metadata. The preceding release failed the expanded restore fixture at the missing tax companion. The candidate backs up the tax folder and reopens its scoped metadata and exact PDF bytes in an isolated host and container restore. | Fixed in candidate |
 | SEC-02 | Medium | Malformed JSON reached the generic server error path, which logged a parser error. Invalid JSON now receives a short 400 response, oversized bodies receive 413, and unreadable cookies do not establish a session. The API audit exercised anonymous session gates and representative profile, instance and resource boundaries. | Fixed in candidate |
 | WEB-03 | Verification | Firefox exited during Axe evaluation of the mapping preview. The ordinary Firefox mapping, approval and replay workflow passed separately. Chromium and Playwright WebKit completed the full mapping Axe matrix. | Firefox automated scan remains open |
+
+## Final release recovery rehearsal
+
+| Case | Observation | Verification | Status |
+| --- | --- | --- | --- |
+| OPS-02 | IBKR Flex settings are stored beside SQLite. The backup captured the database and document folders while omitting the Flex connection file. | Include a private `.sqlite.ibkr-flex.json` companion when settings exist. The synthetic restore checks mode 0600 and matches the exact bytes. | Fixed in candidate |
