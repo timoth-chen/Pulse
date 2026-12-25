@@ -81,7 +81,13 @@ function verifyPassword(password, salt, expected) {
 function parseCookies(req) {
   const out = {};
   (req.headers.cookie || '').split(';').forEach(p => {
-    const i = p.indexOf('='); if (i > -1) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+    const i = p.indexOf('=');
+    if (i < 0) return;
+    try {
+      out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+    } catch {
+      // An unreadable cookie does not establish a session.
+    }
   });
   return out;
 }
@@ -418,6 +424,11 @@ app.get('/health', (_req, res) => res.json({ ok: true, version: 3, storage: 'sql
 
 app.get(['/signin','/dashboard','/accounts','/accounts/:id','/accounts/loans/:id','/transactions','/transactions/:tabOrId','/transactions/categories/:name','/transactions/groups/:name','/transactions/merchants/:name','/cash-flow','/reports','/forecast','/payroll','/tools','/funds-check','/calendar','/budget','/savings','/goals','/recurring','/payoff','/investments','/import','/settings'],(_req,res)=>res.sendFile(path.join(__dirname,'public/index.html')));
 
-app.use((err,_req,res,_next)=>{ console.error(err.message);res.status(500).json({error:'The change could not be saved. Reload and try again.'}); });
+app.use((err, _req, res, _next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request contains invalid JSON.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large.' });
+  console.error(err.message);
+  res.status(500).json({ error: 'The change could not be saved. Reload and try again.' });
+});
 const server=app.listen(PORT, HOST, () => console.log(`Pulse listening on http://${HOST || 'localhost'}:${server.address().port} · SQLite storage`));
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(()=>{store.close();process.exit(0);}));

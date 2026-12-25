@@ -7,6 +7,10 @@ const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { Store } = require("../backend/src/database/storage");
 const {
+  createTaxDocumentStore,
+  prepareDocument,
+} = require("../backend/src/modules/reporting/tax-documents.cts");
+const {
   assertFixtureProfiles,
   createVerificationDirectory,
   removeVerificationDirectory,
@@ -87,6 +91,26 @@ try {
       fs.writeFileSync(path.join(directory, name), text);
     }
   }
+  const taxId = "8d8b1910-cf43-4f0d-a80c-79a678b9c910";
+  const taxOwner = "Backup Demo";
+  const taxScope = (name) => name === taxOwner;
+  const taxBytes = Buffer.from("%PDF-1.4\n% Synthetic backup fixture\n%%EOF\n");
+  const taxRecord = createTaxDocumentStore(source).save(
+    prepareDocument(
+      {
+        year: "2026",
+        person: taxOwner,
+        type: "Tax return",
+        filename: "synthetic-tax.pdf",
+        outcome: "refund",
+        amount: "87.50",
+        data: taxBytes.toString("base64"),
+      },
+      [taxOwner],
+      taxScope,
+      taxId,
+    ),
+  );
   execFileSync(process.execPath, [path.join(__dirname, "backup-db.js")], {
     env: {
       ...verificationEnvironment(source),
@@ -114,6 +138,21 @@ try {
       );
     }
   }
+  fs.cpSync(
+    path.join(backups, `${snapshot}.tax-documents`),
+    path.join(restored, "tax-documents"),
+    { recursive: true },
+  );
+  const recoveredTaxes = createTaxDocumentStore(restored);
+  assert.deepEqual(recoveredTaxes.list("2026", taxScope), [taxRecord]);
+  assert.deepEqual(
+    recoveredTaxes.list("2026", () => false),
+    [],
+  );
+  assert.deepEqual(
+    fs.readFileSync(recoveredTaxes.find("2026", taxId, taxScope).path),
+    taxBytes,
+  );
 
   assertFixtureProfiles(restored, ["profile"]);
   const connection = new DatabaseSync(database, { readOnly: true });
@@ -132,7 +171,7 @@ try {
     recovered.close();
   }
   console.log(
-    "Synthetic backup restored. SQLite integrity, category, tags, preferences, import configuration and provenance, attachments, import sources, and payroll and investment document bytes matched.",
+    "Synthetic backup restored. SQLite integrity, configuration, import provenance, attachments, import sources, payroll and investment documents, and scoped tax PDF bytes and metadata matched.",
   );
 } finally {
   removeVerificationDirectory(restored);

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { dateText, signedMoney } from "../../components/financial/format";
 import { Checkbox } from "../../components/ui/checkbox";
 
 const fields = [
@@ -49,6 +50,68 @@ type Mapping = {
   accountMap: Record<string, string>;
   rememberFormat: boolean;
 };
+
+export type MappingSample = {
+  rows: {
+    line: number;
+    date: string;
+    description: string;
+    amount: number | null;
+    error: string;
+  }[];
+};
+
+type SampleState = MappingSample | { message: string; pending?: boolean };
+
+function MappingPreview({ state }: { state: SampleState }) {
+  return (
+    <section aria-label="Mapping preview" className="tw:min-w-0">
+      <h4 className="tw:mb-2">Mapping preview</h4>
+      <div aria-live="polite" aria-atomic="true">
+        {"message" in state ? (
+          <p
+            className="tw:m-0 tw:text-sm tw:text-subtle"
+            aria-busy={state.pending}
+          >
+            {state.message}
+          </p>
+        ) : (
+          <ul className="tw:m-0 tw:grid tw:list-none tw:gap-2 tw:p-0 tw:text-sm">
+            {state.rows.map(({ line, date, description, amount, error }) => (
+              <li
+                className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-x-3 tw:gap-y-1"
+                key={line}
+              >
+                <div className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">
+                  <span className="tw:block tw:font-medium">{description}</span>
+                  <span className="tw:text-subtle">{dateText(date)}</span>
+                </div>
+                {error || amount === null ? (
+                  <span className="tw:text-subtle">
+                    {error || "Amount unavailable"}
+                  </span>
+                ) : (
+                  <div className="tw:text-end">
+                    <span className="tw:block tw:font-medium tw:whitespace-nowrap tw:tabular-nums">
+                      {signedMoney(amount)}
+                    </span>
+                    <span className="tw:text-subtle">
+                      {amount < 0
+                        ? "Money out"
+                        : amount > 0
+                          ? "Money in"
+                          : "No movement"}
+                    </span>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function headingKey(value: string) {
   return value.trim().toLowerCase().replace(/[_-]+/g, " ");
@@ -237,14 +300,20 @@ function SourceSample({
 export function mountImportMapping(
   columns: HTMLElement,
   source: HTMLElement,
+  preview: HTMLElement,
   onChange: () => void,
 ) {
   const columnRoot = createRoot(columns);
   const sourceRoot = createRoot(source);
+  const previewRoot = createRoot(preview);
   let revision = 0;
   let current: Mapping = { columns: {}, accountMap: {}, rememberFormat: false };
   return {
     read: () => current,
+    sample(state: SampleState | null) {
+      preview.hidden = state === null;
+      previewRoot.render(state && <MappingPreview state={state} />);
+    },
     render(info: Inspection | null) {
       revision++;
       current = {

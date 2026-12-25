@@ -80,6 +80,12 @@ The registered tests in `real-source-import-layouts.test.js` cover date and sign
 
 The supplied IBKR report has Statement and Account Information field/value rows, Net Asset Value by asset class plus a time-weighted return row, Change in NAV field/value rows, three performance summaries by asset class and symbol, Cash Report balances and activity summaries by currency, Open Positions with units, cost and prices, Forex Balances with native and CAD measures, Financial Instrument Information with identifiers and exchange, Base Currency Exchange Rate, code definitions, and legal notes. It has no standalone Trades, Dividends, Fees, Deposits & Withdrawals or Transfers section. The historical database has four CSV entries marked as broker history. That establishes historical processing without establishing a tracked ongoing full-CSV workflow. Activity Flex XML remains the tracked workflow for supported activity, cash and closing valuation data.
 
+## Mapping preview
+
+For mapped bank CSVs, the mapping step shows up to three parsed dates, descriptions and signed amounts with incoming or outgoing labels. The preview and staged review use the same bank conversion and row validation. The raw source sample remains available above the mappings. Supported overrides include date order, amount direction, a single amount column, or separate Money out and Money in columns. A bank layout with explicit transaction direction, such as the supported Scotia format, uses that source evidence. Choose different columns for the separate debit and credit fields. Ambiguous dates require an explicit date order.
+
+Changing a mapping refreshes the sample without staging a draft or posting a transaction. Continue to review for the complete file, duplicates, account assignment and explicit approval. Source-specific Wealthsimple flows use their existing dedicated preparation and review.
+
 ## Source coverage that remains open
 
 - The historical American Express workbook and any conversion steps are still unverified. The supplied CSV is covered below.

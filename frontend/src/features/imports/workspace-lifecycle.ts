@@ -4,7 +4,7 @@ import type { createOwnerLifecycle } from "../../app/shell/owner-lifecycle";
 import type { mountBalanceReview } from "./balance-review";
 import { createImportDestination } from "./destination-lifecycle";
 import type { ExistingRow } from "./duplicate-review";
-import type { Inspection } from "./mapping";
+import type { Inspection, MappingSample } from "./mapping";
 import { mountReceiptDestination } from "./receipt-destination";
 import {
   createImportReviewLifecycle,
@@ -256,6 +256,7 @@ export function createImportsWorkspace<
       accountColumn: !!importMappingView?.read().columns.account,
       change: changeImportSetup,
     });
+    renderMappingSample(mapping);
   }
   async function changeImportSetup(patch: Partial<Fields>) {
     if (uploadSelection().kind === "screenshot" && patch.account !== undefined)
@@ -1186,6 +1187,74 @@ export function createImportsWorkspace<
         "Check the mapping, then continue to review.";
   }
 
+  function bankOptions() {
+    const fields = uploadSelection();
+    return {
+      hasHeader: fields.hasHeader,
+      dateFormat: fields.dateFormat,
+      amountSign: fields.amountSign,
+      account: fields.account,
+      owner:
+        fields.owner ||
+        (uploadPersonValue() === "__everyone__" ? "" : uploadPersonValue()),
+      columns: importMappingView?.read().columns ?? {},
+    };
+  }
+
+  let sampleKey = "";
+  let sampleRequest: AbortController | undefined;
+
+  function renderMappingSample(mapping: boolean) {
+    const options = bankOptions();
+    const url = uploadScopeUrl("/api/import-mapping-preview");
+    const visible =
+      mapping &&
+      inspectedBankFile &&
+      !inspectedBankFile.kind &&
+      inspectedBankFile.bank.hasHeader === options.hasHeader &&
+      csvImportFile &&
+      view() === "import";
+    const key = visible
+      ? JSON.stringify([ownerScope.version, inspectionRevision, url, options])
+      : "";
+    if (!importMappingView || key === sampleKey) return;
+    sampleKey = key;
+    sampleRequest?.abort();
+    if (!visible) {
+      importMappingView.sample(null);
+      return;
+    }
+
+    const portal = importMappingView;
+    const request = new AbortController();
+    sampleRequest = request;
+    const file = csvImportFile;
+    const text = csvImportText;
+    const scope = ownerScope.version;
+    const current = () =>
+      !request.signal.aborted &&
+      scope === ownerScope.version &&
+      file === csvImportFile &&
+      view() === "import";
+    portal.sample({ message: "Checking your mappings…", pending: true });
+    const timer = window.setTimeout(async () => {
+      if (!current()) return;
+      try {
+        const result = await api<MappingSample>(url, {
+          method: "POST",
+          body: JSON.stringify({ csvText: text, bankOptions: options }),
+          signal: request.signal,
+        });
+        if (current()) portal.sample(result);
+      } catch (error) {
+        if (current()) portal.sample({ message: errorMessage(error) });
+      }
+    }, 150);
+    request.signal.addEventListener("abort", () => window.clearTimeout(timer), {
+      once: true,
+    });
+  }
+
   async function previewCsv() {
     const file = csvImportFile,
       version = inspectionRevision,
@@ -1215,11 +1284,8 @@ export function createImportsWorkspace<
       snapshot === configuration();
     try {
       $("importMsg").textContent = "Preparing preview…";
-      const {
-        columns = {},
-        accountMap = {},
-        rememberFormat = false,
-      } = importMappingView?.read() || {};
+      const { accountMap = {}, rememberFormat = false } =
+        importMappingView?.read() || {};
       const { stage } = await post<StageResponse>(
         uploadScopeUrl("/api/transaction-imports"),
         {
@@ -1227,18 +1293,9 @@ export function createImportsWorkspace<
           filename: file.name,
           format: "bank",
           bankOptions: {
+            ...bankOptions(),
             rememberFormat,
             accountMap,
-            columns,
-            hasHeader: uploadSelection().hasHeader,
-            dateFormat: uploadSelection().dateFormat,
-            amountSign: uploadSelection().amountSign,
-            account: uploadSelection().account,
-            owner:
-              uploadSelection().owner ||
-              (uploadPersonValue() === "__everyone__"
-                ? ""
-                : uploadPersonValue()),
           },
         },
       );
@@ -1400,6 +1457,7 @@ export function createImportsWorkspace<
     importMappingView ||= mountImportMapping(
       $("bankColumnMapping"),
       $("providerCsvMapping"),
+      $("bankMappingPreview"),
       () => {
         if (importWizard.invalidateMapping()) {
           $("uploadCenterMessage").textContent =
@@ -1555,6 +1613,10 @@ export function createImportsWorkspace<
   return {
     async enter() {
       if (!uploadCenterContext) resetMainImportWizard();
+      else {
+        renderMappingSample(false);
+        renderImportContext();
+      }
       await refresh();
     },
     clear() {

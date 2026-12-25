@@ -614,6 +614,64 @@ try {
   await scheduled
     .getByRole("button", { name: "Edit Synthetic one-time transfer" })
     .click();
+  const editTransfer = page.getByRole("dialog", { name: "Edit transfer" });
+  const scheduledDate = fixture.day(1);
+  await editTransfer.getByLabel("Amount (CAD)").fill("39.87");
+  await editTransfer
+    .getByLabel("Due date", { exact: true })
+    .fill(scheduledDate);
+  await editTransfer.getByLabel("Due date", { exact: true }).press("Tab");
+  const [savedTransfer] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.startsWith(
+          "/api/cash-calendar/transfers/",
+        ) && response.request().method() === "PUT",
+    ),
+    editTransfer
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click(),
+  ]);
+  assert.ok(savedTransfer.ok());
+  const { item: edited } = await savedTransfer.json();
+  assert.equal(edited.amount, 39.87);
+  assert.equal(edited.date, scheduledDate);
+
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar");
+  const showScheduledMonth = async () => {
+    if (scheduledDate.slice(0, 7) !== date.slice(0, 7))
+      await page.getByRole("button", { name: "Next month" }).click();
+  };
+  await showScheduledMonth();
+  const calendarTransfer = page
+    .locator("[data-calendar-event]")
+    .filter({ hasText: "Synthetic one-time transfer" });
+  await calendarTransfer.getByText(/39\.87/).waitFor();
+  await calendarTransfer
+    .getByRole("button", { name: "Mark paid", exact: true })
+    .press("Enter");
+  await calendarTransfer
+    .getByRole("button", { name: "Paid · undo", exact: true })
+    .waitFor();
+  await page.reload();
+  await showScheduledMonth();
+  await calendarTransfer
+    .getByRole("button", { name: "Paid · undo", exact: true })
+    .waitFor();
+  await capture(page, "calendar-transfer-paid-mobile");
+  await calendarTransfer
+    .getByRole("button", { name: "Paid · undo", exact: true })
+    .press("Enter");
+  await calendarTransfer
+    .getByRole("button", { name: "Mark paid", exact: true })
+    .waitFor();
+  await page.setViewportSize(wide);
+  await page.goto("/recurring");
+  await scheduled
+    .getByRole("button", { name: "Edit Synthetic one-time transfer" })
+    .click();
   const cancelTransfer = page.getByRole("dialog", { name: "Edit transfer" });
   await cancelTransfer
     .getByRole("button", { name: "Cancel transfer", exact: true })

@@ -71,7 +71,9 @@ export async function request<T>(path: string, init: RequestInit = {}) {
   const readOnly =
     method === "GET" ||
     (method === "POST" &&
-      (path === "/api/funds-check" || loanPreview.test(path)));
+      (path === "/api/funds-check" ||
+        /^\/api\/import-mapping-preview(?:\?|$)/.test(path) ||
+        loanPreview.test(path)));
   const isScopedRead =
     path.startsWith("/api/") && !globalRead.test(path) && readOnly;
   const isScopedWrite =

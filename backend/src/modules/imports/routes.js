@@ -1,6 +1,18 @@
 'use strict';
 const capture = require('./capture-reconcile');
-const { prepareCsv } = require('../transactions/workflow');
+const { prepareCsv, stageCsv } = require('../transactions/workflow');
+const { ownerMatches, recordOwners } = require('../../app/owner-scope');
+const { canonicalBankCsv } = require('./bank-csv');
+
+function assertCardDestinations(profile, rows, accounts, allowMissing = false) {
+  if (!profile) return;
+  const { matches } = require('../accounts/account-names');
+  if (rows.some(({ excluded, transaction }) => !excluded &&
+      (!allowMissing || transaction.account) &&
+      !accounts.some(account => account.type === 'credit' && matches(account, transaction.account)))) {
+    throw Error('Choose an existing credit-card account in this owner view.');
+  }
+}
 module.exports = function (
   app,
   { requireAuth, getDb, readDb, saveDb, id, ensureAccount, isTransferTx },
@@ -41,7 +53,7 @@ module.exports = function (
       input =
         providerInput ||
         (req.body.format === 'bank'
-          ? require('./bank-csv').canonicalBankCsv(
+          ? canonicalBankCsv(
               req.body.csvText,
               req.body.bankOptions,
             )
@@ -54,12 +66,7 @@ module.exports = function (
         sourceColumns: input.headers?.map((h) => h.trim().toLowerCase()),
         visibleTransactions: view.transactions,
       });
-    if (input.profile) {
-      const { matches } = require('../accounts/account-names');
-      if (stage.rows.some((row) => !row.excluded && !view.accounts.some((account) =>
-        account.type === 'credit' && matches(account, row.transaction.account))))
-        throw Error('Choose an existing credit-card account in this owner view.');
-    }
+    assertCardDestinations(input.profile, stage.rows, view.accounts);
     if (stage.rows.some((r) => !r.error && !r.excluded && !r.pulseId && !r.transaction.account))
       throw Error(
         'Choose an account for transaction rows without an Account value.',
@@ -117,6 +124,28 @@ module.exports = function (
     db.transactionImports.push(stage);
     saveDb();
     res.json({ stage });
+  });
+  route('post', '/api/import-mapping-preview', (req, res) => {
+    const { csvText, bankOptions } = req.body;
+    if (!bankOptions || typeof bankOptions !== 'object' || Array.isArray(bankOptions) ||
+      (bankOptions.columns !== undefined && (!bankOptions.columns || typeof bankOptions.columns !== 'object' ||
+        Array.isArray(bankOptions.columns) || Object.values(bankOptions.columns).some(column => typeof column !== 'string')))) {
+      throw Error('Choose valid CSV column mappings.');
+    }
+    const { csvText: sample, profile } = canonicalBankCsv(csvText, bankOptions, { sampleSize: 3 });
+    const { rows } = stageCsv(sample, '', [], []);
+    const db = getDb();
+    const scope = String(req.query.scopeOwner || '');
+    const accounts = db.accounts.filter(account => ownerMatches(recordOwners(account, db), scope));
+    assertCardDestinations(profile, rows, accounts, true);
+    require('./owner').assertAccounts(db, rows, req.query.importOwner);
+    res.json({ rows: rows.map(({ original, error, line }) => ({
+      line,
+      date: original.date,
+      description: original.merchant,
+      amount: Number.isFinite(original.amount) ? original.amount : null,
+      error,
+    })) });
   });
   route('post', '/api/import-inspect', (req, res) => {
     const info = require('./wealthsimple-csv').inspect(req.body.csvText);

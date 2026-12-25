@@ -64,7 +64,7 @@ function suggestBankAccount(accounts, profileName) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-function canonicalBankCsv(text,{columns={},dateFormat,amountSign,account='',owner='',hasHeader=true}={}){
+function canonicalBankCsv(text,{columns={},dateFormat,amountSign,account='',owner='',hasHeader=true}={}, {sampleSize}={}){
  const {rows,headers,lower,profile}=bankLayout(text,hasHeader);
  dateFormat ||= profile?.dateFormat || 'auto';
  amountSign ||= profile?.amountSign || 'signed';
@@ -74,14 +74,15 @@ function canonicalBankCsv(text,{columns={},dateFormat,amountSign,account='',owne
  const currencyColumn=lower.indexOf('currency');if(currencyColumn>=0&&rows.some(r=>r[currencyColumn]&&!['CAD','CA$'].includes(String(r[currencyColumn]).trim().toUpperCase())))throw Error('Convert non-CAD amounts before importing. Pulse does not apply exchange rates.');
  const indices=columnIndices(lower,profile,columns);
  if(indices.date<0||indices.merchant<0||(indices.amount<0&&(indices.debit<0&&indices.credit<0)))throw Error('Map Date, Description, and either Amount or Debit/Credit columns.');
- if(indices.account<0&&!account)throw Error('Choose the bank account for a CSV without an Account column.');
+ if(indices.amount<0&&indices.debit>=0&&indices.debit===indices.credit)throw Error('Choose different columns for Money out and Money in.');
+ if(indices.account<0&&!account&&!sampleSize)throw Error('Choose the bank account for a CSV without an Account column.');
  const value=(r,k)=>indices[k]>=0?String(r[indices[k]]||'').trim():'';
  const date=s=>{if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const named=s.match(/^(\d{1,2}) ([a-z]{3}) (\d{4})$/i);if(named){const month=months.indexOf(named[2].toLowerCase())+1;if(month)return `${named[3]}-${String(month).padStart(2,'0')}-${named[1].padStart(2,'0')}`;}const m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);if(!m)return s;if(dateFormat==='auto'&&Number(m[1])<=12&&Number(m[2])<=12)throw Error('Ambiguous bank dates. Choose Month/Day/Year or Day/Month/Year.');const dmy=dateFormat==='dmy'||dateFormat==='auto'&&Number(m[1])>12;return `${m[3]}-${String(dmy?m[2]:m[1]).padStart(2,'0')}-${String(dmy?m[1]:m[2]).padStart(2,'0')}`;};
  const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const output=[['Date','Merchant','Amount','Account','Owner','Category','Notes','Original Statement','MCC','Id','Pulse Transaction ID','Tags','Pulse Row Scope','Pulse Split Allocations','Bank Posted Date','Pending']];
  const typeIndex = lower.indexOf('type of transaction');
  const evidence = profile ? [] : undefined;
- for(const r of rows){
+ for(const r of sampleSize ? rows.slice(0,sampleSize) : rows){
   const status=value(r,'pending').toLowerCase(), postedDate=value(r,'posted');
   const pending=['true','pending'].includes(status)?'true':['false','posted','completed','settled'].includes(status)?'false':'';
   const merchant=value(r,'merchant'), rawAmount=value(r,'amount');

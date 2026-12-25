@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import storageModel from "../backend/src/database/storage.js";
 import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
@@ -15,6 +15,7 @@ import {
 } from "./verification-browser.mjs";
 
 const [output, ...selected] = process.argv.slice(2);
+const engine = process.env.PULSE_IMPORT_REVIEW_ENGINE || "chromium";
 if (!output) throw Error("Choose an output directory for the synthetic review.");
 const directory = createVerificationDirectory("historical-import-review");
 const today = new Intl.DateTimeFormat("en-CA", {
@@ -664,18 +665,65 @@ const workflows = {
     }
     const before = read(fin);
     const accessibility = [];
+    const initialDrafts = read(db => db.transactionImports.length);
     await page.goto("/import");
-    for (const [width, theme] of [[390, "dark"], [390, "light"], [430, "dark"], [430, "light"], [768, "dark"], [768, "light"], [1440, "dark"], [1440, "light"]]) {
+    await page.waitForLoadState("networkidle");
+    const widths = [390, 430, 768, 1024, 1280, 1440, 1920];
+    const viewports = widths.flatMap(width => ["dark", "light"].map(theme => ({ width, theme })));
+    for (const { width, theme } of viewports) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate((mode) => localStorage.setItem("hf-theme", mode), theme);
       await setup("transactions", file);
+      const started = performance.now();
       await configure();
+      const preview = page.getByRole("region", { name: "Mapping preview" });
+      await preview.getByText("-$42.10", { exact: true }).waitFor();
+      await preview.getByText("Money out", { exact: true }).waitFor();
+      await preview.getByText("Dec 6, 2026", { exact: true }).waitFor();
+      const mappingToPreviewMs = Math.round(performance.now() - started);
+      assert.deepEqual(read(fin), before);
+      assert.equal(read(db => db.transactionImports.length), initialDrafts);
+      if (width === 390 && theme === "dark") {
+        const direction = page.getByLabel("Amount direction", { exact: true });
+        const first = page.waitForRequest(request => request.url().includes("/api/import-mapping-preview") && request.postDataJSON()?.bankOptions?.amountSign === "signed");
+        let release;
+        const delayed = new Promise(resolve => { release = resolve; });
+        const matcher = "**/api/import-mapping-preview?*";
+        const hold = async route => {
+          if (route.request().postDataJSON()?.bankOptions?.amountSign === "signed") {
+            await delayed;
+            await route.continue().catch(() => {});
+          } else await route.continue();
+        };
+        await page.route(matcher, hold);
+        try {
+          await direction.selectOption("signed");
+          await first;
+          await preview.getByText("Checking your mappings…", { exact: true }).waitFor();
+          await direction.selectOption("inverted");
+          await preview.getByText("-$42.10", { exact: true }).waitFor();
+        } finally {
+          release();
+          await page.unroute(matcher, hold);
+        }
+        await direction.selectOption("signed");
+        await preview.getByText("+$42.10", { exact: true }).waitFor();
+        await preview.getByText("Money in", { exact: true }).waitFor();
+        await direction.selectOption("inverted");
+        await preview.getByText("-$42.10", { exact: true }).waitFor();
+        const amountColumn = page.locator('[data-bank-column="amount"]');
+        await amountColumn.selectOption("Merchant Name");
+        await preview.getByText("Invalid date or amount", { exact: true }).waitFor();
+        await amountColumn.selectOption("Amount");
+        await preview.getByText("-$42.10", { exact: true }).waitFor();
+      }
       assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       const violations = (await new AxeBuilder({ page }).include("#view-import").analyze()).violations;
       assert.deepEqual(violations.map(({ id }) => id), []);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       const mapping = page.locator("#bankColumnMapping");
       await mapping.screenshot({ path: join(output, `bank-mapping-${width}-${theme}.png`) });
+      await preview.screenshot({ path: join(output, `bank-preview-${width}-${theme}.png`) });
       const clipped = await mapping.locator("select").evaluateAll((selects) => {
         const measure = document.createElement("canvas").getContext("2d");
         return selects.flatMap((select) => {
@@ -687,13 +735,14 @@ const workflows = {
         });
       });
       assert.deepEqual(clipped, [], `Selected CSV column names must fit at ${width}px in ${theme}`);
-      accessibility.push({ width, theme, axeViolations: violations.length, clipped });
+      accessibility.push({ width, theme, axeViolations: violations.length, clipped, mappingToPreviewMs });
     }
     const stage = await stageTransaction(file, configure);
     assert.deepEqual(read(fin), before);
     assert.equal(stage.rows[0].transaction.monarchId, "bank:Harbour Visa:DEMO-001");
     assert.equal((await submitTransaction(stage)).imported, 1);
     const after = read(fin);
+    await page.waitForLoadState("networkidle");
     const replay = await stageTransaction(file, async () => {
       await page.getByText("Saved column mapping", { exact: true }).waitFor();
       assert.equal(await page.locator('[data-bank-column="id"]').inputValue(), "Reference Number");
@@ -706,7 +755,7 @@ const workflows = {
     assert.equal(saved.bankPostedDate, "2026-12-07");
     assert.equal(saved.person, avery);
     assert.deepEqual(read(fin), after);
-    evidence.rogers = { expectedCAD: -42.1, actualCAD: saved.amount, approval: true,
+    evidence.rogers = { engine, expectedCAD: -42.1, actualCAD: saved.amount, livePreviewCAD: -42.1, supersededMappingDiscarded: true, previewCreatedNoDrafts: true, approval: true,
       sourceReference: saved.monarchId, savedMapping: true, replay: true, accessibility };
   },
   async receipts() {
@@ -956,7 +1005,9 @@ const workflows = {
 
 try {
   await mkdir(output, { recursive: true });
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await { chromium, firefox, webkit }[engine].launch(
+    engine === "chromium" ? { channel: "chrome" } : {},
+  );
   const context = await browser.newContext({
     baseURL: await verificationServerURL(server),
     viewport: { width: 1440, height: 950 }, serviceWorkers: "block",
