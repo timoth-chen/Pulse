@@ -586,12 +586,10 @@ try {
   );
   await personal.getByText("Growth breakdown", { exact: true }).click();
   if (output)
-    await personal
-      .locator('[data-worth-growth] > details[open]')
-      .screenshot({
-        path: join(output, "net-worth-growth-and-comparable-coverage.png"),
-        animations: "disabled",
-      });
+    await personal.locator("[data-worth-growth] > details[open]").screenshot({
+      path: join(output, "net-worth-growth-and-comparable-coverage.png"),
+      animations: "disabled",
+    });
   await page.goto("/dashboard");
   await page.locator('[data-widget="funds"]:visible').waitFor();
   await screenshot(page, "detailed-management-dashboard");
