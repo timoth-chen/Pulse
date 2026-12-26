@@ -158,7 +158,7 @@ try {
       const before = await measure();
       const dashboard = page.locator(".pulse-widget-grid");
       if ([390, 1366, 1440].includes(width)) {
-        await page.screenshot({path: join(output, [theme, width, "dashboard-collapsed"].join("-") + ".png")});
+        await dashboard.screenshot({path: join(output, [theme, width, "dashboard-collapsed"].join("-") + ".png")});
       }
       await growth.focus();
       await page.keyboard.press("Enter");

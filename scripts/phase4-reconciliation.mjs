@@ -587,7 +587,7 @@ try {
   await personal.getByText("Growth breakdown", { exact: true }).click();
   if (output)
     await personal
-      .getByRole("dialog", { name: "Growth breakdown" })
+      .locator('[data-worth-growth] > details[open]')
       .screenshot({
         path: join(output, "net-worth-growth-and-comparable-coverage.png"),
         animations: "disabled",
