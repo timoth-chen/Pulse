@@ -92,6 +92,16 @@
     grid-column: span 6;
   }
   .pulse-widget-grid
+    > [data-widget="networth"]:has([data-worth-growth] > details[open]),
+  .pulse-widget-grid
+    > [data-widget="overview"]:not([data-width]):has(
+      + [data-widget="networth"]:not([data-width]):has(
+          [data-worth-growth] > details[open]
+        )
+    ) {
+    grid-column: 1 / -1;
+  }
+  .pulse-widget-grid
     > :is(
       [data-width="wide"],
       [data-widget="funds"],

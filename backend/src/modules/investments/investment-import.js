@@ -98,7 +98,8 @@ function positionReport(text) {
     ? Date.parse(`${closing} 12:00:00 UTC`)
     : NaN;
   const statementDate = Number.isFinite(date) ? new Date(date).toISOString().slice(0, 10) : undefined;
-  return { positions, evidenceSections, statementDate };
+  const brokerStatement = positionsHeader && require("./broker-statement").statement(rows, positions, statementDate);
+  return { positions, evidenceSections, statementDate, ...(brokerStatement && { brokerStatement }) };
 }
 
 function positionsCsv(text) {

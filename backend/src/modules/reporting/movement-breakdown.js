@@ -22,7 +22,7 @@ function movementBreakdown(transactions, categories) {
         else if (part.creditKind === "merchant-refund") totals.refunds += amount;
         else totals.otherCredits += amount;
       } else if (kind === "transfer") {
-        if (part.sharedContribution || part.settlement?.type === "claim" || part.settlement?.type === "bill") {
+        if (part.sharedContribution || part.settlement?.type === "scheduled" || part.settlement?.type === "claim" || part.settlement?.type === "bill") {
           if (amount > 0) totals.sharedReceived += amount;
           else totals.sharedSent -= amount;
         } else if (part.category === "Credit Card Payment") {

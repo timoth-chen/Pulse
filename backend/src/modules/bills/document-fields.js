@@ -15,6 +15,14 @@ function parseAmount(value) {
 }
 
 function extractFields(text) {
+  const card = require("./card-document-fields").cardStatement(text);
+  if (card) {
+    const warnings = [];
+    if (!card.periodStart || !card.periodEnd || !card.dueDate || card.statementBalance === undefined)
+      warnings.push("Check the period, balance and due date against the original.");
+    if (!card.currency) warnings.push("Confirm the billing currency on the original statement.");
+    return { fields: card, warnings };
+  }
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const warnings = [];
   const field = (pattern, name, parse = value => value) => {

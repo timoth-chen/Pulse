@@ -1,6 +1,44 @@
 import storage from "../backend/src/database/storage.js";
 import dates from "../backend/src/modules/forecast/dates.js";
 import { seedCompletion } from "./mandatory-completion-fixtures.mjs";
+import history from "../backend/src/modules/investments/investment-history.js";
+
+function seedPortfolio(db, today, person) {
+  const id = "review-portfolio";
+  const day = offset => dates.addDays(today, offset);
+  const account = {
+    id, name: "Demo portfolio", type: "investment", person, currency: "CAD",
+    balance: 410, balanceAsOf: today, investmentActivityBaseline: { openingCash: 300 },
+    investmentCash: { date: today, valueCAD: 170 },
+  };
+  db.accounts.push(account);
+  db.holdings.push({ id: "demo-holding", accountId: id, person, name: "Synthetic equity",
+    symbol: "SYN", currency: "CAD", shares: 2, averageCost: 80, costBasis: 160,
+    lastPrice: 120, currentValue: 240, priceDate: today, mode: "shares" });
+  db.investmentActivities.push(
+    { id: "demo-purchase", accountId: id, person, date: day(-44), currency: "CAD",
+      activityType: "Trade", subType: "BUY", netCashAmount: -240,
+      raw: { symbol: "SYN", quantity: 3, unit_price: 79.5, commission: 1.5 } },
+    { id: "demo-sale", accountId: id, person, date: day(-12), currency: "CAD",
+      activityType: "Trade", subType: "SELL", netCashAmount: 105,
+      raw: { symbol: "SYN", quantity: -1, unit_price: 106, commission: 1 } },
+    { id: "demo-dividend", accountId: id, person, date: day(-4), currency: "CAD",
+      activityType: "Dividend", netCashAmount: 5, raw: { symbol: "SYN" } },
+  );
+  history.storeSeries(db, { providerSymbol: "SYN", currency: "CAD", points: [
+    { date: day(-44), close: 80 }, { date: day(-35), close: 90 },
+    { date: day(-29), close: 90 }, { date: day(-22), close: 90 },
+    { date: day(-15), close: 90 }, { date: day(-12), close: 106 },
+    { date: day(-6), close: 115 }, { date: today, close: 120 },
+  ] });
+  db.investmentHistoryRuns.push(history.build(db,id,{
+    end: today, mappings: [{ symbol: "SYN", providerSymbol: "SYN", currency: "CAD" }],
+  },{today}));
+  db.balanceHistory.push(
+    { key: "account:"+id, group:"investments", person, at:day(-35)+"T12:00:00Z", balanceCents:33000 },
+    { key: "account:"+id, group:"investments", person, at:today+"T12:00:00Z", balanceCents:41000 },
+  );
+}
 
 export function seedConsolidated(directory, today, { interactive = true } = {}) {
   const { avery, morgan, due } = seedCompletion(directory, today);
@@ -43,6 +81,7 @@ export function seedConsolidated(directory, today, { interactive = true } = {}) 
       entry("purchase", "Demo Store", -175, "Groceries"),
     );
     if (interactive) {
+      seedPortfolio(db, today, avery);
       db.transactions.push(entry("bulk-receipt", "Demo settlement", 700, "Transfer"));
       db.scheduledTransfers.push({
         id: "mirror", revision: 1, label: "Demo household transfer", amount: 1000, date: due,

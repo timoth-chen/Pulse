@@ -63,7 +63,37 @@ function spotChanges(db, records, observations, revaluations, transactions, open
   return changes;
 }
 
-function averageCost(db, account, opening, closing, add, warnings, importedLedgerIds, marketSeries) {
+function unchangedPositionMovement(run, account, boundaries, rows, opening, closing) {
+  const [first, last] = boundaries || [];
+  if (!first || !last || first.date !== opening || last.date > closing || first.date >= last.date ||
+      !account.investmentActivityBaseline || rows.some(row => row.date > opening &&
+        (!cashIncome[row.activityType] || row.currency !== "CAD" || row.date > last.date))) return;
+  const lastDate = last.date > run.end && account.balanceAsOf === run.end &&
+    cents(account.balance) === cents(last.amount) ? run.end : last.date;
+  const endpoints = [first.date, lastDate].map(date => run.points?.find(row => row.date === date));
+  if (endpoints.some((point, index) => !point || cents(point.valueCAD) !== cents(boundaries[index].amount) ||
+      !Number.isFinite(point.netFundingCAD)) || endpoints[0].netFundingCAD !== endpoints[1].netFundingCAD) return;
+  const holdingValues = new Map();
+  const current = (account.investmentCheckpoint?.prices || {});
+  for (const [symbol, series] of Object.entries(run.holdingHistory || {})) {
+    const before = series.find(point => point.date === first.date);
+    const after = series.find(point => point.date === lastDate);
+    if (!before && !after) continue;
+    if (!before || !after || before.shares !== after.shares || before.shares <= 0 ||
+        !Number.isFinite(before.valueCAD) || !Number.isFinite(after.valueCAD) ||
+        !Number.isFinite(before.priceCAD) || !Number.isFinite(after.priceCAD) ||
+        cents(before.shares * before.priceCAD) !== cents(before.valueCAD) ||
+        cents(after.shares * after.priceCAD) !== cents(after.valueCAD)) return;
+    holdingValues.set(symbol, cents(after.valueCAD) - cents(before.valueCAD));
+  }
+  if (!holdingValues.size || !Object.keys(current).every(symbol => holdingValues.has(symbol))) return;
+  const cash = rows.filter(row => row.date > opening).reduce((sum, row) => sum + cents(row.netCashAmount), 0);
+  const change = [...holdingValues.values()].reduce((sum, value) => sum + value, 0);
+  if (change + cash !== cents(last.amount) - cents(first.amount)) return;
+  return holdingValues;
+}
+
+function averageCost(db, account, opening, closing, add, warnings, importedLedgerIds, marketSeries, boundaries) {
   const name = account.name;
   const rows = activities(db, account.id).filter(row => row.date <= closing);
   const run = (db.investmentHistoryRuns || []).find(item => item.accountId === account.id);
@@ -160,8 +190,13 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     warnings.add(name + ' has incomplete or unsupported average-cost evidence.');
   }
   const end = baseline ? valuation(closing) : null;
+  const unchanged = !baseline && validatedHistory && unchangedPositionMovement(run, account, boundaries, rows, opening, closing);
   if (start !== null && end !== null) {
     add('unrealized', end - start, { account: 'account:' + account.id, date: closing, name: 'Verified holdings and CAD valuations' });
+  } else if (unchanged) {
+    for (const [symbol, change] of unchanged) add('unrealized', change, {
+      account: 'account:' + account.id, date: boundaries[1].date, name: symbol + ' · Unchanged shares and dated closing prices',
+    });
   } else {
     if (baseline) historyIssues.push(historyStale ? 'stale' : run?.errors?.length ? 'history' : 'valuations');
     warnings.add(name + ' is missing one or more boundary valuations for unrealized change.');
@@ -177,9 +212,10 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     account: 'account:' + account.id,
     name,
     realized: baseline,
-    unrealized: start !== null && end !== null,
-    missingOpening: start === null,
-    missingClosing: end === null,
+    unrealized: !!unchanged || start !== null && end !== null,
+    unchangedPositions: !!unchanged,
+    missingOpening: !unchanged && start === null,
+    missingClosing: !unchanged && end === null,
     lastActivity: rows.at(-1)?.date || null,
     reconstructionThrough: run?.end || null,
     historyIssues,
@@ -316,13 +352,13 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       const value = cents(part.amount);
       if (kind === 'transfer') {
         if (part.sharedContribution && owner) add('sharedSettlement', value, { ...source, name });
-        if (part.sharedContribution || part.settlement?.type === 'claim' || part.settlement?.type === 'bill') {
+        if (part.sharedContribution || part.settlement?.type === 'scheduled' || part.settlement?.type === 'claim' || part.settlement?.type === 'bill') {
           if (value > 0) savings.sharedReceived += value;
           else savings.sharedSent -= value;
         }
         if ((!transaction.splits?.length && transaction.source === 'manual' && category === 'Balance Adjustments') && !transaction.transferLinkId)
           add('balanceAdjustment', value, { ...source, name });
-        if (owner && (part.settlement?.type === 'claim' || part.claimId ||
+        if (owner && (part.settlement?.type === 'scheduled' || part.settlement?.type === 'claim' || part.claimId ||
           part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
           add('sharedSettlement', value, { ...source, name });
         }
@@ -345,7 +381,25 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   }
   const investments = selectedAccounts.filter(account => account.type === 'investment');
   const marketSeries = new Map((db.historicalSeries || []).map(item => [item.id, item]));
-  const investmentCoverage = investments.map(account => averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries));
+  const investmentCoverage = investments.map(account => {
+    const key = 'account:' + account.id;
+    const broker = require('../investments/broker-statement').interval(db, account, observations.get(key), openingDate, closingDate);
+    if (!broker) return averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries, observations.get(key));
+    const source = { account: key, date: broker.through, name: 'IBKR Activity Statement' };
+    const { stockMark, dividends, withholding, accrualChange, fx } = broker.components;
+    const entries = [
+      ['unrealized', stockMark, 'Broker stock valuation change'],
+      ['dividends', dividends],
+      ['expenses', withholding, 'Investment taxes'],
+      ['revaluation', accrualChange, 'Change in dividend accruals'],
+      ['fx', fx, 'Broker currency movement'],
+    ];
+    for (const [kind, value, label] of entries) if (value) add(kind, cents(value), source, label);
+    if (broker.rounding) add('balanceAdjustment', broker.rounding, source, 'Statement component rounding');
+    if (broker.through < closingDate) warnings.add(account.name + ' carries the last verified statement through the reporting date.');
+    return { account: key, name: account.name, realized: true, unrealized: true, historyIssues: [],
+      brokerThrough: broker.through, evidenceIssues: [], missingOpening: false, missingClosing: false };
+  });
   const details = investmentCoverage.map(item => {
     const boundaries = observations.get(item.account) || [];
     const history = db.investmentHistoryRuns?.find(run => 'account:' + run.accountId === item.account);

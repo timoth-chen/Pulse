@@ -22,6 +22,8 @@ type Position = {
   shares: number;
   lastPrice: number | null;
   currency: string;
+  averageCost?: number;
+  nativeCostBasis?: number;
 };
 type Stage = {
   name: string;
@@ -34,6 +36,7 @@ type Stage = {
       positions: Position[];
       evidenceSections?: string[];
       statementDate?: string;
+      brokerStatement?: { closing: number; cashCAD: number; accrued: number };
     }
   | { kind: "snapshot"; text?: string }
   | {
@@ -74,6 +77,7 @@ type Review =
       date: string;
       verified: true;
       complete: boolean;
+      confirmBrokerStatement?: boolean;
       fxRate: string;
       positions: (Omit<Position, "shares" | "lastPrice"> & {
         shares: string;
@@ -105,6 +109,7 @@ function InvestmentImportReview({
   const [contributions, setContributions] = useState("");
   const [verified, setVerified] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [confirmBrokerStatement, setConfirmBrokerStatement] = useState(false);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState("");
@@ -158,6 +163,7 @@ function InvestmentImportReview({
           date,
           verified: true,
           complete,
+          confirmBrokerStatement,
           fxRate: String(fields.get("fxRate") ?? ""),
           positions: next,
         });
@@ -324,7 +330,7 @@ function InvestmentImportReview({
                     type="number"
                     min="0"
                     step="any"
-                    disabled={saving}
+                    disabled={saving || confirmBrokerStatement}
                   />
                 </div>
               ) : (
@@ -360,11 +366,18 @@ function InvestmentImportReview({
             <>
               {!!stage.evidenceSections?.length && (
                 <div className="tw:text-sm tw:text-subtle tw:wrap-anywhere">
-                  <p className="tw:m-0">
-                    This review saves only Open Positions. To import supported
-                    account activity and closing values, use an IBKR Activity
-                    Flex XML report.
-                  </p>
+                  {stage.brokerStatement ? (
+                    <p className="tw:m-0">
+                      Closing NAV {money(stage.brokerStatement.closing)} CAD ·
+                      Cash {money(stage.brokerStatement.cashCAD)} CAD · Accruals{" "}
+                      {money(stage.brokerStatement.accrued)} CAD.
+                    </p>
+                  ) : (
+                    <p className="tw:m-0">
+                      Review Open Positions. Use IBKR Activity Flex XML to
+                      import supported trade and cash activity.
+                    </p>
+                  )}
                   <details className="tw:mt-1">
                     <summary>Other sections in the original file</summary>
                     <p className="tw:m-0">
@@ -401,7 +414,15 @@ function InvestmentImportReview({
                   <tbody>
                     {stage.positions.map(
                       (
-                        { symbol, currency, sourceAccount, shares, lastPrice },
+                        {
+                          symbol,
+                          currency,
+                          sourceAccount,
+                          shares,
+                          lastPrice,
+                          averageCost,
+                          nativeCostBasis,
+                        },
                         index,
                       ) => (
                         <tr
@@ -416,6 +437,12 @@ function InvestmentImportReview({
                             {sourceAccount && (
                               <small className="tw:block tw:font-normal tw:text-subtle">
                                 {sourceAccount}
+                              </small>
+                            )}
+                            {nativeCostBasis != null && averageCost != null && (
+                              <small className="tw:block tw:font-normal tw:text-subtle">
+                                Broker basis {money(nativeCostBasis)} {currency}{" "}
+                                · Average {money(averageCost)} per share
                               </small>
                             )}
                           </th>
@@ -469,11 +496,29 @@ function InvestmentImportReview({
                   id={`${id}-complete`}
                   checked={complete}
                   disabled={saving}
-                  onCheckedChange={setComplete}
+                  onCheckedChange={(value) => {
+                    setComplete(value);
+                    if (!value) setConfirmBrokerStatement(false);
+                  }}
                 />
                 This file lists every current holding. Remove any position
                 missing from it.
               </label>
+              {stage.brokerStatement && (
+                <label
+                  htmlFor={`${id}-broker`}
+                  className="tw:flex tw:items-start tw:gap-2 tw:text-sm"
+                >
+                  <Checkbox
+                    id={`${id}-broker`}
+                    checked={confirmBrokerStatement}
+                    disabled={saving || !complete}
+                    onCheckedChange={setConfirmBrokerStatement}
+                  />
+                  Save broker NAV, cash and native cost basis. Historical
+                  statements leave newer holdings and balances in place.
+                </label>
+              )}
             </>
           ) : stage.kind === "snapshot" ? (
             <>

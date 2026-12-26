@@ -96,8 +96,26 @@ function validateLinks(db, visible, transaction, parts) {
   const explicit = bills.splitPayments(db, undefined, transaction.id);
   const billTotals = new Map();
   const claimTotals = new Map();
+  const scheduledTotals = new Map();
+  const transfers = linked.some(part => part.settlement.type === 'scheduled')
+    ? require('../bills/scheduled-transfers').settlementOptions(db, visible, transaction, new Date().toISOString().slice(0,10)) : [];
+  const counterparties = new Set();
   for (const part of linked) {
     if (part.settlement.type === 'unallocated') continue;
+    if (part.settlement.type === 'scheduled') {
+      const { transferId, dueDate } = part.settlement;
+      const target = transfers.find(row => row.transferId === transferId && row.dueDate === dueDate &&
+        row.direction === Math.sign(part.amount));
+      if (!target || part.person !== transaction.person || part.category !== 'Transfer')
+        throw Error('Choose a scheduled household transfer in this account and direction.');
+      counterparties.add(target.counterparty);
+      if (counterparties.size > 1) throw Error('Use a separate transaction for each counterparty.');
+      const key = transferId + ':' + dueDate;
+      const used = (scheduledTotals.get(key) || 0) + Math.abs(bills.cents(part.amount));
+      if (used > bills.cents(target.remaining)) throw Error('This allocation exceeds the scheduled transfer.');
+      scheduledTotals.set(key, used);
+      continue;
+    }
     if (part.settlement.type === 'bill') {
       bills.validateBillAllocation(db, visible, transaction, part, billTotals, explicit);
       continue;
@@ -129,7 +147,7 @@ function options(db, visible, transaction, today) {
       direction,
     }));
   });
-  return { occurrences, claims };
+  return { occurrences, claims, transfers: require('../bills/scheduled-transfers').settlementOptions(db, visible, transaction, today) };
 }
 
 module.exports = { claimPayments, claimRemaining, indexClaimPayments, personalClaimPositions, validateLinks, options };

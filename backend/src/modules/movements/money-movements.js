@@ -38,6 +38,9 @@ function matchingAccounts(db, from, to) {
     const claims = settlementSource.splits.filter(part => part.settlement?.type === 'claim')
       .map(part => db.reimbursements.find(claim => claim.id === part.settlement.claimId));
     if (claims.some(claim => !claim || ![claim.creditor, claim.debtor].map(ownerKey).every(name => [fromOwner, toOwner].includes(name)))) return null;
+    const transfers = settlementSource.splits.filter(part => part.settlement?.type === 'scheduled')
+      .map(part => db.scheduledTransfers.find(row => row.id === part.settlement.transferId));
+    if (transfers.some(row => !row || ![row.fromPerson, row.toPerson].map(ownerKey).every(name => [fromOwner, toOwner].includes(name)))) return null;
   }
   return { fromAccount, toAccount, settlementSource };
 }

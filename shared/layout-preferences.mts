@@ -236,11 +236,6 @@ export function mergeSection(
 
 export function dashboardDefaults(owner: string) {
   const result = defaults().dashboard;
-  const primary: WidgetId[] = ["overview", "networth", "attention"];
-  result.order = [
-    ...primary,
-    ...result.order.filter((id) => !primary.includes(id)),
-  ];
   if (/^Rebekah(?:\s|$)/i.test(owner)) {
     result.order = [
       "networth",

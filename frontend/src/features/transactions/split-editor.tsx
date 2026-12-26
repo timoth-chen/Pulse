@@ -27,6 +27,7 @@ import { FieldSelect } from "../../components/ui/select";
 
 type Settlement =
   | { type: "bill"; billId: string; dueDate: string }
+  | { type: "scheduled"; transferId: string; dueDate: string }
   | { type: "claim"; claimId: string }
   | { type: "unallocated" };
 export type SplitPart = {
@@ -49,6 +50,10 @@ type SettlementOption = {
 type SettlementOptions = {
   revision: string;
   occurrences: (SettlementOption & { billId: string })[];
+  transfers?: (SettlementOption & {
+    transferId: string;
+    counterparty: string;
+  })[];
   claims: (SettlementOption & {
     claimId: string;
     creditor: string;
@@ -85,6 +90,12 @@ type EditorProps = EditorOptions & {
 };
 
 function settlementKey(settlement?: Settlement) {
+  if (settlement?.type === "scheduled")
+    return JSON.stringify([
+      "scheduled",
+      settlement.transferId,
+      settlement.dueDate,
+    ]);
   if (settlement?.type === "bill")
     return JSON.stringify(["bill", settlement.billId, settlement.dueDate]);
   if (settlement?.type === "claim")
@@ -340,7 +351,16 @@ function SplitEditor(props: EditorProps) {
           ...item,
           settlement: { type: "claim", claimId: item.claimId } as const,
         }));
-        const available = [...bills, ...claims].filter(
+        const transfers = (links?.transfers ?? []).map((item) => ({
+          ...item,
+          name: `${item.name} · ${item.counterparty}`,
+          settlement: {
+            type: "scheduled",
+            transferId: item.transferId,
+            dueDate: item.dueDate,
+          } as const,
+        }));
+        const available = [...bills, ...claims, ...transfers].filter(
           (item) =>
             !sign ||
             item.direction === sign ||
@@ -408,7 +428,8 @@ function SplitEditor(props: EditorProps) {
                     {part.settlement.type === "unallocated"
                       ? "Unallocated settlement"
                       : linkedName || "Saved settlement"}
-                    {part.settlement.type === "bill" &&
+                    {(part.settlement.type === "bill" ||
+                      part.settlement.type === "scheduled") &&
                       ` · Due ${dateText(part.settlement.dueDate)}`}
                   </span>
                 )}
@@ -518,7 +539,9 @@ function SplitEditor(props: EditorProps) {
                         >
                           {item.settlement.type === "bill"
                             ? "Bill"
-                            : "Money owed"}{" "}
+                            : item.settlement.type === "scheduled"
+                              ? "Scheduled transfer"
+                              : "Money owed"}{" "}
                           · {item.name} · {item.dueDate} ·{" "}
                           {money(item.remaining)} outstanding
                         </option>

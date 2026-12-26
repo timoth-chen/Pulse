@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { valueHistoryChart } from "../../../components/charts/options";
 import { Plot, ValuesTable } from "../../../components/charts/presentation";
 import {
@@ -11,13 +10,6 @@ import {
   money,
   signedMoney,
 } from "../../../components/financial/format";
-import { Button } from "../../../components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "../../../components/ui/dialog";
 import { FieldSelect } from "../../../components/ui/select";
 import type { DashboardReport } from "../types";
 import { WorthAttribution } from "./net-worth-attribution";
@@ -91,7 +83,6 @@ export function Worth({
     account,
     accountOptions,
   } = report.netWorthSummary;
-  const [growth, setGrowth] = useState(false);
   const coverageChanged =
     accountCoverage.added > 0 || accountCoverage.removed > 0;
   return (
@@ -167,28 +158,20 @@ export function Worth({
         </>
       )}
       {attribution.change !== null && (
-        <Dialog open={growth} onOpenChange={setGrowth}>
-          <Button variant="outline" onClick={() => setGrowth(true)}>
-            Growth breakdown
-          </Button>
-          <DialogContent>
-            <div className="tw:pr-8">
-              <DialogTitle>Growth breakdown</DialogTitle>
-              <DialogDescription>
-                {attribution.openingDate && dateText(attribution.openingDate)} –{" "}
-                {attribution.closingDate && dateText(attribution.closingDate)}
-                {" · "}
-                {signedMoney(attribution.change)}
-              </DialogDescription>
-            </div>
-            <div className="tw:overflow-y-auto tw:pr-1">
-              <WorthAttribution result={attribution} heading={false} />
-            </div>
+        <div data-worth-growth>
+          <Disclosure label="Growth breakdown">
+            <p className="tw:text-sm tw:text-subtle">
+              {attribution.openingDate && dateText(attribution.openingDate)} –{" "}
+              {attribution.closingDate && dateText(attribution.closingDate)}
+              {" · "}
+              {signedMoney(attribution.change)}
+            </p>
+            <WorthAttribution result={attribution} heading={false} />
             <ActionLink run={run} view="accounts">
               Account reconciliation
             </ActionLink>
-          </DialogContent>
-        </Dialog>
+          </Disclosure>
+        </div>
       )}
       {attribution.shared?.adjustedClosing != null &&
         !!(

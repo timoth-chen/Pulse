@@ -81,6 +81,8 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
    return res.status(400).json({error:'Choose an end date on or after the first payment date for a repeating transfer.'});
   }
   if(existing?.cancelledOn)return res.status(409).json({error:'This transfer has already been cancelled.'});
+  if(existing && db.transactions.some(tx=>tx.splits?.some(part=>part.settlement?.transferId===existing.id)))
+   return res.status(409).json({error:'Remove the linked settlement before editing this transfer.'});
   if(existing&&req.body.revision!==undefined&&req.body.revision!==(existing.revision||0))
    return res.status(409).json({error:'This transfer changed. Reopen it before saving.'});
   if(endDate&&existing?.paidDates?.some(paid=>paid>endDate)){
@@ -117,6 +119,8 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
  app.post(route+'/transfers/:id/cancel',requireAuth,(req,res)=>{
   const db=getDb(),row=db.scheduledTransfers.find(item=>item.id===req.params.id&&canSeeTransfer(item,req.user.name));
   if(!row)return res.status(404).json({error:'This transfer is unavailable.'});
+  if(db.transactions.some(tx=>tx.splits?.some(part=>part.settlement?.transferId===row.id)))
+   return res.status(409).json({error:'Remove the linked settlement before cancelling this transfer.'});
   if(!row.cancelledOn){row.cancelledOn=localDay.format(new Date());saveDb();}
   res.json({item:row});
  });
@@ -124,6 +128,8 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   const db=getDb(),row=db.scheduledTransfers.find(item=>item.id===req.params.id),{date,paid}=req.body;
   if(!row?.date||row.cancelledOn||row.obligationId||!canSeeTransfer(row,req.user.name)||typeof paid!=='boolean'||!validDate(date)||(row.endDate&&date>row.endDate)||!recurring(row.date,row.frequency,date,date).length)return res.status(400).json({error:'Choose a valid unlinked transfer occurrence.'});
   const dates=new Set(row.paidDates||[]);
+  if(db.transactions.some(tx=>tx.splits?.some(part=>part.settlement?.transferId===row.id&&part.settlement.dueDate===date)))
+   return res.status(409).json({error:'This occurrence has a posted settlement. Correct it on the bank transaction.'});
   if(paid)dates.add(date);else dates.delete(date);
   row.paidDates=[...dates].sort();saveDb();res.json({item:row});
  });

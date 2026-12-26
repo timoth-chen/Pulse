@@ -41,10 +41,44 @@ function occurrences(db,from,to,owner='',viewer=''){
  return (db.scheduledTransfers||[]).filter(row=>row.date&&visible(row,owner,viewer)).flatMap(row=>
   recurring(row.date,row.frequency,from,row.endDate&&row.endDate<to?row.endDate:to).map(date=>({row,date,paid:(row.paidDates||[]).includes(date)})));
 }
+function allocated(db, today, omitId) {
+ const index = new Map();
+ for (const tx of db.transactions) {
+  if (tx.pending || tx.hidden || tx.id === omitId || (tx.bankPostedDate || tx.date) > today) continue;
+  for (const part of tx.splits || []) {
+   const link = part.settlement;
+   if (link?.type !== 'scheduled') continue;
+   const key = link.transferId + ':' + link.dueDate;
+   const payment = index.get(key) || { cents: 0, ids: [] };
+   payment.cents += Math.abs(Math.round(part.amount * 100));
+   payment.ids.push(tx.id);
+   index.set(key, payment);
+  }
+ }
+ return index;
+}
+
+function settlementOptions(db, view, transaction, today) {
+ const origin = view.accounts.find(a => require('../accounts/account-ledger').belongsToAccount(transaction, a));
+ if (!origin || origin.person !== transaction.person || origin.owners?.length > 1) return [];
+ const posted = allocated(db, today, transaction.id);
+ const day = transaction.bankPostedDate || transaction.date;
+ return occurrences(db, addDays(day,-45), addDays(day,45), origin.person).flatMap(({row,date,paid}) => {
+   if (row.obligationId || row.contact || row.cancelledOn || paid || !row.fromPerson || !row.toPerson) return [];
+  const incoming = row.toPerson === origin.person;
+  const account = incoming ? row.toAccountId : row.fromAccountId;
+  if (account && account !== origin.id) return [];
+  const remaining = Math.round(row.amount*100) - (posted.get(row.id+':'+date)?.cents || 0);
+  if (remaining <= 0) return [];
+  return [{transferId:row.id, dueDate:date, direction:incoming ? 1 : -1, remaining:remaining/100,
+   name:row.label, category:'Transfer', counterparty:incoming ? row.fromPerson : row.toPerson}];
+ });
+}
 function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=false}={}){
  const {matchOccurrence,consumeOccurrence}=require('../forecast/forecast-reconciliation');
  const used=new Set(db.transactions.filter(item=>item.splits?.some(part=>part.settlement)).map(item=>item.id));
  const dated=occurrences(db,from,to,owner,viewer);
+ const allocations=allocated(db,today);
  const undated=includeUndated?(db.scheduledTransfers||[]).filter(row=>!row.date&&visible(row,owner,viewer)).map(row=>({row,date:null,paid:false})):[];
  return dated.concat(undated).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.row.label.localeCompare(b.row.label)).map(({row,date,paid})=>{
   const selected=owner||(row.contact?viewer:'');
@@ -54,7 +88,12 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
   let remaining=obligation?Math.min(row.amount,obligation.outstanding):row.amount;
   const scopedIds=obligation?.transactions.length?new Set(view.transactions.map(item=>item.id)):null;
   const posted=obligation?.transactions.filter(id=>scopedIds.has(id))||[];
-  if(date&&!row.obligationId&&!row.cancelledOn){
+  const allocation=allocations.get(row.id+':'+date);
+  if(allocation) {
+   remaining=Math.max(0,Math.round(row.amount*100)-allocation.cents)/100;
+   posted.push(...allocation.ids.filter(id=>view.transactions.some(tx=>tx.id===id)));
+  }
+  if(date&&!row.obligationId&&!row.cancelledOn&&!allocation){
    for(const accountId of accountIds){
     const account=view.accounts.find(item=>item.id===accountId);
     if(!account)continue;
@@ -82,16 +121,19 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
 }
 
 function fundingEvents(db,accountId,from,to,viewer,today=from){
+ const allocations=allocated(db,today);
  return occurrences(db,from,to,'',viewer).filter(({row,date,paid})=>(!paid||date<=today)&&
    (!row.cancelledOn||paid)&&(row.fromAccountId===accountId||row.toAccountId===accountId))
   .flatMap(({row,date})=>{
    const incoming=row.toAccountId===accountId;
    const obligation=linkedObligation(db,row,today);
    if(row.obligationId&&!obligation||obligation?.bill?.payFromAccountId===accountId)return [];
-   const amount=obligation?Math.min(row.amount,obligation.outstanding):row.amount;
+   const allocation=allocations.get(row.id+':'+date);
+   const amount=allocation?Math.max(0,Math.round(row.amount*100)-allocation.cents)/100:
+    obligation?Math.min(row.amount,obligation.outstanding):row.amount;
    return amount?[{id:row.id+':'+date,date,frequency:'once',label:row.label,kind:incoming?'incoming':'custom',
-    amount:(incoming?1:-1)*amount,scheduledTransfer:true,obligationId:row.obligationId,
+    amount:(incoming?1:-1)*amount,scheduledTransfer:true,obligationId:row.obligationId,explicitAllocation:!!allocation,
     counterparty:row.contact||(incoming?row.fromPerson:row.toPerson)}]:[];
   });
 }
-module.exports={cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,occurrences,transferEntries,fundingEvents};
+module.exports={cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,occurrences,transferEntries,fundingEvents,allocated,settlementOptions};

@@ -71,10 +71,25 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
   if(!require('../payroll/payroll').validDate(req.body.date))throw Error('Enter the statement/value date.');
   if(stage.kind==='positions'){
    if(stage.statementDate&&req.body.date!==stage.statementDate)throw Error('Use the closing date printed on the statement.');
+   const statement = req.body.confirmBrokerStatement === true && stage.brokerStatement;
+   if (req.body.confirmBrokerStatement === true && !statement) throw Error('This file does not contain reconciled broker totals.');
+   if (statement && req.body.complete !== true) throw Error('Confirm the complete statement before applying its totals.');
    const rows=req.body.positions||stage.positions;
    if(!Array.isArray(rows)||rows.length>500)throw Error('Invalid positions.');
-   const prepared=rows.map(row=>values.position({
-    ...row,accountId:a.id,person:stage.owner,asOf:req.body.date,fxRate:row.fxRate||req.body.fxRate,
+   if (statement && (rows.length !== stage.positions.length || rows.some((row,index) => {
+     const source = stage.positions[index];
+     return row.symbol !== source.symbol || row.currency !== source.currency ||
+       Number(row.shares) !== source.shares || Number(row.lastPrice) !== source.lastPrice;
+   }))) throw Error('Confirm the original quantities, prices and currencies to use broker totals.');
+   if (statement && a.balanceAsOf > req.body.date) {
+     require('./broker-statement').approveStatement(db, a, stage, id);
+     stage.savedCount=0;
+     stage.status='saved';
+     saveDb();
+     return res.json({stage});
+   }
+   const prepared=rows.map((row,index)=>values.position({
+    ...(statement ? stage.positions[index] : row),accountId:a.id,person:stage.owner,asOf:req.body.date,fxRate:statement ? stage.positions[index].fxRate : row.fxRate||req.body.fxRate,
    },db));
    if(new Set(prepared.map(h=>h.symbol+'|'+h.currency)).size!==prepared.length)
     throw Error('Consolidate duplicate symbols before saving.');
@@ -90,6 +105,17 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
    };
    for(const holding of prepared){
     const old=next.holdings.find(row=>row.symbol===holding.symbol&&row.currency===holding.currency);
+    if (statement) {
+      const source = stage.positions.find(row => row.symbol === holding.symbol && row.currency === holding.currency);
+      holding.nativeCostBasis = source.nativeCostBasis;
+      holding.costSource = "IBKR Activity Statement";
+      holding.sourceProvider = "IBKR";
+      holding.brokerConid = old?.brokerConid;
+      holding.costBasis = holding.currency === "CAD" ? source.nativeCostBasis :
+        old?.shares === holding.shares && old.purchaseFx && old.averageCost === source.averageCost
+          ? old.costBasis : null;
+      if (holding.currency === "USD" && holding.costBasis !== null) holding.purchaseFx = old.purchaseFx;
+    }
     holding.id=old?.id||id();
     if(old)Object.assign(old,holding);else next.holdings.push(holding);
     values.snapshot(next,holding,id);
@@ -98,7 +124,8 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,id,directory,round})=>{let 
     const keep=new Set(prepared.map(row=>row.id));
     next.holdings=next.holdings.filter(row=>keep.has(row.id));
    }
-   require('./investment-review').updateValuation(next,nextAccount,id);
+   if (statement) require('./broker-statement').approveStatement(next, nextAccount, stage, id);
+   else require('./investment-review').updateValuation(next,nextAccount,id);
    const changed=new Map(next.holdings.map(row=>[row.id,row]));
    db.holdings=db.holdings.flatMap(row=>{
     if(row.accountId!==a.id)return [row];

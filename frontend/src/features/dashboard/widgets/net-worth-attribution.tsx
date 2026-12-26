@@ -434,19 +434,23 @@ export function WorthAttribution({
                       {item.name}
                     </a>
                     <p className="tw:m-0 tw:text-xs tw:text-subtle">
-                      {item.historyIssues.includes("coverage")
-                        ? "Account entered or left the selected balance history."
-                        : item.unrealized
-                          ? "Verified activity, basis and boundary prices."
-                          : item.historyIssues.includes("activity")
-                            ? "Confirm complete investment activity and opening positions."
-                            : item.historyIssues.includes("basis")
-                              ? "Review trades, currency conversions and cost basis."
-                              : item.missingOpening && item.missingClosing
-                                ? "Opening and closing prices need verification."
-                                : item.missingOpening
-                                  ? "Opening prices need verification."
-                                  : "Closing prices need verification."}
+                      {item.unchangedPositions
+                        ? "Same shares at both dates. The price change is supported. Historical cost basis still needs review."
+                        : item.brokerThrough
+                          ? `Broker statement through ${dateText(item.brokerThrough)}. Stock and currency movements use the broker’s figures.`
+                          : item.historyIssues.includes("coverage")
+                            ? "Account entered or left the selected balance history."
+                            : item.unrealized
+                              ? "Verified activity, basis and boundary prices."
+                              : item.historyIssues.includes("activity")
+                                ? "Confirm complete investment activity and opening positions."
+                                : item.historyIssues.includes("basis")
+                                  ? "Review trades, currency conversions and cost basis."
+                                  : item.missingOpening && item.missingClosing
+                                    ? "Opening and closing prices need verification."
+                                    : item.missingOpening
+                                      ? "Opening prices need verification."
+                                      : "Closing prices need verification."}
                       {item.reconstructionThrough &&
                         ` Last reconstruction through ${dateText(item.reconstructionThrough)}.`}
                       {item.lastActivity &&

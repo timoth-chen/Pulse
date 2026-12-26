@@ -25,9 +25,9 @@ test('legacy widths fall back individually while valid narrower layouts persist'
  assert.throws(()=>layout.mergeSection(saved,{dashboard:{...saved.dashboard,sizes:{flow:'narrow'}}},'dashboard'),/supported widget size/);
 });
 
-test('recommended household layout groups current income, net worth and action centre without changing configured order',()=>{
+test('recommended layout keeps Action Centre with Budget and preserves configured order',()=>{
  const recommended=layout.dashboardDefaults('');
- assert.deepEqual(recommended.order.slice(0,4),['overview','networth','attention','funds']);
+ assert.deepEqual(recommended.order.slice(0,6),['overview','networth','funds','budgets','attention','bills']);
  const configured=layout.defaults();
  configured.dashboard.sizes={overview:'narrow',networth:'normal'};
  assert.deepEqual(layout.normalize(configured),configured);

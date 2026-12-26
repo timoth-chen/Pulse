@@ -268,6 +268,8 @@ export type NetWorthAttribution = {
       missingClosing?: boolean;
       lastActivity?: string | null;
       reconstructionThrough?: string | null;
+      brokerThrough?: string;
+      unchangedPositions?: boolean;
       historyIssues: string[];
       evidenceIssues?: { message: string; date: string; security?: string }[];
       tradeCount?: number;

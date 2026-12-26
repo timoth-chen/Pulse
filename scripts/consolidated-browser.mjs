@@ -28,7 +28,7 @@ try {
   browser = await { chromium, firefox, webkit }[engine].launch(engine === "firefox" ? {
     firefoxUserPrefs: { "gfx.webrender.software": true, "layers.acceleration.disabled": true },
   } : {});
-  const widths = mode === "quick" ? [390] : engine === "chromium" ? [390, 430, 768, 1024, 1280, 1440, 1920] : [390, 1440];
+  const widths = mode === "quick" ? [390] : engine === "chromium" ? [390, 430, 768, 1024, 1280, 1366, 1440, 1920] : [390, 1440];
   for (const theme of mode === "quick" ? ["light"] : ["light", "dark"]) {
     for (const width of widths) {
       const context = await browser.newContext({ baseURL, viewport: { width, height: width < 500 ? 844 : 950 }, reducedMotion: "reduce" });
@@ -153,19 +153,33 @@ try {
       await page.getByText("Money in, out and expense credits", { exact: true }).click();
       await trend.getByText("Insurance reimbursements", { exact: true }).waitFor();
       await scan("cash-breakdown", trend);
-      const growth = button("Growth breakdown");
+      const growth = page.locator("[data-worth-growth] > details > summary");
       const measure = () => page.locator('[data-widget="networth"]:visible').evaluate(node => node.getBoundingClientRect().height);
       const before = await measure();
+      const dashboard = page.locator(".pulse-widget-grid");
+      if ([390, 1366, 1440].includes(width)) {
+        await page.screenshot({path: join(output, [theme, width, "dashboard-collapsed"].join("-") + ".png")});
+      }
       await growth.focus();
       await page.keyboard.press("Enter");
-      const detail = dialog("Growth breakdown");
+      const detail = page.locator("[data-worth-growth] > details[open]");
+      const order = await page.locator("[data-widget]:visible").evaluateAll(nodes => nodes.map(node=>node.dataset.widget));
+      assert.ok(order.indexOf("attention") > order.indexOf("budgets"));
+      assert.equal(await page.getByRole("dialog", { name: "Growth breakdown" }).count(), 0);
+      const panelWidth = await page.locator('[data-widget="networth"]').evaluate(el=>el.clientWidth);
+      assert.equal(panelWidth, await page.locator(".pulse-widget-grid").evaluate(el=>el.clientWidth));
       await detail.getByText("Savings details", { exact: true }).click();
       await detail.getByText("What changed net worth", { exact: true }).click();
       await detail.getByText("Reconcile by account", { exact: true }).click();
       await scan("growth", detail);
-      assert.equal(await measure(), before);
-      await page.keyboard.press("Escape");
+      if ([390, 1366, 1440].includes(width)) {
+        await dashboard.screenshot({path: join(output, [theme, width, "dashboard-expanded"].join("-") + ".png")});
+      }
+      assert.ok(await measure() > before);
+      await growth.focus();
+      await page.keyboard.press("Enter");
       await detail.waitFor({ state: "hidden" });
+      assert.equal(await measure(), before);
       assert.ok(await growth.evaluate(node => document.activeElement === node));
       await page.goto("/recurring");
       const transfers = page.locator("section").filter({ has: page.getByRole("heading", { name: "Expected e-transfers" }) }).last();

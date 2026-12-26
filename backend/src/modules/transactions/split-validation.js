@@ -26,6 +26,9 @@ function target(value) {
       value.billId.length <= 160 && validDate(value.dueDate))
     return { type: 'bill', billId: value.billId, dueDate: value.dueDate };
   if (value.type === 'unallocated') return { type: 'unallocated' };
+  if (value.type === 'scheduled' && typeof value.transferId === 'string' && value.transferId &&
+      value.transferId.length <= 160 && validDate(value.dueDate))
+    return { type: 'scheduled', transferId: value.transferId, dueDate: value.dueDate };
   if (value.type === 'claim' && typeof value.claimId === 'string' && value.claimId && value.claimId.length <= 160)
     return { type: 'claim', claimId: value.claimId };
   throw Error('Choose a valid bill occurrence or shared obligation.');

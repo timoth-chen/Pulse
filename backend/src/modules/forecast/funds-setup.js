@@ -101,7 +101,7 @@ function prepare(db,setup,date,viewer){db=require("../budget/budget-repayments")
   for(const on of recurring(row.date,row.frequency,from,end)){
    const occurrence={...row,id:row.scheduledTransfer?row.id:(row.id||row.label)+':'+on};
    if(skipped.has(occurrence.id))continue;
-   const amount=row.obligationId?row.amount:reconcile(account,on,occurrence,{partial:row.scheduledTransfer||row.amount<0});
+   const amount=row.obligationId||row.explicitAllocation?row.amount:reconcile(account,on,occurrence,{partial:row.scheduledTransfer||row.amount<0});
    if(!amount)continue;
    const awaitingImport=on<date;
    input.extra.push({...occurrence,amount,date:awaitingImport?date:on,expectedDate:on,awaitingImport,frequency:'once'});

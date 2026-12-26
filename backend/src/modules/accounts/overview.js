@@ -44,7 +44,7 @@ function historyDate(point){
 }
 function withStatementObservations(db, history, today) {
   const approved = new Map((db.investmentImports || [])
-    .filter(stage => stage.kind === 'snapshot' && stage.status === 'saved')
+    .filter(stage => (stage.kind === 'snapshot' || stage.brokerVerified) && stage.status === 'saved')
     .map(stage => [stage.id, stage]));
   if (!approved.size) return history;
   const accounts = new Set(db.accounts.filter(account => account.type === 'investment')

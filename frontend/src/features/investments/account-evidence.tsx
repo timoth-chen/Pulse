@@ -2,6 +2,7 @@ import { Ellipsis } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ValuesTable } from "../../components/charts/presentation";
+import { Disclosure } from "../../components/financial/display";
 import { SelectField } from "../../components/financial/financial-fields";
 import {
   dateText,
@@ -20,6 +21,9 @@ type Holding = {
   shares?: number;
   averageCost?: Value;
   costBasis?: Value;
+  nativeCostBasis?: Value;
+  costSource?: string;
+  nativeValue?: Value;
   lastPrice?: Value;
   priceDate?: string;
   asOf?: string;
@@ -40,6 +44,7 @@ type Activity = {
     quantity?: number | string;
     unit_price?: number | string;
     price?: number | string;
+    commission?: number | string;
     effective_time?: string;
   };
 };
@@ -143,17 +148,27 @@ function performance(
   since: string | undefined,
   select: Inputs["selectWindow"],
 ) {
-  const { currentValue, costBasis, lastPrice, previousClose, shares, fxRate } =
-    holding;
+  const {
+    currentValue,
+    costBasis,
+    nativeCostBasis,
+    nativeValue,
+    lastPrice,
+    previousClose,
+    shares,
+    fxRate,
+  } = holding;
   if (range === "all") {
-    const amount =
-      has(currentValue) && has(costBasis) ? currentValue - costBasis : null;
+    const cadBasis = has(costBasis) && has(currentValue);
+    const basis = cadBasis ? costBasis : nativeCostBasis;
+    const value = cadBasis ? currentValue : nativeValue;
+    const amount = has(value) && has(basis) ? value - basis : null;
     return {
-      label: "Since purchase",
+      label: `Open gain · ${cadBasis ? "CAD" : holding.currency || "CAD"}`,
       amount,
       percent:
-        amount !== null && has(costBasis) && costBasis > 0
-          ? (amount / costBasis) * 100
+        amount !== null && has(basis) && basis > 0
+          ? (amount / basis) * 100
           : null,
     };
   }
@@ -183,7 +198,14 @@ function History({ rows }: { rows: Activity[] }) {
   if (!rows.length) return null;
   return (
     <ValuesTable
-      columns={["Date", "Activity", "Shares", "Price", "Cash"]}
+      columns={[
+        "Date",
+        "Activity",
+        "Shares",
+        "Execution price",
+        "Commission",
+        "Cash",
+      ]}
       rows={rows.map((row) => {
         const label =
           row.subType === "BUY"
@@ -193,12 +215,18 @@ function History({ rows }: { rows: Activity[] }) {
               : row.merchant || row.activityType;
         const price = Number(row.raw?.unit_price ?? row.raw?.price);
         const quantity = Number(row.raw?.quantity);
+        const commission = row.raw?.commission;
         const currency = row.currency || "CAD";
         return [
           date(row.date),
           row.raw?.symbol ? `${row.raw.symbol} · ${label}` : label,
           Number.isFinite(quantity) ? shares.format(quantity) : "—",
           price > 0 ? `${money(price)} ${currency}` : "—",
+          commission != null &&
+          commission !== "" &&
+          Number.isFinite(Number(commission))
+            ? `${signedMoney(Number(commission))} ${currency}`
+            : "—",
           nonCashKinds.has(row.activityType)
             ? "Share movement"
             : has(row.netCashAmount)
@@ -376,7 +404,11 @@ function Evidence({
       : null;
   const value = aggregate("currentValue"),
     cost = aggregate("costBasis");
-  const trades = activity.filter((row) => tradeKinds.has(row.activityType));
+  const trades = activity.filter(
+    (row) =>
+      tradeKinds.has(row.activityType) &&
+      !/adjusted cost base entry only/i.test(row.merchant || ""),
+  );
   const other = activity.filter((row) => !tradeKinds.has(row.activityType));
   const headings = [
     "Change",
@@ -561,6 +593,30 @@ function Evidence({
         <p className="tw:m-0 tw:text-sm tw:text-subtle">
           No holdings recorded.
         </p>
+      )}
+      {!!holdings.some((row) => row.nativeCostBasis != null) && (
+        <Disclosure label="Broker-reported cost basis">
+          <p className="tw:text-sm">
+            These are the broker’s remaining costs in the holding currency.
+            Original executions appear in Buy &amp; sell history when available.
+          </p>
+          <ValuesTable
+            columns={[
+              "Holding",
+              "Average per share",
+              "Remaining cost",
+              "CAD acquisition cost",
+            ]}
+            rows={holdings
+              .filter((row) => row.nativeCostBasis != null)
+              .map((row) => [
+                row.symbol || row.name,
+                `${cad(row.averageCost)} ${row.currency || "CAD"}`,
+                `${cad(row.nativeCostBasis)} ${row.currency || "CAD"}`,
+                has(row.costBasis) ? cad(row.costBasis) : "Unavailable",
+              ])}
+          />
+        </Disclosure>
       )}
       <details className="tw:border-t tw:border-line tw:pt-3">
         <summary className="tw:cursor-pointer tw:font-medium">

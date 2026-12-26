@@ -115,3 +115,12 @@ See [workflow behavior and release operation](MANDATORY_COMPLETION.md).
 | Net worth | Recorded silver valuations must agree with both dated observations. Investment coverage shows matching-date estimates separately from recorded amounts. Missing basis and positions still require broker evidence. |
 | Recovery | The backup includes loan evidence and the imports directory. A restored candidate must retain original documents, outstanding amounts, saved report revisions, tax versions and pending Flex reviews. Earlier releases can misinterpret partial payments. |
 | Browser and release | Full in-page Firefox checks cover Bills, document review and Dashboard. The Transactions overlay still needs separate verification. Native Safari, physical devices, spoken VoiceOver, authorized providers and independent approval remain release gates. |
+
+## Statement and household reconciliation
+
+| Area | Verified behavior and open evidence |
+| --- | --- |
+| Dashboard | Growth breakdown expands inline with account reconciliation. The recommended order places Action Centre with Budget after Cash Outlook. Explicit layouts keep their saved order. |
+| Investments | A reviewed statement can preserve broker-reported native basis and a reconciled closing NAV separately from execution history. Historical evidence leaves later positions intact. Unchanged shares and verified closing prices support period change independently of earlier cost-basis gaps. |
+| Bills | The local reader identifies supported Canadian card statement layouts. Explicit review is required. A signed allocation can link an eligible scheduled household occurrence without posting a counterpart. |
+| Acceptance | Native Safari, physical devices, spoken VoiceOver, authorized live integrations and independent approval remain open. |
