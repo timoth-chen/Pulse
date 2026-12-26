@@ -32,6 +32,7 @@ export function CurrencyInput({
   disabled,
   inputRef,
   required = true,
+  placeholder = "0.00",
   invalid,
   describedBy,
   signed,
@@ -41,6 +42,7 @@ export function CurrencyInput({
   onChange: (value: string) => void;
   disabled?: boolean;
   required?: boolean;
+  placeholder?: string;
   invalid?: boolean;
   describedBy?: string;
   signed?: boolean;
@@ -54,7 +56,7 @@ export function CurrencyInput({
         id={id}
         value={value}
         inputMode="decimal"
-        placeholder="0.00"
+        placeholder={placeholder}
         required={required}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}

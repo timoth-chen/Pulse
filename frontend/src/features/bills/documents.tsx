@@ -228,6 +228,7 @@ function Review({
           />
           <AmountField
             label={card ? "Amount due (if shown)" : "Amount due"}
+            placeholder="Not provided"
             value={amount}
             change={setAmount}
           />
@@ -235,11 +236,13 @@ function Review({
             <>
               <AmountField
                 label="Statement balance"
+                placeholder="Enter balance"
                 value={balance}
                 change={setBalance}
               />
               <AmountField
                 label="Minimum payment (if shown)"
+                placeholder="Not provided"
                 value={minimum}
                 change={setMinimum}
               />

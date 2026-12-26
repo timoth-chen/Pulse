@@ -198,9 +198,18 @@ try {
       const merchant = rule.locator('[aria-label="Choose merchant"]');
       await merchant.click();
       const search = page.getByLabel("Search merchants");
+      await search.fill("demo store");
+      await page.getByRole("option", { name: "Demo Store", exact: true }).waitFor();
+      assert.equal(await page.getByRole("option", { name: /Create merchant/ }).count(), 0);
       await search.fill("Demo Store");
       await search.press("ArrowDown");
       await search.press("Enter");
+      await merchant.getByText("Demo Store", { exact: true }).waitFor();
+      await merchant.click();
+      await search.fill("Unconfirmed Merchant");
+      await search.press("Escape");
+      await search.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Choose merchant", null, { timeout: 2000 });
       await merchant.getByText("Demo Store", { exact: true }).waitFor();
       await merchant.click();
       await search.fill("Synthetic New Merchant");

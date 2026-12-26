@@ -41,6 +41,7 @@ export function ChoicePicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const anchor = useRef<HTMLButtonElement>(null);
+  const restoreOnEscape = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const typed = search.trim();
   const normalized = typed.toLocaleLowerCase("en-CA");
@@ -68,13 +69,18 @@ export function ChoicePicker({
   return (
     <Combobox.Root<Choice>
       open={open}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
+        restoreOnEscape.current = !next && details.reason === "escape-key";
         setOpen(next);
         if (next) onOpen?.();
         else {
           setSearch("");
           onClose?.();
         }
+      }}
+      onOpenChangeComplete={(next) => {
+        // A containing dialog can take focus when the portalled input unmounts.
+        if (!next && restoreOnEscape.current) anchor.current?.focus();
       }}
       items={[...groups].map(([group, items]) => ({ group, items }))}
       value={choices.find((item) => item.value === value) ?? null}

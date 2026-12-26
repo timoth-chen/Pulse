@@ -7,12 +7,14 @@ export function AmountField({
   value,
   change,
   required = false,
+  placeholder,
   disabled,
 }: {
   label: string;
   value: string;
   change: (value: string) => void;
   required?: boolean;
+  placeholder?: string;
   disabled?: boolean;
 }) {
   const id = useId();
@@ -24,6 +26,7 @@ export function AmountField({
         value={value}
         onChange={change}
         required={required}
+        placeholder={placeholder}
         disabled={disabled}
         signed
       />
