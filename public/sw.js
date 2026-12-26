@@ -1,4 +1,4 @@
-const CACHE='household-finance-v326';
+const CACHE='household-finance-v327';
 const ASSETS='/dashboard-assets/';
 const SHELL=['/','/manifest.webmanifest','/assets/pulse-logo-light.svg','/assets/pulse-logo-dark.svg','/assets/pulse-icon.svg'];
 async function precache(){

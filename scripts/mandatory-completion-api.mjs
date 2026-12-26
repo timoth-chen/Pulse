@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { writeFile } from "node:fs/promises";
+import { writeFile, cp, readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import verification from "../backend/src/database/verification-storage.js";
 import { fileURLToPath } from "node:url";
 import dates from "../backend/src/modules/forecast/dates.js";
 import storage from "../backend/src/database/storage.js";
@@ -138,6 +141,45 @@ try {
     assert.equal(same.stage.flex[key], expected);
   assert.equal(portfolio().balance, 20);
   await check("Reject approval without explicit confirmation", 400, stage + "/commit", "POST", {});
+  await stop(server);
+  const recovery = createVerificationDirectory("mandatory-recovery");
+  let restored;
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL("./backup-db.js", import.meta.url))], {
+      env: { ...verification.verificationEnvironment(directory), PULSE_VERIFY_PROFILES: JSON.stringify(profiles) },
+    });
+    const folder = join(directory, "backups");
+    const source = join(folder, (await readdir(folder)).find(name => name.endsWith(".sqlite")));
+    await cp(source, join(recovery, "pulse.sqlite"));
+    for (const file of ["tax-documents", "ibkr-flex.json", "investment-documents"]) {
+      await cp(source + "." + file, join(recovery, file), { recursive: true });
+    }
+    verification.assertFixtureProfiles(recovery, profiles);
+    const copy = new storage.Store(recovery, { requireExisting: true });
+    try {
+      assert.deepEqual(copy.load(), snapshot());
+      assert.equal(copy.sql.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+    } finally {
+      copy.close();
+    }
+    assert.deepEqual(await readFile(join(recovery, "ibkr-flex.json")), await readFile(join(directory, "ibkr-flex.json")));
+    restored = startVerificationServer(recovery, profiles, ["--require", blockProviders]);
+    const recovered = await verificationServerURL(restored);
+    const read = async path => {
+      const response = await request(path, "GET", undefined, primary, recovered);
+      assert.equal(response.status, 200);
+      return response;
+    };
+    assert.deepEqual(Buffer.from(await (await read(doc)).arrayBuffer()), pdf("replacement"));
+    assert.equal(await (await read(stage + "/source")).text(), providerXml);
+    assert.equal((await (await read(reports)).json()).items.find(row => row.id === "completion-report").revision, 2);
+    results.push({ label: "Candidate recovery", reportRevision: 2, activeTaxRevision: 2, flexDraft: true, settingsEqual: true, recordsEqual: true });
+  } finally {
+    await stop(restored);
+    removeVerificationDirectory(recovery);
+  }
+  server = start();
+  origin = await verificationServerURL(server);
   await check("Removing a connection preserves its draft", 200, flex, "DELETE");
   assert.equal(portfolio().balance, 20);
   const approval = await Promise.all([request(stage + "/commit", "POST", { verified: true }, primary), request(stage + "/commit", "POST", { verified: true }, primary)]);

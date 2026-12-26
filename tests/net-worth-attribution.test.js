@@ -25,6 +25,31 @@ function fixture() {
 const totals = result => Object.fromEntries(result.rows.map(row => [row.kind, row.amount]));
 const report = (db, extra = {}) => overview(db, { owner: 'Avery', today: '2026-12-11', period: '1m', includeAttribution: true, ...extra }).attribution;
 
+test('silver revaluation requires unique spot evidence matching both recorded observations', () => {
+  const db = emptyDb();
+  db.accounts = [{ id: 'metal', name: 'Demo metal', type: 'other', person: 'Avery', balance: 102.16 }];
+  const valuations = [
+    { date: '2026-11-10', valueCAD: 100 },
+    { date: '2026-12-11', valueCAD: 102.16 },
+  ].map(row => ({ ...row, source: 'Kitco · CAD silver spot bid' }));
+  db.balanceHistory = valuations.map(row => ({
+    key: 'account:metal', at: row.date + 'T00:00:00Z', balanceCents: Math.round(row.valueCAD * 100),
+    person: 'Avery', group: 'investments',
+  }));
+  db.otherInvestments = [{ kind: 'silver', accountId: 'metal', valuations }];
+  assert.deepEqual(totals(report(db)), { revaluation: 2.16 });
+  assert.equal(report(db).unexplained, 0);
+  assert.equal(report(db, { owner: 'Morgan' }).opening, null);
+  valuations[1].valueCAD = 103;
+  assert.equal(report(db).unexplained, 2.16);
+  valuations[1].valueCAD = 102.16;
+  valuations[0].date = '2026-11-09';
+  assert.equal(report(db).unexplained, 2.16);
+  valuations[0].date = '2026-11-10';
+  valuations.push({ ...valuations[0] });
+  assert.equal(report(db).unexplained, 2.16);
+});
+
 test('realized gain reverses opening unrealized appreciation and dividends stay separate', () => {
   const result = report(fixture());
   assert.deepEqual(totals(result), { realized: 60, unrealized: -50, dividends: 7 });

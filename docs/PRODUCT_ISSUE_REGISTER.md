@@ -106,3 +106,12 @@ See [workflow behavior and release operation](MANDATORY_COMPLETION.md).
 | Household settlements | The signed four-part receipt, later sender link, interruption, retry, stale revision and isolated backup restoration have dedicated synthetic checks. A second case reopens two obligations after an allocation is removed. |
 | Transactions | Rule creation is available from the ledger and transaction detail. The searchable merchant selector supports a new name. The preview counts matches and actual changes. The sheet retains the original statement, credit type, allocation summary and explicit Save. |
 | Acceptance | Physical-device, spoken VoiceOver, connected provider and independent owner checks remain open. Promotion requires the agreed release gates and separate authorization. |
+
+## Remaining mandatory acceptance
+
+| Area | Result and open evidence |
+| --- | --- |
+| Bills | A local PDF or image can be reviewed in Bills before creating a bill, changing one dated amount, applying a card statement, attaching the source or rejecting the extraction. The original stays retrievable by its importing profile. One approval can succeed per draft. A statement provides an obligation and a separate posted transaction supplies payment evidence. |
+| Net worth | Recorded silver valuations must agree with both dated observations. Investment coverage shows matching-date estimates separately from recorded amounts. Missing basis and positions still require broker evidence. |
+| Recovery | The backup includes loan evidence and the imports directory. A restored candidate must retain original documents, outstanding amounts, saved report revisions, tax versions and pending Flex reviews. Earlier releases can misinterpret partial payments. |
+| Browser and release | Full in-page Firefox checks cover Bills, document review and Dashboard. The Transactions overlay still needs separate verification. Native Safari, physical devices, spoken VoiceOver, authorized providers and independent approval remain release gates. |

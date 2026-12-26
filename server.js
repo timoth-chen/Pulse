@@ -349,6 +349,9 @@ const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), m
 require('./backend/src/modules/bills/routes')(app,{
   crud,requireAuth,getDb:()=>db,readDb,saveDb,id,todayStr:()=>torontoDay.format(new Date()),addDays,round,steps:FREQ_STEP,
 });
+require('./backend/src/modules/bills/document-routes')(app,{
+  requireAuth,currentUser,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR,todayStr:()=>torontoDay.format(new Date()),
+});
 require('./backend/src/modules/forecast/funds-setup-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 require('./backend/src/modules/imports/upload-routes')(app,{requireAuth,getDb:()=>db,readDb});
 require('./backend/src/modules/transactions/capture-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR});
@@ -421,7 +424,7 @@ registerTransferRoutes(app, { requireAuth, getDb: () => db, readDb, saveDb, id, 
 
 if (verification) require('./scripts/dashboard-sample-routes').registerSampleRoutes(app, { requireAuth, getDb: () => db, saveDb, id, todayStr, nowIso, isTransferTx });
 app.get('/api/export', requireAuth, (req, res) => {
-  const view=readDb(req);
+  const { billDocuments, ...view }=readDb(req);
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Disposition', 'attachment; filename="pulse-backup.json"');
   res.send(JSON.stringify({ exportedAt: nowIso(), viewOwner:String(req.query.scopeOwner||''), ...view, scheduledTransfers:view.scheduledTransfers?.filter(row=>require('./backend/src/modules/bills/scheduled-transfers').canSeeTransfer(row,req.user.name)), transactionImports:undefined,payrollImports:undefined,payrollRecords:view.payrollRecords?.filter(r=>!req.query.scopeOwner||r.person===req.query.scopeOwner).map(({sourceText,...r})=>r),savedViews:undefined,transactionEvents:undefined, users: undefined, sessions: undefined }, null, 2));

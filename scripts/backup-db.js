@@ -9,6 +9,7 @@ const documentFolders = [
   "imports",
   "payroll-documents",
   "investment-documents",
+  "loan-documents",
   "tax-documents",
 ];
 

@@ -8,8 +8,12 @@ import { seedAcceptance } from "./dashboard-acceptance-fixtures.mjs";
 export const taxId = "b2bb0439-a2b7-4ed7-b02f-06c00666b941";
 export function pdf(text) {
   if (!/^[a-z -]+$/i.test(text)) throw Error("Use a synthetic PDF label.");
-  const stream = `BT /F1 18 Tf 72 700 Td (Synthetic Pulse review - ${text}) Tj ET
-`;
+  return syntheticPdf(["Synthetic Pulse review - " + text]);
+}
+
+export function syntheticPdf(lines) {
+  if (!lines.every(line => /^[A-Za-z0-9 :.,\-$]+$/.test(line))) throw Error("Use synthetic PDF text.");
+  const stream = "BT /F1 14 Tf 72 700 Td 24 TL\n" + lines.map(line => "(" + line + ") Tj T*\n").join("") + "ET\n";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

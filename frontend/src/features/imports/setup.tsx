@@ -179,12 +179,12 @@ function ImportDestination({
             onChange={(kind) => change({ kind: kind as UploadKind })}
           />
         </div>
-        {fields.kind === "receipt" && (
-          <p className="tw:mt-2 tw:text-sm tw:text-subtle">
-            Attach a bill or statement to an existing transaction. Enter the
-            obligation in Bills and import the posted payment separately.
-          </p>
-        )}
+        <a
+          className="pulse-context-link tw:mt-2 tw:inline-flex tw:text-sm"
+          href="/recurring"
+        >
+          Import a utility bill or credit-card statement in Bills
+        </a>
       </div>
     );
   if (stage !== 2) return null;

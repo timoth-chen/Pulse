@@ -59,6 +59,7 @@ module.exports = (app, { requireAuth, getDb, readDb, saveDb, id, directory }) =>
 };
 
 
+module.exports.attachmentType = attachmentType;
 module.exports.attachmentCounts = records => {
   const counts = new Map();
   for (const {transactionId} of records || []) {

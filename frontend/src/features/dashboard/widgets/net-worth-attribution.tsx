@@ -460,10 +460,27 @@ export function WorthAttribution({
                             {observation
                               ? `${money(observation.amount)} · ${dateText(observation.date)} · ${observation.source}`
                               : "observation missing"}
+                            {item.estimates?.[index] && (
+                              <div>
+                                Reconstructed estimate{" "}
+                                {money(item.estimates[index].value)}
+                                {" · "}Difference{" "}
+                                {signedMoney(item.estimates[index].difference)}
+                              </div>
+                            )}
                           </li>
                         ))}
                       </ul>
                     )}
+                    {!item.unrealized &&
+                      !item.historyIssues.includes("coverage") && (
+                        <p className="tw:my-1 tw:text-xs tw:text-subtle">
+                          Compare both dates with broker positions, cash and
+                          cost basis. Check trades, transfers and currency
+                          conversions between them before applying a new
+                          snapshot.
+                        </p>
+                      )}
                     {item.tradeCount !== undefined && (
                       <p className="tw:m-0 tw:text-xs tw:text-subtle">
                         {item.tradeCount} trades · {item.movementCount} funding

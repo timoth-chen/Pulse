@@ -24,6 +24,7 @@ try {
     attachments: { "receipt.txt": "Synthetic transaction receipt" },
     imports: { "source.txt": "Synthetic import source" },
     "payroll-documents": { "pay.txt": "Synthetic pay statement" },
+    "loan-documents": { "loan.txt": "Synthetic loan evidence" },
     "investment-documents": {
       "statement.txt": "Synthetic investment statement",
     },

@@ -70,7 +70,7 @@ try {
                 .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
                 .reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
               const ratio = (a, b) => (Math.max(y(a), y(b)) + 0.05) / (Math.min(y(a), y(b)) + 0.05);
-              const text = [], indicators = [];
+              const text = [], indicators = [], blended = [], unresolved = [];
               for (const element of node.querySelectorAll("*")) {
                 const style = getComputedStyle(element);
                 if (!element.getClientRects().length || style.visibility !== "visible" ||
@@ -80,21 +80,33 @@ try {
                 const graphic = element.matches("svg path, svg rect, svg line, svg polyline");
                 if (!hasText && !graphic || element.closest("[data-slot=category-emoji]")) continue;
                 let background, opaque = true;
+                const layers = [];
                 for (let current = element; current; current = current.parentElement) {
                   const computed = getComputedStyle(current);
                   const bg = rgba(computed.backgroundColor);
-                  if (computed.backgroundImage !== "none" || Number(computed.opacity) < 1 || bg[3] > 0 && bg[3] < 1) { opaque = false; break; }
+                  if (computed.backgroundImage !== "none" || Number(computed.opacity) < 1 || computed.filter !== "none") { opaque = false; break; }
+                  if (bg[3] > 0 && bg[3] < 1) layers.unshift(bg);
                   if (bg.length === 3 || bg[3] === 1) { background = bg; break; }
                 }
-                if (!opaque || !background) continue;
+                if (!opaque || !background) {
+                  unresolved.push(element.tagName);
+                  continue;
+                }
+                const composite = (surface, color) => surface.map((value, index) => value * (1 - color[3]) + color[index] * color[3]);
+                background = layers.reduce(composite, background);
                 const fg = rgba(graphic ? style.stroke !== "none" ? style.stroke : style.fill : style.color);
-                if (fg.length !== 3) continue;
+                if (fg.length === 4 && !fg[3]) continue;
+                const foreground = fg.length === 4 ? composite(background, fg) : fg;
+                if (layers.length || fg.length === 4) {
+                  blended.push({ tag: element.tagName, graphic, contrast: Math.round(ratio(foreground, background) * 100) / 100 });
+                  continue;
+                }
                 const contrast = Math.round(ratio(fg, background) * 100) / 100;
                 if (graphic) indicators.push(contrast);
                 else text.push({ tag: element.tagName, className: String(element.className).slice(0, 80), contrast, required: parseFloat(style.fontSize) >= 24 ||
                   parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700 ? 3 : 4.5 });
               }
-              return { samples: text.length, minimum: text.length ? Math.min(...text.map(row => row.contrast)) : null,
+              return { blended, unresolved, samples: text.length, minimum: text.length ? Math.min(...text.map(row => row.contrast)) : null,
                 low: text.filter(row => row.contrast < row.required),
                 graphics: indicators.length, minimumGraphic: indicators.length ? Math.min(...indicators) : null };
             });

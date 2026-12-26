@@ -262,6 +262,17 @@ try {
   await choice.waitFor();
   const searchMilliseconds = Math.round(performance.now() - searchStart);
   const afterSearch = await sampleBrowser();
+  const editRequests = [];
+  const recordRequest = (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/api/")) return;
+    editRequests.push({
+      method: request.method(),
+      path: url.pathname,
+      targeted: url.searchParams.get("matchingId") === "volume-1",
+    });
+  };
+  page.on("request", recordRequest);
   const match = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return url.searchParams.get("matchingId") === "volume-1" && response.ok();
@@ -296,6 +307,7 @@ try {
       : Math.round(timing.responseStart - timing.requestStart);
   };
   const inline = {
+    editRequests,
     openMilliseconds,
     openPaintMilliseconds,
     editPaintMilliseconds: await editingPaint(),
@@ -311,6 +323,7 @@ try {
       choice: elapsedBrowser(afterSearch, afterChoice),
     },
   };
+  page.off("request", recordRequest);
   const waiting = table
     .locator('[data-transaction-row="volume-2"]')
     .getByRole("combobox", { name: /^Edit category/ });

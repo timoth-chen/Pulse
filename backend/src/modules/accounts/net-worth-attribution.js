@@ -36,6 +36,33 @@ function getRate(series, currency, date) {
   return quote && Date.parse(date) - Date.parse(quote.date) <= 7 * 86400000 ? quote.close : null;
 }
 
+// The spot feed records values separately from the account balance history.
+// Require both dated values to match the account observations before attributing a change.
+function spotChanges(db, records, observations, revaluations, transactions, openingDate, closingDate) {
+  const changes = [];
+  for (const asset of db.otherInvestments || []) {
+    if (asset.kind !== "silver" || !asset.accountId ||
+        db.otherInvestments.some(other => other !== asset && other.accountId === asset.accountId)) continue;
+    const key = "account:" + asset.accountId;
+    const account = records.find(row => row.key === key && row.type === "other");
+    const [start, end] = observations.get(key) || [];
+    if (!account || !start || !end || start.date >= end.date ||
+        revaluations.some(row => row.key === key) ||
+        transactions.some(row => belongsToAccount(row, account) && postedDate(row) > openingDate &&
+          postedDate(row) <= closingDate && !row.pending && !row.hidden)) continue;
+    const matches = point => {
+      const rows = (asset.valuations || []).filter(row => row.date === point.date);
+      return rows.length === 1 && rows[0].source === "Kitco · CAD silver spot bid" &&
+        Number.isFinite(rows[0].valueCAD) && cents(rows[0].valueCAD) === cents(point.amount);
+    };
+    if (matches(start) && matches(end)) {
+      changes.push({ key, date: end.date, cents: cents(end.amount) - cents(start.amount),
+        name: account.name + " · Recorded silver spot valuations" });
+    }
+  }
+  return changes;
+}
+
 function averageCost(db, account, opening, closing, add, warnings, importedLedgerIds, marketSeries) {
   const name = account.name;
   const rows = activities(db, account.id).filter(row => row.date <= closing);
@@ -220,8 +247,9 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   }
   for (const entry of coverageEntries) add('coverage', entry.cents, { date: entry.date, account: entry.key, name: entry.name });
   for (const row of allocationChanges) add('balanceAdjustment',row.cents,{date:row.date,account:row.key,name:recordNames.get(row.key)||'Recorded ownership allocation'},'Ownership allocation changes');
-  for (const row of revaluations) add('revaluation', row.cents, {
-    date: row.date, account: row.key, name: recordNames.get(row.key) || 'Recorded asset valuation',
+  const spots = spotChanges(db, records, observations, revaluations, view.transactions, openingDate, closingDate);
+  for (const row of [...revaluations, ...spots]) add('revaluation', row.cents, {
+    date: row.date, account: row.key, name: row.name || recordNames.get(row.key) || 'Recorded asset valuation',
   });
   const importedLedgerIds = new Set();
   for (const transaction of view.transactions) {
@@ -318,7 +346,16 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   const investments = selectedAccounts.filter(account => account.type === 'investment');
   const marketSeries = new Map((db.historicalSeries || []).map(item => [item.id, item]));
   const investmentCoverage = investments.map(account => averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries));
-  const details = investmentCoverage.map(item => ({ ...item, observations: observations.get(item.account) }));
+  const details = investmentCoverage.map(item => {
+    const boundaries = observations.get(item.account) || [];
+    const history = db.investmentHistoryRuns?.find(run => 'account:' + run.accountId === item.account);
+    const estimates = boundaries.map(point => {
+      const estimate = history?.points?.find(row => row.date === point?.date);
+      if (!estimate || !Number.isFinite(estimate.valueCAD)) return null;
+      return { value: estimate.valueCAD, difference: dollars(cents(point.amount) - cents(estimate.valueCAD)) };
+    });
+    return { ...item, observations: boundaries, estimates };
+  });
   for (const { key, name } of coverageEntries.filter(entry => entry.investment)) {
     details.push({ account: key, name, historyIssues: ['coverage'], observations: observations.get(key) });
   }

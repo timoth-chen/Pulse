@@ -13,6 +13,7 @@ import { dateText, money, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { billsRequest, loadAgenda } from "./api";
 import { RecurringCandidates } from "./candidates";
+import { BillDocuments } from "./documents";
 import { BillEditor } from "./editor";
 import type { AmountScope } from "./occurrence-amount";
 import { CorrectBillPayment, RecordPayment } from "./payment";
@@ -462,6 +463,17 @@ function BillsWorkspace({ context }: { context: Context }) {
       {error && <FormStatus>{error}</FormStatus>}
       {active && agenda && (
         <>
+          <BillDocuments
+            {...{ profile, owner, people, defaultOwner, bills, accounts }}
+            categories={list.categories}
+            changed={async (message) => {
+              setNotice(message);
+              await queryClient.invalidateQueries({
+                queryKey: keyFor(profile, owner),
+              });
+              context.changed();
+            }}
+          />
           <section className="pulse-panel">
             <h2 className="pulse-heading">Upcoming commitments</h2>
             <p className="tw:text-sm tw:text-subtle">

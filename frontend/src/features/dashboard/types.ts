@@ -274,6 +274,7 @@ export type NetWorthAttribution = {
       movementCount?: number;
       currencies?: string[];
       mappedPrices?: number;
+      estimates?: ({ value: number; difference: number } | null)[];
       observations?: ({
         date: string;
         amount: number;
