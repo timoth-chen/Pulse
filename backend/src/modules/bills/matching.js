@@ -6,13 +6,14 @@ const { amounts } = require("./cost");
 const { splitPayments, occurrence, cents } = require("./settlements");
 const { flowKind } = require("../categories/categories");
 const { addDays, recurring } = require("../forecast/dates");
+const { matchesFeeSplit } = require("../transactions/chexy-fee-splits");
 
 const norm = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const signature = t => JSON.stringify([t.date, t.amount, t.accountId || t.account,
   t.originalName || t.originalStatement || t.merchant, t.category, !!t.pending, !!t.hidden]);
 
 function evidence(db, bill, tx, due) {
-  if (bill.direction === "incoming" || bill.settlementCounterparty || tx.splits?.length ||
+  if (bill.direction === "incoming" || bill.settlementCounterparty || tx.splits?.length && !matchesFeeSplit(tx,bill,due) ||
       tx.transferLinkId || tx.repaymentOriginal || tx.sharedClaimId || tx.pending || tx.hidden ||
       !(tx.amount < 0) || flowKind(tx, db.categories) !== "expense" ||
       Math.abs(Date.parse(postedDate(tx)) - Date.parse(due)) > 5 * 86400000) return;
@@ -56,7 +57,7 @@ function sync(db, today) {
     if (row.source !== "transaction-match") return false;
     const tx = byId.get(row.transactionId);
     const bill = bills.get(row.billId);
-    return tx && !tx.pending && !tx.hidden && !tx.splits?.length && !tx.transferLinkId &&
+    return tx && !tx.pending && !tx.hidden && (!tx.splits?.length || matchesFeeSplit(tx,bill,row.dueDate)) && !tx.transferLinkId &&
       !tx.repaymentOriginal && !tx.sharedClaimId && flowKind(tx, db.categories) === "expense" &&
       (!bill?.person || !tx.person || bill.person === tx.person || ["Joint", "Household / Joint"].includes(bill.person)) &&
       !matchRejected(bill, row.dueDate, tx.id) && signature(tx) === row.transactionSignature;

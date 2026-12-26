@@ -101,3 +101,22 @@ test("a signed settlement clears opposite scheduled obligations without a fabric
   delete tx.splits;
   assert.deepEqual(transfers.transferEntries(db,view,today,today,"Avery","Avery",today).map(row=>row.remaining),[100,60,10]);
 });
+
+test("Chexy principal and fee disclosure preserves the match on the bank amount", () => {
+  const db = emptyDb();
+  const due = "2026-06-15";
+  db.accounts = [{ id: "card", name: "Demo card", type: "credit", person: "Avery" }];
+  db.bills = [{ id: "demo", name: "Demo rent", matchMerchant: "Chexy", paymentMethod: "chexy",
+    frequency: "one-time", person: "Avery", category: "Rent", amount: 100,
+    processingFeePercent: 1.75, scheduleAnchorDate: due, nextDueDate: due, payFromAccountId: "card" }];
+  const charge = { id: "charge", date: due, account: "Demo card", person: "Avery",
+    merchant: "Chexy", category: "Rent", amount: -101.75, importId: "import" };
+  db.transactions = [charge];
+  require("../backend/src/modules/transactions/chexy-fee-splits").apply(db, { id: () => "event" });
+  assert.deepEqual(charge.splits.map(part => part.amount), [-100,-1.75]);
+  const { matches } = require("../backend/src/modules/bills/matching");
+  assert.equal(matches(db,db.bills[0],charge,due),true);
+  charge.splits[1].person = "Morgan";
+  assert.equal(matches(db,db.bills[0],charge,due),false);
+  assert.equal(charge.amount,-101.75);
+});
