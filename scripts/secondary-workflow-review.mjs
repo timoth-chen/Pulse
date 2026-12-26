@@ -436,6 +436,7 @@ try {
       await dialog
         .getByRole("textbox", { name: "Original statement", exact: true })
         .fill("SYNTHETIC SPECIFIC RECEIPT");
+      await dialog.getByText("More actions", { exact: true }).click();
       await dialog.getByRole("switch", { name: "Notes" }).click();
       await dialog
         .getByRole("textbox", { name: "Notes", exact: true })
@@ -474,7 +475,7 @@ try {
         name: "Preview existing transactions",
       });
       await replay
-        .getByText("No existing transactions need this update.", {
+        .getByText("1 matched · 0 would change · 1 already up to date", {
           exact: true,
         })
         .waitFor();
