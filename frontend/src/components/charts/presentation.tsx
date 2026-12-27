@@ -58,9 +58,11 @@ export function SeriesKey({
 export function ValuesTable({
   columns,
   rows,
+  rowKeys,
 }: {
   columns: string[];
   rows: string[][];
+  rowKeys?: string[];
 }) {
   return (
     <div className="tw:overflow-x-auto">
@@ -75,8 +77,8 @@ export function ValuesTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map(([label, ...values]) => (
-            <tr key={label}>
+          {rows.map(([label, ...values], index) => (
+            <tr key={rowKeys?.[index] ?? label}>
               <th scope="row">{label}</th>
               {values.map((value, i) => (
                 <td key={columns[i + 1]}>{value}</td>

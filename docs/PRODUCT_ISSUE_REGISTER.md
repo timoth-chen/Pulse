@@ -124,3 +124,9 @@ See [workflow behavior and release operation](MANDATORY_COMPLETION.md).
 | Investments | A reviewed statement can preserve broker-reported native basis and a reconciled closing NAV separately from execution history. Historical evidence leaves later positions intact. Unchanged shares and verified closing prices support period change independently of earlier cost-basis gaps. |
 | Bills | The local reader identifies supported Canadian card statement layouts. Explicit review is required. A signed allocation can link an eligible scheduled household occurrence without posting a counterpart. |
 | Acceptance | Native Safari, physical devices, spoken VoiceOver, authorized live integrations and independent approval remain open. |
+
+## Investment evidence and mobile review
+
+The expanded investment history stretched the document to 483 px at a 390 px viewport. The account now uses the available container width, with compact labelled values for trades and broker costs on narrow screens and native tables on wide screens. Execution rows use source identities to distinguish trades on the same date. The synthetic portfolio showed all prices, fees, cash values and gain percentages at seven widths with no clipped cells. The v329 worker replaces v328.
+
+Native Safari verified inline growth, account reconciliation, existing and new merchant selection, a preview and explicit application. Repeat keyboard focus after Escape and the future CSV import. The native chooser kept Upload disabled in this run. Spoken VoiceOver, physical devices, live providers and independent review remain open.

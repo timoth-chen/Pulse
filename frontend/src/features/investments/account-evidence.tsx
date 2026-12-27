@@ -194,10 +194,38 @@ function performance(
     percent: ((lastPrice * rate) / opening - 1) * 100,
   };
 }
+function AccountValues({
+  columns,
+  rows,
+  rowKeys,
+}: {
+  columns: string[];
+  rows: string[][];
+  rowKeys: string[];
+}) {
+  return (
+    <>
+      <div className="tw:hidden tw:min-w-0 tw:@3xl:block">
+        <ValuesTable columns={columns} rows={rows} rowKeys={rowKeys} />
+      </div>
+      <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0 tw:@3xl:hidden">
+        {rows.map(([heading, ...values], index) => (
+          <li key={rowKeys[index]} className="tw:space-y-2 tw:py-3">
+            <strong className="tw:block tw:wrap-anywhere">{heading}</strong>
+            <Metrics
+              values={values.map((value, i) => [columns[i + 1], value])}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 function History({ rows }: { rows: Activity[] }) {
   if (!rows.length) return null;
   return (
-    <ValuesTable
+    <AccountValues
+      rowKeys={rows.map((row) => row.id ?? JSON.stringify(row))}
       columns={[
         "Date",
         "Activity",
@@ -410,6 +438,7 @@ function Evidence({
       !/adjusted cost base entry only/i.test(row.merchant || ""),
   );
   const other = activity.filter((row) => !tradeKinds.has(row.activityType));
+  const brokerCosts = holdings.filter((row) => row.nativeCostBasis != null);
   const headings = [
     "Change",
     "Holding",
@@ -421,7 +450,7 @@ function Evidence({
     "Value · CAD",
   ];
   return (
-    <div className="tw:grid tw:min-w-0 tw:gap-3">
+    <div className="tw:@container tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)] tw:gap-3">
       <h3 className="tw:m-0 tw:text-base">Current holdings</h3>
       <Metrics
         values={[
@@ -459,7 +488,7 @@ function Evidence({
               />
             </div>
           </div>
-          <ul className="tw:m-0 tw:grid tw:list-none tw:divide-y tw:divide-line tw:p-0 tw:md:hidden">
+          <ul className="tw:m-0 tw:grid tw:list-none tw:divide-y tw:divide-line tw:p-0 tw:@3xl:hidden">
             {evidence.map(({ holding, since, change }) => (
               <li
                 key={holding.id}
@@ -486,7 +515,9 @@ function Evidence({
                 <Metrics
                   values={[
                     [
-                      change.label,
+                      change.percent == null
+                        ? change.label
+                        : `${change.label} · ${change.percent.toFixed(2)}%`,
                       change.amount === null ? "—" : signedMoney(change.amount),
                     ],
                     [
@@ -513,7 +544,7 @@ function Evidence({
               </li>
             ))}
           </ul>
-          <div className="tw:hidden tw:max-w-full tw:overflow-x-auto tw:md:block">
+          <div className="tw:hidden tw:max-w-full tw:overflow-x-auto tw:@3xl:block">
             <table className="pulse-values tw:min-w-[44rem] tw:w-full tw:text-sm">
               <thead>
                 <tr>
@@ -594,27 +625,26 @@ function Evidence({
           No holdings recorded.
         </p>
       )}
-      {!!holdings.some((row) => row.nativeCostBasis != null) && (
+      {brokerCosts.length > 0 && (
         <Disclosure label="Broker-reported cost basis">
           <p className="tw:text-sm">
             These are the broker’s remaining costs in the holding currency.
             Original executions appear in Buy &amp; sell history when available.
           </p>
-          <ValuesTable
+          <AccountValues
+            rowKeys={brokerCosts.map((row) => row.id)}
             columns={[
               "Holding",
               "Average per share",
               "Remaining cost",
               "CAD acquisition cost",
             ]}
-            rows={holdings
-              .filter((row) => row.nativeCostBasis != null)
-              .map((row) => [
-                row.symbol || row.name,
-                `${cad(row.averageCost)} ${row.currency || "CAD"}`,
-                `${cad(row.nativeCostBasis)} ${row.currency || "CAD"}`,
-                has(row.costBasis) ? cad(row.costBasis) : "Unavailable",
-              ])}
+            rows={brokerCosts.map((row) => [
+              row.symbol || row.name,
+              `${cad(row.averageCost)} ${row.currency || "CAD"}`,
+              `${cad(row.nativeCostBasis)} ${row.currency || "CAD"}`,
+              has(row.costBasis) ? cad(row.costBasis) : "Unavailable",
+            ])}
           />
         </Disclosure>
       )}
