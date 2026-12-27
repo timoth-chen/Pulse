@@ -140,3 +140,7 @@ The synthetic regression checks scope, future dates, history, bank matching and 
 ## Household settlement rounding
 
 The split editor supports one signed rounding difference below one dollar alongside scheduled household allocations. The bank total remains authoritative. Personal attribution includes this amount in shared payments while the original obligations retain their amounts. Unallocated differences remain visible. A synthetic browser save verified the receipt, the two closed occurrences and the rounding label at 390 and 1440 px. The regression also checks the personal residual, household coverage and spending.
+
+## Net worth · Linked payments across reporting dates
+
+The attribution model cancelled a linked card payment whenever both accounts were selected, even when only one side posted in the period. The model now checks both posting dates and includes a single visible side as a boundary transfer. A synthetic card payment verified the credit-only day, debit-only day and combined period in personal and household views. Each reconciled to zero unexplained movement with zero spending. The existing filtered-account and signed-settlement checks also passed.

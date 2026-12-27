@@ -119,6 +119,43 @@ test('verified internal transfers are neutral and become boundary movements in a
   assert.equal(filtered.unexplained, 0);
 });
 
+test('a linked card payment uses each posted date at both reporting boundaries', () => {
+  const db = emptyDb();
+  db.accounts = [
+    { id: 'bank', name: 'Bank', type: 'checking', person: 'Avery', balance: 60 },
+    { id: 'card', name: 'Card', type: 'credit', person: 'Avery', balance: 0 },
+  ];
+  db.balanceHistory = [
+    ['bank', '2026-11-10', 10000], ['card', '2026-11-10', 4000],
+    ['card', '2026-11-11', 0], ['bank', '2026-11-12', 6000],
+  ].map(([id, date, balanceCents]) => ({
+    key: 'account:' + id, at: date + 'T00:00:00Z', balanceCents,
+    group: id === 'card' ? 'credit' : 'cash', person: 'Avery',
+  }));
+  db.transactions = [
+    { id: 'debit', accountId: 'bank', date: '2026-11-12', amount: -40 },
+    { id: 'credit', accountId: 'card', date: '2026-11-10', bankPostedDate: '2026-11-11', amount: 40 },
+  ].map(row => ({ ...row, person: 'Avery', category: 'Credit Card Payment', transferLinkId: 'payment' }));
+  db.transferLinks = [{
+    id: 'payment', kind: 'card-payment', fromAccountId: 'bank', toAccountId: 'card',
+    fromTransactionId: 'debit', toTransactionId: 'credit',
+  }];
+  for (const owner of ['Avery', '']) {
+    for (const [start, end, amount, id] of [
+      ['2026-11-11', '2026-11-11', 40, 'credit'],
+      ['2026-11-12', '2026-11-12', -40, 'debit'],
+      ['2026-11-11', '2026-11-12', 0, null],
+    ]) {
+      const result = report(db, { owner, range: { start, end } });
+      assert.equal(result.change, amount);
+      assert.equal(result.unexplained, 0);
+      assert.deepEqual(totals(result), id ? { boundary: amount } : {});
+      if (id) assert.equal(result.rows[0].sources[0].transactionId, id);
+      assert.equal(result.savings.grossSpending, 0);
+    }
+  }
+});
+
 test('a realized loss and its unrealized reversal reconcile independently', () => {
   const db = fixture();
   db.investmentActivities[1].netCashAmount = 80;

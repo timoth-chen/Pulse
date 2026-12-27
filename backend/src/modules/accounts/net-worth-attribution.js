@@ -287,11 +287,24 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   for (const row of [...revaluations, ...spots]) add('revaluation', row.cents, {
     date: row.date, account: row.key, name: row.name || recordNames.get(row.key) || 'Recorded asset valuation',
   });
-  const importedLedgerIds = new Set();
+  // A payment can post on different days. Only cancel its two sides when both
+  // are visible in the same account selection and posted reporting interval.
+  const periodRows = [];
+  const postedSides = new Map();
   for (const transaction of view.transactions) {
     const date = postedDate(transaction);
     if (transaction.hidden || transaction.pending || date <= openingDate || date > closingDate) continue;
     const account = transaction.accountId ? byId.get(transaction.accountId) : selectedAccounts.find(account => belongsToAccount(transaction, account));
+    periodRows.push({ transaction, date, account });
+    const link = linked.get(transaction.transferLinkId);
+    if (!link || !account) continue;
+    const sides = postedSides.get(link.id) || new Set();
+    if (account.id === link.fromAccountId && (!link.fromTransactionId || transaction.id === link.fromTransactionId)) sides.add('from');
+    if (account.id === link.toAccountId && (!link.toTransactionId || transaction.id === link.toTransactionId)) sides.add('to');
+    postedSides.set(link.id, sides);
+  }
+  const importedLedgerIds = new Set();
+  for (const { transaction, date, account } of periodRows) {
     const loanMovement = loans.get(transaction.id);
     const loanIncluded = loanMovement && included.has('loan:' + loanMovement.loan.id);
     const source = { date, account: account?.key, transactionId: transaction.id, name: transaction.displayName || transaction.merchant };
@@ -326,7 +339,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     }
     const link = linked.get(transaction.transferLinkId);
     if (link) {
-      if (included.has('account:' + link.fromAccountId) && included.has('account:' + link.toAccountId)) {
+      if (postedSides.get(link.id)?.size === 2) {
         if (link.kind !== 'household-settlement' || transaction.id !== link.settlementTransactionId) {
           allocate(account?.key, "internal", cents(transaction.bankAmount ?? transaction.amount));
           continue;
