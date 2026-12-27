@@ -26,6 +26,7 @@ function target(value) {
       value.billId.length <= 160 && validDate(value.dueDate))
     return { type: 'bill', billId: value.billId, dueDate: value.dueDate };
   if (value.type === 'unallocated') return { type: 'unallocated' };
+  if (value.type === 'rounding') return { type: 'rounding' };
   if (value.type === 'scheduled' && typeof value.transferId === 'string' && value.transferId &&
       value.transferId.length <= 160 && validDate(value.dueDate))
     return { type: 'scheduled', transferId: value.transferId, dueDate: value.dueDate };

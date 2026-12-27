@@ -352,13 +352,14 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       const value = cents(part.amount);
       if (kind === 'transfer') {
         if (part.sharedContribution && owner) add('sharedSettlement', value, { ...source, name });
-        if (part.sharedContribution || part.settlement?.type === 'scheduled' || part.settlement?.type === 'claim' || part.settlement?.type === 'bill') {
+        const householdTransfer = part.settlement?.type === 'scheduled' || part.settlement?.type === 'rounding';
+        if (part.sharedContribution || householdTransfer || part.settlement?.type === 'claim' || part.settlement?.type === 'bill') {
           if (value > 0) savings.sharedReceived += value;
           else savings.sharedSent -= value;
         }
         if ((!transaction.splits?.length && transaction.source === 'manual' && category === 'Balance Adjustments') && !transaction.transferLinkId)
           add('balanceAdjustment', value, { ...source, name });
-        if (owner && (part.settlement?.type === 'scheduled' || part.settlement?.type === 'claim' || part.claimId ||
+        if (owner && (householdTransfer || part.settlement?.type === 'claim' || part.claimId ||
           part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
           add('sharedSettlement', value, { ...source, name });
         }

@@ -136,3 +136,7 @@ Native Safari verified inline growth, account reconciliation, existing and new m
 A dated bill or transfer can carry an explicit owner confirmation as of the review date. An undated one-time transfer retains its original schedule. The recorded bank evidence takes precedence. Bills and Calendar display the owner confirmation separately from bank evidence. Forecasts exclude the confirmed instance, while later occurrences continue normally. The Dashboard no longer requests confirmation for these covered items.
 
 The synthetic regression checks scope, future dates, history, bank matching and actual cash. The browser review covered both personal views and the confirmed bill and transfer labels at 390 and 1440 px in Chromium, Firefox and WebKit. Independent acceptance and the production hold remain in effect.
+
+## Household settlement rounding
+
+The split editor supports one signed rounding difference below one dollar alongside scheduled household allocations. The bank total remains authoritative. Personal attribution includes this amount in shared payments while the original obligations retain their amounts. Unallocated differences remain visible. A synthetic browser save verified the receipt, the two closed occurrences and the rounding label at 390 and 1440 px. The regression also checks the personal residual, household coverage and spending.

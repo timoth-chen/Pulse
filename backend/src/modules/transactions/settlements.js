@@ -97,11 +97,17 @@ function validateLinks(db, visible, transaction, parts) {
   const billTotals = new Map();
   const claimTotals = new Map();
   const scheduledTotals = new Map();
+  const rounding = linked.filter(part => part.settlement.type === 'rounding');
+  if (rounding.length && (rounding.length !== 1 ||
+      !linked.some(part => part.settlement.type === 'scheduled') ||
+      rounding[0].person !== transaction.person || rounding[0].category !== 'Transfer' ||
+      Math.abs(bills.cents(rounding[0].amount)) >= 100))
+    throw Error('Use one rounding difference under $1 with a scheduled household transfer.');
   const transfers = linked.some(part => part.settlement.type === 'scheduled')
     ? require('../bills/scheduled-transfers').settlementOptions(db, visible, transaction, new Date().toISOString().slice(0,10)) : [];
   const counterparties = new Set();
   for (const part of linked) {
-    if (part.settlement.type === 'unallocated') continue;
+    if (part.settlement.type === 'unallocated' || part.settlement.type === 'rounding') continue;
     if (part.settlement.type === 'scheduled') {
       const { transferId, dueDate } = part.settlement;
       const target = transfers.find(row => row.transferId === transferId && row.dueDate === dueDate &&

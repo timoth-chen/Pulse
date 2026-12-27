@@ -70,6 +70,37 @@ test('a signed net settlement closes four obligations while only $700 reaches ca
   assert.equal(occurrence(rent, '2026-12-15', splitPayments(db)).remaining, 1000);
 });
 
+test('confirmed settlement rounding explains personal cash without changing obligations or spending', () => {
+  const { db, account, tx } = fixture();
+  const { overview } = require('../backend/src/modules/accounts/overview');
+  const { movementBreakdown } = require('../backend/src/modules/reporting/movement-breakdown');
+  const transfer = { id: 'monthly', amount: 100, date: '2026-12-15', frequency: 'monthly',
+    fromPerson: 'Morgan', toPerson: 'Avery', toAccountId: account.id, label: 'Contribution' };
+  db.scheduledTransfers = [transfer];
+  db.bills = [];
+  db.reimbursements = [];
+  tx.amount = 100.25;
+  account.balance = 600.25;
+  db.balanceHistory = [['2026-12-10', 50000], ['2026-12-11', 60025]].map(([date, balanceCents]) =>
+    ({ key: 'account:bank', person: 'Avery', group: 'cash', at: date + 'T12:00:00Z', balanceCents }));
+  const part = { person: 'Avery', category: 'Transfer', amount: 100,
+    settlement: { type: 'scheduled', transferId: transfer.id, dueDate: transfer.date } };
+  const rounding = { ...part, amount: 0.25, settlement: { type: 'rounding' } };
+  const attribution = owner => overview(db, { owner, today: '2026-12-11',
+    range: { start: '2026-12-11', end: '2026-12-11' }, includeAttribution: true }).attribution;
+  apply(db, tx, [part, { ...rounding, settlement: { type: 'unallocated' } }]);
+  assert.equal(attribution('Avery').unexplained, 0.25);
+  apply(db, tx, [part, rounding]);
+  assert.equal(attribution('Avery').unexplained, 0);
+  assert.equal(attribution('').unexplained, 100.25);
+  assert.equal(transfer.amount, 100);
+  assert.equal(tx.amount, 100.25);
+  assert.equal(movementBreakdown(db.transactions, []).sharedReceived, 100.25);
+  assert.equal(financialSummary(db.transactions).net, 0);
+  assert.throws(() => apply(db, tx, [{ ...rounding, amount: tx.amount }]), /rounding difference/);
+  assert.throws(() => apply(db, tx, [part, { ...rounding, amount: 0.12 }, { ...rounding, amount: 0.13 }]), /rounding difference/);
+});
+
 test('partial amounts reconcile independently and reject duplicate, cross-scope and excess allocations', () => {
   const { db, account, tx } = fixture();
   tx.amount = 400;

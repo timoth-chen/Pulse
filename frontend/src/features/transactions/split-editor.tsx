@@ -29,6 +29,7 @@ type Settlement =
   | { type: "bill"; billId: string; dueDate: string }
   | { type: "scheduled"; transferId: string; dueDate: string }
   | { type: "claim"; claimId: string }
+  | { type: "rounding" }
   | { type: "unallocated" };
 export type SplitPart = {
   allocationId?: string;
@@ -427,7 +428,9 @@ function SplitEditor(props: EditorProps) {
                   <span className="tw:min-w-0 tw:wrap-anywhere">
                     {part.settlement.type === "unallocated"
                       ? "Unallocated settlement"
-                      : linkedName || "Saved settlement"}
+                      : part.settlement.type === "rounding"
+                        ? "Settlement rounding"
+                        : linkedName || "Saved settlement"}
                     {(part.settlement.type === "bill" ||
                       part.settlement.type === "scheduled") &&
                       ` · Due ${dateText(part.settlement.dueDate)}`}
@@ -514,12 +517,17 @@ function SplitEditor(props: EditorProps) {
                                 settlement: option.settlement,
                                 category: option.category || part.category,
                               }
-                            : {
-                                settlement:
-                                  value === "unallocated"
-                                    ? { type: "unallocated" }
-                                    : undefined,
-                              },
+                            : value === "rounding"
+                              ? {
+                                  settlement: { type: "rounding" },
+                                  category: "Transfer",
+                                }
+                              : {
+                                  settlement:
+                                    value === "unallocated"
+                                      ? { type: "unallocated" }
+                                      : undefined,
+                                },
                         );
                       }}
                     >
@@ -527,7 +535,14 @@ function SplitEditor(props: EditorProps) {
                       <option value="unallocated">
                         Unallocated settlement
                       </option>
+                      {(current === "rounding" ||
+                        parts.some(
+                          (item) => item.settlement?.type === "scheduled",
+                        )) && (
+                        <option value="rounding">Settlement rounding</option>
+                      )}
                       {current &&
+                        current !== "rounding" &&
                         current !== "unallocated" &&
                         !available.some(
                           (item) => settlementKey(item.settlement) === current,
