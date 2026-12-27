@@ -118,19 +118,21 @@ export function ScheduledTransfers({
                 ? "Other side awaiting evidence"
                 : row.recorded
                   ? "Recorded"
-                  : row.settled
-                    ? "Settled obligation"
-                    : row.paid
-                      ? "Awaiting bank transaction"
-                      : row.partial
-                        ? "Partial"
-                        : row.date
-                          ? row.date < today()
-                            ? "Overdue"
-                            : row.date === today()
-                              ? "Due today"
-                              : "Expected"
-                          : "No date";
+                  : row.ownerConfirmedAsOf
+                    ? "Owner confirmed · awaiting bank match"
+                    : row.settled
+                      ? "Settled obligation"
+                      : row.paid
+                        ? "Awaiting bank transaction"
+                        : row.partial
+                          ? "Partial"
+                          : row.date
+                            ? row.date < today()
+                              ? "Overdue"
+                              : row.date === today()
+                                ? "Due today"
+                                : "Expected"
+                            : "No date";
             const detail = [
               row.date && dateText(row.date),
               `${row.fromPerson} → ${row.toPerson}`,

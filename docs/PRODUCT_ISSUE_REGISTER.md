@@ -130,3 +130,9 @@ See [workflow behavior and release operation](MANDATORY_COMPLETION.md).
 The expanded investment history stretched the document to 483 px at a 390 px viewport. The account now uses the available container width, with compact labelled values for trades and broker costs on narrow screens and native tables on wide screens. Execution rows use source identities to distinguish trades on the same date. The synthetic portfolio showed all prices, fees, cash values and gain percentages at seven widths with no clipped cells. The v329 worker replaces v328.
 
 Native Safari verified inline growth, account reconciliation, existing and new merchant selection, a preview and explicit application. Repeat keyboard focus after Escape and the future CSV import. The native chooser kept Upload disabled in this run. Spoken VoiceOver, physical devices, live providers and independent review remain open.
+
+## Owner-confirmed settlements
+
+A dated bill or transfer can carry an explicit owner confirmation as of the review date. An undated one-time transfer retains its original schedule. The recorded bank evidence takes precedence. Bills and Calendar display the owner confirmation separately from bank evidence. Forecasts exclude the confirmed instance, while later occurrences continue normally. The Dashboard no longer requests confirmation for these covered items.
+
+The synthetic regression checks scope, future dates, history, bank matching and actual cash. The browser review covered both personal views and the confirmed bill and transfer labels at 390 and 1440 px in Chromium, Firefox and WebKit. Independent acceptance and the production hold remain in effect.

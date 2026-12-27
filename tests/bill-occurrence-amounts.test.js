@@ -34,6 +34,55 @@ const routeContext = db => {
   };
 };
 
+test('owner confirmation closes an occurrence without a payment date and preserves the next cycle', () => {
+  const { confirmOwnerSettlement } = require('../backend/src/modules/bills/confirmation');
+  const db = emptyDb();
+  db.users = [{ name: 'Avery' }, { name: 'Morgan' }];
+  db.accounts = [{ id: 'bank', name: 'Cash', person: 'Avery', type: 'checking',
+    balance: 1000, balanceAsOf: '2026-12-01' }];
+  const dueDate = '2026-12-10';
+  const bill = { id: 'hydro', name: 'Hydro', category: 'Utilities', amount: 80,
+    nextDueDate: dueDate, frequency: 'monthly', person: 'Avery', payFromAccountId: 'bank' };
+  db.bills = [bill];
+  db.scheduledTransfers = [
+    { id: 'transfer', amount: 45, fromPerson: 'Avery', toPerson: 'Morgan',
+      fromAccountId: 'bank', date: dueDate, frequency: 'monthly', label: 'Shared cost' },
+    { id: 'undated', date: null, frequency: 'once', contact: 'Outside', amount: 50,
+      label: 'Insurance', fromPerson: 'Avery', fromAccountId: 'bank' },
+  ];
+  const review = { owner: 'Avery', asOf: today };
+  assert.throws(() => confirmOwnerSettlement(db, { ...review, billId: bill.id, dueDate: next }));
+  assert.throws(() => confirmOwnerSettlement(db, { ...review, owner: 'Morgan', billId: bill.id, dueDate }));
+  confirmOwnerSettlement(db, { ...review, billId: bill.id, dueDate });
+  confirmOwnerSettlement(db, { ...review, transferId: 'transfer', dueDate });
+  confirmOwnerSettlement(db, { ...review, transferId: 'undated' });
+  assert.deepEqual(db.transactions, []);
+  assert.deepEqual(db.billPayments, []);
+  assert.equal(occurrence(bill, dueDate, [], [], '2026-12-12').status, 'unpaid');
+  const state = agenda(db, today, 60);
+  assert.equal(state.needsConfirmation.length, 0);
+  assert.equal(state.paid[0].ownerConfirmedAsOf, today);
+  assert.equal(state.paid[0].transactionId, undefined);
+  assert.equal(state.upcoming[0].date, '2027-01-10');
+  const run = routeContext(db);
+  const events = run('get /api/cash-calendar', {}, { month: '2026-12', today, scopeOwner: 'Avery' }).payload;
+  assert.equal(events.unscheduled.length, 0);
+  assert.equal(events.events.find(row => row.billId === bill.id).ownerConfirmedAsOf, today);
+  for (const owner of ['Avery', 'Morgan']) {
+    const entries = calendar.transferEntries(db, scopedDb(db, owner), dueDate, next, owner, owner, today);
+    assert.equal(entries[0].remaining, 0);
+    assert.equal(entries[0].recorded, false);
+    assert.equal(entries[1].remaining, 45);
+  }
+  const forecast = prepare(db, { accountId: 'bank', days: 60, incomeSource: 'none' }, today, 'Avery');
+  assert.equal(forecast.input.extra.some(row => row.expectedDate === dueDate), false);
+  assert.equal(forecast.input.extra.some(row => row.date === '2027-01-10' && row.amount === -45), true);
+  db.transactions.push({ id: 'posted', date: dueDate, amount: -80, merchant: 'Hydro',
+    account: 'Cash', person: 'Avery', category: 'Utilities' });
+  require('../backend/src/modules/bills/matching').sync(db, today);
+  assert.equal(agenda(db, today, 60).paid[0].transactionId, 'posted');
+});
+
 test('one-date and forward bill amounts flow into Bills, Calendar and the same conservative cash plan', () => {
   const db = emptyDb();
   db.accounts = [{ id: 'cash', name: 'Synthetic Cash', type: 'checking', person: 'Avery', balance: 1000, balanceAsOf: today }];

@@ -2,7 +2,7 @@
 const {validDate}=require('../payroll/payroll');
 const {ownerMatches,recordOwners}=require('../../app/owner-scope');
 const {recurring}=require('../forecast/dates');
-const {cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,transferEntries}=require('./scheduled-transfers');
+const {ownerConfirmedAsOf,cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,transferEntries}=require('./scheduled-transfers');
 const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'});
 
 function install(app,{requireAuth,getDb,readDb,saveDb,id}){
@@ -43,6 +43,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
      paymentAccount:account?.name,paymentAccountId:bill.type==='credit-card'?bill.id:undefined,category:bill.category||source?.category||(cardPayment?cardIdentity.name:undefined),categoryIdentity:cardPayment?cardIdentity:undefined,estimated:!!bill.estimate,
      billId:source?.id,dueDate:bill.dueDate||bill.date,transactionId:bill.transactionId,
      paid:bill.type==='paid',amountConfirmed:!!bill.amountConfirmed,settlementStatus:bill.settlementStatus,priority:bill.priority,
+     ownerConfirmedAsOf:bill.ownerConfirmedAsOf,
      paymentMethod:bill.paymentMethod,providerDueDate:bill.providerDueDate,
      statementCloseDate:bill.statementCloseDate
     });
@@ -65,7 +66,8 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
    if(!t.pending&&!t.hidden&&name&&name.length<=120&&!generic&&
      /interac|e[- ]?transfer/i.test([t.originalStatement,t.originalName,t.notes,t.transactionType].join(' '))&&t.amount)contacts[t.amount>0?'from':'to'].add(name);
   }
-  const unscheduled=(db.scheduledTransfers||[]).filter(row=>!row.date&&visible(row,owner,req.user.name));
+  const unscheduled=(db.scheduledTransfers||[]).filter(row=>!row.date&&visible(row,owner,req.user.name)&&
+   !ownerConfirmedAsOf(row,null,today));
   const transfers=(db.scheduledTransfers||[]).filter(row=>events.some(event=>event.id===row.id));
   res.json({events,unscheduled:unscheduled.filter(row=>!row.cancelledOn),transfers,obligations:availableObligations(db,owner,today),
    purposes:[...purposes.values()],accounts,people:db.users.map(user=>user.name),contacts:{from:[...contacts.from].slice(0,25),to:[...contacts.to].slice(0,25)},
@@ -130,7 +132,10 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   const dates=new Set(row.paidDates||[]);
   if(db.transactions.some(tx=>tx.splits?.some(part=>part.settlement?.transferId===row.id&&part.settlement.dueDate===date)))
    return res.status(409).json({error:'This occurrence has a posted settlement. Correct it on the bank transaction.'});
-  if(paid)dates.add(date);else dates.delete(date);
+  if(paid)dates.add(date);else {
+   dates.delete(date);
+   if(row.ownerConfirmations)delete row.ownerConfirmations[date];
+  }
   row.paidDates=[...dates].sort();saveDb();res.json({item:row});
  });
 }

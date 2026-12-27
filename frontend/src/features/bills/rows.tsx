@@ -141,10 +141,11 @@ export function BillList({
         const repeatedStatus =
           row.priority?.state === sectionState && sectionState !== undefined;
         const partial = row.settlementStatus === "partial";
-        const status =
-          row.type === "paid" &&
-          !row.transactionId &&
-          (row.manualConfirmation || row.billId)
+        const status = row.ownerConfirmedAsOf
+          ? "Owner confirmed · awaiting bank match"
+          : row.type === "paid" &&
+              !row.transactionId &&
+              (row.manualConfirmation || row.billId)
             ? "Awaiting bank match"
             : row.type === "paid" ||
                 repeatedStatus ||
@@ -163,7 +164,8 @@ export function BillList({
               ? "Paid late"
               : "";
         const detail = [
-          date && dateText(date),
+          date &&
+            (row.ownerConfirmedAsOf ? `Due ${dateText(date)}` : dateText(date)),
           timing,
           account?.name || bill?.lastChargeAccount,
           row.paymentType === "credit-card" &&
@@ -309,7 +311,11 @@ export function BillList({
                     </a>
                   )
                 )}
-                {allowCorrections && bill && row.billId && !row.correction ? (
+                {allowCorrections &&
+                bill &&
+                row.billId &&
+                !row.correction &&
+                !row.ownerConfirmedAsOf ? (
                   <MenuActions label={`Payment actions for ${row.name}`}>
                     <Menu.Item
                       className={menuItemClass}

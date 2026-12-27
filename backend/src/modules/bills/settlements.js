@@ -50,7 +50,9 @@ function occurrence(bill, dueDate, explicit, payments = [], asOf) {
   const inherited = payments.filter(p => p.billId === bill.id && p.dueDate === dueDate &&
     !links.some(link => link.transactionId === p.transactionId));
   const actual = [...links, ...inherited.filter(p => p.source === 'transaction-match')];
-  const asserted = inherited.some(p => p.source !== 'transaction-match');
+  const confirmation = bill.settlementOccurrences?.[dueDate]?.ownerConfirmation;
+  const ownerConfirmed = confirmation && (!asOf || confirmation.asOf <= asOf);
+  const asserted = ownerConfirmed || inherited.some(p => p.source !== 'transaction-match');
   const documented = actual.find(payment => Number.isFinite(payment.expected));
   const metadata = bill.settlementOccurrences?.[dueDate];
   const expectedCents = cents(documented?.expected ?? metadata?.expected ?? cost(bill, dueDate));
@@ -60,13 +62,15 @@ function occurrence(bill, dueDate, explicit, payments = [], asOf) {
     .reduce((total, row) => total + cents(row.amount), 0);
   const remainingCents = Math.max(0, expectedCents - recordedCents - adjustedCents);
   const legacyMatch = actual.some(p => p.source === 'transaction-match' && !p.partialMatch);
-  const status = legacyMatch || remainingCents === 0 ? 'paid' : recordedCents + adjustedCents > 0 ? 'partial' : asserted ? 'asserted' : 'unpaid';
+  const status = legacyMatch || remainingCents === 0 ? 'paid' : ownerConfirmed ? 'asserted' :
+    recordedCents + adjustedCents > 0 ? 'partial' : asserted ? 'asserted' : 'unpaid';
   return {
     expected: expectedCents / 100,
     settled: recordedCents / 100,
     offset: adjustedCents / 100,
     remaining: legacyMatch ? 0 : remainingCents / 100,
     status,
+    ...(ownerConfirmed && status === 'asserted' && { ownerConfirmedAsOf: confirmation.asOf }),
     payments: actual,
   };
 }

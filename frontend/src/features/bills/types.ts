@@ -102,6 +102,7 @@ export type AgendaRow = {
   offset?: number;
   timing?: "early" | "on-time" | "late";
   manualConfirmation?: { id?: string } | boolean;
+  ownerConfirmedAsOf?: string;
   correction?: boolean;
   priority?: BillPriority;
   statement?: {
@@ -147,6 +148,7 @@ export type TransferEntry = {
   settled: boolean;
   recorded: boolean;
   counterpartPending?: boolean;
+  ownerConfirmedAsOf?: string;
   cancelled: boolean;
   partial: boolean;
   transactionId: string | null;

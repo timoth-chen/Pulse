@@ -46,6 +46,7 @@ type ScheduleEvent = {
   paid?: boolean;
   estimated?: boolean;
   settlementStatus?: string;
+  ownerConfirmedAsOf?: string;
   amountConfirmed?: boolean;
   transactionId?: string;
   billId?: string;
@@ -182,10 +183,11 @@ function CalendarEvent({
     event.statementCloseDate &&
       `Statement closes ${dateText(event.statementCloseDate)}`,
     obligation && `Linked to ${obligation}`,
+    event.ownerConfirmedAsOf && "Owner confirmed · awaiting bank match",
     (event.partial || event.settlementStatus === "partial") && "Partially paid",
   ].filter(Boolean);
   function edit(field: "label" | "amount" | "category", display: string) {
-    if (!id) return display;
+    if (!id || event.ownerConfirmedAsOf) return display;
     const value =
       field === "amount" ? event.amount.toFixed(2) : (event[field] ?? "");
     return (
