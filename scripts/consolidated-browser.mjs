@@ -157,6 +157,9 @@ try {
       const measure = () => page.locator('[data-widget="networth"]:visible').evaluate(node => node.getBoundingClientRect().height);
       const before = await measure();
       const dashboard = page.locator(".pulse-widget-grid");
+      const overview = dashboard.locator(':scope > [data-widget="overview"]');
+      const overviewWidth = () => overview.evaluate(node => node.clientWidth);
+      const collapsedWidth = await overviewWidth();
       if ([390, 1366, 1440].includes(width)) {
         await dashboard.screenshot({path: join(output, [theme, width, "dashboard-collapsed"].join("-") + ".png")});
       }
@@ -168,6 +171,7 @@ try {
       assert.equal(await page.getByRole("dialog", { name: "Growth breakdown" }).count(), 0);
       const panelWidth = await page.locator('[data-widget="networth"]').evaluate(el=>el.clientWidth);
       assert.equal(panelWidth, await page.locator(".pulse-widget-grid").evaluate(el=>el.clientWidth));
+      assert.equal(await overviewWidth(), panelWidth);
       await detail.getByText("Savings details", { exact: true }).click();
       await detail.getByText("What changed net worth", { exact: true }).click();
       await detail.getByText("Reconcile by account", { exact: true }).click();
@@ -180,6 +184,7 @@ try {
       await page.keyboard.press("Enter");
       await detail.waitFor({ state: "hidden" });
       assert.equal(await measure(), before);
+      assert.equal(await overviewWidth(), collapsedWidth);
       assert.ok(await growth.evaluate(node => document.activeElement === node));
       await page.goto("/recurring");
       const transfers = page.locator("section").filter({ has: page.getByRole("heading", { name: "Expected e-transfers" }) }).last();

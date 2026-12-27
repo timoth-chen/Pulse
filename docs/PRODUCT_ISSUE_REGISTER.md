@@ -150,3 +150,7 @@ The attribution model cancelled a linked card payment whenever both accounts wer
 The Wealthsimple withdrawal format used a bank name without a card-payment suffix. The Rogers credit used an automatic payment label. The import now identifies both formats and links a unique posted pair in either order after approval. The check uses the issuer, ownership, signed cents and posting dates. Competing payments remain unlinked.
 
 The Wealthsimple review now offers possible two- and three-row matches from the same account on the same or adjacent day. These groups require individual confirmation. Replaying an older component whose consolidation is recorded in the ledger history cannot add it again while the original parent remains active. Regression checks cover repeated amounts, source replay, stale previews and owner isolation.
+
+## Dashboard · Inline growth layout
+
+The default overview stayed at half width above expanded Net Worth because a nested relational selector was invalid. At 1440 px the overview measured 587 px against a 1190 px content area. The adjacent sibling selector now follows the open growth details directly. The browser regression checks full width on expansion and the original width on collapse. Explicit width preferences retain their existing selectors.
