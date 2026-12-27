@@ -85,6 +85,79 @@ function replacementRevision(db, saved) {
   ]);
 }
 
+function wealthsimpleComponents(original, nearby) {
+  // Older exports may represent one bank movement as separate category rows.
+  // Only propose bounded, same-day groups. A sum alone cannot prove identity.
+  const candidates = [];
+  const amount = cents(original);
+  const daily = new Map();
+  for (const saved of nearby) {
+    const date = saved.bankPostedDate || saved.date;
+    if (!(daysApart(date, original.bankPostedDate || original.date) <= 1) ||
+        saved.pending || saved.hidden || saved.transferLinkId || saved.splits?.length ||
+        saved.monarchId?.startsWith("wealthsimple:") || saved.importSources?.some(source => source.provider === "wealthsimple") ||
+        Math.sign(cents(saved)) !== Math.sign(amount) || Math.abs(cents(saved)) >= Math.abs(amount)) continue;
+    if (!daily.has(date)) daily.set(date, []);
+    daily.get(date).push(saved);
+  }
+  for (const [date, entries] of daily) {
+    const byAmount = new Map();
+    for (const [index, entry] of entries.entries()) {
+      const value = cents(entry);
+      if (!byAmount.has(value)) byAmount.set(value, []);
+      byAmount.get(value).push(index);
+    }
+    const add = (indexes) => {
+      if (candidates.length >= 20) return;
+      candidates.push({
+        ids: indexes.map(index => entries[index].id),
+        label: "Possible existing components · " + date,
+        amount: original.amount, date, suggested: false,
+      });
+    };
+    for (const [index, entry] of entries.entries()) {
+      const remaining = amount - cents(entry);
+      for (const next of byAmount.get(remaining) || []) {
+        if (next > index) add([index, next]);
+      }
+      // Limit three-part searches on unusually busy days.
+      if (entries.length > 80) continue;
+      for (let next = index + 1; next < entries.length; next++) {
+        for (const last of byAmount.get(remaining - cents(entries[next])) || []) {
+          if (last > next) add([index, next, last]);
+        }
+      }
+      if (candidates.length >= 20) return candidates.slice(0, 20);
+    }
+  }
+  return candidates;
+}
+
+// An earlier export can be replayed after its component rows were consolidated.
+// The audit event still identifies the source, provided the bank parent survives.
+function consolidatedSources(db, visible) {
+  const parents = new Map(visible.filter(row => !row.scopePartial).map(row => [row.id, row]));
+  const sources = new Map();
+  for (const event of db.transactionEvents || []) {
+    if (event.kind !== "import-consolidation" || !event.before?.monarchId) continue;
+    const parent = parents.get(event.transactionId);
+    const source = event.before;
+    if (!parent || parent.pending || parent.hidden ||
+        !sameAccount(db, parent, source) ||
+        ownerSignature(db, parent) !== ownerSignature(db, source)) continue;
+    sources.set(source.monarchId, source);
+  }
+  return sources;
+}
+
+function isConsolidated(db, sources, row) {
+  const saved = sources.get(row.original?.monarchId);
+  return Boolean(saved && !row.original.pending &&
+    saved.date === row.original.date && cents(saved) === cents(row.original) &&
+    sameAccount(db, row.transaction, saved) &&
+    ownerSignature(db, row.transaction) === ownerSignature(db, saved));
+}
+
 function candidateMatches(db, row, transactions) {
   const { original, transaction, providerSource } = row;
   const nearby = transactions.filter(
@@ -122,6 +195,9 @@ function candidateMatches(db, row, transactions) {
       }),
     });
   }
+  if (providerSource.key?.startsWith("wealthsimple:chequing:") && !original.pending && posted(original)) {
+    candidates.push(...wealthsimpleComponents(original, nearby));
+  }
   if (/chexy/i.test(original.originalStatement || "")) {
     const candidatesOnDate = nearby.filter(
       (saved) =>
@@ -147,13 +223,16 @@ function candidateMatches(db, row, transactions) {
           Math.abs(
             Math.round(Math.abs(base.amount) * 1.75) - Math.abs(cents(fee)),
           ) <= 1
-        )
+        ) {
+          if (candidates.some(candidate => candidate.ids.length === 2 &&
+              candidate.ids.includes(base.id) && candidate.ids.includes(fee.id))) continue;
           candidates.push({
             ids: [base.id, fee.id],
             label: "Existing bill + separate fee · " + base.date,
             amount: base.amount + fee.amount,
             date: base.date,
           });
+        }
       }
   }
   return candidates.sort(
@@ -292,6 +371,7 @@ function choose(db, stage, decisions, visible = db.transactions) {
 }
 
 function plan(db, stage, visible = db.transactions) {
+  const consolidated = consolidatedSources(db, visible);
   const permitted = new Set(
     visible.filter((row) => !row.scopePartial).map((row) => row.id),
   );
@@ -304,6 +384,8 @@ function plan(db, stage, visible = db.transactions) {
     used = new Set(),
     usedKeys = new Set();
   for (const row of stage.rows) {
+    if (row.include && !row.duplicate && isConsolidated(db, consolidated, row))
+      throw Error("This source has already been consolidated. Prepare a fresh preview.");
     if (row.existingReviewRequired && !row.existingDecision)
       throw Error("Review possible existing transactions before saving.");
     if (row.sameSourceReplacement && row.existingDecision === "new")
@@ -607,4 +689,6 @@ module.exports = {
   wealthsimpleStatementInput,
   comparisons,
   bulkDecisions,
+  consolidatedSources,
+  isConsolidated,
 };

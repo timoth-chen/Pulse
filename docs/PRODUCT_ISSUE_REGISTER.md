@@ -144,3 +144,9 @@ The split editor supports one signed rounding difference below one dollar alongs
 ## Net worth · Linked payments across reporting dates
 
 The attribution model cancelled a linked card payment whenever both accounts were selected, even when only one side posted in the period. The model now checks both posting dates and includes a single visible side as a boundary transfer. A synthetic card payment verified the credit-only day, debit-only day and combined period in personal and household views. Each reconciled to zero unexplained movement with zero spending. The existing filtered-account and signed-settlement checks also passed.
+
+## Imports · Card payments and older component rows
+
+The Wealthsimple withdrawal format used a bank name without a card-payment suffix. The Rogers credit used an automatic payment label. The import now identifies both formats and links a unique posted pair in either order after approval. The check uses the issuer, ownership, signed cents and posting dates. Competing payments remain unlinked.
+
+The Wealthsimple review now offers possible two- and three-row matches from the same account on the same or adjacent day. These groups require individual confirmation. Replaying an older component whose consolidation is recorded in the ledger history cannot add it again while the original parent remains active. Regression checks cover repeated amounts, source replay, stale previews and owner isolation.

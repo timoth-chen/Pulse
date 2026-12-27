@@ -99,6 +99,96 @@ test('Wealthsimple card payments retain editable tags and only offer eligible po
   assert.equal(summary.spending, 0);
 });
 
+test('a uniquely identified card payment links in either import order without recording spending', () => {
+  const cashFile = 'transaction_date,transaction_time,account_number,account_type,transaction_type,transaction_sub_type,status,payee,amount,currency\n2026-12-08,05:00:00,DEMO,Chequing,Withdrawal,Aft,Completed,ROGERS BANK,-137.42,CAD';
+  const cardFile = 'Date,Posted Date,Reference Number,Activity Status,Card Number,Merchant Name,Amount\n2026-12-05,2026-12-07,DEMO-1,APPROVED,DEMO,AUTO PAYMENT-THANK-YOU,-137.42';
+  const db = structuredClone(empty);
+  db.accounts[0].name = 'Rogers Example Mastercard';
+  const debit = prepareCsv(db, prepare(db, cashFile).csvText, 'cash.csv').rows[0].transaction;
+  const credit = prepareCsv(db, canonicalBankCsv(cardFile, {
+    owner: 'Avery', account: db.accounts[0].name,
+  }).csvText, 'card.csv').rows[0].transaction;
+  assert.equal(debit.category, 'Credit Card Payment');
+  assert.equal(credit.category, 'Credit Card Payment');
+  assert.equal(debit.originalStatement, 'ROGERS BANK');
+  assert.equal(credit.bankPostedDate, '2026-12-07');
+  for (const rows of [[debit, credit], [credit, debit]]) {
+    const book = structuredClone(db);
+    for (const row of rows) {
+      const saved = { ...row, id: row.amount < 0 ? 'out' : 'in' };
+      book.transactions.push(saved);
+      movements.linkImportedCardPayments(book, [saved], 'Avery');
+    }
+    assert.equal(book.transferLinks.length, 1);
+    assert.equal(book.transferLinks[0].kind, 'card-payment');
+    assert.equal(book.transferLinks[0].toTransactionId, 'in');
+    assert.equal(movements.linkImportedCardPayments(book, book.transactions, 'Avery').length, 0);
+    const summary = financialSummary(book.transactions, []);
+    assert.equal(summary.spending, 0);
+    assert.equal(summary.income, 0);
+  }
+  for (const extra of [{ ...credit, id: 'repeat' }, { ...debit, id: 'second-debit' }]) {
+    const book = structuredClone(db);
+    book.transactions = [{ ...debit, id: 'out' }, { ...credit, id: 'in' }, extra];
+    assert.deepEqual(movements.linkImportedCardPayments(book, book.transactions, 'Avery'), []);
+  }
+  for (const change of [{ pending: true }, { person: 'Morgan' }, { bankPostedDate: '2026-11-01' }, { hidden: true }]) {
+    const book = structuredClone(db);
+    book.transactions = [{ ...debit, id: 'out' }, { ...credit, id: 'in', ...change }];
+    assert.deepEqual(movements.linkImportedCardPayments(book, book.transactions, 'Avery'), []);
+  }
+  assert.doesNotMatch(prepare(db, cashFile.replace('ROGERS BANK', 'ROGERS WIRELESS')).csvText, /Credit Card Payment/);
+});
+
+test('Wealthsimple totals matching older components require an explicit decision before posting', () => {
+  const db = structuredClone(empty);
+  const text = 'transaction_date,account_number,transaction_type,transaction_sub_type,status,payee,amount,currency\n2026-12-08,DEMO,Deposit,E Transfer,Completed,Example,55.50,CAD';
+  const draft = () => {
+    const input = prepare(db, text);
+    const stage = prepareCsv(db, input.csvText, 'cash.csv');
+    matching.annotate(db, stage, matching.wealthsimpleStatementInput(db, stage, input));
+    return stage;
+  };
+  const early = draft();
+  db.transactions = [10, 15.50, 30].map((amount, i) => ({
+    id: String(i), accountId: cash.id, account: cash.name, person: 'Avery',
+    date: '2026-12-09', amount, merchant: 'Example', category: 'Groceries',
+  }));
+  db.transactions.push({ ...db.transactions[0], id: 'other', person: 'Morgan' });
+  assert.throws(() => matching.plan(db, early), /fresh review/);
+  const stage = draft();
+  const row = stage.rows[0];
+  assert.equal(row.include, false);
+  assert.equal(row.existingReviewRequired, true);
+  assert.deepEqual(row.existingCandidates.map(x => x.ids), [['0', '1', '2']]);
+  assert.deepEqual(matching.bulkDecisions(stage, 'match'), []);
+  assert.throws(() => matching.plan(db, stage), /Review possible/);
+  matching.choose(db, stage, [{ rowId: row.id, choice: 'match', candidateIndex: 0 }]);
+  matching.apply(db, stage, matching.plan(db, stage));
+  assert.equal(db.transactions.length, 4);
+  assert.equal(db.transactions[3].importSources, undefined);
+  assert.equal(draft().rows[0].duplicate, true);
+});
+
+test('a consolidated bank component cannot be reimported by replay or a stale preview', () => {
+  const db = structuredClone(empty);
+  const parent = { id: 'bank-parent', account: cash.name, person: 'Avery', date: '2026-12-08', amount: -40 };
+  const source = { id: 'part', account: cash.name, person: 'Avery', date: '2026-12-08', amount: -15, monarchId: 'bank:cash:demo-1' };
+  const csv = 'Date,Merchant,Account,Owner,Amount,Id\n2026-12-08,Example,Wealthsimple Chequing,Avery,-15,bank:cash:demo-1';
+  const draft = () => prepareCsv(db, csv, 'historical.csv');
+  const stale = draft();
+  db.transactions.push(parent);
+  db.transactionEvents = [{ kind: 'import-consolidation', transactionId: parent.id, before: source }];
+  assert.throws(() => matching.plan(db, stale), /already been consolidated/);
+  const replay = draft().rows[0];
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.include, false);
+  assert.equal(prepareCsv(db, csv.replace('-15', '-16'), 'changed.csv').rows[0].duplicate, false);
+  assert.equal(prepareCsv(db, csv, 'other.csv', { visibleTransactions: [] }).rows[0].duplicate, false);
+  db.transactions = [];
+  assert.equal(draft().rows[0].duplicate, false);
+});
+
 test('IBKR full statement review preserves positions and lists the other sections', () => {
   const source = 'Statement,Header,Field Name,Field Value\nStatement,Data,Period,December 7, 2026\nAccount Information,Header,Field Name,Field Value\nAccount Information,Data,Account,DEMO\nCash Report,Header,Currency Summary,Currency,Total\nCash Report,Data,Ending Cash,USD,10\nNet Asset Value,Header,Asset Class,Current Total\nOpen Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value\nOpen Positions,Data,Summary,Stocks,USD,DEMO,2,1,7,14,10,20'.replace('Period,December 7, 2026', 'Period,"December 7, 2026"');
   const { positions, evidenceSections, statementDate } = positionReport(source);

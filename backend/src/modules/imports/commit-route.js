@@ -162,6 +162,20 @@ module.exports = (
       statusUpdated = replacements + reconcilePosted(db, s, visible);
     for (const tx of transactions) ensureAccount(tx.account, tx.person);
     db.transactions.push(...transactions);
+    const { linkImportedCardPayments } = require('../movements/money-movements');
+    const cardPayments = linkImportedCardPayments(
+      db,
+      [...transactions, ...sourceBindings.filter(binding => binding.replacement).map(binding => binding.transaction)],
+      req.user.name,
+    );
+    for (const link of cardPayments) {
+      for (const transactionId of [link.fromTransactionId, link.toTransactionId]) {
+        db.transactionEvents.push({
+          id: id(), transactionId, at: link.createdAt, actor: req.user.name,
+          kind: 'transfer-link', after: link,
+        });
+      }
+    }
     s.status = 'committed';
     s.committedAt = new Date().toISOString();
     const investmentReconciliation =
@@ -176,6 +190,7 @@ module.exports = (
     );
     s.result = {
       billReconciliation,
+      cardPaymentsLinked: cardPayments.length,
       investmentReconciliation,
       merchantRulesSaved: merchantRules.length,
       imported: transactions.length,

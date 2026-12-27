@@ -73,6 +73,8 @@ function importOptions(db){
 function prepareCsv(db,csvText,filename,options={}){
  options={...options,accountAliases:Object.fromEntries((db.accounts||[]).flatMap(a=>[a.name,...(a.nameAliases||[])].map(name=>[name.trim().toLowerCase(),a.name]))),categories:db.categories||[],excludeAccounts:[...new Set([...(db.importPreferences?.excludeAccounts||[]),...(options.excludeAccounts||[])])]};
  const stage=stageCsv(csvText,filename,db.transactions,db.transactionRules||[],options),mapping=importOptions(db),history=new Map(),amountIndex=new Map(),statementIndex=new Map(),pairIndex=new Map();
+ const matching=require('../imports/reconcile');
+ const consolidated=matching.consolidatedSources(db,options.visibleTransactions||db.transactions);
  const norm=v=>String(v||'').trim().toLowerCase(),amountKey=t=>JSON.stringify([t.account,t.date,Math.round(t.amount*100)]),statementKey=t=>JSON.stringify([t.account,t.date,norm(t.originalStatement),t.person||'']);
  const add=(map,key,value)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
  for(const t of db.transactions){if(t.category!=='Uncategorized'&&!t.splits?.length)for(const key of new Set([norm(t.originalStatement),norm(t.merchant)].filter(Boolean)))add(history,key,t);add(amountIndex,amountKey(t),t);if(t.originalStatement)add(statementIndex,statementKey(t),t);}
@@ -81,6 +83,12 @@ function prepareCsv(db,csvText,filename,options={}){
   if(row.error||row.pulseId)continue;
   if(row.transaction.category==='Uncategorized'&&!row.matchedRules.length){const known=history.get(norm(row.transaction.originalStatement||row.transaction.merchant))||[],cats=[...new Set(known.map(t=>t.category))],merchants=[...new Set(known.map(t=>t.merchant))];if(cats.length===1){row.transaction.category=cats[0];if(merchants.length===1)row.transaction.merchant=merchants[0];row.transaction.displayName=row.transaction.merchant;row.recognized=true;}}
   const name=mapping.resolveOwner(row.original.person);if(name!==row.original.person&&row.transaction.person===row.original.person){row.transaction.person=name;row.ownerMapping={from:row.original.person,to:name};}
+  if(matching.isConsolidated(db,consolidated,row)){
+   row.duplicate=true;
+   row.include=false;
+   row.matchReason='Already included in a consolidated bank transaction';
+   continue;
+  }
   if((!row.transaction.monarchId||row.transaction.monarchId.startsWith('bank:'))&&!row.duplicate){
    row.possibleMatches=(amountIndex.get(amountKey(row.transaction))||[]).filter(t=>norm(t.merchant)===norm(row.transaction.merchant)||t.originalStatement&&norm(t.originalStatement)===norm(row.transaction.originalStatement)).slice(0,5).map(t=>t.id);
    const pair=(pairIndex.get(amountKey(row.transaction))||[]).find(p=>norm(p.statement)===norm(row.original.originalStatement||row.original.merchant));if(pair){row.possibleMatches.push(...pair.ids);row.matchReason='Existing Chexy base + fee already equals this gross amount';}

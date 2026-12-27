@@ -12,7 +12,7 @@ const td = {
   name: 'td', institution: /\btd\b|toronto.dominion/i, dateFormat: 'mdy',
   columns: { date: 'column 1', merchant: 'column 2', debit: 'column 3', credit: 'column 4' },
 };
-const paymentDescription = /^(?:pre[ -]?authorized payment|payment received|payment\s*[-–]?\s*thank you|automatic payment)\b/i;
+const paymentDescription = /^(?:pre[ -]?authorized payment|payment received|(?:auto\s+)?payment\s*[-–]?\s*thank[ -]?you|automatic payment)\b/i;
 const numeric=s=>{if(!s)return 0;const cleaned=s.replace(/[,$£€\s]/g,'');if(/^\(.*\)$/.test(cleaned))return -Number(cleaned.slice(1,-1));return Number(cleaned);};
 function normalizeBankText(text){text=require('./splits').normalizeCsv(text);const first=text.replace(/^\uFEFF/,'').split(/\r?\n/)[0];const delimiter=[',',';','\t'].sort((a,b)=>parseCsv(first,b)[0]?.length-parseCsv(first,a)[0]?.length)[0];if(delimiter===',')return text;return parseCsv(text,delimiter).map(row=>row.map(v=>'\"'+v.replace(/\"/g,'\"\"')+'\"').join(',')).join('\n');}
 function bankLayout(text, hasHeader) {
