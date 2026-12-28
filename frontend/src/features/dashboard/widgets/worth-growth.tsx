@@ -150,6 +150,8 @@ export function Growth({ summary }: { summary: Summary }) {
   ]
     .filter(Boolean)
     .join(" · ");
+  const gaps = attribution.accounts?.filter((item) => item.unexplained) ?? [];
+  const gap = gaps.length === 1 ? gaps[0] : undefined;
   return (
     <section
       aria-label="Growth breakdown"
@@ -165,6 +167,9 @@ export function Growth({ summary }: { summary: Summary }) {
         <p>
           {status ||
             (growth ? "Period movement reconciled" : "Attribution unavailable")}
+          {gap &&
+            gap.unexplained === unexplained &&
+            ` · Check ${gap.name} in Accounts`}
         </p>
         <p>
           {previous

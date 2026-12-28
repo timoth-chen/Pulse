@@ -50,6 +50,34 @@ test('silver revaluation requires unique spot evidence matching both recorded ob
   assert.equal(report(db).unexplained, 2.16);
 });
 
+test('a silver capture just after midnight uses the verified local quote date', () => {
+  const db = emptyDb();
+  const source = 'Kitco · CAD silver spot bid';
+  db.accounts = [{ id: 'metal', name: 'Demo metal', type: 'other', person: 'Avery',
+    balance: 482.96, balanceAsOf: '2026-12-10', source: 'other-investment' }];
+  db.balanceHistory = [
+    { date: '2026-11-10', valueCAD: 500.72 },
+    { date: '2026-12-11', valueCAD: 482.96 },
+  ].map(row => ({ key: 'account:metal', at: row.date + 'T12:00:00Z', person: 'Avery',
+    group: 'other', balanceCents: Math.round(row.valueCAD * 100) }));
+  const silver = { kind: 'silver', accountId: 'metal', quantity: 8, weightTroyOzPerUnit: 1,
+    marketValueCAD: 482.96, valuationDate: '2026-12-10', spotCheckedDate: '2026-12-11',
+    spotQuote: { source, quotedAt: '2026-12-11T04:58:00Z', priceCADPerOz: 60.37 },
+    valuations: [{ date: '2026-11-10', valueCAD: 500.72, source },
+      { date: '2026-12-10', valueCAD: 482.96, source }] };
+  db.otherInvestments = [silver];
+  assert.equal(report(db).unexplained, 0);
+  assert.equal(report(db).rows[0].sources[0].date, '2026-12-10');
+  silver.spotQuote.priceCADPerOz = 60.38;
+  assert.equal(report(db).unexplained, -17.76);
+  silver.spotQuote.priceCADPerOz = 60.37;
+  silver.spotQuote.quotedAt = '2026-12-11T05:01:00Z';
+  assert.equal(report(db).unexplained, -17.76);
+  silver.spotQuote.quotedAt = '2026-12-11T04:58:00Z';
+  silver.valuations.push({date: '2026-12-11', valueCAD: 483, source});
+  assert.equal(report(db).unexplained, -17.76);
+});
+
 test('realized gain reverses opening unrealized appreciation and dividends stay separate', () => {
   const result = report(fixture());
   assert.deepEqual(totals(result), { realized: 60, unrealized: -50, dividends: 7 });

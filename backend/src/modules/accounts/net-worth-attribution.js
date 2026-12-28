@@ -50,13 +50,26 @@ function spotChanges(db, records, observations, revaluations, transactions, open
         revaluations.some(row => row.key === key) ||
         transactions.some(row => belongsToAccount(row, account) && postedDate(row) > openingDate &&
           postedDate(row) <= closingDate && !row.pending && !row.hidden)) continue;
-    const matches = point => {
-      const rows = (asset.valuations || []).filter(row => row.date === point.date);
+    const matches = (point, date = point.date) => {
+      const rows = (asset.valuations || []).filter(row => row.date === date);
       return rows.length === 1 && rows[0].source === "Kitco · CAD silver spot bid" &&
         Number.isFinite(rows[0].valueCAD) && cents(rows[0].valueCAD) === cents(point.amount);
     };
-    if (matches(start) && matches(end)) {
-      changes.push({ key, date: end.date, cents: cents(end.amount) - cents(start.amount),
+    // The nightly capture can run just after Toronto midnight. The latest
+    // quote and the capture must independently identify the same valuation.
+    const quote = asset.spotQuote;
+    const quoteDate = account.balanceAsOf;
+    const recordedNextDay = quoteDate && quoteDate > openingDate &&
+      Date.parse(end.date) - Date.parse(quoteDate) === 86400000 &&
+      account.source === "other-investment" && asset.valuationDate === quoteDate &&
+      asset.spotCheckedDate === end.date && quote?.source === "Kitco · CAD silver spot bid" &&
+      Number.isFinite(Date.parse(quote.quotedAt)) &&
+      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date(quote.quotedAt)) === quoteDate &&
+      cents(asset.quantity * asset.weightTroyOzPerUnit * quote.priceCADPerOz) === cents(end.amount) &&
+      cents(asset.marketValueCAD) === cents(end.amount) && cents(account.balance) === cents(end.amount) &&
+      !(asset.valuations || []).some(row => row.date === end.date) && matches(end, quoteDate);
+    if (matches(start) && (matches(end) || recordedNextDay)) {
+      changes.push({ key, date: recordedNextDay ? quoteDate : end.date, cents: cents(end.amount) - cents(start.amount),
         name: account.name + " · Recorded silver spot valuations" });
     }
   }
@@ -432,6 +445,19 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       if (!estimate || !Number.isFinite(estimate.valueCAD)) return null;
       return { value: estimate.valueCAD, difference: dollars(cents(point.amount) - cents(estimate.valueCAD)) };
     });
+    const [first, last] = boundaries;
+    const account = investments.find(row => item.account === 'account:' + row.id);
+    if (!item.brokerThrough && first && last && account?.brokerAccountId && estimates[0]?.difference) {
+      const previous = new Date(Date.parse(first.date) - 86400000).toISOString().slice(0, 10);
+      const prior = require('../investments/broker-statement').interval(db, account,
+        [{ ...first, date: previous }, last], previous, closingDate);
+      if (prior) {
+        item.evidenceIssues.unshift({
+          date: first.date,
+          message: `The recorded opening repeats the ${previous} broker close. The reconstructed value differs. Check the daily statement for ${first.date} and the activity statement from that date through ${prior.through}.`,
+        });
+      }
+    }
     return { ...item, observations: boundaries, estimates };
   });
   for (const { key, name } of coverageEntries.filter(entry => entry.investment)) {
