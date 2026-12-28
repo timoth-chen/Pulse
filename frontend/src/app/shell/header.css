@@ -1482,6 +1482,9 @@ nav.tabs.scroll .sidebar-brand {
 #dashboardReportingAction {
   min-width: 0;
 }
+.signed-in:is(.dashboard-starting, [data-active-view="dashboard"]) > header {
+  --dashboard-header-min-height: calc(var(--dash-control-height) + 22px);
+}
 .signed-in[data-active-view="dashboard"] #dashboardHeaderActions,
 .signed-in[data-active-view="dashboard"] #dashboardReportingAction,
 .pulse-dashboard-direct-actions {
@@ -1493,6 +1496,10 @@ nav.tabs.scroll .sidebar-brand {
   display: none;
 }
 @media (max-width: 1200px) {
+  /* Reserve both rows before the reporting and profile portals mount. */
+  .signed-in:is(.dashboard-starting, [data-active-view="dashboard"]) > header {
+    --dashboard-header-min-height: calc(2 * var(--dash-control-height) + 30px);
+  }
   #dashboardReportingAction {
     order: 4;
     flex: 1 1 100%;
@@ -1505,6 +1512,9 @@ nav.tabs.scroll .sidebar-brand {
   }
 }
 @media (max-width: 640px) {
+  .signed-in:is(.dashboard-starting, [data-active-view="dashboard"]) > header {
+    --dashboard-header-min-height: calc(2 * var(--dash-control-height) + 24px);
+  }
   #ownerSwitcher .pulse-profile-trigger {
     padding-inline: 8px;
   }
@@ -1559,7 +1569,7 @@ fieldset.theme-switch {
 }
 
 .signed-in > header .topbar {
-  min-height: 60px;
+  min-height: var(--dashboard-header-min-height, 60px);
   padding: 8px 24px;
   gap: 6px 10px;
 }

@@ -41,6 +41,18 @@ try {
       await context.addInitScript((theme) => {
         localStorage.setItem("hf-theme", theme);
         window.shifts = [];
+        window.startupHeaderHeights = [];
+        const measureHeader = () => {
+          const heights = window.startupHeaderHeights;
+          if (!heights) return;
+          const header = document.querySelector("body.signed-in > header");
+          if (header) {
+            const height = header.getBoundingClientRect().height;
+            if (height !== heights.at(-1)) heights.push(height);
+          }
+          requestAnimationFrame(measureHeader);
+        };
+        requestAnimationFrame(measureHeader);
         if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries())
@@ -107,7 +119,24 @@ try {
           }),
         );
       const before = await bounds();
-      const record = { width, theme, loading, before, steps: [] };
+      const headerHeights = await page.evaluate(() => {
+        const heights = window.startupHeaderHeights;
+        window.startupHeaderHeights = null;
+        return heights;
+      });
+      assert.ok(headerHeights.length, "Expected the signed-in header to paint");
+      assert.ok(
+        Math.max(...headerHeights) - Math.min(...headerHeights) <= 1,
+        `Loading header at ${width} px (${theme}): ${headerHeights.join(", ")}`,
+      );
+      const record = {
+        width,
+        theme,
+        loading,
+        before,
+        headerHeights,
+        steps: [],
+      };
       results.push(record);
       const check = async (label) => {
         await page.evaluate(

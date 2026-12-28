@@ -3,6 +3,7 @@ import {
   type ConnectionProblem,
   mountConnectionStatus,
 } from "./connection-status";
+import { resolveRoute } from "./routes";
 
 export type Profile = {
   id: string;
@@ -243,6 +244,11 @@ export function startBrowserSession({
   function paintSession(user: Profile | null) {
     ownerScope.profile = user;
     const signedIn = user !== null;
+    const route = resolveRoute(location.pathname);
+    document.body.classList.toggle(
+      "dashboard-starting",
+      signedIn && route.kind === "page" && route.id === "dashboard",
+    );
     document.body.classList.toggle("signed-in", signedIn);
     controls.authView.classList.toggle("hidden", signedIn);
     for (const element of [
@@ -264,6 +270,7 @@ export function startBrowserSession({
       await connectShell();
       if (startup.signal.aborted) return;
       await enterWorkspace();
+      document.body.classList.remove("dashboard-starting");
       entered = true;
     } catch (error) {
       paintSession(null);

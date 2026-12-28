@@ -4,16 +4,16 @@ Baseline b43b7bf, December 27. The previous package in outputs/Pulse-Final-Produ
 
 | Criterion | Prior evidence | Engineering work and verification | Owner dependency | Status and evidence |
 | --- | --- | --- | --- | --- |
-| Financial 1 · Native acquisition and historical FX | Broker quantities and current reconciliation | Check scoped observations, signed period returns, basis and conversions against retained evidence | Missing original executions or FX records | Open |
-| Financial 2 · Original formats | SOURCES.md and approved specimens | Check agreed layouts against originals and distinguish optional formats | Missing applicable specimens | Open |
-| Feature 1 · IBKR Flex | Staging, approval and replay with synthetic responses | Prepare isolated live retrieval, compare quantities, cash, NAV, activity, conversions, scheduling and disconnect | Private read-only authorization | Open |
-| Feature 2 · Connected AI | Synthetic review and rejection | Check actual extraction of synthetic documents, ambiguity, rejection and replay | Private test key and consent | Open |
+| Financial 1 · Native acquisition and historical FX | Broker quantities and current reconciliation | Independently checked trade cash, transfer costs, corporate actions, closing marks and both periods | Original conversion and basis details, distributions and expiry settlement | Open |
+| Financial 2 · Original formats | SOURCES.md and approved specimens | Original CIBC and RBC conversion checked with synthetic browser approval and replay | Confirm applicable native formats and missing originals | Open |
+| Feature 1 · IBKR Flex | Staging, approval and replay with synthetic responses | Isolated retrieval prepared. Automatic approval review stopped the external request before execution | Replacement token and explicit read-only authorization | Open |
+| Feature 2 · Connected AI | Synthetic review and rejection | Actual extraction, direction fix, explicit approval, rejection, duplicate replay and recovery on synthetic images | Independent review | Engineering verified in c1dc6b4 |
 | UI 1 · Dashboard stability and independent review | Three engines, earlier expandable layout | Replace resizing with stable primary metrics, run signed oracles and eight-width geometry checks | Visual and touch approval | Open |
 | Security 1 · Incident and recovery | Checked archive, canaries, restored records | Verify current build and identify affected credential types | Private inventory, applicable revocation and recovery approval | Open |
 | Performance 1 · Sustained and physical use | Cold, warm, delayed and failed workflows | Repeat navigation and financial controls under delay | Physical timing and recovery | Open |
 | Accessibility 1 · Native browsers, speech and offline | Grouped scans, isolated Firefox overlay and keyboard, desktop PWA | Verify Firefox dialog, native Safari and installed recovery | Safari setting if blocked, iPhone and spoken VoiceOver | Open |
 
-Release requires both clean and combined verification, 80/80 mandatory, explicit approval and a fresh verified compatible snapshot. Follow RELEASE.md for recovery after writes.
+The December 28 standing authorization covers routine verified localhost updates. Require clean and combined verification, a checked archive, a fresh protected snapshot and compatible rehearsal before promotion. Final acceptance requires 80/80 mandatory, 100/100 overall and independent approval. Follow RELEASE.md for recovery after writes.
 
 ## December 27 engineering checkpoint
 
@@ -48,3 +48,22 @@ The protected bank replay found every supplied record already represented. The o
 The original daily broker statement confirms the opening observation. The historical correction preserves the earlier recorded value and later holdings. The longer report can support the selected interval by removing two consecutive daily movements with matching opening and closing NAV. The regression rejects a broken chain, duplicate daily evidence and an unapproved day. The latest silver capture uses the quote's Toronto date with explicit matching evidence.
 
 The corrected candidate reconciles the personal rolling month to zero. The running release lacks both attribution changes. The two windows were checked independently. This closes the current-period evidence question. Lifetime acquisition history, the remaining original formats and the independent release gates remain open.
+
+## December 28 · Production and independent verification
+
+The supervised localhost release advanced first to `ff3cd5c` and then to `c1dc6b4`. Both passed the protected rehearsal and actual Dashboard checks. The rolling period and previous window each have 13 individually reconciled accounts and zero unexplained movement. The broker carries its last verified close through the reporting boundary. Partial historical investment coverage remains visible. Both release checks compared the complete household state before and after startup, excluding only the temporary sign-in session. The isolated review serves the same revision.
+
+- Financial 1. Verified 252 purchases and 71 sales against quantity, execution price, commission and signed cash. Reconciled the four security transfers, the split and partial sale, the ticker exchange and 18 closing marks. The historical cost and currency criterion requires actual acquisition evidence. Three source accounts still have gaps. The protected request specifies the missing fields and dates.
+- Financial 2. Nine original CIBC and RBC files supplied 1,263 rows. Independent date, statement and signed-cent checks passed. Synthetic equivalents passed mapping, preview, approval and replay. The normalized ledger covers other institutions. Confirm whether native formats are applicable before requesting additional documents. No household imports were made for this verification.
+- Feature 1. The isolated launcher passed offline preflight. The live request was blocked by automatic approval review. Actual retrieval, approval, scheduling, timeout recovery and disconnection remain open.
+- Feature 2. The connected provider initially inferred a direction on an ambiguous image. The revised contract transcribes the printed direction and unsigned magnitude. Pulse derives the sign locally and excludes unclear amounts. Live synthetic checks passed a debit and a credit, ambiguous direction, missing date, an empty image, consent and approval gates, duplicate replay and retry. Chromium also verified PNG, JPEG and WebP and controlled provider failure.
+- UI. All 272 Dashboard interaction checks passed at eight widths in both themes. A separate trace identified a startup header shift before reporting controls mounted. The next candidate reserves the header from the first signed-in frame. Independent visual and touch approval remain open.
+- Security. The inspected recovery staging copy contains a matching Flex token and SQLite session digests. Its subtree has no provider environment files, password or PIN hashes or invitations. The parent directory has private configuration. Verify the original context boundary, replace affected credentials privately and obtain independent approval. The 26 authorization and 36 API and recovery checks passed. The protected snapshot preserved 104 companion files and the exact release opened its separate restore.
+- Performance. Twelve cold and twelve warm samples per workspace covered Dashboard, Transactions, Bills and Investments on a stress fixture. The earlier 3,900-row ledger runs included delayed rejection and recovery. Physical timing is open.
+- Accessibility. Firefox exercised the rule and merchant dialogs, keyboard traversal, focus return and contrast in both themes at 390 and 1440 px. A separate isolated engine audited the captured Firefox markup. This avoids the native scanner crash. SafariDriver still requires Allow Remote Automation. Spoken VoiceOver, iPhone Safari and installed iPhone PWA remain open.
+
+Provisional engineering assessment after the connected AI check is 75/80 mandatory and 93/100 overall. The remaining seven deductions require original evidence, provider access, owner decisions or physical-device checks.
+
+## December 28 · Dashboard startup
+
+The header previously grew by up to 44 px when reporting controls mounted. The shell now reserves the responsive rows when the session resolves. Chromium recorded one signed-in header height for each of 16 width and theme combinations and passed all 272 card comparisons. WebKit passed 68 comparisons at two widths in both themes. The cache upgrade test retired v330 and preserved unrelated caches. The new startup assertion runs alongside the existing loading, refresh and failure checks.
