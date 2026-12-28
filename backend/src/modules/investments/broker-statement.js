@@ -95,20 +95,34 @@ function interval(db, account, boundaries, opening, closing) {
   const reports = (db.investmentImports || []).filter(item =>
     item.status === "saved" && item.brokerVerified && item.accountId === account.id &&
     item.owner === account.person && item.brokerStatement?.components).map(item => item.brokerStatement);
-  const full = reports.find(item => item.from === first.date &&
+  const priorDate = new Date(Date.parse(first.date) - 86400000).toISOString().slice(0, 10);
+  const closingReports = reports.filter(item =>
     (item.end === last.date || (item.end === account.balanceAsOf &&
       item.end < last.date && cents(account.balance) === cents(last.amount))) &&
     cents(item.closing) === cents(last.amount));
-  const day = reports.find(item => item.from === first.date && item.end === first.date &&
-    cents(item.opening) === cents(full?.opening) && cents(item.closing) === cents(first.amount));
-  if (!full || !day) return;
+  const full = closingReports.find(item => item.from === first.date) ||
+    closingReports.find(item => item.from === priorDate);
+  if (!full) return;
+  if (closingReports.filter(item => item.from === full.from).length !== 1) return;
+  // A longer report can cross the opening boundary. Remove both daily
+  // movements only when the NAV chain is continuous and each day is unique.
+  const prefix = [];
+  if (full.from !== first.date) {
+    const previous = reports.filter(item => item.from === full.from && item.end === full.from);
+    if (previous.length !== 1 || !close(previous[0].opening, full.opening)) return;
+    prefix.push(previous[0]);
+  }
+  const daily = reports.filter(item => item.from === first.date && item.end === first.date);
+  if (daily.length !== 1 || !close(daily[0].opening, prefix[0]?.closing ?? full.opening) ||
+      cents(daily[0].closing) !== cents(first.amount)) return;
+  prefix.push(daily[0]);
   const activities = (db.investmentActivities || []).filter(row => row.accountId === account.id &&
     row.date > first.date && row.date <= closing);
   if (activities.some(row => row.date > full.end || !["Dividend","WithholdingTax"].includes(row.activityType))) return;
   if ((db.transactions || []).some(row => row.accountId === account.id && row.date > opening &&
       row.date <= closing && !row.pending && !row.hidden)) return;
   const components = Object.fromEntries(Object.keys(full.components).map(key =>
-    [key, full.components[key] - day.components[key]]));
+    [key, prefix.reduce((value, daily) => value - daily.components[key], full.components[key])]));
   const sum = Object.values(components).reduce((a,b) => a + b, 0);
   if (!close(sum, last.amount - first.amount)) return;
   const rounding = cents(last.amount) - cents(first.amount) -

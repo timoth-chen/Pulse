@@ -57,6 +57,33 @@ test("statement evidence preserves native cost and requires compatible closing t
   assert.equal(interval(db,account,points,points[0].date,points[1].date),undefined);
 });
 
+test("a verified consecutive daily statement moves the opening close forward by one day", () => {
+  const db = emptyDb();
+  const account = { id: "demo", person: "Avery", balanceAsOf: "2026-06-03", balance: 155 };
+  const statement = (from, end, opening, closing) => ({
+    accountId: account.id, owner: "Avery", status: "saved", brokerVerified: true,
+    brokerStatement: { from, end, opening, closing, components: { stockMark: closing - opening } },
+  });
+  db.investmentImports = [
+    statement("2026-06-01","2026-06-01",105,130),
+    statement("2026-06-01","2026-06-03",105,155),
+    statement("2026-06-02","2026-06-02",130,140),
+  ];
+  const points = [{ date: "2026-06-02", amount: 140 }, { date: "2026-06-03", amount: 155 }];
+  const result = () => interval(db, account, points, points[0].date, points[1].date);
+  assert.equal(result().components.stockMark, 15);
+  assert.equal(result().rounding, 0);
+  const daily = db.investmentImports[2];
+  daily.brokerStatement.opening = 129;
+  assert.equal(result(), undefined);
+  daily.brokerStatement.opening = 130;
+  db.investmentImports.push(structuredClone(daily));
+  assert.equal(result(), undefined);
+  db.investmentImports.pop();
+  db.investmentImports[0].brokerVerified = false;
+  assert.equal(result(), undefined);
+});
+
 test("Canadian statement layouts recognize new balances, minimums and distinct due dates", () => {
   for (const [header,period] of [
     ["TD® Aeroplan Visa Infinite","Statement period: May 1, 2026 to May 31, 2026"],

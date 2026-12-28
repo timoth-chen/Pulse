@@ -42,3 +42,9 @@ The 30-workspace everyday and stress reviews recorded no page overflow or automa
 Firefox crashed during in-page rule traversal even when contrast was excluded. Direct accessibility tree inspection, focus cycling, merchant selection, Escape and focus return passed in light and dark at 390 and 1440 px. Sampled text contrast reached at least 5.76 in light and 7.84 in dark. The full scanner result remains open.
 
 The protected bank replay found every supplied record already represented. The original personal period still reconciles. The next rolling window needs the opening broker statement and dated valuation evidence. The earlier protected report confirms the settlement and lottery reimbursement. No additional owner decision on those items is needed.
+
+## December 28 · Opening statement follow-up
+
+The original daily broker statement confirms the opening observation. The historical correction preserves the earlier recorded value and later holdings. The longer report can support the selected interval by removing two consecutive daily movements with matching opening and closing NAV. The regression rejects a broken chain, duplicate daily evidence and an unapproved day. The latest silver capture uses the quote's Toronto date with explicit matching evidence.
+
+The corrected candidate reconciles the personal rolling month to zero. The running release lacks both attribution changes. The two windows were checked independently. This closes the current-period evidence question. Lifetime acquisition history, the remaining original formats and the independent release gates remain open.
