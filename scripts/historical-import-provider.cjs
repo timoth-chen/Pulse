@@ -38,7 +38,7 @@ globalThis.fetch = async (url, request) => {
     assert.ok(amount);
     return output({ transactions: [{
       date: "2026-12-03", merchant: `Synthetic Screenshot ${type}`,
-      amount, category: null, originalStatement: `SYNTHETIC SCREENSHOT ${type}`, confidence: 1,
+      magnitude: Math.abs(amount), directionText: "Debit", category: null, originalStatement: `SYNTHETIC SCREENSHOT ${type}`, confidence: 1,
     }] });
   }
   assert.equal(shape.name, "pulse_cleanup");

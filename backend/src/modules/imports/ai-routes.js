@@ -45,6 +45,8 @@ module.exports=(app,{requireAuth,getDb,saveDb,id,directory})=>{
    stage.imageVerified=false;
    stage.rows.forEach((row,index)=>{
     row.confidence=rows[index].confidence;
+    row.directionText=rows[index].directionText;
+    if(rows[index].amount===null)row.error='Confirm the signed amount from the source image.';
     if(!Number.isFinite(row.confidence)||row.confidence<.8)row.include=false;
    });
    const name=id(), folder=path.join(directory,'imports');

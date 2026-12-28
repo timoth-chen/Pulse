@@ -6,7 +6,34 @@ test('Chexy inclusive fee split conserves cents, and separate fee/base rows are 
 test('bank CSV supports debit/credit and explicit date direction, rejecting ambiguous dates',()=>{const csv='Posted Date,Description,Debit,Credit\n11/05/2026,Store,12.50,\n11/06/2026,Salary,,1000';assert.throws(()=>canonicalBankCsv(csv,{account:'Visa'}),/Ambiguous/);const out=canonicalBankCsv(csv,{account:'Visa',dateFormat:'mdy'});const stage=prepareCsv({users:[],transactions:[],transactionRules:[]},out.csvText,'bank.csv');assert.deepEqual(stage.rows.map(r=>r.transaction.amount),[-12.5,1000]);assert.equal(stage.rows[0].transaction.date,'2026-11-05');assert.throws(()=>canonicalBankCsv(csv,{dateFormat:'mdy'}),/account/);});
 test('history recognizes exact statements before AI; ambiguous matches stay unknown; possible duplicates require review',()=>{const db={users:[],transactionRules:[],transactions:[{date:'2026-11-05',merchant:'Cafe',category:'Coffee Shops',originalStatement:'CAFE 123',account:'Visa',amount:-5,dedupeKey:'prior'}]};const s=prepareCsv(db,'Date,Merchant,Amount,Account\n2026-11-05,CAFE 123,-5,Visa','bank');assert.equal(s.rows[0].recognized,true);assert.equal(s.rows[0].transaction.category,'Coffee Shops');assert.equal(s.rows[0].include,false);assert.equal(unknownRows(s).length,0);});
 test('API cleanup sends only unknown rows, uses structured output and keeps suggestions separate',async()=>{const db={users:[{name:'Timothy'}],transactionRules:[],transactions:[]},s=prepareCsv(db,'Date,Merchant,Amount,Account\n2026-11-05,Cafe,-5,Visa','bank');let request;const result=await suggestCleanup(db,s,{key:'test-key',fetchImpl:async(url,options)=>{request=JSON.parse(options.body);return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({proposals:[{rowId:s.rows[0].id,merchant:'Cafe',category:'Coffee Shops',reason:'Cafe name',confidence:.9}]})}]}]})};}});assert.equal(result.sent,1);assert.equal(s.rows[0].transaction.category,'Uncategorized');assert.equal(result.proposals[0].changes.category,'Coffee Shops');assert.equal(request.store,false);assert.equal(request.text.format.type,'json_schema');assert.equal(request.input[0].content.length,1);});
-test('image extraction accepts structured rows but never commits them; missing key fails without network',async()=>{await assert.rejects(()=>extractScreenshot('data:image/png;base64,test',{key:'',fetchImpl:()=>{throw Error('must not send');}}),/not configured/);const rows=await extractScreenshot('data:image/png;base64,test',{key:'test',fetchImpl:async()=>({ok:true,json:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify({transactions:[{date:'2026-11-05',merchant:'Cafe',amount:-5,category:null,originalStatement:'CAFE',confidence:.95}]})}]}]})})});assert.equal(rows[0].amount,-5);});
+test('screenshot extraction requires explicit direction consistent with the signed amount', async () => {
+  const image = 'data:image/png;base64,test';
+  await assert.rejects(() => extractScreenshot(image, {
+    key: '',
+    fetchImpl: () => { throw Error('must not send'); },
+  }), /not configured/);
+  const cases = [
+    ['Debit', 5, -5],
+    ['Credit', 18.92, 18.92],
+    ['Unknown', 18.92, null],
+    [null, 18.92, null],
+    ['Debit', 18.92, -18.92],
+    ['Credit', -5, null],
+    ['-', 5, -5],
+    ['+', 18.92, 18.92],
+  ];
+  const transactions = cases.map(([directionText, magnitude]) => ({
+    date: '2026-11-05', merchant: 'Cafe', magnitude, directionText,
+    category: null, originalStatement: 'CAFE', confidence: 0.95,
+  }));
+  const rows = await extractScreenshot(image, {
+    key: 'test',
+    fetchImpl: async () => Response.json({
+      output: [{ content: [{ type: 'output_text', text: JSON.stringify({ transactions }) }] }],
+    }),
+  });
+  assert.deepEqual(rows.map(row => row.amount), cases.map(item => item[2]));
+});
 test('bank formats reject blank amounts and non-CAD currencies rather than invent money',()=>{const db={users:[],transactions:[],transactionRules:[]};const converted=canonicalBankCsv('Date,Description,Amount\n2026-11-05,Missing,',{account:'Visa'});assert.match(prepareCsv(db,converted.csvText,'bank').rows[0].error,/amount/);assert.throws(()=>canonicalBankCsv('Date,Description,Amount,Currency\n2026-11-05,Store,-5,USD',{account:'Visa'}),/non-CAD/);});
 test('refunds offset a budget and fee portions remain visible when the parent was a transfer',()=>{const {budgetMonth}=require('../backend/src/modules/planning/planning');const db={accounts:[],budgets:[{category:'Financial Fees',monthlyLimit:20,startMonth:'2026-11'}],transactions:[{date:'2026-11-05',category:'Credit Card Payment',amount:-101.75,splits:[{category:'Credit Card Payment',amount:-100},{category:'Financial Fees',amount:-1.75}]},{date:'2026-11-05',category:'Financial Fees',amount:.5}],bills:[]};assert.equal(budgetMonth(db,'2026-11').rows[0].spent,1.25);assert.equal(financialSummary(db.transactions).spending,1.25);});
 test('headerless bank imports retain their first transaction when columns are mapped',()=>{const out=canonicalBankCsv('2026-11-05,Cafe,-5\n2026-11-06,Shop,-8',{hasHeader:false,account:'Visa',columns:{date:'Column 1',merchant:'Column 2',amount:'Column 3'}});const s=prepareCsv({users:[],transactions:[],transactionRules:[]},out.csvText,'no-header.csv');assert.equal(s.rows.length,2);assert.equal(s.rows[0].transaction.amount,-5);});
