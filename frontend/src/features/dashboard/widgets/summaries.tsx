@@ -1,10 +1,6 @@
 import { valueHistoryChart } from "../../../components/charts/options";
 import { Plot, ValuesTable } from "../../../components/charts/presentation";
-import {
-  Disclosure,
-  Empty,
-  Metric,
-} from "../../../components/financial/display";
+import { Disclosure, Metric } from "../../../components/financial/display";
 import {
   dateText,
   money,
@@ -12,8 +8,8 @@ import {
 } from "../../../components/financial/format";
 import { FieldSelect } from "../../../components/ui/select";
 import type { DashboardReport } from "../types";
-import { WorthAttribution } from "./net-worth-attribution";
 import { ActionLink, Panel, type Run } from "./widget-ui";
+import { Growth } from "./worth-growth";
 export const historyPeriods = [
   { value: "1m", label: "1M" },
   { value: "3m", label: "3M" },
@@ -34,7 +30,7 @@ export function Overview({ report }: { report: DashboardReport }) {
           {signedMoney(report.net)}
         </Metric>
         <Metric label="Savings rate" tone={report.net}>
-          {report.income ? `${report.savingsRate}%` : "—"}
+          {report.income > 0 ? `${report.savingsRate}%` : "—"}
         </Metric>
       </dl>
       <Disclosure label="What’s included">
@@ -68,142 +64,108 @@ export function Worth({
   setPeriod: (period: string) => void;
   setAccount: (account: string) => void;
 }) {
+  const summary = report.netWorthSummary;
   const {
     value,
     assets,
     liabilities,
     period,
-    latestValuation,
-    staleCount,
-    undatedCount,
-    change,
-    history,
-    accountCoverage,
-    attribution,
     account,
     accountOptions,
-  } = report.netWorthSummary;
-  const coverageChanged =
-    accountCoverage.added > 0 || accountCoverage.removed > 0;
+    history,
+    attribution,
+  } = summary;
+  const change = attribution.change;
   return (
     <Panel
       id="networth"
       action={
         <ActionLink run={run} view="accounts">
-          Accounts
+          Account details
         </ActionLink>
       }
     >
-      <p className="pulse-amount pulse-money pulse-headline">{money(value)}</p>
-      <p className="tw:mt-1 tw:text-xs tw:text-subtle">
-        Latest recorded position
-        {latestValuation &&
-          ` · newest observation ${dateText(latestValuation)}`}
-      </p>
-      {change != null && (
-        <div className="tw:mt-2 tw:text-sm">
-          <strong
-            className={`pulse-money ${change > 0 ? "tw:text-positive" : change < 0 ? "tw:text-negative" : ""}`}
-          >
-            {signedMoney(change)}
-            {attribution.changePercent !== null &&
-              ` (${attribution.changePercent > 0 ? "+" : ""}${attribution.changePercent}%)`}
-          </strong>{" "}
-          <span className="tw:text-subtle">recorded change</span>
-        </div>
-      )}
-      <dl className="pulse-summary">
-        <Metric label="Assets">{money(assets)}</Metric>
-        <Metric label="Liabilities">{money(liabilities)}</Metric>
-      </dl>
-      <div className="pulse-widget-period">
-        <FieldSelect
-          label="Net worth account"
-          compact
-          value={
-            accountOptions.some(({ value }) => value === account) ? account : ""
-          }
-          options={[{ value: "", label: "All accounts" }, ...accountOptions]}
-          onChange={setAccount}
-        />
-        <FieldSelect
-          label="Net worth history"
-          compact
-          options={historyPeriods}
-          value={period}
-          onChange={setPeriod}
-        />
-      </div>
-      {history.length < 2 ? (
-        <Empty>More balance observations are needed for a trend.</Empty>
-      ) : (
-        <>
-          <Plot
-            title="Net worth for the selected history period"
-            options={(palette) =>
-              valueHistoryChart(history, "Net worth", palette)
-            }
-          />
-          {!compact && (
-            <Disclosure label="Recorded net worth by date">
-              <ValuesTable
-                columns={["Date", "Net worth"]}
-                rows={history.map((row) => [
-                  dateText(row.date),
-                  money(row.value),
-                ])}
-              />
-            </Disclosure>
-          )}
-        </>
-      )}
-      {attribution.change !== null && (
-        <div data-worth-growth>
-          <Disclosure label="Growth breakdown">
-            <p className="tw:text-sm tw:text-subtle">
-              {attribution.openingDate && dateText(attribution.openingDate)} –{" "}
-              {attribution.closingDate && dateText(attribution.closingDate)}
-              {" · "}
-              {signedMoney(attribution.change)}
-            </p>
-            <WorthAttribution result={attribution} heading={false} />
-            <ActionLink run={run} view="accounts">
-              Account reconciliation
-            </ActionLink>
-          </Disclosure>
-        </div>
-      )}
-      {attribution.shared?.adjustedClosing != null &&
-        !!(
-          attribution.shared.closing.payables ||
-          attribution.shared.closing.receivables
-        ) && (
-          <p className="tw:mt-2 tw:text-xs tw:text-subtle">
-            With shared balances{" "}
-            <strong className="pulse-money">
-              {money(attribution.shared.adjustedClosing)}
-            </strong>
+      <div className="tw:grid tw:gap-4 tw:@min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div className="tw:min-w-0">
+          <div className="tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tw:gap-2">
+            <FieldSelect
+              label="Net worth account"
+              compact
+              value={
+                accountOptions.some((option) => option.value === account)
+                  ? account
+                  : ""
+              }
+              options={[
+                { value: "", label: "All accounts" },
+                ...accountOptions,
+              ]}
+              onChange={setAccount}
+            />
+            <FieldSelect
+              label="Net worth history"
+              compact
+              options={historyPeriods}
+              value={period}
+              onChange={setPeriod}
+            />
+          </div>
+          <p className="pulse-amount pulse-money pulse-headline tw:mt-3 tw:overflow-x-auto">
+            {money(value)}
           </p>
-        )}
-      {!!(
-        coverageChanged ||
-        staleCount ||
-        undatedCount ||
-        attribution.investmentCoverage?.issues?.length
-      ) && (
-        <p className="tw:mt-2 tw:text-xs tw:text-subtle">
-          {coverageChanged && "Account coverage changed. "}
-          {staleCount > 0 &&
-            `${staleCount} ${staleCount === 1 ? "balance" : "balances"} older than 14 days. `}
-          {undatedCount > 0 &&
-            `${undatedCount} ${undatedCount === 1 ? "balance lacks" : "balances lack"} a date. `}
-          {!!attribution.investmentCoverage?.issues?.length &&
-            "Investment evidence is incomplete. "}
-          <ActionLink run={run} view="accounts">
-            Review balances
-          </ActionLink>
-        </p>
-      )}
+          <p className="tw:text-xs tw:text-subtle">Current net worth</p>
+          <div className="tw:mt-2 tw:text-sm tw:tabular-nums">
+            <strong
+              className={
+                change && change > 0
+                  ? "tw:text-positive"
+                  : change && change < 0
+                    ? "tw:text-negative"
+                    : ""
+              }
+            >
+              {change !== null ? signedMoney(change) : "Change unavailable"}
+              {attribution.changePercent !== null &&
+                ` (${attribution.changePercent > 0 ? "+" : ""}${attribution.changePercent}%)`}
+            </strong>
+            <div className="tw:text-xs tw:text-subtle">
+              {attribution.openingDate && attribution.closingDate
+                ? `${dateText(attribution.openingDate)} – ${dateText(attribution.closingDate)}`
+                : "Opening balance needed"}
+            </div>
+          </div>
+          <dl className="pulse-summary tw:overflow-x-auto">
+            <Metric label="Assets">{money(assets)}</Metric>
+            <Metric label="Liabilities">{money(liabilities)}</Metric>
+          </dl>
+          {history.length < 2 ? (
+            <p className="pulse-chart tw:grid tw:place-items-center tw:text-sm tw:text-subtle">
+              More balance observations needed for a trend.
+            </p>
+          ) : (
+            <Plot
+              title="Net worth for the selected history period"
+              options={(palette) =>
+                valueHistoryChart(history, "Net worth", palette)
+              }
+            />
+          )}
+          {!compact && (
+            <div className="tw:overflow-y-auto tw:max-h-24">
+              <Disclosure label="Recorded net worth by date">
+                <ValuesTable
+                  columns={["Date", "Net worth"]}
+                  rows={history.map((row) => [
+                    dateText(row.date),
+                    money(row.value),
+                  ])}
+                />
+              </Disclosure>
+            </div>
+          )}
+        </div>
+        <Growth summary={summary} />
+      </div>
     </Panel>
   );
 }

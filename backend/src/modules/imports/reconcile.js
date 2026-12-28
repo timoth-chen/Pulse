@@ -2,6 +2,7 @@
 const { createHash } = require("node:crypto");
 const { canonical, matches } = require("../accounts/account-names");
 const { ownerKey, recordOwners } = require("../../app/owner-scope");
+const { sourcePending, confirm } = require("../transactions/posting-status");
 
 const norm = (value) =>
   String(value || "")
@@ -41,7 +42,7 @@ function matchingNames(saved, source) {
 function pendingEvidence(db, saved, row) {
   const { original, transaction } = row;
   return Boolean(
-    saved.pending &&
+    sourcePending(saved) &&
       posted(original) &&
       sameAccount(db, transaction, saved) &&
       ownerSignature(db, saved) === ownerSignature(db, transaction) &&
@@ -74,6 +75,7 @@ function replacementAllowed(db, saved, row) {
 function replacementRevision(db, saved) {
   return JSON.stringify([
     saved.pending,
+    saved.postingStatusOverride,
     saved.amount,
     saved.accountId || saved.account,
     ownerSignature(db, saved),
@@ -476,11 +478,8 @@ function apply(db, stage, bindings) {
         accountId: transaction.accountId,
         person: transaction.person,
       };
-      transaction.pending = false;
       transaction.amount = original.amount;
-      transaction.bankPostedDate = original.bankPostedDate || original.date;
-      transaction.bankOriginalStatement =
-        original.originalStatement || original.merchant;
+      confirm(transaction, original);
       replacements++;
     }
   }

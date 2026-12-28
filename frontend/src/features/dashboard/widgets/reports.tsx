@@ -23,6 +23,7 @@ export function ReportWidget({
   setBudgetMonth,
   setWorthPeriod,
   setWorthAccount,
+  worthPending,
 }: {
   id: WidgetId;
   report: DashboardReport;
@@ -33,11 +34,18 @@ export function ReportWidget({
   setBudgetMonth: (month: string) => void;
   setWorthPeriod: (period: string) => void;
   setWorthAccount: (account: string) => void;
+  worthPending: boolean;
 }) {
   switch (id) {
     case "overview":
       return <Overview report={report} />;
     case "networth":
+      if (worthPending)
+        return (
+          <Panel id="networth">
+            <p role="status">Loading account balances…</p>
+          </Panel>
+        );
       return (
         <Worth
           report={report}

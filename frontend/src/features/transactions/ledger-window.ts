@@ -79,9 +79,9 @@ export function useLedgerWindow<Entry extends LedgerEntry>(
     (index: number) =>
       entries[index].kind === "date"
         ? 32
-        : geometry.width > 0 && geometry.width <= 800
-          ? 110
-          : 56,
+        : geometry.width > 0 && geometry.width <= 720
+          ? 104
+          : 62,
     [entries, geometry.width],
   );
   const virtual = useWindowVirtualizer<HTMLTableRowElement>({

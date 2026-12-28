@@ -181,6 +181,12 @@ export type DashboardReport = {
     unusual: (Transaction & { median: number; state?: AlertState })[];
   };
   netWorthSummary: {
+    previous: {
+      start: string;
+      end: string;
+      change: number | null;
+      growth: WorthGrowth;
+    } | null;
     account: string;
     accountOptions: { value: string; label: string }[];
     attribution: NetWorthAttribution;
@@ -197,7 +203,23 @@ export type DashboardReport = {
   };
 };
 
+export type WorthGrowth = {
+  income: number;
+  expenses: number;
+  savings: number;
+  rate: number | null;
+  realized: number | null;
+  unrealized: number | null;
+  yield: number | null;
+  fx: number | null;
+  investment: number | null;
+  other: number;
+  partial: boolean;
+};
+
 export type NetWorthAttribution = {
+  growth?: WorthGrowth;
+  balances?: { total: number; available: number; comparable: number };
   savings?: Pick<
     NonNullable<DashboardReport["movements"]>,
     | "grossSpending"

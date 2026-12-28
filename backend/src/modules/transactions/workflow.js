@@ -99,8 +99,9 @@ function prepareCsv(db,csvText,filename,options={}){
 }
 
 function reconcilePosted(db, stage, visible = db.transactions) {
+  const { sourcePending, confirm } = require('./posting-status');
   const visibleIds = new Set(visible.filter((row) => !row.scopePartial).map((row) => row.id));
-  const pending = db.transactions.filter((row) => row.pending && visibleIds.has(row.id));
+  const pending = db.transactions.filter((row) => sourcePending(row) && visibleIds.has(row.id));
   const byId = new Map(pending.map((row) => [row.id, row]));
   const byKey = new Map(pending.map((row) => [row.dedupeKey, row]));
   const bySource = new Map();
@@ -118,11 +119,9 @@ function reconcilePosted(db, stage, visible = db.transactions) {
     const match = row.existingDecision === 'match'
       ? row.matchedExistingIds.length === 1 && byId.get(row.matchedExistingIds[0])
       : row.duplicate && (byKey.get(source.dedupeKey) || bySource.get(row.providerSource?.key));
-    if (!match?.pending || Math.round(match.amount * 100) !== Math.round(source.amount * 100) ||
+    if (!match || !sourcePending(match) || Math.round(match.amount * 100) !== Math.round(source.amount * 100) ||
         accountNames.canonical(db, match.account) !== source.account) continue;
-    match.pending = false;
-    match.bankPostedDate = source.bankPostedDate || source.date;
-    match.bankOriginalStatement = source.originalStatement || source.merchant;
+    confirm(match, source);
     updated++;
   }
   return updated;

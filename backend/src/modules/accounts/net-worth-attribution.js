@@ -117,6 +117,8 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
   let openingCash = 0;
   let usdFlows = 0;
   let cashKnown = baseline;
+  let yieldKnown = baseline;
+  let fxKnown = true;
   function valuation(date) {
     let total = 0;
     let missing = false;
@@ -154,6 +156,7 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     const source = { account: 'account:' + account.id, date: row.date, activityId: row.id, name: raw.symbol || type };
     const isInLedger = importedLedgerIds.has(row.id) || (row.providerKey && importedLedgerIds.has(row.providerKey));
     if (withinPeriod && !isInLedger && (cashIncome[type] || contributions.has(type))) {
+      if (amount === null && ['Dividend', 'Distribution', 'Interest'].includes(type)) yieldKnown = false;
       if (amount === null) warnings.add(name + ' has activity without a verified currency conversion.');
       else add(cashIncome[type] || 'boundary', amount, source, cashIncome[type] === 'expenses' ? 'Investment taxes' : undefined);
     }
@@ -206,12 +209,17 @@ function averageCost(db, account, opening, closing, add, warnings, importedLedge
     const closingRate = usdCash ? getRate(series, 'USD', closing) : 1;
     if (openingRate && closingRate) add('fx', cents(usdCash * closingRate) - cents(openingCash * openingRate) - usdFlows,
       { account: 'account:' + account.id, date: closing, name: 'Verified USD cash and historical CAD rates' });
-    else warnings.add(name + ' is missing historical cash FX evidence.');
+    else {
+      fxKnown = false;
+      warnings.add(name + ' is missing historical cash FX evidence.');
+    }
   }
   return {
     account: 'account:' + account.id,
     name,
     realized: baseline,
+    yieldKnown,
+    fxKnown: fxKnown && baseline && (!usdCash && !openingCash && !usdFlows || cashKnown),
     unrealized: !!unchanged || start !== null && end !== null,
     unchangedPositions: !!unchanged,
     missingOpening: !unchanged && start === null,
@@ -271,7 +279,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   }
   const included = new Set(records.map(row => row.key));
   const linked = new Map((db.transferLinks || []).map(link => [link.id, link]));
-  const loans = new Map((db.loans || []).flatMap(loan => (loan.detectedPayments || [])
+  const loans = new Map((db.loans || []).flatMap(loan => [...(loan.priorPayments || []), ...(loan.detectedPayments || [])]
     .map(payment => [payment.transactionId, { loan, payment }])));
   const recordNames = new Map(records.map(record => [record.key, record.name]));
   const selectedAccounts = records.filter(row => row.kind === 'account');
@@ -380,6 +388,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       }
       if (category === 'Cashback') add('cashback', value, { ...source, name });
       else if (category === 'Interest' && kind === 'income') add('interest', value, { ...source, name });
+      else if (category === 'Dividends' || category === 'Dividend') add('dividends', value, { ...source, name });
       else if (category === 'Financial Fees') add('fees', value, { ...source, name });
       else if (kind === 'income') add(['Paychecks', 'Salary'].includes(category) ? 'employment' : 'otherIncome', value, { ...source, name });
       else add('expenses', value, { ...source, name, creditKind: part.creditKind }, category);
@@ -411,7 +420,8 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     for (const [kind, value, label] of entries) if (value) add(kind, cents(value), source, label);
     if (broker.rounding) add('balanceAdjustment', broker.rounding, source, 'Statement component rounding');
     if (broker.through < closingDate) warnings.add(account.name + ' carries the last verified statement through the reporting date.');
-    return { account: key, name: account.name, realized: true, unrealized: true, historyIssues: [],
+    // The statement covers marked positions, but cannot establish lifetime sale basis.
+    return { account: key, name: account.name, realized: false, unrealized: true, yieldKnown: true, fxKnown: true, historyIssues: [],
       brokerThrough: broker.through, evidenceIssues: [], missingOpening: false, missingClosing: false };
   });
   const details = investmentCoverage.map(item => {
@@ -444,7 +454,8 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       components: Object.fromEntries(Object.entries(components).map(([kind, value]) => [kind, dollars(value)])),
     };
   });
-  return { ...position, shared, accounts,
+  const growth = growthSummary(lines, investmentCoverage, coverageEntries, unexplained, warnings);
+  return { ...position, shared, accounts, growth,
     savings: Object.fromEntries(Object.entries(savings).map(([kind, amount]) => [kind, dollars(amount)])),
     coverageChange: dollars(coverageChange), comparableChange: dollars(cents(position.change) - coverageChange),
     explained: dollars(explained), unexplained: dollars(unexplained), complete: !warnings.size && unexplained === 0,
@@ -454,6 +465,35 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       unrealized: investmentCoverage.filter(item => item.unrealized).length,
       issues: [...new Set(investmentCoverage.flatMap(item => item.historyIssues))],
       details } };
+}
+
+function growthSummary(lines, investments, coverageEntries, unexplained, warnings) {
+  const total = (...kinds) => lines.reduce((sum, line) => kinds.includes(line.kind) ? sum + line.cents : sum, 0);
+  const income = total('employment', 'otherIncome', 'cashback');
+  const expenses = -total('expenses', 'fees');
+  const savings = income - expenses;
+  const realized = total('realized');
+  const unrealized = total('unrealized');
+  const yieldAmount = total('dividends', 'interest');
+  const fx = total('fx');
+  const investment = realized + unrealized + yieldAmount + fx;
+  const other = lines.reduce((sum, row) => sum + row.cents, 0) - savings - investment;
+  const missing = coverageEntries.some(entry => entry.investment);
+  const supported = (key, amount) => !investments.length && !missing ||
+    investments.some(item => item[key]) || amount !== 0;
+  const partial = missing || investments.some(item => !item.realized || !item.unrealized ||
+    !item.yieldKnown || !item.fxKnown) || warnings.size > 0 || unexplained !== 0;
+  return {
+    income: dollars(income), expenses: dollars(expenses), savings: dollars(savings),
+    rate: income > 0 ? Math.round(savings / income * 1000) / 10 : null,
+    realized: supported('realized', realized) ? dollars(realized) : null,
+    unrealized: supported('unrealized', unrealized) ? dollars(unrealized) : null,
+    yield: supported('yieldKnown', yieldAmount) ? dollars(yieldAmount) : null,
+    fx: supported('fxKnown', fx) ? dollars(fx) : null,
+    investment: ['realized', 'unrealized', 'yieldKnown', 'fxKnown'].some(key => supported(key, 0)) || investment !== 0
+      ? dollars(investment) : null,
+    partial, other: dollars(other),
+  };
 }
 
 module.exports = { attribution };

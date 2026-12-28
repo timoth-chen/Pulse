@@ -12,6 +12,34 @@ const torontoDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Toronto",
 });
 
+function previousGrowth(db, wealth, options, addDays) {
+  const { openingDate, closingDate } = wealth.attribution;
+  if (
+    !wealth.attribution.growth ||
+    !openingDate ||
+    !closingDate ||
+    options.period === "all"
+  )
+    return null;
+  const firstDay = addDays(openingDate, 1);
+  const elapsed =
+    (Date.parse(closingDate) - Date.parse(openingDate)) / 86400000;
+  let start = addDays(firstDay, -elapsed);
+  let end = openingDate;
+  if (options.range?.range === "month") {
+    start = `${openingDate.slice(0, 7)}-01`;
+    end = [openingDate, addDays(start, elapsed - 1)].sort()[0];
+  }
+  if (!wealth.historyStart || wealth.historyStart > addDays(start, -1))
+    return null;
+  const prior = accountOverview(db, {
+    ...options,
+    range: { start, end },
+  }).attribution;
+  if (!prior.growth || prior.openingDate !== addDays(start, -1)) return null;
+  return { start, end, change: prior.change, growth: prior.growth };
+}
+
 function dashboardReport({
   db,
   view,
@@ -148,14 +176,16 @@ function dashboardReport({
   );
   const customDays =
     Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1;
-  const wealth = accountOverview(db, {
+  const worthOptions = {
     owner,
     period: worthPeriod,
     range: worthPeriod === "reporting" ? p : undefined,
     account: worthAccount,
     today,
     includeAttribution: true,
-  });
+  };
+  const wealth = accountOverview(db, worthOptions);
+  const previous = previousGrowth(db, wealth, worthOptions, addDays);
   const balanceDates = wealth.groups
     .flatMap(({ items }) => items)
     .filter((item) => worthAccount || item.includeInOverview !== false)
@@ -164,6 +194,7 @@ function dashboardReport({
     );
   const latestValuation = balanceDates.filter(Boolean).sort().at(-1) || null;
   const netWorthSummary = {
+    previous,
     value: wealth.netWorth,
     assets: wealth.totalAssets,
     liabilities: wealth.totalLiabilities,
@@ -333,4 +364,4 @@ function dashboardHome(view, today) {
   };
 }
 
-module.exports = { dashboardReport, dashboardHome, torontoDay };
+module.exports = { dashboardReport, dashboardHome, torontoDay, previousGrowth };

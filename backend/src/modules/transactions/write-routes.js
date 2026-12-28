@@ -371,6 +371,29 @@ module.exports = function registerTransactionWriteRoutes(
     res.json({ transaction: { ...tx, personResolved: resolvedPerson(tx) } });
   }
   app.put("/api/transactions/:id", requireAuth, updateTransaction);
+  app.put("/api/transactions/:id/posting-status", requireAuth, (req, res) => {
+    const db = getDb();
+    const transaction = editableTransaction(req, res, db);
+    if (!transaction) return;
+    const { pending, expectedPending } = req.body;
+    if (typeof pending !== "boolean" || typeof expectedPending !== "boolean")
+      return res.status(400).json({ error: "Choose Pending or Posted." });
+    const previous = Boolean(transaction.pending);
+    if (previous !== expectedPending)
+      return res.status(409).json({ error: "Posting status changed. Refresh this transaction." });
+    if (pending && transaction.transferLinkId)
+      return res.status(409).json({ error: "Unlink the bank counterpart before marking this transaction pending." });
+    const at = nowIso();
+    if (pending !== previous) {
+      const before = { pending: previous, override: transaction.postingStatusOverride || null };
+      require("./posting-status").override(transaction, pending, req.user.name, at);
+      db.transactionEvents.push({ id: id(), transactionId: transaction.id, at,
+        actor: req.user.name, kind: "posting-status", before,
+        after: { pending, override: transaction.postingStatusOverride || null } });
+      saveDb();
+    }
+    res.json({ transaction });
+  });
   app.get("/api/transactions/:id/settlement-options", requireAuth, (req, res) => {
     const db = getDb();
     const transaction = editableTransaction(req, res, db);

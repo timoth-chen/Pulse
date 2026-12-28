@@ -220,13 +220,22 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
     }
   }
   const attribution = includeAttribution ? require('./net-worth-attribution').attribution(db, {
-    owner, records: all.filter(record => graphMatch(record) && !excluded.has(record.key)),
+    owner, records: all.filter(record => graphMatch(record) && !excluded.has(record.key) &&
+      observations.has(record.key) && (!record.archived || observations.get(record.key).some(point => point?.amount))),
     opening: change === null ? null : points[0].value, closing: points.at(-1)?.value ?? null,
     openingDate, closingDate, observations, coverageEntries: coverageEntries.map(entry => ({
       ...entry, name: all.find(record => record.key === entry.key)?.name || 'Previously recorded account',
       investment: all.find(record => record.key === entry.key)?.type === 'investment',
     })), revaluations, allocationChanges, includeShared: !account && !group && !query && !validMin && !validMax,
   }) : undefined;
+  if (attribution) {
+    const visible = items.filter(item => account || item.includeInOverview !== false);
+    attribution.balances = {
+      total: visible.length,
+      available: visible.filter(item => Number.isFinite(item.balance) && (item.balanceAsOf || item.balanceRecordedAt)).length,
+      comparable: visible.filter(item => observations.get(item.key)?.every(Boolean)).length,
+    };
+  }
   return { groups, assets, liabilities, totalAssets: assetsCents / 100, totalLiabilities: liabilitiesCents / 100,
     netWorth, accountCoverage, attribution, history: points, breakdown, frequency, periodStart:from, changePercent:change!==null&&points[0]?.value>0?Math.round(change/points[0].value*1000)/10:null, accountOptions:all.filter(a=>!a.archived&&reportingMatch(a,owner)).map(a=>({value:a.key,label:a.name})), historyStart: first || null, change, hiddenCount:items.filter(a=>a.includeInOverview===false).length,
     owners: [...new Set(all.map(a => a.person).filter(Boolean))].sort(), count: items.length };

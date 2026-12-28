@@ -150,24 +150,32 @@ function Dashboard({
           setBudgetMonth={setBudgetMonth}
           setWorthPeriod={setWorthPeriod}
           setWorthAccount={setWorthAccount}
+          worthPending={report.data.netWorthSummary.account !== worthAccount}
         />
       );
     return (
-      widget && (
-        <div
-          key={id}
-          id={id === "funds" ? "dashboard-cash-outlook" : undefined}
-          data-widget={id}
-          data-width={
-            layout.sizes[id] ??
-            (widgetWidths[id].length === 1 ? widgetWidths[id][0] : undefined)
-          }
-          data-compact={compact}
-          hidden={hidden}
-        >
-          {widget}
-        </div>
-      )
+      <div
+        key={id}
+        id={id === "funds" ? "dashboard-cash-outlook" : undefined}
+        data-widget={id}
+        data-width={
+          layout.sizes[id] ??
+          (widgetWidths[id].length === 1 ? widgetWidths[id][0] : undefined)
+        }
+        data-compact={compact}
+        hidden={hidden}
+      >
+        {widget ?? (
+          <div
+            aria-hidden="true"
+            className="pulse-panel tw:space-y-4 tw:motion-safe:animate-pulse"
+          >
+            <div className="tw:h-5 tw:w-1/3 tw:rounded tw:bg-quiet" />
+            <div className="tw:h-8 tw:w-1/2 tw:rounded tw:bg-quiet" />
+            <div className="tw:h-20 tw:rounded tw:bg-quiet" />
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -213,7 +221,7 @@ function Dashboard({
         </div>
       )}
       {(report.isPending || home.isPending) && (
-        <p role="status" className="pulse-status">
+        <p role="status" className="tw:sr-only">
           Loading dashboard figures…
         </p>
       )}

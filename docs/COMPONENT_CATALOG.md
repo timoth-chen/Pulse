@@ -168,7 +168,7 @@ The staged import page still receives the server draft snapshot. Its typed proje
 | Money owed and account transfers | Shared Dialog, Select, CurrencyInput, FinancialDate and Disclosure |
 | Transaction split | Signed CurrencyInput, CategorySelect and Base UI Collapsible. The labelled grouped occurrence selector retains the visible due date and outstanding amount. |
 | Rule suggestion | Base UI Toast with one replaceable notice, action and dismiss controls |
-| Net Worth | Shared growth rows and ECharts on the Dashboard. Accounts owns detailed attribution, observations, source drill-down and valuation diagnostics. |
+| Net Worth | Dashboard uses the shared Select, financial amounts and ECharts for recorded history and signed contributions. Accounts owns detailed attribution, observations, source drill-down and valuation diagnostics. |
 | Bills amount and payment | Shared CurrencyInput, FieldSelect, Base UI Popover and Dialog. Full template editing uses the existing Sheet. Calendar opens the same payment confirmation. |
 | Financial concept colour and bill urgency | Semantic theme tokens and shared Badge, CategoryLabel and IdentityGlyph. The server supplies stable bill ranks and readable urgency labels. Calendar and Bills use the same badge composition and server urgency states. |
 | Direct transaction entry | React form, shared CategorySelect, signed CurrencyInput and FinancialDate. The native dialog host provides modality for the active classic Account Detail and global Add actions. |
@@ -304,3 +304,5 @@ Imports reuses the shared Button and Checkbox for screenshot extraction and the 
 The application header uses stable route-specific hosts for feature-owned actions and navigation. Its compact action disclosure keeps mixed workflow controls and existing feature roots mounted, supports Escape and outside dismissal, and leaves direct profile choices on the same row as the page title. The same action region stays inline at wide widths. Add Activity uses the shared Button and expense lifecycle.
 
 Transactions uses the shared field variant for native search and the existing date, facets and saved-view components for filtering. Saved filters still read the same values and selected labels. Internal field controls are hidden with native semantics. Account Detail and CSV mapping use local utility layouts. CSV mapping retains native select and table semantics for source evidence.
+
+Dashboard grid sizing belongs to `dashboard.css`. The container rules assign stable sizes to the financial previews and their loading states across saved layouts. Overflow stays inside the owning panel so updates and disclosures keep subsequent cards in place. The shared panels still size to content elsewhere. Retire these rules when the shared layout supports equivalent bounded slots and the geometry checks pass.

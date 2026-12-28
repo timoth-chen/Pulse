@@ -305,6 +305,18 @@ export function connectTransactionLedger(context: Context) {
         const row = model.state.rows.find((item) => item.id === id);
         if (row && authorized()) context.openDetail(row);
       },
+      async onPostingStatus(id, pending, expectedPending) {
+        if (!authorized())
+          throw new Error("The owner view changed. Reopen the transaction.");
+        await context.put(
+          `/api/transactions/${encodeURIComponent(id)}/posting-status`,
+          {
+            pending,
+            expectedPending,
+          },
+        );
+        if (authorized()) await context.refreshAfterEdit();
+      },
       async onReview(id, flagged) {
         if (!authorized())
           throw new Error("The owner view changed. Reopen the transaction.");

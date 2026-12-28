@@ -153,39 +153,36 @@ try {
       await page.getByText("Money in, out and expense credits", { exact: true }).click();
       await trend.getByText("Insurance reimbursements", { exact: true }).waitFor();
       await scan("cash-breakdown", trend);
-      const growth = page.locator("[data-worth-growth] > details > summary");
-      const measure = () => page.locator('[data-widget="networth"]:visible').evaluate(node => node.getBoundingClientRect().height);
-      const before = await measure();
       const dashboard = page.locator(".pulse-widget-grid");
-      const overview = dashboard.locator(':scope > [data-widget="overview"]');
-      const overviewWidth = () => overview.evaluate(node => node.clientWidth);
-      const collapsedWidth = await overviewWidth();
-      if ([390, 1366, 1440].includes(width)) {
-        await dashboard.screenshot({path: join(output, [theme, width, "dashboard-collapsed"].join("-") + ".png")});
-      }
-      await growth.focus();
-      await page.keyboard.press("Enter");
-      const detail = page.locator("[data-worth-growth] > details[open]");
+      const worth = dashboard.locator('[data-widget="networth"]');
+      const detail = worth.locator("[data-worth-growth]");
+      await detail.getByText("Net savings", { exact: true }).waitFor();
       const order = await page.locator("[data-widget]:visible").evaluateAll(nodes => nodes.map(node=>node.dataset.widget));
       assert.ok(order.indexOf("attention") > order.indexOf("budgets"));
       assert.equal(await page.getByRole("dialog", { name: "Growth breakdown" }).count(), 0);
-      const panelWidth = await page.locator('[data-widget="networth"]').evaluate(el=>el.clientWidth);
-      assert.equal(panelWidth, await page.locator(".pulse-widget-grid").evaluate(el=>el.clientWidth));
-      assert.equal(await overviewWidth(), panelWidth);
-      await detail.getByText("Savings details", { exact: true }).click();
-      await detail.getByText("What changed net worth", { exact: true }).click();
-      await detail.getByText("Reconcile by account", { exact: true }).click();
-      await scan("growth", detail);
-      if ([390, 1366, 1440].includes(width)) {
-        await dashboard.screenshot({path: join(output, [theme, width, "dashboard-expanded"].join("-") + ".png")});
+      const bounds = () => dashboard.locator("[data-widget]:visible").evaluateAll(nodes => nodes.map(node => {
+        const {x,y,width,height} = node.getBoundingClientRect();
+        return {id:node.dataset.widget,x,y:y+window.scrollY,width,height};
+      }));
+      const before = await bounds();
+      assert.equal((await worth.boundingBox()).width, (await dashboard.boundingBox()).width);
+      await scan("growth", worth);
+      const period = worth.getByRole("combobox", { name: "Net worth history" });
+      await chooseSelect(page, period, "3m");
+      await page.waitForFunction(() => document.querySelector('[aria-label="Net worth history"]')?.dataset.selectedValue==="3m");
+      const after = await bounds();
+      for (const [index, card] of before.entries()) {
+        for (const dimension of ["x","y","width","height"]) {
+          assert.ok(Math.abs(card[dimension] - after[index][dimension]) <= 1,
+            card.id + " " + dimension + " " + card[dimension] + " → " + after[index][dimension]);
+        }
       }
-      assert.ok(await measure() > before);
-      await growth.focus();
-      await page.keyboard.press("Enter");
-      await detail.waitFor({ state: "hidden" });
-      assert.equal(await measure(), before);
-      assert.equal(await overviewWidth(), collapsedWidth);
-      assert.ok(await growth.evaluate(node => document.activeElement === node));
+      results.push({ engine, width, theme, name: "stability", before, after, groups: [] });
+      await chooseSelect(page, period, "1m");
+      await detail.getByText("Net savings", { exact: true }).waitFor();
+      if ([390, 1366, 1440].includes(width)) {
+        await dashboard.screenshot({path: join(output, [theme, width, "dashboard"].join("-") + ".png")});
+      }
       await page.goto("/recurring");
       const transfers = page.locator("section").filter({ has: page.getByRole("heading", { name: "Expected e-transfers" }) }).last();
       await scan("transfers", transfers);

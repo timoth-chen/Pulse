@@ -56,6 +56,16 @@
   container: dashboard-layout / inline-size;
   min-width: 0;
 }
+.pulse-dashboard > .pulse-status {
+  position: fixed;
+  z-index: 40;
+  inset-inline: 1rem;
+  bottom: 1rem;
+  max-width: 32rem;
+  margin-inline: auto;
+  max-height: 40vh;
+  overflow: auto;
+}
 .pulse-widget-grid {
   display: grid;
   gap: 1rem;
@@ -63,6 +73,79 @@
 }
 .pulse-widget-grid [data-widget] {
   min-width: 0;
+  min-height: 0;
+  block-size: var(--widget-height, auto);
+}
+.pulse-widget-grid [data-widget] > .pulse-panel,
+.pulse-widget-grid .pulse-forecast-slot {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.pulse-widget-grid [data-widget="overview"] {
+  --widget-height: 15rem;
+}
+.pulse-widget-grid [data-widget="networth"] {
+  --widget-height: 69rem;
+}
+.pulse-widget-grid [data-widget="funds"] {
+  --widget-height: 88rem;
+}
+.pulse-widget-grid [data-widget="budgets"] {
+  --widget-height: 46rem;
+}
+.pulse-widget-grid [data-widget="attention"] {
+  --widget-height: 23rem;
+}
+.pulse-widget-grid [data-widget="bills"],
+.pulse-widget-grid [data-widget="activity"] {
+  --widget-height: 25rem;
+}
+.pulse-widget-grid [data-widget="trend"],
+.pulse-widget-grid [data-widget="outlook"] {
+  --widget-height: 35rem;
+}
+.pulse-widget-grid [data-widget="spending"] {
+  --widget-height: 24rem;
+}
+.pulse-widget-grid [data-widget="investments"],
+.pulse-widget-grid [data-widget="savings"] {
+  --widget-height: 18rem;
+}
+@container dashboard-layout (min-width: 32rem) {
+  .pulse-widget-grid [data-widget="networth"] {
+    --widget-height: 54rem;
+  }
+  .pulse-widget-grid [data-widget="funds"] {
+    --widget-height: 64rem;
+  }
+  .pulse-widget-grid [data-widget="budgets"] {
+    --widget-height: 37rem;
+  }
+}
+@container dashboard-layout (min-width: 46rem) {
+  .pulse-widget-grid [data-widget="overview"]:not([data-width]) {
+    --widget-height: 12rem;
+  }
+  .pulse-widget-grid
+    [data-widget="networth"]:is(:not([data-width]), [data-width="wide"]) {
+    --widget-height: 48rem;
+  }
+  .pulse-widget-grid [data-widget="funds"] {
+    --widget-height: 52rem;
+  }
+  .pulse-widget-grid [data-widget="trend"] {
+    --widget-height: 29rem;
+  }
+}
+@container dashboard-layout (min-width: 56rem) {
+  .pulse-widget-grid
+    [data-widget="networth"]:is(:not([data-width]), [data-width="wide"]) {
+    --widget-height: 32rem;
+  }
+  .pulse-widget-grid [data-widget="funds"] {
+    --widget-height: 49rem;
+  }
 }
 .pulse-widget-grid [data-widget]:not([hidden]) {
   display: grid;
@@ -92,19 +175,11 @@
     grid-column: span 6;
   }
   .pulse-widget-grid
-    > [data-widget="networth"]:has([data-worth-growth] > details[open]),
-  .pulse-widget-grid
-    > [data-widget="overview"]:not([data-width]):has(
-      + [data-widget="networth"]:not([data-width])
-        [data-worth-growth]
-        > details[open]
-    ) {
-    grid-column: 1 / -1;
-  }
-  .pulse-widget-grid
     > :is(
       [data-width="wide"],
       [data-widget="funds"],
+      [data-widget="networth"]:not([data-width]),
+      [data-widget="overview"]:not([data-width]),
       [data-widget="flow"]:not([data-width="normal"]),
       [data-widget="trend"]:not([data-width="normal"]),
       [data-widget="outlook"]:not([data-width="normal"]),
@@ -161,12 +236,6 @@
   }
   [data-composition="balances"] .pulse-chart {
     height: 112px;
-  }
-}
-@container dashboard-layout (min-width: 46rem) {
-  [data-composition="commitments"]:has(.pulse-attention-empty)
-    > :is([data-widget="budgets"], [data-widget="attention"]) {
-    grid-column: 1 / -1;
   }
 }
 @media (max-width: 640px) {

@@ -21,10 +21,24 @@ function sync(db,today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toront
   const rows=candidates.filter(p=>candidates.filter(q=>q.date===p.date||q.transactionId===p.transactionId).length===1).sort((a,b)=>a.date.localeCompare(b.date));
   let balance=a.balanceCents;const payments=[];
   for(const p of rows){if(balance<=0)break;const interest=Math.round(balance*Number(l.apr)/1200),paid=Math.min(p.amount,balance+interest),principal=paid-interest;if(principal<=0)continue;balance-=principal;payments.push({...p,amount:paid/100,fee:p.fee/100,interest:interest/100,principal:principal/100,balance:balance/100,estimated:Number(l.apr)>0});}
+  const previousPayments = l.detectedPayments || [];
   l.balance=balance/100;l.balanceAsOf=payments.at(-1)?.date||a.asOf;a.computedCents=balance;a.computedAsOf=l.balanceAsOf;l.detectedPayments=payments;
   l.nextDueDate=a.nextDueDate;
   if(payments.length&&a.nextDueDate){const from=payments.at(-1).date,until=new Date(from+'T12:00:00Z');until.setUTCMonth(until.getUTCMonth()+2);const dueDates=require('../forecast/dates').recurring(a.nextDueDate,'monthly',a.nextDueDate,until.toISOString().slice(0,10)),paidInstallment=dueDates.find(d=>d.slice(0,7)===from.slice(0,7))||from;l.nextDueDate=dueDates.find(d=>d>paidInstallment)||a.nextDueDate;if(l.paymentEndOfMonth){const d=new Date(l.nextDueDate+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1,0);l.nextDueDate=d.toISOString().slice(0,10);}}
-  db.balanceHistory=(db.balanceHistory||[]).filter(h=>!(h.key==='loan:'+l.id&&h.source==='loan-payment-ledger'));
+  // A new lender observation supersedes the projection going forward. Retain
+  // earlier installment observations and their original payment calculations.
+  const retained = new Map((l.priorPayments || []).map(p => [p.transactionId, p]));
+  for (const payment of previousPayments) {
+    if (payment.date <= a.asOf) retained.set(payment.transactionId, payment);
+  }
+  if (retained.size) l.priorPayments = [...retained.values()].filter(p => p.date <= a.asOf);
+  db.balanceHistory=(db.balanceHistory||[]).filter(h=>!(h.key==='loan:'+l.id&&h.source==='loan-payment-ledger'&&h.at.slice(0,10)>a.asOf));
+  for (const point of db.balanceHistory) {
+    if (point.key === 'loan:'+l.id && point.source === 'loan-payment-ledger' && point.at.slice(0,10) <= a.asOf) {
+      point.source = 'loan-payment-history';
+      point.originalSource = 'loan-payment-ledger';
+    }
+  }
   for(const p of payments)db.balanceHistory.push({id:'loan-payment:'+l.id+':'+p.date,key:'loan:'+l.id,at:p.date+'T23:59:59.999Z',balanceCents:cents(p.balance),...identityAt(db.balanceHistory,l,'loan:'+l.id,p.date+'T23:59:59.999Z'),group:'loans',deleted:false,source:'loan-payment-ledger'});
  }
  return before!==JSON.stringify([db.loans,db.balanceHistory]);

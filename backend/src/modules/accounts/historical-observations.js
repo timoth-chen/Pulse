@@ -8,7 +8,7 @@ function editableObservations(db, record, kind, owner, today) {
   const key = kind + ':' + record.id;
   const stored = (db.balanceHistory || []).filter(point =>
     point.key === key && !point.deleted &&
-    !['transaction-ledger', 'loan-payment-ledger', 'statement-ledger', 'snapshot-ledger', 'closed-balance-import'].includes(point.source));
+    !['transaction-ledger', 'loan-payment-ledger', 'loan-payment-history', 'statement-ledger', 'snapshot-ledger', 'closed-balance-import'].includes(point.source));
   const latest = stored.map(historyDate).sort().at(-1);
   const currentDates = [record.balanceAsOf, record.transactionBalanceAnchor?.asOf,
     record.paymentBalanceAnchor?.asOf].filter(Boolean);

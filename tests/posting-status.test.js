@@ -1,0 +1,45 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {emptyDb}=require('../backend/src/database/storage');
+const {override}=require('../backend/src/modules/transactions/posting-status');
+const reconcile=require('../backend/src/modules/imports/reconcile');
+const ledger=require('../backend/src/modules/accounts/account-ledger');
+const {overview}=require('../backend/src/modules/accounts/overview');
+
+test('manual posting, reversal and official bank confirmation preserve one original charge',()=>{
+ const db=emptyDb();
+ const account={id:'card',name:'Demo card',type:'credit',person:'Avery',balance:100,balanceAsOf:'2026-12-01'};
+ db.accounts.push(account);
+ const charge={id:'charge',date:'2026-12-04',merchant:'Coffee',originalStatement:'Coffee',account:account.name,accountId:account.id,person:'Avery',category:'Coffee Shops',amount:-23.45,pending:true};
+ db.transactions.push(charge);
+ const report=()=>{
+   ledger.sync(db,'2026-12-10');
+   return overview(db,{owner:'Avery',today:'2026-12-10',range:{start:'2026-12-02',end:'2026-12-10'},includeAttribution:true}).attribution;
+ };
+ assert.equal(report().change,0);
+ override(charge,false,'Avery','2026-12-05');
+ assert.equal(report().growth.expenses,23.45);
+ assert.equal(account.balance,123.45);
+ assert.equal(charge.bankPostingEvidence.pending,true);
+ override(charge,true,'Avery','2026-12-06');
+ assert.equal(report().change,0);
+ assert.equal(account.balance,100);
+ override(charge,false,'Avery','2026-12-07');
+ const original={...charge,pending:false,bankPostedDate:'2026-12-08',sourceHasPending:true};
+ const stage={id:'stage',status:'staged',rows:[{id:'row',original,transaction:{...original}}]};
+ const input=reconcile.bankInput(db,stage);
+ reconcile.annotate(db,stage,input);
+ assert.equal(stage.rows[0].existingCandidates[0].replacement,true);
+ reconcile.choose(db,stage,[{rowId:'row',choice:'match',candidateIndex:0}]);
+ assert.equal(reconcile.apply(db,stage,reconcile.plan(db,stage)),1);
+ assert.equal(charge.originalPostingEvidence.pending,true);
+ assert.equal(charge.bankPostingEvidence.pending,false);
+ assert.equal(charge.postingStatusOverride,undefined);
+ assert.equal(charge.bankPostedDate,'2026-12-08');
+ assert.equal(report().change,-23.45);
+ assert.equal(db.transactions.length,1);
+ const replay={id:'replay',status:'staged',rows:[{id:'row',original,transaction:{...original}}]};
+ reconcile.annotate(db,replay,reconcile.bankInput(db,replay));
+ assert.equal(replay.rows[0].duplicate,true);
+});

@@ -57,9 +57,9 @@ export function WorthGrowth({
       .filter((row) => kinds.includes(row.kind))
       .reduce((sum, row) => sum + Math.round(row.amount * 100), 0);
   }
-  const income = total("employment", "otherIncome", "cashback");
+  const income = Math.round((result.growth?.income ?? 0) * 100);
   const savings = result.savings;
-  const expenses = total("expenses", "fees");
+  const expenses = -Math.round((result.growth?.expenses ?? 0) * 100);
   const investmentIncome = total("dividends", "interest");
   const realized = total("realized");
   const unrealized = total("unrealized");
@@ -85,7 +85,7 @@ export function WorthGrowth({
   }
   const incomplete = (kind: "realized" | "unrealized") =>
     coverage && coverage[kind] < coverage.accounts
-      ? `${coverage[kind]} of ${coverage.accounts} accounts verified`
+      ? `${coverage[kind]} of ${coverage.accounts} investment accounts with supporting evidence`
       : undefined;
   const rows = [
     {
@@ -279,6 +279,13 @@ export function WorthAttribution({
           </Disclosure>
         )}
       <Disclosure label="What changed net worth">
+        {result.balances && (
+          <p className="tw:text-sm tw:text-subtle">
+            Current balances available for {result.balances.available} of{" "}
+            {result.balances.total} accounts. Opening and closing observations
+            for {result.balances.comparable} of {result.balances.total}.
+          </p>
+        )}
         {result.opening !== null && result.closing !== null && (
           <>
             <dl className="pulse-summary">
@@ -437,7 +444,7 @@ export function WorthAttribution({
                       {item.unchangedPositions
                         ? "Same shares at both dates. The price change is supported. Historical cost basis still needs review."
                         : item.brokerThrough
-                          ? `Broker statement through ${dateText(item.brokerThrough)}. Stock and currency movements use the broker’s figures.`
+                          ? `Broker statement through ${dateText(item.brokerThrough)}. Stock and currency movements use the broker’s figures. Sale gains require original trades and cost basis.`
                           : item.historyIssues.includes("coverage")
                             ? "Account entered or left the selected balance history."
                             : item.unrealized

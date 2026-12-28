@@ -154,3 +154,9 @@ The Wealthsimple review now offers possible two- and three-row matches from the 
 ## Dashboard · Inline growth layout
 
 The default overview stayed at half width above expanded Net Worth because a nested relational selector was invalid. At 1440 px the overview measured 587 px against a 1190 px content area. The adjacent sibling selector now follows the open growth details directly. The browser regression checks full width on expansion and the original width on collapse. Explicit width preferences retain their existing selectors.
+
+## December 28 acceptance
+
+The recommended Dashboard uses a stable Net Worth row, always-visible signed components and a separate account evidence view. The new geometry test checks loading, period changes, selections, forecast actions, reminders, failures and recovery. The owner review remains open.
+
+The ledger now exposes a scoped posting-status menu. The audit event preserves manual changes and bank confirmation retains the original authorization. An updated loan anchor preserves earlier installment observations. The outstanding evidence and native browser gates are tracked in [the acceptance ledger](FINAL_ACCEPTANCE_LEDGER.md).
