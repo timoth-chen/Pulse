@@ -6,6 +6,28 @@ const {override}=require('../backend/src/modules/transactions/posting-status');
 const reconcile=require('../backend/src/modules/imports/reconcile');
 const ledger=require('../backend/src/modules/accounts/account-ledger');
 const {overview}=require('../backend/src/modules/accounts/overview');
+const capture=require('../backend/src/modules/imports/capture-reconcile');
+
+test('a pending bank row cannot confirm a manual capture, but a posted row clears its override',()=>{
+ const db=emptyDb();
+ const charge={id:'manual',source:'manual',person:'Avery',account:'Card',date:'2026-12-04',amount:-23.45,merchant:'Coffee',pending:true};
+ db.transactions.push(charge);
+ override(charge,false,'Avery','2026-12-05');
+ const source={...charge,pending:true,bankPostedDate:undefined};
+ const stage={id:'stage',status:'staged',rows:[{id:'row',original:source,transaction:{...source}}]};
+ capture.annotate(db,stage);
+ assert.equal(stage.rows[0].captureReviewRequired,undefined);
+ source.pending=false;
+ source.bankPostedDate='2026-12-08';
+ capture.annotate(db,stage);
+ capture.choose(db,stage,'row','manual',false);
+ capture.apply(capture.plan(db,stage),stage,'2026-12-09');
+ assert.equal(charge.originalPostingEvidence.pending,true);
+ assert.equal(charge.postingStatusOverride,undefined);
+ assert.equal(charge.bankPostedDate,'2026-12-08');
+ assert.equal(charge.bankStatus,'confirmed');
+ assert.equal(db.transactions.length,1);
+});
 
 test('manual posting, reversal and official bank confirmation preserve one original charge',()=>{
  const db=emptyDb();

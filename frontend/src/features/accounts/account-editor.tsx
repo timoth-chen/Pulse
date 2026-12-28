@@ -202,6 +202,9 @@ function AccountEditor({
           ? {
               assetDetails: assetKind
                 ? {
+                    ...(account?.assetDetails?.kind === assetKind
+                      ? account.assetDetails
+                      : {}),
                     kind: assetKind,
                     identity: String(data.get("assetIdentity") ?? "").trim(),
                     purchaseDate,

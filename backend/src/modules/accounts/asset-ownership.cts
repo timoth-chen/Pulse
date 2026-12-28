@@ -70,6 +70,17 @@ function validateAccount(db: AssetDb, account: RecordFields) {
       account.type !== "other" ||
       !["vehicle", "property"].includes(String(details.kind)) ||
       !text(details.identity) ||
+      (details.odometerKm != null &&
+        (details.kind !== "vehicle" ||
+          !Number.isInteger(details.odometerKm) ||
+          Number(details.odometerKm) < 0 ||
+          Number(details.odometerKm) > 2000000)) ||
+      (details.odometerDate != null && !validDate(details.odometerDate)) ||
+      (details.odometerEstimated != null &&
+        typeof details.odometerEstimated !== "boolean") ||
+      (details.vin != null &&
+        (details.kind !== "vehicle" ||
+          !/^[A-HJ-NPR-Z0-9]{17}$/.test(String(details.vin)))) ||
       !amount(Number(account.balance)) ||
       (details.purchaseDate &&
         (!validDate(details.purchaseDate) ||

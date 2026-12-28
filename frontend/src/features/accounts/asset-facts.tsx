@@ -8,6 +8,9 @@ type Details = {
   purchaseDate?: string;
   purchasePrice?: number | null;
   propertyType?: string;
+  odometerKm?: number;
+  odometerEstimated?: boolean;
+  odometerDate?: string;
 };
 type Position = {
   recordedBalance: number;
@@ -58,6 +61,13 @@ export function mountAssetFacts(
         <p className="tw:text-sm">
           {details.identity}
           {details.propertyType ? ` · ${details.propertyType}` : ""}
+          {details.kind === "vehicle" && details.odometerKm != null && (
+            <span className="tw:block tw:text-xs tw:text-subtle">
+              {details.odometerEstimated ? "Approx. " : ""}
+              {details.odometerKm.toLocaleString("en-CA")} km
+              {details.odometerDate && ` · ${dateText(details.odometerDate)}`}
+            </span>
+          )}
         </p>
       )}
       {position && (

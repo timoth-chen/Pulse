@@ -32,3 +32,13 @@ The review measures application behavior separately from owner approval. The pre
 - Financial. Three authorized card files were reviewed on a protected copy and applied through the running release. Source rows, matches, posting confirmation and original loan evidence were checked privately. The updated loan retained the original dated payment calculations. The current rolling period moved beyond the available broker opening statement and silver price evidence. Reconcile the actual boundaries before claiming full coverage.
 - UI. The Transactions table switches to compact rows by available ledger width. Posting status uses the shared menu and the scoped write path. A stale request returns a conflict. Original status, manual changes and subsequent bank evidence remain distinguishable. A linked bank counterpart requires unlinking before reversal. The independent browser review and the owner’s decision remain open.
 - Recovery. A verified pre-import snapshot and a separate post-import snapshot protect the approved financial updates. The live release remains pinned. Recheck the latest revision before any later cutover.
+
+## Review evidence
+
+The published checkpoint `4e8278d` passed 567 clean and 570 combined regression tests, strict TypeScript and production builds. The checked archive passed Docker health, asset and anonymous API checks with networking disabled. The offline provider preflight passed. Live providers remain gated.
+
+The 30-workspace everyday and stress reviews recorded no page overflow or automated violations. A three-pixel Account Detail scroll-width difference at 390 and 430 px did not recur in a focused check. The Dashboard matrix passed 272 geometry checks across 16 viewport and theme combinations. The ledger retained loaded selection and keyboard traversal and recovered from a delayed failed edit. Chromium, Firefox and WebKit exercised the rule and merchant workflows.
+
+Firefox crashed during in-page rule traversal even when contrast was excluded. Direct accessibility tree inspection, focus cycling, merchant selection, Escape and focus return passed in light and dark at 390 and 1440 px. Sampled text contrast reached at least 5.76 in light and 7.84 in dark. The full scanner result remains open.
+
+The protected bank replay found every supplied record already represented. The original personal period still reconciles. The next rolling window needs the opening broker statement and dated valuation evidence. The earlier protected report confirms the settlement and lottery reimbursement. No additional owner decision on those items is needed.
