@@ -26,11 +26,15 @@ export function mountInvestmentActions(
         id="invSettings"
         variant="outline"
         size="icon"
+        className="tw:in-[details[data-compact=true]]:px-3!"
         aria-label="Investment settings"
         title="Investment settings"
         onClick={actions.settings}
       >
         <Settings aria-hidden />
+        <span className="tw:hidden tw:in-[details[data-compact=true]]:inline">
+          Investment settings
+        </span>
       </Button>
     </>,
   );

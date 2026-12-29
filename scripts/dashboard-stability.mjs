@@ -196,6 +196,26 @@ try {
         await check(`${name} ${value}`);
       };
       await check("initial");
+      const growth = worth.locator("[data-worth-growth]");
+      await growth.getByText("Net savings", { exact: true }).waitFor();
+      assert.equal(await growth.getByRole("img").count(), 0);
+      assert.equal(await growth.locator("dl").count(), 2);
+      assert.equal(await growth.locator("dd").count(), 8);
+      assert.match(await growth.textContent(), /Earned .* Spent .* Saved /);
+      assert.match(await growth.textContent(), /Partial return/);
+      const notice = growth.getByText(/Unexplained /);
+      assert.equal(
+        await notice.evaluate((node) => {
+          const color = getComputedStyle(node).color;
+          const reference = document.createElement("span");
+          reference.style.color = "var(--finance-warning)";
+          node.append(reference);
+          const expected = getComputedStyle(reference).color;
+          reference.remove();
+          return color === expected;
+        }),
+        true,
+      );
       for (const [index, card] of loading.entries()) {
         for (const dim of ["x", "y", "width", "height"])
           assert.ok(
@@ -212,6 +232,10 @@ try {
       await select("Net worth history", "3m");
       await select("Net worth history", "1m");
       await select("Net worth account", "account:review-portfolio");
+      assert.match(await growth.textContent(), /\+\$80\.00/);
+      assert.match(await growth.textContent(), /\+\$25\.00/);
+      assert.match(await growth.textContent(), /\+\$50\.00/);
+      assert.match(await growth.textContent(), /\+\$5\.00/);
       await select("Group income and spending by", "daily");
       await page.locator("#dashboardFundsDays").selectOption("90");
       await page.waitForTimeout(250);

@@ -113,7 +113,6 @@ export function Worth({
           <p className="pulse-amount pulse-money pulse-headline tw:mt-3 tw:overflow-x-auto">
             {money(value)}
           </p>
-          <p className="tw:text-xs tw:text-subtle">Current net worth</p>
           <div className="tw:mt-2 tw:text-sm tw:tabular-nums">
             <strong
               className={

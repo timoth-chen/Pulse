@@ -67,3 +67,11 @@ Provisional engineering assessment after the connected AI check is 75/80 mandato
 ## December 28 · Dashboard startup
 
 The header previously grew by up to 44 px when reporting controls mounted. The shell now reserves the responsive rows when the session resolves. Chromium recorded one signed-in header height for each of 16 width and theme combinations and passed all 272 card comparisons. WebKit passed 68 comparisons at two widths in both themes. The cache upgrade test retired v330 and preserved unrelated caches. The new startup assertion runs alongside the existing loading, refresh and failure checks.
+
+## December 28 · Net Worth, settings and native Safari
+
+- The demo household reproduced the screenshot exactly. Its Synthetic Bill Cash residual of +700 and Harbour Chequing residual of −44 explain the displayed +656. The personal production windows reconciled independently. Kept the warning visible in the demo.
+- Net Worth now shows two financial groups, one period comparison and a single trend chart. The primary totals retain signed values. The summary identifies partial results and uses warning colour for unexplained movement. Chromium passed 272 geometry checks and WebKit passed 68. The fixture verified an 80 return from 25 realized, 50 unrealized and 5 in dividends. Independent owner approval remains open.
+- The compact actions menu now labels Investment settings. A ten-width, two-theme review covered 110 settings states including Flex setup, workspace preferences, Dashboard and sidebar customization. Profile preferences, protected documents, PIN recovery and invitation redemption passed in isolation.
+- Native Safari WebDriver timed out. A private Safari window on a disposable fixture passed keyboard selection, cancellation, focus return and file upload. Approval posted one 42.10 debit. Reopening the same source identified one exact duplicate and selected zero rows.
+- The replacement token differs from the recovery staging copy. Production scheduling is paused. An authorized isolated scheduled request reached IBKR and returned error 1025. Pulse now pauses automatic retries for access failures. A controlled timeout and recovery preserved the original financial state. The live report, independent security decision and approval remain open.

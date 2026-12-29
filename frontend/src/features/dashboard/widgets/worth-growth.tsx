@@ -1,4 +1,3 @@
-import { Plot } from "../../../components/charts/presentation";
 import {
   dateText,
   money,
@@ -8,90 +7,97 @@ import type { DashboardReport, WorthGrowth } from "../types";
 
 type Summary = DashboardReport["netWorthSummary"];
 
-function explanation(growth: WorthGrowth, change: number) {
-  const { savings, investment, partial } = growth;
+function explanation({ savings, investment, partial }: WorthGrowth) {
   const saved =
     savings < 0
       ? `You spent ${money(-savings)} more than you earned`
       : savings > 0
         ? `You saved ${money(savings)}`
-        : "Net savings were zero";
+        : "You broke even";
   if (investment === null) return `${saved}. Investment return is unavailable.`;
-  const returnText =
+  const subject = partial ? "Tracked investments" : "Investments";
+  const result =
     investment < 0
-      ? `investments lost ${money(-investment)}`
+      ? `lost ${money(-investment)}`
       : investment > 0
-        ? `investments gained ${money(investment)}`
-        : "investment return was zero";
-  if (partial)
-    return `${saved}. The supported investment return was ${signedMoney(investment)}.`;
-  if (savings * investment < 0 && !growth.other) {
-    const offset = change === 0 ? "fully offset" : "partly offset";
-    if (Math.abs(savings) >= Math.abs(investment)) {
-      return savings > 0
-        ? `Your savings of ${money(savings)} ${offset} investment losses of ${money(-investment)}.`
-        : `You overspent by ${money(-savings)}. Investment gains of ${money(investment)} ${offset} that shortfall.`;
-    }
-    return investment > 0
-      ? `Investment gains of ${money(investment)} outweighed ${money(-savings)} in overspending.`
-      : `${saved}, but investment losses of ${money(-investment)} were larger.`;
-  }
-  return `${saved} and ${returnText}.`;
+        ? `gained ${money(investment)}`
+        : "broke even";
+  return `${saved}. ${subject} ${result}.`;
 }
 
-function difference(value: number | null, prior: number | null, rate = false) {
-  if (value === null || prior === null) return "—";
-  const delta = Math.round((value - prior) * 100) / 100;
-  return rate ? `${delta > 0 ? "+" : ""}${delta} pp` : signedMoney(delta);
+function comparison(current: WorthGrowth, prior: WorthGrowth) {
+  const change = (value: number, previous: number, label: string) => {
+    const cents = Math.round(value * 100) - Math.round(previous * 100);
+    return cents
+      ? `${label} ${money(Math.abs(cents) / 100)} ${cents > 0 ? "more" : "less"}`
+      : "";
+  };
+  const comparisons = [
+    change(current.income, prior.income, "Earned"),
+    change(current.expenses, prior.expenses, "Spent"),
+    change(current.savings, prior.savings, "Saved"),
+  ];
+  if (
+    !current.partial &&
+    !prior.partial &&
+    current.investment !== null &&
+    prior.investment !== null
+  ) {
+    const delta =
+      Math.round(current.investment * 100) - Math.round(prior.investment * 100);
+    if (delta)
+      comparisons.push(
+        `Return ${delta > 0 ? "up" : "down"} ${money(Math.abs(delta) / 100)}`,
+      );
+  }
+  return (
+    comparisons.filter(Boolean).join(" · ") ||
+    "No change in the comparable figures."
+  );
 }
 
 function Metrics({
   title,
+  total,
+  label,
   rows,
 }: {
   title: string;
-  rows: [string, number | null, number | null][];
+  total: number | null;
+  label: string;
+  rows: [string, string][];
 }) {
   return (
-    <section className="tw:min-w-0">
-      <h3 className="tw:text-sm tw:font-semibold">{title}</h3>
-      <dl className="tw:mt-1 tw:grid tw:gap-1 tw:text-sm tw:tabular-nums">
-        {rows.map(([label, value, prior], index) => {
-          const rate = label === "Savings rate";
-          return (
-            <div
-              key={label}
-              className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-1"
-            >
-              <dt className="tw:text-subtle">{label}</dt>
-              <dd className="tw:m-0 tw:text-right tw:whitespace-nowrap">
-                <strong
-                  className={
-                    index === 0 && value
-                      ? value < 0
-                        ? "tw:text-negative"
-                        : "tw:text-positive"
-                      : ""
-                  }
-                >
-                  {value === null
-                    ? "—"
-                    : rate
-                      ? `${value}%`
-                      : index === 0 || title === "Investments"
-                        ? signedMoney(value)
-                        : money(value)}
-                </strong>
-                <span className="tw:block tw:text-xs tw:text-subtle">
-                  <span className="tw:sr-only">
-                    Change from previous period{" "}
-                  </span>
-                  {difference(value, prior, rate)}
-                </span>
-              </dd>
-            </div>
-          );
-        })}
+    <section className="tw:min-w-0 tw:border-t tw:border-line tw:pt-2">
+      <h3 className="tw:m-0 tw:text-sm tw:font-semibold">{title}</h3>
+      <dl className="tw:mt-1 tw:grid tw:gap-1 tw:tabular-nums">
+        <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-2">
+          <dt>{label}</dt>
+          <dd
+            className={`tw:m-0 tw:text-right tw:text-lg tw:font-semibold tw:whitespace-nowrap ${
+              total === null
+                ? "tw:text-subtle"
+                : total < 0
+                  ? "tw:text-negative"
+                  : total > 0
+                    ? "tw:text-positive"
+                    : ""
+            }`}
+          >
+            {total === null ? "Unavailable" : signedMoney(total)}
+          </dd>
+        </div>
+        {rows.map(([name, value]) => (
+          <div
+            key={name}
+            className="tw:flex tw:items-baseline tw:justify-between tw:gap-2"
+          >
+            <dt className="tw:text-subtle">{name}</dt>
+            <dd className="tw:m-0 tw:text-right tw:font-medium tw:whitespace-nowrap">
+              {value}
+            </dd>
+          </div>
+        ))}
       </dl>
     </section>
   );
@@ -100,166 +106,63 @@ function Metrics({
 export function Growth({ summary }: { summary: Summary }) {
   const { previous, attribution, staleCount, undatedCount } = summary;
   const { growth, unexplained, change } = attribution;
-  const prior = previous?.growth;
-  const comparable = growth && !growth.partial && !prior?.partial;
-  const compare = (
-    value: number,
-    previousValue: number,
-    higher: string,
-    lower: string,
-  ) => {
-    const delta = Math.round((value - previousValue) * 100) / 100;
-    return delta === 0
-      ? ""
-      : `${money(Math.abs(delta))} ${delta > 0 ? higher : lower}`;
-  };
-  const comparison =
-    growth && prior
-      ? [
-          compare(growth.income, prior.income, "more income", "less income"),
-          compare(
-            growth.expenses,
-            prior.expenses,
-            "more spending",
-            "less spending",
-          ),
-          comparable &&
-            growth.investment !== null &&
-            prior.investment !== null &&
-            compare(
-              growth.investment,
-              prior.investment,
-              "better returns",
-              "worse returns",
-            ),
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
-  const movements: [string, number | null][] = [
-    ["Savings", growth?.savings ?? null],
-    ["Investments", growth?.investment ?? null],
-    ["Other", growth?.other || null],
-    ["Unexplained", unexplained || null],
-  ];
-  const status = [
-    growth?.partial && "Partial attribution",
-    growth?.other && `Other changes ${signedMoney(growth.other)}`,
-    unexplained && `Unexplained ${signedMoney(unexplained)}`,
-    (staleCount || undatedCount) && "Check balance dates",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const gaps = attribution.accounts?.filter((item) => item.unexplained) ?? [];
-  const gap = gaps.length === 1 ? gaps[0] : undefined;
+  const signed = (value?: number | null) =>
+    value == null ? "—" : signedMoney(value);
   return (
     <section
       aria-label="Growth breakdown"
       data-worth-growth
-      className="tw:min-w-0 tw:text-sm"
+      className="tw:grid tw:min-w-0 tw:content-start tw:gap-3 tw:text-sm"
     >
-      <p className="tw:font-medium tw:leading-5 tw:min-h-10">
+      <p className="tw:m-0 tw:font-medium tw:leading-5">
         {growth && change !== null
-          ? explanation(growth, change)
+          ? explanation(growth)
           : "Add opening and closing balances to explain this period."}
       </p>
-      <div className="tw:min-h-10 tw:text-xs tw:leading-5 tw:text-subtle">
-        <p>
-          {status ||
-            (growth ? "Period movement reconciled" : "Attribution unavailable")}
-          {gap &&
-            gap.unexplained === unexplained &&
-            ` · Check ${gap.name} in Accounts`}
-        </p>
-        <p>
-          {previous
-            ? `Compared with ${dateText(previous.start)} – ${dateText(previous.end)} · Net worth ${difference(change, previous.change)}`
-            : "No comparable prior period"}
-        </p>
-        {comparison && <p>{comparison}</p>}
-      </div>
-      <div className="tw:mt-2 tw:grid tw:gap-4 tw:@min-[40rem]:grid-cols-2 tw:overflow-x-auto">
+      <div className="tw:grid tw:gap-3 tw:@min-[40rem]:grid-cols-2">
         <Metrics
           title="Savings"
+          label="Net savings"
+          total={growth?.savings ?? null}
           rows={[
-            ["Net savings", growth?.savings ?? null, prior?.savings ?? null],
-            ["Income", growth?.income ?? null, prior?.income ?? null],
-            ["Net expenses", growth?.expenses ?? null, prior?.expenses ?? null],
-            ["Savings rate", growth?.rate ?? null, prior?.rate ?? null],
+            ["Income", growth ? money(growth.income) : "—"],
+            ["Net expenses", growth ? money(growth.expenses) : "—"],
+            ["Savings rate", growth?.rate == null ? "—" : `${growth.rate}%`],
           ]}
         />
         <Metrics
           title="Investments"
+          label={growth?.partial ? "Partial return" : "Total return"}
+          total={growth?.investment ?? null}
           rows={[
-            [
-              growth?.partial ? "Partial return" : "Total return",
-              growth?.investment ?? null,
-              comparable ? (prior?.investment ?? null) : null,
-            ],
-            [
-              "Realized gain or loss",
-              growth?.realized ?? null,
-              comparable ? (prior?.realized ?? null) : null,
-            ],
-            [
-              "Unrealized change",
-              growth?.unrealized ?? null,
-              comparable ? (prior?.unrealized ?? null) : null,
-            ],
-            [
-              "Dividends and interest",
-              growth?.yield ?? null,
-              comparable ? (prior?.yield ?? null) : null,
-            ],
+            ["Realized gain or loss", signed(growth?.realized)],
+            ["Unrealized change", signed(growth?.unrealized)],
+            ["Dividends and interest", signed(growth?.yield)],
           ]}
         />
       </div>
-      <p className="tw:mt-1 tw:text-xs tw:text-subtle">
-        Changes below each value · pp = percentage points · — unavailable
-      </p>
-      <Plot
-        title="Contributions to net worth change"
-        options={(palette) => {
-          const data = movements.filter(([, value]) => value !== null);
-          const limit = Math.max(
-            1,
-            ...data.map(([, value]) => Math.abs(value ?? 0)),
-          );
-          return {
-            grid: { top: 4, bottom: 4, left: 90, right: 6 },
-            xAxis: { type: "value", min: -limit, max: limit, show: false },
-            yAxis: {
-              type: "category",
-              inverse: true,
-              data: data.map(([label]) => label),
-              axisLine: { onZero: true, lineStyle: { color: palette.muted } },
-              axisTick: { show: false },
-              axisLabel: { color: palette.ink, fontSize: 11 },
-            },
-            tooltip: {
-              trigger: "item",
-              valueFormatter: (value) => signedMoney(Number(value)),
-            },
-            series: [
-              {
-                type: "bar",
-                barMaxWidth: 12,
-                data: data.map(([, value]) => ({
-                  value,
-                  itemStyle: {
-                    color:
-                      value === 0
-                        ? palette.muted
-                        : value && value < 0
-                          ? palette.spending
-                          : palette.income,
-                  },
-                })),
-              },
-            ],
-          };
-        }}
-      />
+      <div className="tw:grid tw:gap-1 tw:text-xs tw:leading-5">
+        {growth?.other ? (
+          <p>Other changes {signedMoney(growth.other)}</p>
+        ) : null}
+        {unexplained ? (
+          <p className="tw:font-medium tw:text-(--finance-warning)">
+            Unexplained {signedMoney(unexplained)} · Check Accounts
+          </p>
+        ) : null}
+        {!unexplained && (staleCount || undatedCount) ? (
+          <p className="tw:text-subtle">Check balance dates in Accounts</p>
+        ) : null}
+        {growth && previous ? (
+          <div className="tw:border-t tw:border-line tw:pt-2">
+            <p className="tw:text-subtle">
+              Compared with {dateText(previous.start)} –{" "}
+              {dateText(previous.end)}
+            </p>
+            <p>{comparison(growth, previous.growth)}</p>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
