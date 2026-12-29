@@ -49,6 +49,7 @@ test('connected and scheduled retrieval stage evidence once and require separate
   const text = report({transactions: transaction});
   let returned = text;
   let saves = 0;
+  const originalReport = model.report;
   t.mock.method(model, 'report', async () => returned);
   const routesInstalled = require('../backend/src/modules/investments/ibkr-flex-routes')(app, {
     requireAuth: () => {},
@@ -127,6 +128,25 @@ test('connected and scheduled retrieval stage evidence once and require separate
   const rejected = await send('/sync');
   assert.equal(rejected.status, 400);
   assert.match(rejected.payload.error, /reconcile/);
+  assert.deepEqual(d, before);
+
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    assert.match(options.headers['User-Agent'], /^Pulse\/.* Node.js\//);
+    return new Response('<FlexStatementResponse><Status>Fail</Status><ErrorCode>1025</ErrorCode></FlexStatementResponse>');
+  });
+  t.mock.method(model, 'report', originalReport);
+  await routesInstalled.tick();
+  const [paused] = JSON.parse(fs.readFileSync(connectionFile));
+  assert.equal(paused.enabled, false);
+  assert.match(paused.lastError, /too many failed attempts/);
+  assert.deepEqual(d, before);
+  assert.equal(fetch.mock.callCount(), 1);
+  await send('', {queryId:'77', enabled:false});
+  fetch.mock.mockImplementation(async () => { throw new DOMException('Timeout', 'TimeoutError'); });
+  assert.equal((await send('/sync')).status, 400);
+  assert.deepEqual(d, before);
+  t.mock.method(model, 'report', async () => text);
+  assert.equal((await send('/sync')).payload.result.status, 'saved');
   assert.deepEqual(d, before);
 });
 

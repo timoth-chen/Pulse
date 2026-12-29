@@ -4,13 +4,42 @@ const BASE='https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebServi
 const date=v=>{const s=String(v||'').slice(0,8),out=s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(!/^\d{8}$/.test(s)||!require('../payroll/payroll').validDate(out))throw Error('IBKR report has an invalid date.');return out;};
 const number=(v,label)=>{if(v===undefined||v===null||v===''||!Number.isFinite(Number(v)))throw Error('IBKR report is missing '+label+'.');return Number(v);};
 function xml(text){if(typeof text!=='string'||text.length>12*1024*1024||/<!DOCTYPE|<!ENTITY/i.test(text)||XMLValidator.validate(text)!==true)throw Error('IBKR returned invalid or oversized XML.');return new XMLParser({ignoreAttributes:false,attributeNamePrefix:'',parseAttributeValue:false,parseTagValue:false,processEntities:false}).parse(text);}
-async function report({token,queryId},{fetchText=async url=>{try{const r=await fetch(url,{signal:AbortSignal.timeout(25000),redirect:'error'});if(!r.ok)throw Error();return await r.text();}catch{throw Error('Could not reach IBKR. Previous balances are unchanged.');}},wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+async function fetchStatement(url) {
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': `Pulse/3.3 Node.js/${process.versions.node}` },
+      signal: AbortSignal.timeout(25000),
+      redirect: 'error',
+    });
+    if (!response.ok) throw Error();
+    return await response.text();
+  } catch {
+    throw Error('Could not reach IBKR. Previous balances are unchanged.');
+  }
+}
+async function report({token,queryId},{fetchText=fetchStatement,wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  const request=await fetchText(BASE+'/SendRequest?'+new URLSearchParams({t:token,q:queryId,v:'3'})),response=xml(request).FlexStatementResponse;
- if(response?.Status!=='Success'||!/^\d+$/.test(response.ReferenceCode||''))throw Error(serviceError(response));
- await wait(4000);for(let attempt=0;attempt<6;attempt++){const text=await fetchText(BASE+'/GetStatement?'+new URLSearchParams({t:token,q:response.ReferenceCode,v:'3'})),parsed=xml(text);if(parsed.FlexQueryResponse)return text;const error=parsed.FlexStatementResponse;if(!['1001','1003','1004','1005','1006','1007','1008','1009','1018','1019','1021'].includes(String(error?.ErrorCode)))throw Error(serviceError(error));if(attempt<5)await wait(8000);}
+ if(response?.Status!=='Success'||!/^\d+$/.test(response.ReferenceCode||''))throw serviceError(response);
+ await wait(4000);for(let attempt=0;attempt<6;attempt++){const text=await fetchText(BASE+'/GetStatement?'+new URLSearchParams({t:token,q:response.ReferenceCode,v:'3'})),parsed=xml(text);if(parsed.FlexQueryResponse)return text;const error=parsed.FlexStatementResponse;if(!['1001','1003','1004','1005','1006','1007','1008','1009','1018','1019','1021'].includes(String(error?.ErrorCode)))throw serviceError(error);if(attempt<5)await wait(8000);}
  throw Error('IBKR is still preparing the report. Pulse will retry later; previous balances are unchanged.');
 }
-function serviceError(r){const code=String(r?.ErrorCode||'');return ({'1012':'IBKR Flex token expired. Generate a new token and update this connection.','1013':'IBKR rejected the server IP address. Check the token’s IP restriction.','1014':'IBKR Query ID is invalid. Check the Activity Flex Query ID.','1015':'IBKR Flex token is invalid. Update the connection token.'})[code]||'IBKR could not provide the report'+(/^\d+$/.test(code)?' (code '+code+')':'')+'. Previous balances are unchanged.';}
+function serviceError(response) {
+  const code = String(response?.ErrorCode || '');
+  const accessErrors = {
+    '1012': 'IBKR Flex token expired. Generate a new token and update this connection.',
+    '1013': 'IBKR rejected the server IP address. Check the token’s IP restriction.',
+    '1014': 'IBKR Query ID is invalid. Check the Activity Flex Query ID.',
+    '1015': 'IBKR Flex token is invalid. Update the connection token.',
+    '1025': 'IBKR stopped retrieval after too many failed attempts. Check the Flex configuration and wait for access to resume.',
+  };
+  if (accessErrors[code]) {
+    const error = new Error(accessErrors[code] + ' Nightly retrieval paused.');
+    error.pauseRetrieval = true;
+    return error;
+  }
+  const detail = /^\d+$/.test(code) ? ' (code ' + code + ')' : '';
+  return new Error('IBKR could not provide the report' + detail + '. Previous balances are unchanged.');
+}
 function parse(text,brokerAccountId,{singleAccount=false}={}){const root=xml(text).FlexQueryResponse,statements=list(root?.FlexStatements?.FlexStatement),matches=statements.filter(s=>s.accountId===brokerAccountId),s=matches[0];if(!s)throw Error('The Flex report does not include the linked IBKR account. Check the query’s account selection.');
  if(matches.length!==1)throw Error('The Flex report repeats the linked account. Select one statement per account.');
  if(singleAccount&&statements.length!==1)throw Error('Use a Flex query for one broker account to protect other account records.');

@@ -38,7 +38,7 @@ module.exports=(app,{requireAuth,getDb,readDb,saveDb,directory,schedulerNotBefor
    return {status:result.status,date:result.date,stageId:result.stage?.id};
   }catch(e){
    const message=String(e.message||'IBKR sync failed.').split(c.token).join('[redacted]').slice(0,300);
-   if(stillAuthorized())update(accountId,{lastError:message});
+   if(stillAuthorized())update(accountId,{lastError:message,...(e.pauseRetrieval&&{enabled:false})});
    throw Error(message);
   }finally{busy=false;}
  }
