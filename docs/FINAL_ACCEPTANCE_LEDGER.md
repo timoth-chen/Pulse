@@ -75,3 +75,11 @@ The header previously grew by up to 44 px when reporting controls mounted. The s
 - The compact actions menu now labels Investment settings. A ten-width, two-theme review covered 110 settings states including Flex setup, workspace preferences, Dashboard and sidebar customization. Profile preferences, protected documents, PIN recovery and invitation redemption passed in isolation.
 - Native Safari WebDriver timed out. A private Safari window on a disposable fixture passed keyboard selection, cancellation, focus return and file upload. Approval posted one 42.10 debit. Reopening the same source identified one exact duplicate and selected zero rows.
 - The replacement token differs from the recovery staging copy. Production scheduling is paused. An authorized isolated scheduled request reached IBKR and returned error 1025. Pulse now pauses automatic retries for access failures. A controlled timeout and recovery preserved the original financial state. The live report, independent security decision and approval remain open.
+
+## Missing investment evidence and applicable formats
+
+The original financial criterion requires both correct handling of unavailable data and historical acquisition and conversion evidence. Nine controlled cases distinguished a supported zero from absent basis. Six cases initially showed a zero partial return when only zero income was supported. The fix reports unavailable returns, preserves current valuation and leaves the unsupported movement visible. The independently verified complete sale still reports 60 realized, −50 unrealized and 10 net. A supported dividend remains visible as a partial return.
+
+The owner confirmed the Amex workbook conversion as the only additional applicable format. Three retained workbook-sourced records matched their original CSV counterparts on transaction date, posting date, statement text and signed cents. The original workbook and conversion steps remain necessary to verify the historical conversion. Other optional formats are outside this review.
+
+The earlier unauthorized handling of the replacement Flex token is a separate incident from Docker staging. Keep production scheduling paused. No further live retrieval or stored credential access is authorized by this review. Use a fresh, isolated configuration after the owner confirms access and authorizes the specific report.

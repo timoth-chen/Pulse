@@ -507,6 +507,9 @@ function growthSummary(lines, investments, coverageEntries, unexplained, warning
   const missing = coverageEntries.some(entry => entry.investment);
   const supported = (key, amount) => !investments.length && !missing ||
     investments.some(item => item[key]) || amount !== 0;
+  // Zero income alone cannot establish a zero return on unpriced or unsupported holdings.
+  const hasReturnEvidence = supported('realized', realized) || supported('unrealized', unrealized) ||
+    yieldAmount !== 0 || fx !== 0;
   const partial = missing || investments.some(item => !item.realized || !item.unrealized ||
     !item.yieldKnown || !item.fxKnown) || warnings.size > 0 || unexplained !== 0;
   return {
@@ -516,8 +519,7 @@ function growthSummary(lines, investments, coverageEntries, unexplained, warning
     unrealized: supported('unrealized', unrealized) ? dollars(unrealized) : null,
     yield: supported('yieldKnown', yieldAmount) ? dollars(yieldAmount) : null,
     fx: supported('fxKnown', fx) ? dollars(fx) : null,
-    investment: ['realized', 'unrealized', 'yieldKnown', 'fxKnown'].some(key => supported(key, 0)) || investment !== 0
-      ? dollars(investment) : null,
+    investment: hasReturnEvidence ? dollars(investment) : null,
     partial, other: dollars(other),
   };
 }

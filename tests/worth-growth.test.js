@@ -73,6 +73,28 @@ test('current balance, acquisition evidence and a one-cent residual are independ
   assert.equal(result.unexplained, 0.01);
 });
 
+test('zero income does not turn missing purchase evidence into a zero return', () => {
+  const db = scenario(0, 0, 10);
+  db.investmentActivities[0].netCashAmount = null;
+  const result = report(db);
+  assert.equal(result.growth.yield, 0);
+  assert.equal(result.growth.realized, null);
+  assert.equal(result.growth.unrealized, null);
+  assert.equal(result.growth.investment, null);
+  assert.equal(result.growth.partial, true);
+  assert.equal(result.unexplained, 10);
+  assert.equal(result.accounts.find(row => row.key === 'account:fund').closing.amount, 5010);
+
+  db.investmentActivities.push({
+    id: 'income', accountId: 'fund', date: '2026-11-21', currency: 'CAD',
+    activityType: 'Dividend', netCashAmount: 5,
+  });
+  const withIncome = report(db);
+  assert.equal(withIncome.growth.investment, 5);
+  assert.equal(withIncome.growth.partial, true);
+  assert.equal(withIncome.unexplained, 5);
+});
+
 test('a full sale reverses opening gains, with income counted exactly once', () => {
   const db = scenario(5200, 3400, 250);
   db.investmentActivities[0].netCashAmount = -4000;
