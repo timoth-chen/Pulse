@@ -200,7 +200,8 @@ try {
       await growth.getByText("Net savings", { exact: true }).waitFor();
       assert.equal(await growth.getByRole("img").count(), 0);
       assert.equal(await growth.locator("dl").count(), 2);
-      assert.equal(await growth.locator("dd").count(), 8);
+      assert.equal(await growth.locator("dd").count(), 9);
+      await growth.getByText("Currency movement").waitFor();
       assert.match(await growth.textContent(), /Earned .* Spent .* Saved /);
       assert.match(await growth.textContent(), /Partial return/);
       const notice = growth.getByText(/Unexplained /);

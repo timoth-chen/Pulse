@@ -2,7 +2,7 @@
 const {validDate}=require('../payroll/payroll');
 const {ownerMatches,recordOwners}=require('../../app/owner-scope');
 const {recurring}=require('../forecast/dates');
-const {ownerConfirmedAsOf,cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,transferEntries}=require('./scheduled-transfers');
+const {cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,transferEntries}=require('./scheduled-transfers');
 const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'});
 
 function install(app,{requireAuth,getDb,readDb,saveDb,id}){
@@ -13,7 +13,16 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   const from=month+'-01',end=new Date(from+'T12:00:00Z');end.setUTCMonth(end.getUTCMonth()+1,0);
   const to=end.toISOString().slice(0,10),start=today>from?today:from,db=getDb(),view=readDb(req);
   const accounts=db.accounts.filter(a=>!a.archived&&cashTypes.includes(a.type)).map(a=>({id:a.id,name:a.name,type:a.type,owners:recordOwners(a,db)}));
-  const events=transferEntries(db,view,from,to,owner,req.user.name,today).filter(item=>!item.cancelled);
+  const entries=transferEntries(db,view,from,to,owner,req.user.name,today,{includeUndated:true}).filter(item=>!item.cancelled);
+  const events=entries.filter(item=>item.date);
+  const undatedEntries=entries.filter(item=>!item.date&&!item.paid);
+  const confirmedUndated=entries.filter(item=>!item.date&&item.paid&&item.ownerConfirmedAsOf);
+  const unscheduledBills=require('./schedule').unscheduledBills(view,today).map(bill=>({
+    billId:bill.id,label:bill.name,kind:'Bill',date:'',frequency:bill.frequency,category:bill.category,
+    direction:bill.direction==='incoming'?'in':'out',person:bill.person,estimated:bill.kind==='variable',
+    paymentAccount:view.accounts.find(a=>a.id===bill.payFromAccountId)?.name,
+    ...require('./cost').amounts(bill)
+  }));
   {
    const asOf=today>to?to:today;
    const days=1+Math.round((Date.parse(to)-Date.parse(asOf))/86400000);
@@ -41,7 +50,7 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
      direction:(bill.direction||source?.direction)==='incoming'?'in':card?'card':'out',
      kind:card?'Charge to card':cardPayment?'Card payment':bill.type==='loan'?'Loan payment':'Bill',
      paymentAccount:account?.name,paymentAccountId:bill.type==='credit-card'?bill.id:undefined,category:bill.category||source?.category||(cardPayment?cardIdentity.name:undefined),categoryIdentity:cardPayment?cardIdentity:undefined,estimated:!!bill.estimate,
-     billId:source?.id,dueDate:bill.dueDate||bill.date,transactionId:bill.transactionId,
+     billId:source?.id,person:source?.person,paymentId:bill.type==='paid'&&!bill.ownerConfirmedAsOf?bill.id:undefined,dueDate:bill.dueDate||bill.date,transactionId:bill.transactionId,
      paid:bill.type==='paid',amountConfirmed:!!bill.amountConfirmed,settlementStatus:bill.settlementStatus,priority:bill.priority,
      ownerConfirmedAsOf:bill.ownerConfirmedAsOf,
      paymentMethod:bill.paymentMethod,providerDueDate:bill.providerDueDate,
@@ -66,10 +75,9 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
    if(!t.pending&&!t.hidden&&name&&name.length<=120&&!generic&&
      /interac|e[- ]?transfer/i.test([t.originalStatement,t.originalName,t.notes,t.transactionType].join(' '))&&t.amount)contacts[t.amount>0?'from':'to'].add(name);
   }
-  const unscheduled=(db.scheduledTransfers||[]).filter(row=>!row.date&&visible(row,owner,req.user.name)&&
-   !ownerConfirmedAsOf(row,null,today));
+  const unscheduled=undatedEntries.map(entry=>entry.transfer);
   const transfers=(db.scheduledTransfers||[]).filter(row=>events.some(event=>event.id===row.id));
-  res.json({events,unscheduled:unscheduled.filter(row=>!row.cancelledOn),transfers,obligations:availableObligations(db,owner,today),
+  res.json({events,unscheduled,unscheduledBills,undatedEntries,confirmedUndated,transfers,obligations:availableObligations(db,owner,today),
    purposes:[...purposes.values()],accounts,people:db.users.map(user=>user.name),contacts:{from:[...contacts.from].slice(0,25),to:[...contacts.to].slice(0,25)},
    categories:require('../categories/categories').categoryCatalog(db).filter(c=>['expense','income'].includes(c.type))});
  });
@@ -82,6 +90,8 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
   if(endDate&&(!validDate(endDate)||!validDate(date)||endDate<date||frequency==='once')){
    return res.status(400).json({error:'Choose an end date on or after the first payment date for a repeating transfer.'});
   }
+  if(existing&&Object.keys(existing.ownerConfirmations||{}).length)
+   return res.status(409).json({error:'Undo the owner confirmation before editing this transfer.'});
   if(existing?.cancelledOn)return res.status(409).json({error:'This transfer has already been cancelled.'});
   if(existing && db.transactions.some(tx=>tx.splits?.some(part=>part.settlement?.transferId===existing.id)))
    return res.status(409).json({error:'Remove the linked settlement before editing this transfer.'});
@@ -128,15 +138,30 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
  });
  app.put(route+'/transfers/:id/occurrence',requireAuth,(req,res)=>{
   const db=getDb(),row=db.scheduledTransfers.find(item=>item.id===req.params.id),{date,paid}=req.body;
+  if(row&&!row.date&&!row.cancelledOn&&!row.obligationId&&canSeeTransfer(row,req.user.name)&&date===null&&typeof paid==='boolean'){
+   const history=row.ownerConfirmations||={};
+   if(paid){
+    history.undated||={actor:req.user.name,asOf:localDay.format(new Date())};
+   }else if(history.undated){
+    (row.confirmationCorrections||=[]).push({previous:history.undated,contact:row.contact,amount:row.amount,
+     actor:req.user.name,at:new Date().toISOString()});
+    delete history.undated;
+   }
+   row.revision=(row.revision||0)+1;
+   saveDb();return res.json({item:row});
+  }
   if(!row?.date||row.cancelledOn||row.obligationId||!canSeeTransfer(row,req.user.name)||typeof paid!=='boolean'||!validDate(date)||(row.endDate&&date>row.endDate)||!recurring(row.date,row.frequency,date,date).length)return res.status(400).json({error:'Choose a valid unlinked transfer occurrence.'});
   const dates=new Set(row.paidDates||[]);
   if(db.transactions.some(tx=>tx.splits?.some(part=>part.settlement?.transferId===row.id&&part.settlement.dueDate===date)))
    return res.status(409).json({error:'This occurrence has a posted settlement. Correct it on the bank transaction.'});
   if(paid)dates.add(date);else {
    dates.delete(date);
-   if(row.ownerConfirmations)delete row.ownerConfirmations[date];
+   if(row.ownerConfirmations?.[date]){
+    (row.confirmationCorrections||=[]).push({previous:row.ownerConfirmations[date],date,actor:req.user.name,at:new Date().toISOString()});
+    delete row.ownerConfirmations[date];
+   }
   }
-  row.paidDates=[...dates].sort();saveDb();res.json({item:row});
+  row.revision=(row.revision||0)+1;row.paidDates=[...dates].sort();saveDb();res.json({item:row});
  });
 }
 module.exports={install};

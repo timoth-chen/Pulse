@@ -160,3 +160,9 @@ The default overview stayed at half width above expanded Net Worth because a nes
 The recommended Dashboard uses a stable Net Worth row, always-visible signed components and a separate account evidence view. The new geometry test checks loading, period changes, selections, forecast actions, reminders, failures and recovery. The owner review remains open.
 
 The ledger now exposes a scoped posting-status menu. The audit event preserves manual changes and bank confirmation retains the original authorization. An updated loan anchor preserves earlier installment observations. The outstanding evidence and native browser gates are tracked in [the acceptance ledger](FINAL_ACCEPTANCE_LEDGER.md).
+
+## December 29 · Calendar, Bills, Budget and ledger
+
+A saved bill confirmation could leave the payment dialog open. The editor now reloads the authoritative agenda after the write. Browser verification covered a saved confirmation, reopening, scheduling, cancellation and a four-part payment with an allocation-specific tag. Ledger text bounds now wrap within their cells at narrow component widths.
+
+A later silver refresh used to remove the evidence for an earlier capture. The valuation path now retains the original dated quote and validates it against the original observation. Verified shared charges use the personal allocation for Budget, with funding and reimbursement evidence visible separately. The financial tests cover below-target and above-target bills, prior-period preservation and an undated external commitment.

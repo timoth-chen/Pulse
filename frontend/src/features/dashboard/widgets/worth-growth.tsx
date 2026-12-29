@@ -1,3 +1,5 @@
+import { ChartNoAxesCombined, Wallet } from "lucide-react";
+import { accountPath } from "../../../app/shell/routes";
 import {
   dateText,
   money,
@@ -68,15 +70,22 @@ function Metrics({
   rows: [string, string][];
 }) {
   return (
-    <section className="tw:min-w-0 tw:border-t tw:border-line tw:pt-2">
-      <h3 className="tw:m-0 tw:text-sm tw:font-semibold">{title}</h3>
+    <section className="tw:min-w-0 tw:rounded-xl tw:bg-primary/5 tw:p-3">
+      <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-1.5 tw:text-sm tw:font-semibold">
+        {title === "Savings" ? (
+          <Wallet size={16} aria-hidden />
+        ) : (
+          <ChartNoAxesCombined size={16} aria-hidden />
+        )}
+        {title}
+      </h3>
       <dl className="tw:mt-1 tw:grid tw:gap-1 tw:tabular-nums">
-        <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-2">
+        <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-2">
           <dt>{label}</dt>
           <dd
-            className={`tw:m-0 tw:text-right tw:text-lg tw:font-semibold tw:whitespace-nowrap ${
+            className={`tw:m-0 tw:text-right tw:text-xl tw:font-semibold tw:whitespace-nowrap ${
               total === null
-                ? "tw:text-subtle"
+                ? "tw:text-(--finance-warning)"
                 : total < 0
                   ? "tw:text-negative"
                   : total > 0
@@ -106,6 +115,39 @@ function Metrics({
 export function Growth({ summary }: { summary: Summary }) {
   const { previous, attribution, staleCount, undatedCount } = summary;
   const { growth, unexplained, change } = attribution;
+  const components = new Map<string, number>();
+  const labels: Record<string, string> = {
+    boundary: "Transfers in and out",
+    revaluation: "Asset values and accruals",
+    sharedFunding: "Shared purchases",
+    sharedSettlement: "Shared payments",
+    balanceAdjustment: "Balance corrections",
+    coverage: "Account coverage",
+    principal: "Debt principal",
+    internal: "Internal movements",
+  };
+  for (const row of attribution.rows) {
+    if (
+      [
+        "employment",
+        "otherIncome",
+        "cashback",
+        "expenses",
+        "fees",
+        "realized",
+        "unrealized",
+        "dividends",
+        "interest",
+        "fx",
+      ].includes(row.kind)
+    )
+      continue;
+    const label = labels[row.kind] || row.label;
+    components.set(
+      label,
+      (components.get(label) || 0) + Math.round(row.amount * 100),
+    );
+  }
   const signed = (value?: number | null) =>
     value == null ? "—" : signedMoney(value);
   return (
@@ -138,13 +180,36 @@ export function Growth({ summary }: { summary: Summary }) {
             ["Realized gain or loss", signed(growth?.realized)],
             ["Unrealized change", signed(growth?.unrealized)],
             ["Dividends and interest", signed(growth?.yield)],
+            ["Currency movement", signed(growth?.fx)],
           ]}
         />
       </div>
       <div className="tw:grid tw:gap-1 tw:text-xs tw:leading-5">
-        {growth?.other ? (
-          <p>Other changes {signedMoney(growth.other)}</p>
-        ) : null}
+        {growth && components.size > 0 && (
+          <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-0.5 tw:tabular-nums">
+            {Array.from(
+              components,
+              ([label, cents]) =>
+                cents !== 0 && (
+                  <span key={label}>
+                    {label}{" "}
+                    <strong className="tw:whitespace-nowrap">
+                      {signedMoney(cents / 100)}
+                    </strong>
+                  </span>
+                ),
+            )}
+          </div>
+        )}
+        {summary.account && (
+          <a className="pulse-context-link" href={accountPath(summary.account)}>
+            {
+              summary.accountOptions.find(
+                (option) => option.value === summary.account,
+              )?.label
+            }
+          </a>
+        )}
         {unexplained ? (
           <p className="tw:font-medium tw:text-(--finance-warning)">
             Unexplained {signedMoney(unexplained)} · Check Accounts

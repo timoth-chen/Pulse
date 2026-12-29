@@ -194,3 +194,44 @@ test('a past card payment requires post-due statement evidence to show as overdu
   });
   assert.deepEqual(response.payload.events.find(row => row.label === card.name).priority, cardRow().priority);
 });
+
+test('undated bills and both sides of a transfer share an agenda and Calendar without a forecast date',()=>{
+ const db=emptyDb();
+ db.users=[{name:'Avery'},{name:'Morgan'}];
+ db.accounts=[{id:'bank',name:'Bank',type:'checking',person:'Avery',balanceAsOf:today,balance:3000}];
+ db.bills=[{id:'power',name:'Power',category:'Utilities',amount:100,person:'Avery',frequency:'monthly',payFromAccountId:'bank'}];
+ db.scheduledTransfers=[
+  {id:'hydro',label:'Insurance',date:null,frequency:'once',contact:'Parent',fromPerson:'Avery',amount:2164,fromAccountId:'bank',
+   ownerConfirmations:{undated:{actor:'Avery',asOf:today}}},
+  {id:'share',label:'Share',date:null,frequency:'once',fromPerson:'Avery',toPerson:'Morgan',amount:60}
+ ];
+ const run=routeContext(db);
+ const read=scopeOwner=>run('get /api/cash-calendar',{},{month:'2026-12',today,scopeOwner}).payload;
+ assert.deepEqual(read('Avery').undatedEntries.map(row=>row.id),['share']);
+ const undo=run('put /api/cash-calendar/transfers/:id/occurrence',{date:null,paid:false});
+ assert.equal(undo.status,200);
+ assert.equal(undo.payload.item.confirmationCorrections[0].previous.asOf,today);
+ assert.equal(read('Avery').unscheduledBills[0].label,'Power');
+ assert.equal(read('Avery').undatedEntries.find(row=>row.id==='hydro').remaining,2164);
+ assert.deepEqual(read('Morgan').undatedEntries.map(row=>[row.id,row.direction]),[['share','in']]);
+ assert.equal(read('Morgan').unscheduledBills.length,0);
+ assert.equal(agenda(scopedDb(db,'Avery'),today).unscheduledBills[0].id,'power');
+ assert.equal(calendar.fundingEvents(db,'bank',today,next,'Avery').length,0);
+ assert.equal(db.transactions.length,0);
+ assert.equal(db.scheduledTransfers.length,2);
+});
+test('a variable estimate and an imported actual have independent monthly and future values',()=>{
+ const db=emptyDb();
+ db.users=[{name:'Avery'}];
+ db.bills=[{id:'hydro',name:'Power',category:'Utilities',kind:'variable',amount:100,person:'Avery',frequency:'monthly',nextDueDate:first}];
+ const run=routeContext(db);
+ const write=(dueDate,amount,applyTo)=>run('put /api/bills/:id/occurrence-amount',{dueDate,amount,applyTo},{scopeOwner:'Avery'});
+ assert.equal(write(first,85,'estimate').payload.amountConfirmed,false);
+ assert.equal(write(first,126,'occurrence').payload.amountConfirmed,true);
+ assert.equal(write(next,110,'future').payload.amount,110);
+ const bill=db.bills[0];
+ const cost=require('../backend/src/modules/bills/cost');
+ assert.deepEqual([cost(bill,first),cost(bill,next),cost(bill,after)],[126,110,110]);
+ assert.equal(bill.amount,100);
+ assert.equal(bill.estimateOverrides[first],85);
+});

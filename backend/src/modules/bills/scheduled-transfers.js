@@ -116,7 +116,7 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
     new Set(posted.map(id => db.transactions.find(tx => tx.id === id)?.accountId)).size < 2;
   const confirmedAsOf=ownerConfirmedAsOf(row,date,today);
   const recorded=remaining===0&&posted.length>0;
-  if(confirmedAsOf)remaining=0;
+  if(confirmedAsOf||paid)remaining=0;
   const settled=remaining===0;
   return {id:row.id,date, label:row.label, amount:row.amount, remaining, paid:paid||settled,
    settled,recorded,counterpartPending,...(confirmedAsOf&&!recorded&&{ownerConfirmedAsOf:confirmedAsOf}),

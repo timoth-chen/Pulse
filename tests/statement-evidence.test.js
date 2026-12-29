@@ -74,6 +74,16 @@ test("a verified consecutive daily statement moves the opening close forward by 
   assert.equal(result().components.stockMark, 15);
   assert.equal(result().rounding, 0);
   const daily = db.investmentImports[2];
+  const repeated=[{date:'2026-06-03',amount:140},{date:'2026-06-04',amount:155}];
+  db.investmentImports[1].brokerStatement.end='2026-06-04';
+  db.balanceHistory=['2026-06-02','2026-06-03'].map(date=>({
+    key:'account:demo',person:'Avery',at:date+'T12:00:00Z',balanceCents:14000
+  }));
+  const carried=()=>interval(db,account,repeated,'2026-06-03','2026-06-04');
+  assert.equal(carried().components.stockMark,15);
+  db.balanceHistory[0].balanceCents=13999;
+  assert.equal(carried(),undefined);
+  db.investmentImports[1].brokerStatement.end='2026-06-03';
   daily.brokerStatement.opening = 129;
   assert.equal(result(), undefined);
   daily.brokerStatement.opening = 130;

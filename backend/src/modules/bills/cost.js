@@ -3,7 +3,8 @@
 function amounts(bill, date) {
   const override = date && bill.occurrenceAmounts?.[date];
   const effective = date && bill.amountPeriods?.findLast(period => period.from <= date);
-  const base = Math.round(Number(override ?? effective?.amount ?? bill.amount ?? bill.lastAmount ?? 0) * 100);
+  const estimate = date && bill.estimateOverrides?.[date];
+  const base = Math.round(Number(override ?? estimate ?? effective?.amount ?? bill.amount ?? bill.lastAmount ?? 0) * 100);
   const fee = Math.round(base * Number(bill.processingFeePercent || 0) / 100);
   return {
     baseAmount: base / 100,

@@ -288,6 +288,7 @@ test("Dashboard separates scheduled bill contributions from configured allocatio
   });
   const covered = dashboardBudget(data, month, "2026-11-08");
   assert.equal(covered.configuredAllocation, 800);
-  assert.equal(covered.scheduledBillAllocation, 0);
-  assert.equal(covered.overall.planned, 800);
+  assert.equal(covered.scheduledBillAllocation, 160.25);
+  assert.equal(covered.fixed.planned, 160.25);
+  assert.equal(covered.overall.planned, 960.25);
 });

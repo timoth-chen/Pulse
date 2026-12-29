@@ -1,3 +1,4 @@
+import { accountPath } from "../../../app/shell/routes";
 import { valueHistoryChart } from "../../../components/charts/options";
 import { Plot, ValuesTable } from "../../../components/charts/presentation";
 import { Disclosure, Metric } from "../../../components/financial/display";
@@ -80,9 +81,15 @@ export function Worth({
     <Panel
       id="networth"
       action={
-        <ActionLink run={run} view="accounts">
-          Account details
-        </ActionLink>
+        account ? (
+          <a className="pulse-context-link" href={accountPath(account)}>
+            Account details
+          </a>
+        ) : (
+          <ActionLink run={run} view="accounts">
+            Account details
+          </ActionLink>
+        )
       }
     >
       <div className="tw:grid tw:gap-4 tw:@min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">

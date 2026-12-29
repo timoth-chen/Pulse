@@ -62,7 +62,11 @@ type SettlementOptions = {
   })[];
 };
 type DraftPart = Omit<SplitPart, "amount"> & { key: string; amount: string };
+
+import { TagPicker, uniqueTags } from "./tag-picker";
+
 type EditorOptions = {
+  loadTags: () => Promise<string[]>;
   original: SplitPart[];
   initial?: SplitPart[];
   category: string;
@@ -150,10 +154,27 @@ function SplitEditor(props: EditorProps) {
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState<"replace" | "remove" | null>(null);
   const [undo, setUndo] = useState<{ index: number; part: DraftPart }>();
+  const [tagOptions, setTagOptions] = useState<string[]>();
+  const [tagError, setTagError] = useState("");
+  const loadTags = () => {
+    setTagError("");
+    void props
+      .loadTags()
+      .then(setTagOptions)
+      .catch(() => setTagError("Could not load tags."));
+  };
   const [links, setLinks] = useState<SettlementOptions>();
   const [linkError, setLinkError] = useState("");
   useEffect(() => {
     let active = true;
+    props
+      .loadTags()
+      .then((tags) => {
+        if (active) setTagOptions(tags);
+      })
+      .catch(() => {
+        if (active) setTagError("Could not load tags.");
+      });
     props
       .loadSettlements?.()
       .then((options) => {
@@ -168,7 +189,7 @@ function SplitEditor(props: EditorProps) {
     return () => {
       active = false;
     };
-  }, [props.loadSettlements, props.setRevision]);
+  }, [props.loadSettlements, props.setRevision, props.loadTags]);
   const choices = useMemo(
     () =>
       props.categories.map((category) => ({
@@ -477,18 +498,16 @@ function SplitEditor(props: EditorProps) {
                       onChange={(person) => update(part.key, { person })}
                     />
                   </div>
-                  <label>
-                    Tags (comma separated)
-                    <input
-                      className="pulse-field"
-                      value={part.tags ?? ""}
-                      onChange={(event) =>
-                        update(part.key, {
-                          tags: event.currentTarget.value,
-                        })
-                      }
-                    />
-                  </label>
+                  <TagPicker
+                    values={uniqueTags((part.tags || "").split(/[,;]/))}
+                    choices={tagOptions}
+                    disabled={false}
+                    error={tagError}
+                    retry={loadTags}
+                    onChange={(values) =>
+                      update(part.key, { tags: values.join(", ") })
+                    }
+                  />
                   <label>
                     Note
                     <textarea
@@ -711,7 +730,7 @@ export function mountSplitEditor(
         ...part,
         amount: cadAmount(amount),
         tags: tags
-          ?.split(",")
+          ?.split(/[,;]/)
           .map((tag) => tag.trim())
           .filter(Boolean)
           .join(", "),
@@ -726,7 +745,9 @@ export function mountSplitEditor(
         sum !== Math.round(amount * 100)
       )
         throw new Error(
-          "Enter two nonzero parts or one linked settlement that matches the transaction total.",
+          sum !== Math.round(amount * 100)
+            ? `Unallocated ${signedMoney((Math.round(amount * 100) - sum) / 100)}. Adjust the parts to match the total.`
+            : "Enter two nonzero parts or one linked settlement that matches the transaction total.",
         );
       return parts;
     },

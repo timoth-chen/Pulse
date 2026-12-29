@@ -93,6 +93,8 @@ module.exports = function registerTransactionWriteRoutes(
       return res.status(400).json({ error: "Choose transactions and changes." });
     const fields = Object.entries(changes);
     if (fields.some(([field, value]) =>
+      field==="addTags" ? !Array.isArray(value)||!value.length||value.length>100||
+        value.some(tag=>typeof tag!=="string"||!tag.trim()||tag.length>100||/[,;]/.test(tag))||changes.tags!==undefined :
       ["reviewed","hidden"].includes(field) ? typeof value !== "boolean" :
       !["category","person","tags"].includes(field) || typeof value !== "string" || value.length > 1000,
     )) return res.status(400).json({ error: "Unsupported bulk change." });
@@ -105,10 +107,18 @@ module.exports = function registerTransactionWriteRoutes(
       !editable.has(row.id) || row.splits?.length || linkedTransaction(db, row),
     )) return res.status(400).json({ error: "Choose full, unsplit transactions in this owner view." });
 
-    const applied = { ...changes };
-    if (applied.category) applied.category = canonicalCategory(db, applied.category);
-    for (const row of rows) {
-      const before = Object.fromEntries(fields.map(([field]) => [field, row[field] ?? null]));
+    const {addTags,...common}=changes;
+    if (common.category) common.category = canonicalCategory(db, common.category);
+    const updates=rows.map(row=>{
+      if(!addTags)return common;
+      const tags=require('./query').tagCatalog([row,{tags:addTags.join(', ')}]).join(', ');
+      return {...common,tags};
+    });
+    if(updates.some(update=>update.tags?.length>1000))
+      return res.status(400).json({error:"These tags exceed 1,000 characters on a selected transaction."});
+    for (const [index,row] of rows.entries()) {
+      const applied=updates[index];
+      const before = Object.fromEntries(Object.keys(applied).map(field => [field, row[field] ?? null]));
       Object.assign(row, applied);
       if (applied.reviewed === false) row.reviewRequired = true;
       if (applied.category !== undefined) row.isTransfer = isTransferTx(row);

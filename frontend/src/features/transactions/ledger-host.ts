@@ -251,6 +251,8 @@ export function connectTransactionLedger(context: Context) {
   }
 
   const bulk = mountTransactionBulk(bulkHost, {
+    loadTags: async () =>
+      (await context.get<{ tags: string[] }>("/api/transaction-tags")).tags,
     clear() {
       select([]);
       ledger.clearSelection();

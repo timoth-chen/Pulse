@@ -68,8 +68,11 @@ function spotChanges(db, records, observations, revaluations, transactions, open
       cents(asset.quantity * asset.weightTroyOzPerUnit * quote.priceCADPerOz) === cents(end.amount) &&
       cents(asset.marketValueCAD) === cents(end.amount) && cents(account.balance) === cents(end.amount) &&
       !(asset.valuations || []).some(row => row.date === end.date) && matches(end, quoteDate);
-    if (matches(start) && (matches(end) || recordedNextDay)) {
-      changes.push({ key, date: recordedNextDay ? quoteDate : end.date, cents: cents(end.amount) - cents(start.amount),
+    const historical = (asset.spotCaptures || []).filter(capture => capture.checkedDate === end.date);
+    const prior = historical.length === 1 && account.source === 'other-investment' &&
+      require('../investments/silver-market').matchesCapture(asset, historical[0], end);
+    if (matches(start) && (matches(end) || recordedNextDay || prior)) {
+      changes.push({ key, date: recordedNextDay ? quoteDate : prior ? historical[0].valuationDate : end.date, cents: cents(end.amount) - cents(start.amount),
         name: account.name + " · Recorded silver spot valuations" });
     }
   }
@@ -78,9 +81,13 @@ function spotChanges(db, records, observations, revaluations, transactions, open
 
 function unchangedPositionMovement(run, account, boundaries, rows, opening, closing) {
   const [first, last] = boundaries || [];
-  if (!first || !last || first.date !== opening || last.date > closing || first.date >= last.date ||
-      !account.investmentActivityBaseline || rows.some(row => row.date > opening &&
-        (!cashIncome[row.activityType] || row.currency !== "CAD" || row.date > last.date))) return;
+  if (!first || !last || first.date > opening || last.date > closing || opening >= last.date ||
+      !account.investmentActivityBaseline || rows.some(row => row.date > first.date &&
+        (!cashIncome[row.activityType] || row.currency !== "CAD" || row.date > last.date || row.date <= opening))) return;
+  if (first.date !== opening) {
+    const carried = run.points?.find(point => point.date === opening);
+    if (!carried || cents(carried.valueCAD) !== cents(first.amount)) return;
+  }
   const lastDate = last.date > run.end && account.balanceAsOf === run.end &&
     cents(account.balance) === cents(last.amount) ? run.end : last.date;
   const endpoints = [first.date, lastDate].map(date => run.points?.find(row => row.date === date));

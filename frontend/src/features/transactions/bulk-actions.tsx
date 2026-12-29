@@ -10,19 +10,32 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 
+import { TagPicker } from "./tag-picker";
+
 type Changes = {
   category?: string;
   person?: string;
-  tags?: string;
+  addTags?: string[];
   hidden?: boolean;
 };
 type Actions = {
+  loadTags: () => Promise<string[]>;
   clear: () => void;
   review: (ids: string[]) => Promise<void>;
   edit: (ids: string[], changes: Changes) => Promise<void>;
 };
 
 function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
+  const [tags, setTags] = useState<string[]>([]);
+  const [choices, setChoices] = useState<string[]>();
+  const [tagError, setTagError] = useState("");
+  function loadTags() {
+    setTagError("");
+    void actions
+      .loadTags()
+      .then(setChoices)
+      .catch(() => setTagError("Could not load tags."));
+  }
   const [pending, setPending] = useState(false);
   const [dialog, setDialog] = useState<"review" | "edit" | null>(null);
   const [error, setError] = useState("");
@@ -55,6 +68,8 @@ function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
           onClick={() => {
             setError("");
             setConfirm(false);
+            setTags([]);
+            loadTags();
             setDialog("edit");
           }}
         >
@@ -76,7 +91,8 @@ function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
               if (pending) return;
               const data = new FormData(event.currentTarget);
               const changes: Changes = {};
-              for (const key of ["category", "person", "tags"] as const) {
+              if (tags.length) changes.addTags = tags;
+              for (const key of ["category", "person"] as const) {
                 const value = String(data.get(key) ?? "").trim();
                 if (value) changes[key] = value;
               }
@@ -121,14 +137,14 @@ function BulkActions({ ids, actions }: { ids: string[]; actions: Actions }) {
                     disabled={pending}
                   />
                 </label>
-                <label>
-                  Tags
-                  <input
-                    name="tags"
-                    placeholder="Keep current"
-                    disabled={pending}
-                  />
-                </label>
+                <TagPicker
+                  values={tags}
+                  choices={choices}
+                  error={tagError}
+                  retry={loadTags}
+                  disabled={pending}
+                  onChange={setTags}
+                />
                 <label>
                   Reports
                   <select name="visibility" disabled={pending}>

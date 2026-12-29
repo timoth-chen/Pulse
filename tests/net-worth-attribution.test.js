@@ -74,6 +74,17 @@ test('a silver capture just after midnight uses the verified local quote date', 
   silver.spotQuote.quotedAt = '2026-12-11T05:01:00Z';
   assert.equal(report(db).unexplained, -17.76);
   silver.spotQuote.quotedAt = '2026-12-11T04:58:00Z';
+  const capture={quote:{...silver.spotQuote,url:'https://www.kitco.com/price/silver-price-cad'},
+    quantity:8,weightTroyOzPerUnit:1,valuationDate:'2026-12-10',checkedDate:'2026-12-11'};
+  const {remember}=require('../backend/src/modules/investments/silver-market');
+  silver.person='Avery';
+  db.accounts[0].balanceAsOf='2026-12-12';
+  silver.spotQuote={source,quotedAt:'2026-12-12T12:00:00Z',priceCADPerOz:62};
+  assert.equal(report(db).unexplained,-17.76);
+  assert.equal(remember(silver,db,capture),true);
+  assert.equal(remember(silver,db,capture),true);
+  assert.equal(silver.spotCaptures.length,1);
+  assert.equal(report(db).unexplained,0);
   silver.valuations.push({date: '2026-12-11', valueCAD: 483, source});
   assert.equal(report(db).unexplained, -17.76);
 });

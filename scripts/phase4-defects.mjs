@@ -517,15 +517,20 @@ try {
   const calendarBill = page
     .locator("[data-calendar-event]")
     .filter({ hasText: provider });
-  await calendarBill.getByText("Confirmed amount").waitFor();
+  await calendarBill.getByText("Estimated", { exact: true }).waitFor();
   assert.match(await calendarBill.textContent(), /191\.24/);
-  await capture(page, "calendar-confirmed-amount");
+  await capture(page, "calendar-estimated-amount");
   await calendarBill
-    .getByRole("button", { name: `Edit amount for ${provider}` })
+    .getByRole("button", { name: `Check amount for ${provider}` })
     .click();
   await page
     .getByRole("textbox", { name: "Bill amount", exact: true })
     .fill("198.76");
+  await chooseSelect(
+    page,
+    page.getByRole("combobox", { name: "Apply amount to" }),
+    "occurrence",
+  );
   await page.getByRole("button", { name: "Save amount", exact: true }).click();
   await calendarBill.getByText(/198\.76/).waitFor();
   assert.equal(billEvent(await cashPlanForDate()).amount, -198.76);
@@ -603,6 +608,9 @@ try {
     transfer.getByRole("combobox", { name: "Recipient’s account" }),
     "morgan-cash",
   );
+  await transfer.getByLabel("Payment date unknown").uncheck();
+  await transfer.getByLabel("Due date", { exact: true }).fill(date);
+  await transfer.getByLabel("Due date", { exact: true }).press("Tab");
   await capture(page, "one-time-transfer-editor");
   await transfer.getByRole("button", { name: "Schedule transfer" }).click();
   await transfer.waitFor({ state: "hidden" });
@@ -779,6 +787,12 @@ try {
     .getByRole("button", { name: "Set date", exact: true })
     .click();
   const scheduledEditor = page.getByRole("dialog", { name: "Edit transfer" });
+  const scheduledInput = scheduledEditor.getByLabel("Due date", {
+    exact: true,
+  });
+  assert.equal(await scheduledInput.inputValue(), "");
+  await scheduledInput.fill(date);
+  await scheduledInput.press("Tab");
   await chooseSelect(
     page,
     scheduledEditor.getByRole("combobox", { name: "Repeat", exact: true }),
@@ -1177,7 +1191,9 @@ try {
       ]) {
         amountColours.push(
           await page
-            .locator(`[data-transaction-row="${id}"] .tx-money button`)
+            .locator(
+              `[data-transaction-row="${id}"] .tx-money [data-slot="ledger-amount"]`,
+            )
             .evaluate((element) => getComputedStyle(element).color),
         );
       }
@@ -1457,7 +1473,10 @@ try {
   assert.equal(worth.attribution.shared.closing.receivables, 25);
   const dashboard = await personal.newPage();
   await dashboard.goto("/dashboard");
-  await dashboard.getByText("Growth breakdown", { exact: true }).waitFor();
+  await dashboard
+    .locator("[data-worth-growth]")
+    .getByText("Net savings", { exact: true })
+    .waitFor();
   await dashboard
     .getByRole("img", { name: "Net worth for the selected history period" })
     .waitFor();
@@ -1473,7 +1492,7 @@ try {
   );
   await dashboard
     .locator('[data-widget="networth"]')
-    .getByText("Growth breakdown", { exact: true })
+    .getByText("Net savings", { exact: true })
     .waitFor();
   await dashboard.goto("/investments");
   await dashboard
@@ -1568,10 +1587,11 @@ try {
     dashboard.getByRole("combobox", { name: "Net worth history" }),
     "3m",
   );
-  const valuations = dashboard.getByText("Valuations needed", { exact: true });
-  if (!(await valuations.isVisible()))
-    await dashboard.getByText("Growth breakdown", { exact: true }).click();
-  await valuations.waitFor();
+  const valuations = dashboard.locator("[data-worth-growth]");
+  await valuations
+    .getByText(/Partial return|Unavailable/)
+    .first()
+    .waitFor();
   await capture(dashboard, "net-worth-incomplete-evidence");
   assert.deepEqual(errors, []);
   if (output)

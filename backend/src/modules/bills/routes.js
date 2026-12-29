@@ -48,6 +48,15 @@ module.exports = (app, {
     const owner = String(req.query.scopeOwner || '');
     const sharedTransfers = calendar.transferEntries(getDb(), view, result.historyFrom,
       result.end, owner, req.user.name, date, { includeUndated: true });
+    // Keep outstanding one-time transfers visible beyond the agenda and history windows.
+    const outside = getDb().scheduledTransfers.filter(row => row.frequency === 'once' && row.date &&
+      !row.cancelledOn && !row.paidDates?.includes(row.date) &&
+      calendar.visible(row,owner,req.user.name) && (row.date < result.historyFrom || row.date > result.end));
+    for (const row of outside) {
+      const entries = calendar.transferEntries(getDb(), view, row.date, row.date, owner, req.user.name, date);
+      const entry = entries.find(item => item.id === row.id);
+      if (entry && !entry.paid && !entry.cancelled) sharedTransfers.push(entry);
+    }
     res.json({ ...result, sharedTransfers });
   });
 
@@ -58,7 +67,7 @@ module.exports = (app, {
     const { dueDate, amount, applyTo } = req.body;
     const today = todayStr();
     if (!validDate(dueDate) || dueDate < today || !isOccurrence(bill, dueDate) ||
-        !active(bill, dueDate) || !['occurrence', 'future'].includes(applyTo)) {
+        !active(bill, dueDate) || !['occurrence', 'future', 'estimate'].includes(applyTo)) {
       return res.status(400).json({ error: 'Choose an upcoming bill occurrence.' });
     }
     if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 ||
@@ -75,7 +84,10 @@ module.exports = (app, {
       return res.status(409).json({ error: 'This occurrence has payment or settlement history. Its amount is locked.' });
     }
     const amounts = { ...bill.occurrenceAmounts };
-    if (applyTo === 'occurrence') {
+    if (applyTo === 'estimate') {
+      if(bill.kind!=='variable')return res.status(400).json({error:'Choose a variable bill to edit its estimate.'});
+      bill.estimateOverrides = {...bill.estimateOverrides, [dueDate]:amount};
+    } else if (applyTo === 'occurrence') {
       amounts[dueDate] = amount;
     } else {
       for (const date of protectedDates) {
@@ -83,7 +95,9 @@ module.exports = (app, {
           amounts[date] = cost.amounts(bill, date).baseAmount;
         }
       }
-      delete amounts[dueDate];
+      if(bill.kind==='variable'){
+        if(bill.estimateOverrides)delete bill.estimateOverrides[dueDate];
+      }else delete amounts[dueDate];
       bill.amountPeriods = [...(bill.amountPeriods || []).filter(period => period.from < dueDate),
         { from: dueDate, amount }];
     }

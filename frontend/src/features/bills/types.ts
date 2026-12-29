@@ -167,6 +167,7 @@ export type Agenda = {
   paid: AgendaRow[];
   inactive: (Bill & { state: string })[];
   needsConfirmation: AgendaRow[];
+  unscheduledBills: Bill[];
   unscheduledCards: { id: string; name: string; reason: string }[];
   lastChargeAccounts?: Record<string, string>;
   sharedTransfers: TransferEntry[];

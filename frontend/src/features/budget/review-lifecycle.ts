@@ -130,6 +130,7 @@ export function createBudgetReviewLifecycle<Transaction>({
       return open((review, session) =>
         review.openBudgetLedger({
           category: row.category,
+          parent: row.targetType === "parent",
           person,
           month: session.month,
           read: (signal) =>
@@ -137,6 +138,7 @@ export function createBudgetReviewLifecycle<Transaction>({
               "/api/budget-workspace/transactions",
               {
                 month: session.month,
+                date: today(),
                 category: row.category,
                 level: row.targetType,
                 person,

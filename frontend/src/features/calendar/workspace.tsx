@@ -11,7 +11,7 @@ import {
 import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
-import { RecordPayment } from "../bills/payment";
+import { CorrectBillPayment, RecordPayment } from "../bills/payment";
 import { BillPriorityBadge } from "../bills/priority-badge";
 import { PaymentAction } from "../bills/rows";
 import type { BillPriority } from "../bills/types";
@@ -50,6 +50,8 @@ type ScheduleEvent = {
   amountConfirmed?: boolean;
   transactionId?: string;
   billId?: string;
+  person?: string;
+  paymentId?: string;
   dueDate?: string;
   priority?: BillPriority;
   paymentAccountId?: string;
@@ -58,6 +60,9 @@ type CalendarData = TransferOptions & {
   events: ScheduleEvent[];
   transfers: Transfer[];
   unscheduled: Transfer[];
+  unscheduledBills: ScheduleEvent[];
+  undatedEntries: ScheduleEvent[];
+  confirmedUndated: ScheduleEvent[];
   categories: FinancialCategory[];
 };
 type Context = {
@@ -69,6 +74,12 @@ type Context = {
   nav: HTMLElement;
   onMonth: (month: string, date?: string) => void;
   onDate: (date: string) => void;
+  onEditBill: (id: string) => void;
+  onCorrectBill: (
+    id: string,
+    paymentId: string,
+    transactionId?: string,
+  ) => Promise<void>;
   onBill: (
     id: string,
     dueDate: string,
@@ -87,7 +98,11 @@ type Context = {
     field: string,
     value: string | number,
   ) => Promise<void>;
-  onTransferPayment: (id: string, date: string, paid: boolean) => Promise<void>;
+  onTransferPayment: (
+    id: string,
+    date: string | null,
+    paid: boolean,
+  ) => Promise<void>;
 };
 
 function eventAmount(event: ScheduleEvent, remaining = false) {
@@ -151,20 +166,27 @@ function CalendarEvent({
     label,
     transactionId,
     billId,
+    paymentId,
     dueDate,
     obligation,
     paid,
   } = event;
   const [paying, setPaying] = useState(false);
+  const [correct, setCorrect] = useState(false);
   const [recordPayment, setRecordPayment] = useState(false);
   const scheduledDate = dueDate || date;
   const canPay =
-    billId && !paid && !transactionId && event.settlementStatus !== "partial";
+    billId &&
+    (date || event.frequency === "one-time") &&
+    !paid &&
+    !transactionId &&
+    event.settlementStatus !== "partial";
   const billRow = {
     id: billId || "",
     name: label,
     dueDate: scheduledDate,
     amount: event.amount,
+    kind: event.estimated || event.amountConfirmed ? "variable" : "fixed",
     baseAmount: event.baseAmount,
     processingFee: event.processingFee,
   };
@@ -173,6 +195,7 @@ function CalendarEvent({
       ? `${event.fromPerson} → ${event.toPerson}`
       : "";
   const details = [
+    event.person,
     event.paymentAccount
       ? `${direction === "card" || (event.kind === "Card payment" && transactionId) ? "Card" : "From"} ${event.paymentAccount}`
       : "",
@@ -187,7 +210,8 @@ function CalendarEvent({
     (event.partial || event.settlementStatus === "partial") && "Partially paid",
   ].filter(Boolean);
   function edit(field: "label" | "amount" | "category", display: string) {
-    if (!id || event.ownerConfirmedAsOf) return display;
+    if (!id || event.ownerConfirmedAsOf || paid || transactionId)
+      return display;
     const value =
       field === "amount" ? event.amount.toFixed(2) : (event[field] ?? "");
     return (
@@ -250,32 +274,35 @@ function CalendarEvent({
             <span className="tw:text-xs tw:text-subtle">
               Settle from the posted transaction
             </span>
-          ) : date ? (
-            <Button
-              type="button"
-              size="compact"
-              variant="outline"
-              disabled={paying}
-              onClick={async () => {
-                setPaying(true);
-                try {
-                  await context.onTransferPayment(id, date, !paid);
-                } finally {
-                  setPaying(false);
-                }
-              }}
-            >
-              {paid ? "Paid · undo" : "Mark paid"}
-            </Button>
           ) : (
-            <Button
-              type="button"
-              size="compact"
-              variant="outline"
-              onClick={() => context.onTransfer(id, true)}
-            >
-              Set date
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="compact"
+                variant="outline"
+                disabled={paying}
+                onClick={async () => {
+                  setPaying(true);
+                  try {
+                    await context.onTransferPayment(id, date || null, !paid);
+                  } finally {
+                    setPaying(false);
+                  }
+                }}
+              >
+                {paid ? "Paid · undo" : "Mark paid"}
+              </Button>
+              {!date && !paid && (
+                <Button
+                  type="button"
+                  size="compact"
+                  variant="outline"
+                  onClick={() => context.onTransfer(id, true)}
+                >
+                  Set date
+                </Button>
+              )}
+            </>
           ))}
         {canPay && scheduledDate >= context.today && (
           <OccurrenceAmount
@@ -308,6 +335,34 @@ function CalendarEvent({
             close={() => setRecordPayment(false)}
           />
         )}
+        {billId && event.paymentId && (
+          <Button
+            size="compact"
+            variant="ghost"
+            onClick={() => setCorrect(true)}
+          >
+            {transactionId ? "Remove payment link" : "Undo confirmation"}
+          </Button>
+        )}
+        {billId && paymentId && correct && (
+          <CorrectBillPayment
+            row={{ ...billRow, id: paymentId, transactionId }}
+            close={() => setCorrect(false)}
+            submit={() =>
+              context.onCorrectBill(billId, paymentId, transactionId)
+            }
+          />
+        )}
+        {billId && !paid && (
+          <Button
+            size="compact"
+            variant="ghost"
+            aria-label={`${date ? "Edit" : "Set date for"} ${label}`}
+            onClick={() => context.onEditBill(billId)}
+          >
+            {date ? "Edit bill" : "Set date"}
+          </Button>
+        )}
         {event.paymentAccountId && !transactionId && (
           <a
             className="pulse-context-link tw:inline-flex tw:min-h-8 tw:items-center"
@@ -317,7 +372,7 @@ function CalendarEvent({
             Review
           </a>
         )}
-        {id && (
+        {id && !paid && !transactionId && (
           <Button
             type="button"
             size="icon"
@@ -601,30 +656,32 @@ function CalendarMonth({
                 {events.map(eventRow)}
               </section>
             ))}
-          {data.unscheduled.length > 0 && (
+          {(data.unscheduled.length > 0 ||
+            data.unscheduledBills.length > 0) && (
             <section
               aria-label="Unscheduled transfers"
               className="tw:mt-4 tw:border-t tw:border-line tw:pt-3"
             >
               <h3 className="tw:text-base tw:font-semibold">
-                Unscheduled transfers
+                Unscheduled payments
               </h3>
               <p className="tw:text-sm tw:text-subtle">
                 Set a date and link a cash account to include these in Cash
                 Outlook.
               </p>
-              {data.unscheduled.map((row) =>
-                eventRow({
-                  ...row,
-                  date: "",
-                  fromPerson: row.fromPerson || row.contact,
-                  toPerson: row.toPerson || row.contact,
-                  kind: row.contact
-                    ? "Outside e-transfer"
-                    : "Household e-transfer",
-                }),
-              )}
+              {data.unscheduledBills.map(eventRow)}
+              {data.undatedEntries.map((row) => eventRow({ ...row, date: "" }))}
             </section>
+          )}
+          {data.confirmedUndated.length > 0 && (
+            <details className="tw:mt-3">
+              <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">
+                Confirmed without a date
+              </summary>
+              {data.confirmedUndated.map((row) =>
+                eventRow({ ...row, date: "" }),
+              )}
+            </details>
           )}
         </>
       )}

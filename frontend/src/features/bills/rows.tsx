@@ -189,6 +189,7 @@ export function BillList({
         const paymentAction = past ? "Confirm payment" : "Mark paid";
         const payable =
           bill &&
+          (due || bill.frequency === "one-time") &&
           canPay &&
           !card &&
           !loan &&

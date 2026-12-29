@@ -69,7 +69,7 @@ try {
     const usable = performance.now() - started;
     const account = page.locator("[data-investment-account-group]").first();
     await account.waitFor();
-    if (!(await account.evaluate((element) => element.open))) await account.locator("summary").first().click();
+    if (!(await account.evaluate((element) => element.open))) await account.locator("summary > svg").first().click();
     await account.locator("[data-evidence-holdings] tbody tr").first().waitFor();
     const holdings = performance.now() - started;
     await page.locator("#invAccountHistory [data-investment-panel='history'] .pulse-chart svg").first().waitFor();
@@ -95,9 +95,9 @@ try {
   await page.evaluate(() => performance.clearResourceTimings());
   await measure("warm", () => navigate("/investments"));
   const group = page.locator("[data-investment-account-group]").nth(1);
-  if (await group.evaluate((element) => element.open)) await group.locator("summary").first().click();
+  if (await group.evaluate((element) => element.open)) await group.locator("summary > svg").first().click();
   const accountStart = performance.now();
-  await group.locator("summary").first().click();
+  await group.locator("summary > svg").first().click();
   await group.locator("[data-evidence-holdings] tbody tr").first().waitFor();
   const accountOpen = Math.round(performance.now() - accountStart);
   const sort = group.getByRole("combobox", { name: /Sort holdings for/ });

@@ -83,6 +83,14 @@ type SharedBill = {
   shares: Record<string, number>;
   amount: number;
   funding?: { paid: number; charged: number; overpaid: number };
+  utility?: { due: string; expected: number; billed?: number; paid?: number };
+  postedShare?: {
+    payer: string;
+    charged: number;
+    shares: Record<string, number>;
+    received: number;
+    outstanding: number;
+  };
 };
 
 export type BudgetSnapshot = BudgetSummary & {
@@ -442,7 +450,26 @@ export function modelPlan(
         ? row.estimateLabel || "Estimate from scheduled bills or payroll"
         : undefined,
       reviewCredit: credits.length === 1 ? credits[0].id : undefined,
-      funding: bills.flatMap(fundingNote),
+      funding: bills.flatMap((bill) => {
+        const posted = bill.postedShare;
+        return [
+          ...fundingNote(bill),
+          ...(posted
+            ? [
+                `${posted.payer} paid ${money(posted.charged)} · ${Object.entries(
+                  posted.shares,
+                )
+                  .map(([name, value]) => `${name} ${money(value)}`)
+                  .join(
+                    " · ",
+                  )} · Received ${money(posted.received)} · Outstanding ${money(posted.outstanding)}`,
+              ]
+            : []),
+        ];
+      }),
+      utilities: bills.flatMap((bill) =>
+        bill.utility ? [{ ...bill.utility, id: bill.id, name: bill.name }] : [],
+      ),
       shares: bills
         .filter(({ shared }) => shared)
         .map((bill) =>

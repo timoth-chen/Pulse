@@ -3,6 +3,7 @@ import { ChevronRight, Eye, EyeOff } from "lucide-react";
 import { createElement, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { accountPath } from "../../app/shell/routes";
 import { money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
@@ -71,9 +72,13 @@ function AccountGroup({
             className="tw:size-5 tw:shrink-0 tw:text-subtle tw:transition-transform tw:group-open:rotate-90"
           />
           <span className="tw:min-w-0 tw:flex-1">
-            <strong className="tw:block tw:wrap-anywhere">
+            <a
+              className="tw:block tw:font-semibold tw:wrap-anywhere tw:hover:underline tw:focus-visible:underline"
+              href={accountPath(`account:${account.id}`)}
+              onClick={(event) => event.stopPropagation()}
+            >
               {account.name}
-            </strong>
+            </a>
             {account.person && (
               <small className="tw:block tw:text-subtle tw:wrap-anywhere">
                 {account.person}

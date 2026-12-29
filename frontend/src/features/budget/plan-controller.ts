@@ -238,6 +238,17 @@ export function createBudgetPlanController({
         store(sectionKey, { ...preference(sectionKey, {}), [kind]: open });
       },
       onTransactions: reviews.ledger,
+      async saveUtility(id, dueDate, amount, applyTo) {
+        check(capture);
+        await update(
+          scoped(
+            `/api/bills/${encodeURIComponent(id)}/occurrence-amount`,
+            owner,
+          ),
+          { dueDate, amount, applyTo },
+        );
+        if (capture.current()) await refresh();
+      },
       onAdd: (kind, host) => add(host, kind),
       onReviewCredit: reviews.repayments,
       onAllowance: () =>

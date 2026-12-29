@@ -174,9 +174,11 @@ function TransferEditor({
     Boolean(existing && !existing.fromPerson),
   );
   const [undated, setUndated] = useState(
-    Boolean(existing && !existing.date && !setDate),
+    !setDate && (existing ? !existing.date : !initialDate),
   );
-  const [date, setDateValue] = useState(existing?.date || initialDate);
+  const [date, setDateValue] = useState(
+    existing ? existing.date || "" : initialDate,
+  );
   const [endDate, setEndDate] = useState(existing?.endDate || "");
   const [frequency, setFrequency] = useState<Frequency>(
     existing?.frequency || "once",

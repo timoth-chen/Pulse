@@ -5,6 +5,7 @@ type TransactionPresentation = {
   originalStatement?: string;
   notes?: string;
   tags?: string;
+  splits?: { tags?: string }[];
   reviewed?: boolean;
   reviewRequired?: boolean;
   reviewAssignee?: string;
@@ -31,7 +32,8 @@ export function transactionAnnotationData(
   const note = String(transaction.notes || "").trim();
   const tags = [
     ...new Set(
-      String(transaction.tags || "")
+      [transaction.tags, ...(transaction.splits || []).map((part) => part.tags)]
+        .join(",")
         .split(/[,;]/)
         .map((value) => value.trim())
         .filter(Boolean),

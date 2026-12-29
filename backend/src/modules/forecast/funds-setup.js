@@ -55,7 +55,7 @@ function prepare(db,setup,date,viewer){db=require("../budget/budget-repayments")
   }
  }
  for(const bill of db.bills){
-  if(bill.payFromAccountId!==account.id||bill.nextDueDate||bill.frequency!=='one-time'||
+  if(bill.payFromAccountId!==account.id||bill.nextDueDate||bill.paymentMethod==='chexy'||
      !require('../bills/schedule').active(bill,date)||db.billPayments.some(row=>row.billId===bill.id))continue;
   const amount=require('../bills/cost')(bill)*settlements.direction(bill);
   if(amount)unscheduled.push({id:'undated-bill:'+bill.id,label:bill.name,amount});

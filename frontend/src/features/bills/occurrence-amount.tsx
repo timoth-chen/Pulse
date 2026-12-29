@@ -11,7 +11,7 @@ import { Button } from "../../components/ui/button";
 import { FieldSelect } from "../../components/ui/select";
 import type { AgendaRow } from "./types";
 
-export type AmountScope = "occurrence" | "future";
+export type AmountScope = "occurrence" | "future" | "estimate";
 
 export function OccurrenceAmount({
   row,
@@ -65,7 +65,7 @@ export function OccurrenceAmount({
         if (saving) return;
         if (next) {
           setAmount((row.baseAmount ?? row.amount).toFixed(2));
-          setScope("occurrence");
+          setScope(row.kind === "variable" ? "estimate" : "occurrence");
           setError("");
         }
         setOpen(next);
@@ -110,8 +110,23 @@ export function OccurrenceAmount({
                   label="Apply amount to"
                   value={scope}
                   options={[
-                    { value: "occurrence", label: "This occurrence only" },
-                    { value: "future", label: "This and future occurrences" },
+                    ...(row.kind === "variable"
+                      ? [{ value: "estimate", label: "This month’s estimate" }]
+                      : []),
+                    {
+                      value: "occurrence",
+                      label:
+                        row.kind === "variable"
+                          ? "Confirm billed amount"
+                          : "This occurrence only",
+                    },
+                    {
+                      value: "future",
+                      label:
+                        row.kind === "variable"
+                          ? "This and future estimates"
+                          : "This and future occurrences",
+                    },
                   ]}
                   onChange={(next) => setScope(next as AmountScope)}
                 />

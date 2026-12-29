@@ -90,11 +90,24 @@ function approveStatement(db, account, stage, id) {
 // Use the broker's movement only for a fully covered interval. A daily report
 // establishes the first day's close, which can differ from a range's opening NAV.
 function interval(db, account, boundaries, opening, closing) {
-  const [first, last] = boundaries || [];
-  if (!first || !last || first.date !== opening || last.date > closing || first.date >= last.date) return;
+  let [first, last] = boundaries || [];
+  if (!first || !last || first.date > opening || last.date > closing || opening >= last.date ||
+      Date.parse(opening)-Date.parse(first.date)>86400000) return;
   const reports = (db.investmentImports || []).filter(item =>
     item.status === "saved" && item.brokerVerified && item.accountId === account.id &&
     item.owner === account.person && item.brokerStatement?.components).map(item => item.brokerStatement);
+  const previousDate = new Date(Date.parse(first.date) - 86400000).toISOString().slice(0,10);
+  // A repeated balance captured after midnight needs the prior verified close
+  // and an identical observation on both days before using the daily reports.
+  if (!reports.some(row=>row.from===first.date&&row.end===first.date)) {
+    const history = require('../accounts/overview').historyDate;
+    const observations = (db.balanceHistory||[]).filter(row=>row.key==='account:'+account.id&&
+      [previousDate,first.date].includes(history(row)));
+    if (observations.length===2 && observations.every(row=>!row.deleted && row.person===account.person &&
+        row.balanceCents===cents(first.amount)) && new Set(observations.map(history)).size===2 &&
+        reports.some(row=>row.from===previousDate&&row.end===previousDate&&cents(row.closing)===cents(first.amount)))
+      first={...first,date:previousDate};
+  }
   const priorDate = new Date(Date.parse(first.date) - 86400000).toISOString().slice(0, 10);
   const closingReports = reports.filter(item =>
     (item.end === last.date || (item.end === account.balanceAsOf &&
@@ -118,8 +131,9 @@ function interval(db, account, boundaries, opening, closing) {
   prefix.push(daily[0]);
   const activities = (db.investmentActivities || []).filter(row => row.accountId === account.id &&
     row.date > first.date && row.date <= closing);
-  if (activities.some(row => row.date > full.end || !["Dividend","WithholdingTax"].includes(row.activityType))) return;
-  if ((db.transactions || []).some(row => row.accountId === account.id && row.date > opening &&
+  if (activities.some(row => row.date <= opening || row.date > full.end ||
+      !["Dividend","WithholdingTax"].includes(row.activityType))) return;
+  if ((db.transactions || []).some(row => row.accountId === account.id && row.date > first.date &&
       row.date <= closing && !row.pending && !row.hidden)) return;
   const components = Object.fromEntries(Object.keys(full.components).map(key =>
     [key, prefix.reduce((value, daily) => value - daily.components[key], full.components[key])]));

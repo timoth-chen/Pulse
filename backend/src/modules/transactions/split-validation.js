@@ -64,7 +64,8 @@ function validate(transaction, parts, canonical = value => value, { id, owners }
   const total = cleaned.reduce((sum, part) => sum + BigInt(Math.round(part.amount * 100)), 0n);
   const parent = Math.round(Number(transaction.amount) * 100);
   if (!Number.isSafeInteger(parent) || total !== BigInt(parent))
-    throw Error('Split parts must equal the signed transaction total exactly.');
+    throw Error('Split parts must equal the signed transaction total exactly. Unallocated CAD ' +
+      ((parent-Number(total))/100).toFixed(2) + '.');
   return cleaned;
 }
 

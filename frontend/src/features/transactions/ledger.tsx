@@ -45,7 +45,12 @@ export { connectLedgerFilters } from "./ledger-filters";
 export { openLedgerRoute } from "./navigation";
 export { createLedgerWorkspace } from "./workspace";
 
-type Split = { category: string; person?: string; amount: number };
+type Split = {
+  category: string;
+  person?: string;
+  amount: number;
+  tags?: string;
+};
 type Category =
   import("../../components/financial/financial-identity").CategoryIdentity;
 export type LedgerTransaction = {
@@ -123,7 +128,7 @@ function MerchantCell({
       <span className="tw:block tw:min-w-0 tw:flex-1">
         <span
           data-slot="ledger-merchant-name"
-          className="tw:block tw:truncate tw:@max-[720px]/ledger:line-clamp-2 tw:@max-[720px]/ledger:whitespace-normal! tw:@max-[720px]/ledger:wrap-anywhere!"
+          className="tw:block tw:whitespace-normal tw:wrap-anywhere"
         >
           {name}
         </span>
@@ -863,7 +868,7 @@ function Ledger({
                       />
                     </td>
                     <td
-                      className={`${ledgerCell} tx-account tw:@max-[720px]/ledger:col-end-[-2]! tw:@max-[720px]/ledger:row-start-3! tw:@max-[720px]/ledger:[&_button]:min-h-8! tw:@max-[720px]/ledger:[&_button]:h-8! tw:@max-[720px]/ledger:[&_[data-slot=account-label]>span:last-child]:truncate tw:@max-[720px]/ledger:[&_[data-slot=account-label]>span:last-child]:whitespace-nowrap! ${accountActivity ? "tw:@max-[720px]/ledger:col-start-1!" : "tw:@max-[720px]/ledger:col-start-2!"}`}
+                      className={`${ledgerCell} tx-account tw:@max-[720px]/ledger:col-end-[-2]! tw:@max-[720px]/ledger:row-start-3! tw:@max-[720px]/ledger:[&_button]:min-h-8! tw:@max-[720px]/ledger:[&_button]:h-auto! ${accountActivity ? "tw:@max-[720px]/ledger:col-start-1!" : "tw:@max-[720px]/ledger:col-start-2!"}`}
                       hidden={hiddenColumns.includes("account")}
                     >
                       <div className="tw:flex tw:min-w-0">
@@ -925,7 +930,7 @@ function Ledger({
                               variant="ghost"
                               size="compact"
                               disabled={busy}
-                              className="tw:px-1"
+                              className="tw:w-8! tw:min-w-0! tw:p-0! tw:align-middle"
                               aria-label={`Edit owner for ${row.name}`}
                             >
                               <FinancialAvatar owner name={row.owner} />

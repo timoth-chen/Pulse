@@ -6,9 +6,10 @@ import {
   type CategoryIdentity,
   CategoryLabel,
 } from "../../components/financial/financial-identity";
-import { money } from "../../components/financial/format";
+import { money, today } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { MenuPopup, menuItemClass } from "../../components/ui/menu";
+import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
 import type { BudgetEntry } from "./plan";
 import { AmountEditor, type PlanField, ShareEditor } from "./plan-editor";
 import type { LedgerRow } from "./review-lifecycle";
@@ -43,6 +44,14 @@ export type Row = {
   funding: string[];
   reviewCredit?: string;
   shares: Share[];
+  utilities?: {
+    id: string;
+    name: string;
+    due: string;
+    expected: number;
+    billed?: number;
+    paid?: number;
+  }[];
 };
 type Family = {
   key: string;
@@ -86,6 +95,12 @@ export type Plan = {
   fields: (row: Row) => AllocationField[];
   save: (fields: AllocationField[], values: number[]) => Promise<void>;
   saveShare: (share: Share, values: number[]) => Promise<void>;
+  saveUtility: (
+    id: string,
+    dueDate: string,
+    amount: number,
+    applyTo: AmountScope,
+  ) => Promise<void>;
 };
 const rowGrid =
   "tw:grid tw:min-w-0 tw:grid-cols-[repeat(3,minmax(0,1fr))_auto] tw:items-center tw:gap-x-2 tw:gap-y-1 tw:md:grid-cols-[minmax(0,1.7fr)_minmax(4rem,.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.25rem]";
@@ -149,23 +164,65 @@ function BudgetCategoryRow({
         <div
           className={`tw:col-span-3 tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1 tw:md:col-span-1 ${indented ? "tw:ps-6" : ""}`}
         >
-          {identity ? (
-            <CategoryLabel
-              presentation="plain"
-              {...identity}
-              name={category}
-              {...(parent
-                ? {
-                    identityColor: identity.groupColor,
-                    resolvedEmoji: identity.groupEmoji,
+          <button
+            type="button"
+            className="tw:min-w-0 tw:cursor-pointer tw:text-start tw:hover:underline tw:focus-visible:underline"
+            aria-label={`View transactions for ${category}`}
+            onClick={() =>
+              plan.onTransactions({
+                ...row.entry,
+                planSection: parent ? row.entry.planSection : kind,
+              })
+            }
+          >
+            {identity ? (
+              <CategoryLabel
+                presentation="plain"
+                {...identity}
+                name={category}
+                {...(parent
+                  ? {
+                      identityColor: identity.groupColor,
+                      resolvedEmoji: identity.groupEmoji,
+                    }
+                  : {})}
+              />
+            ) : (
+              <span className="tw:text-sm tw:font-medium tw:wrap-anywhere">
+                {category}
+              </span>
+            )}
+          </button>
+          {row.utilities?.map((utility) => (
+            <div
+              key={utility.id}
+              className="tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:text-xs tw:text-subtle"
+            >
+              <span>
+                Estimated {money(utility.expected)} ·{" "}
+                {utility.billed == null
+                  ? "Awaiting bill"
+                  : `Billed ${money(utility.billed)}`}
+                {utility.paid != null && ` · Paid ${money(utility.paid)}`}
+              </span>
+              {utility.due >= today() && utility.paid == null && (
+                <OccurrenceAmount
+                  row={{
+                    id: utility.id,
+                    name: utility.name,
+                    date: utility.due,
+                    kind: "variable",
+                    amount: utility.expected,
+                    baseAmount: utility.expected,
+                  }}
+                  recurring
+                  save={(value, scope) =>
+                    plan.saveUtility(utility.id, utility.due, value, scope)
                   }
-                : {})}
-            />
-          ) : (
-            <span className="tw:text-sm tw:font-medium tw:wrap-anywhere">
-              {category}
-            </span>
-          )}
+                />
+              )}
+            </div>
+          ))}
           {row.reviewCredit && (
             <Button
               type="button"
@@ -301,7 +358,16 @@ function FamilyRows({
             aria-hidden
             className="tw:shrink-0 tw:-rotate-90 tw:group-open/family:rotate-0"
           />
-          <span className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold">
+          <button
+            type="button"
+            className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold tw:text-start tw:hover:underline"
+            aria-label={`View transactions for ${family.title}`}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              plan.onTransactions(family.transactions);
+            }}
+          >
             {parent ? (
               <CategoryLabel
                 presentation="plain"
@@ -317,7 +383,7 @@ function FamilyRows({
                 {family.person}
               </small>
             )}
-          </span>
+          </button>
           <span className="tw:ms-auto tw:text-end tw:text-xs tw:text-subtle tw:tabular-nums">
             {money(family.actual)} / {money(family.planned)}
           </span>

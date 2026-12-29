@@ -7,6 +7,10 @@ function dates(b,from,to){
  const reopened=require('./payment-corrections').reopenedDates(b).filter(date=>date>=from&&date<=to);
  return reopened.length?[...new Set([...scheduled,...reopened])].sort():scheduled;
 }
+function unscheduledBills(db,date){
+ return db.bills.filter(b=>!b.nextDueDate&&b.paymentMethod!=='chexy'&&
+  !['paused','cancelled'].includes(b.status)&&(!b.endDate||b.endDate>=date));
+}
 function loanIsScheduled(db,id,date){return (db.linkedBillSchedules||db.bills).some(b=>b.linkedLoanId===id&&active(b,date));}
 function agenda(db,date,days=30,historyDays=30){const {recurring}=require('../forecast/dates'),cost=require('./cost');const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days-1);const end=d.toISOString().slice(0,10),upcoming=[],inactive=[];
  const settlements=require('./settlements'),explicit=settlements.splitPayments(db,date);
@@ -57,5 +61,5 @@ function agenda(db,date,days=30,historyDays=30){const {recurring}=require('../fo
   id:row.id,name:row.name,billId:bill.id,amount:row.amount,date:row.date,dueDate:row.dueDate,
   direction:bill.direction||'outgoing',status:row.transactionId?'Payment link removed':'Confirmation undone',correction:true,
  })));
- return {date,end,historyFrom,offsets,corrections,lastChargeAccounts,unscheduledCards,needsConfirmation,prioritized,upcoming:upcoming.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)),inactive,paid:[...(db.billPayments||[]).filter(p=>p.date>=historyFrom&&p.date<=date).map(p=>p.partialMatch&&db.bills.some(b=>b.id===p.billId)?{...p,settlementStatus:paymentState(db.bills.find(b=>b.id===p.billId),p.dueDate).status}:p),...explicit.filter(p=>p.date>=historyFrom&&db.bills.some(b=>b.id===p.billId)).map(p=>({...p,settlementStatus:paymentState(db.bills.find(b=>b.id===p.billId),p.dueDate).status})),...cardPayments,...ownerHistory].sort((a,b)=>b.date.localeCompare(a.date)),accounts:db.accounts.map(a=>({id:a.id,name:a.name,type:a.type,archived:!!a.archived}))};}
-module.exports={active,agenda,dates,loanIsScheduled};
+ return {date,end,unscheduledBills:unscheduledBills(db,date),historyFrom,offsets,corrections,lastChargeAccounts,unscheduledCards,needsConfirmation,prioritized,upcoming:upcoming.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)),inactive,paid:[...(db.billPayments||[]).filter(p=>p.date>=historyFrom&&p.date<=date).map(p=>p.partialMatch&&db.bills.some(b=>b.id===p.billId)?{...p,settlementStatus:paymentState(db.bills.find(b=>b.id===p.billId),p.dueDate).status}:p),...explicit.filter(p=>p.date>=historyFrom&&db.bills.some(b=>b.id===p.billId)).map(p=>({...p,settlementStatus:paymentState(db.bills.find(b=>b.id===p.billId),p.dueDate).status})),...cardPayments,...ownerHistory].sort((a,b)=>b.date.localeCompare(a.date)),accounts:db.accounts.map(a=>({id:a.id,name:a.name,type:a.type,archived:!!a.archived}))};}
+module.exports={unscheduledBills,active,agenda,dates,loanIsScheduled};

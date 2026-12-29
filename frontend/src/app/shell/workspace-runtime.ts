@@ -279,7 +279,8 @@ export function createWorkspaceRuntime() {
         : undefined,
     active: () => view() === "bills",
     repayments: budgetReviews.repayments,
-    openTransfer: (row) => calendarLifecycle.openTransfer(row),
+    openTransfer: (row, setDate) =>
+      calendarLifecycle.openTransfer(row, setDate),
   });
   const uploadHistoryLifecycle = routes.createUploadHistoryLifecycle<
     PayrollStage,
@@ -449,6 +450,8 @@ export function createWorkspaceRuntime() {
     navigation: $("cashCalendarNavigation"),
     exportButton: $("exportCashCalendar"),
     addTransfer: $("addCalendarTransfer"),
+    addBill: $("addCalendarBill"),
+    editBill: billsLifecycle.edit,
     transferHost: $("cashCalendarTransferDialog"),
     scope: () => scoped({ name: ownerScope.profile?.name ?? "" }),
     view,

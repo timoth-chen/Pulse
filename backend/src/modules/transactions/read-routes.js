@@ -102,16 +102,7 @@ module.exports = (
     res.json({
       ...ledgerPage(list, req.query),
       summary,
-      tags: [
-        ...new Set(
-          view.transactions.flatMap((t) =>
-            String(t.tags || '')
-              .split(/[,;]/)
-              .map((s) => s.trim())
-              .filter(Boolean),
-          ),
-        ),
-      ].sort(),
+      tags: require('./query').tagCatalog(view.transactions),
       categoryCatalog: catalog,
       categories: [
         ...new Set(
@@ -151,16 +142,7 @@ module.exports = (
   });
   app.get('/api/transaction-tags', requireAuth, (req, res) =>
     res.json({
-      tags: [
-        ...new Set(
-          readDb(req).transactions.flatMap((t) =>
-            String(t.tags || '')
-              .split(/[,;]/)
-              .map((s) => s.trim())
-              .filter(Boolean),
-          ),
-        ),
-      ].sort((a, b) => a.localeCompare(b)),
+      tags: require('./query').tagCatalog(readDb(req).transactions),
     }),
   );
 };

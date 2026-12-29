@@ -592,6 +592,9 @@ export function connectTransactionSheetHost(context: Context) {
         feePreset,
         date: t.date,
         revision: t.splitRevision,
+        loadTags: async () =>
+          (await context.read<{ tags: string[] }>("/api/transaction-tags"))
+            .tags,
         loadSettlements: () =>
           context.read<SettlementOptions>(
             "/api/transactions/" +

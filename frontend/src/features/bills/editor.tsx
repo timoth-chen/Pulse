@@ -130,7 +130,7 @@ export function BillEditor({
             }),
         nextDueDate: chexy
           ? preview.data?.chargeDate || draft.nextDueDate
-          : draft.nextDueDate,
+          : draft.nextDueDate || "",
         budgetShares: sharing ? draft.budgetShares : {},
         budgetFeePerson: sharing ? draft.budgetFeePerson : "",
       }),
@@ -226,7 +226,6 @@ export function BillEditor({
               <FinancialDate
                 label="Next due date"
                 value={draft.nextDueDate || ""}
-                required={!oneTime}
                 onChange={(date) => change("nextDueDate", date)}
               />
             )}

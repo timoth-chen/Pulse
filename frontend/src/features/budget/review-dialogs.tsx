@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { transactionEntityPath } from "../../app/shell/routes";
 import { SelectField } from "../../components/financial/financial-fields";
 import { FinancialMonth } from "../../components/financial/financial-month";
 import {
@@ -420,18 +421,26 @@ type Allocation = {
   person?: string;
   amount: number;
   budgetRepayment?: boolean;
+  sourceAmount?: number;
+  fundedBy?: string;
+  outsideExpense?: boolean;
+  tags?: string;
 };
 type LedgerProps = {
   category: string;
   month: string;
   person: string;
-  read: (signal: AbortSignal) => Promise<{ rows: Allocation[] }>;
+  parent: boolean;
+  read: (
+    signal: AbortSignal,
+  ) => Promise<{ rows: Allocation[]; actual: number }>;
   prepareOpen: (id: string) => Promise<() => void>;
 };
 function Ledger({
   category,
   month,
   person,
+  parent,
   read,
   prepareOpen,
   close,
@@ -462,42 +471,69 @@ function Ledger({
       dismiss={!!next}
       busy={pending}
     >
+      <a
+        className="pulse-context-link"
+        href={transactionEntityPath(
+          parent ? "category-group" : "category",
+          category,
+          {
+            from: `${month}-01`,
+            to: new Date(
+              Date.UTC(Number(month.slice(0, 4)), Number(month.slice(-2)), 0),
+            )
+              .toISOString()
+              .slice(0, 10),
+          },
+        )}
+      >
+        Open Transactions
+      </a>
       {!state.data ? (
         <ReadStatus error={state.error} retry={retry} />
       ) : state.data.rows.length ? (
-        <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0">
-          {state.data.rows.map((row, index) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: Multiple recorded parts of the same transaction can be identical.
-              key={`${row.id}-${index}`}
-              className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-2 tw:py-2"
-            >
-              <div className="tw:min-w-0">
-                <Button
-                  variant="link"
-                  className="tw:h-auto tw:min-h-8 tw:justify-start tw:px-0 tw:text-start tw:whitespace-normal tw:wrap-anywhere"
-                  disabled={pending}
-                  onClick={() => void go(row.id)}
-                >
-                  {row.merchant || "Transaction"}
-                </Button>
-                <p className="tw:text-xs tw:text-subtle tw:wrap-anywhere">
-                  {[
-                    dateText(row.date),
-                    row.account,
-                    row.category !== category && row.category,
-                    row.budgetRepayment && "Paid by repayment",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              <strong className="tw:pt-1 tw:whitespace-nowrap tw:tabular-nums">
-                {signedMoney(row.amount)}
-              </strong>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="tw:font-semibold tw:tabular-nums">
+            Posted total {money(state.data.actual)}
+          </p>
+          <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-line tw:p-0">
+            {state.data.rows.map((row, index) => (
+              <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: Multiple recorded parts of the same transaction can be identical.
+                key={`${row.id}-${index}`}
+                className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-start tw:gap-2 tw:py-2"
+              >
+                <div className="tw:min-w-0">
+                  <Button
+                    variant="link"
+                    className="tw:h-auto tw:min-h-8 tw:justify-start tw:px-0 tw:text-start tw:whitespace-normal tw:wrap-anywhere"
+                    disabled={pending}
+                    onClick={() => void go(row.id)}
+                  >
+                    {row.merchant || "Transaction"}
+                  </Button>
+                  <p className="tw:text-xs tw:text-subtle tw:wrap-anywhere">
+                    {[
+                      dateText(row.date),
+                      row.account,
+                      row.category !== category && row.category,
+                      row.budgetRepayment && "Paid by repayment",
+                      row.outsideExpense && "Outside purchase · share settled",
+                      row.fundedBy &&
+                        row.sourceAmount != null &&
+                        `${row.fundedBy} paid ${money(-row.sourceAmount)} · allocated share`,
+                      row.tags,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <strong className="tw:pt-1 tw:whitespace-nowrap tw:tabular-nums">
+                  {signedMoney(row.amount)}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <p className="tw:text-sm tw:text-subtle">
           No recorded transactions for this category and month.

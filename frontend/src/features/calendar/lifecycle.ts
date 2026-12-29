@@ -1,4 +1,5 @@
 import { today } from "../../components/financial/format";
+import type { Bill } from "../bills/types";
 import type { Transfer } from "./transfer-editor";
 import type { mountCalendarWorkspace, mountTransferEditor } from "./workspace";
 
@@ -45,6 +46,8 @@ export function createCalendarLifecycle({
   navigation,
   exportButton,
   addTransfer,
+  addBill,
+  editBill,
   transferHost,
   scope,
   view,
@@ -60,6 +63,8 @@ export function createCalendarLifecycle({
   navigation: HTMLElement;
   exportButton: HTMLButtonElement;
   addTransfer: HTMLButtonElement;
+  addBill: HTMLButtonElement;
+  editBill: (bill: Bill) => Promise<void>;
   transferHost: HTMLElement;
   scope: () => Scope | undefined;
   view: () => string;
@@ -158,6 +163,17 @@ export function createCalendarLifecycle({
           status.textContent =
             "Payment confirmed. See Completed payments in Bills.";
       },
+      onEditBill(id) {
+        void openBill(id);
+      },
+      async onCorrectBill(id, paymentId, transactionId) {
+        check();
+        await post(
+          `/api/bills/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/correct`,
+          { transactionId },
+        );
+        await refreshAfterWrite(key);
+      },
       onBillAmount(id, dueDate, amount, applyTo) {
         return write(`/api/bills/${encodeURIComponent(id)}/occurrence-amount`, {
           dueDate,
@@ -175,6 +191,9 @@ export function createCalendarLifecycle({
       onInline(id, field, value) {
         return write(`/api/cash-calendar/transfers/${encodeURIComponent(id)}`, {
           [field]: value,
+          revision:
+            data?.transfers.find((row) => row.id === id)?.revision ??
+            data?.unscheduled.find((row) => row.id === id)?.revision,
         });
       },
       async onTransferPayment(id, date, paid) {
@@ -221,6 +240,36 @@ export function createCalendarLifecycle({
       if (current()) showError(reason);
     }
   }
+  async function openBill(id?: string) {
+    const owner = scope();
+    if (!owner) return;
+    const key = access(owner);
+    const revision = ++editorRequest;
+    try {
+      const bill = id
+        ? (await read<{ items: Bill[] }>("/api/bills")).items.find(
+            (item) => item.id === id,
+          )
+        : {
+            name: "",
+            amount: 0,
+            person: owner.person || owner.name,
+            nextDueDate: selectedDate,
+          };
+      if (
+        revision !== editorRequest ||
+        !currentScope(key) ||
+        view() !== "calendar"
+      )
+        return;
+      if (!bill)
+        throw Error("This bill is unavailable in the selected owner view.");
+      await editBill(bill);
+    } catch (reason) {
+      if (currentScope(key)) showError(reason);
+    }
+  }
+  addBill.onclick = () => void openBill();
   async function openTransfer(existing?: Transfer, setDate = false) {
     const owner = scope();
     if (!owner) return;
@@ -239,14 +288,7 @@ export function createCalendarLifecycle({
       const { mountTransferEditor } = await loadModule();
       if (!current()) return;
       editor ??= mountTransferEditor(transferHost);
-      const dateToday = today();
-      const date =
-        activeView === "calendar"
-          ? selectedDate ||
-            (month.value === dateToday.slice(0, 7)
-              ? dateToday
-              : `${month.value}-01`)
-          : dateToday;
+      const date = activeView === "calendar" ? selectedDate : "";
       const endpoint =
         "/api/cash-calendar/transfers" +
         (existing ? `/${encodeURIComponent(existing.id)}` : "");

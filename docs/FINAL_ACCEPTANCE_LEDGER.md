@@ -83,3 +83,15 @@ The original financial criterion requires both correct handling of unavailable d
 The owner confirmed the Amex workbook conversion as the only additional applicable format. Three retained workbook-sourced records matched their original CSV counterparts on transaction date, posting date, statement text and signed cents. The original workbook and conversion steps remain necessary to verify the historical conversion. Other optional formats are outside this review.
 
 The earlier unauthorized handling of the replacement Flex token is a separate incident from Docker staging. Keep production scheduling paused. No further live retrieval or stored credential access is authorized by this review. Use a fresh, isolated configuration after the owner confirms access and authorizes the specific report.
+
+## December 29 · Obligations, Budget and recorded movement
+
+Bills and Calendar edit the same records. Both can add, reschedule, confirm, reopen and cancel obligations. An undated item remains outstanding until a date or explicit confirmation is supplied. The agenda and Calendar show the same remaining balance. Forecasts reserve undated commitments separately. A recorded confirmation can be corrected with the previous evidence retained.
+
+The Budget derives personal amounts from verified bill payments and the configured shares. It keeps the charged amount, received contributions and outstanding balance visible. The household counts the external expense once. The category review traces the exact entries assigned by Budget, including credits and allocated shares. Monthly estimates, effective future estimates and confirmed amounts have separate fields. A confirmed charge takes precedence in Cash Outlook.
+
+A transaction tag can apply to a single allocation. Filtering projects the applicable parts and retains the original bank total. The existing selector supports search, creation and bulk addition. A documented outside-account purchase can supply the date and category for a settled personal share.
+
+Historical silver captures retain checked dates and matching quote evidence across a later refresh. Consecutive identical observations can carry a verified prior close when the underlying statement chain and activity support it. The Dashboard shows currency movement and the individual sources of changes. The same account link opens detail directly from the selected Net Worth account and Investments.
+
+Verification used isolated ordinary and stress fixtures, amendment and replay tests, signed allocation checks and two-theme geometry measurements. The owner review, physical-device verification and remaining original evidence require separate sign-off. Provider retrieval stays paused.

@@ -33,7 +33,7 @@ type Context = {
   target?: Target;
   changed: () => void;
   repayments: (id: string) => void;
-  openTransfer: (row?: TransferSchedule) => void;
+  openTransfer: (row?: TransferSchedule, setDate?: boolean) => void;
 };
 type Mode = "upcoming" | "all" | "paid";
 const activeSections = [
@@ -69,6 +69,8 @@ function fromSchedule(bill: Bill): AgendaRow {
       100,
     kind: bill.kind,
     group: bill.billGroup,
+    category: bill.category,
+    direction: bill.direction,
     accountId: bill.payFromAccountId,
     type: "bill",
     status: bill.status,
@@ -160,47 +162,16 @@ function BillsWorkspace({ context }: { context: Context }) {
     amount: number,
   ) {
     const dueDate = row.dueDate || row.date;
-    const result = await billsRequest<{ bill: Bill; payment?: AgendaRow }>(
+    await billsRequest(
       `/api/bills/${encodeURIComponent(bill.id || "")}/pay`,
       owner,
       { method: "POST", body: JSON.stringify({ date, amount, dueDate }) },
     );
-    if (result.payment) {
-      await queryClient.cancelQueries({ queryKey: keyFor(profile, owner) });
-      const recorded = result.payment;
-      const keep = (item: AgendaRow) =>
-        (item.billId || item.id) !== bill.id ||
-        (item.dueDate || item.date) !== (dueDate || date);
-      queryClient.setQueriesData<Awaited<ReturnType<typeof loadAgenda>>>(
-        { queryKey: keyFor(profile, owner) },
-        (current) =>
-          current && [
-            {
-              ...current[0],
-              upcoming: current[0].upcoming.filter(keep),
-              needsConfirmation: current[0].needsConfirmation.filter(keep),
-              prioritized: current[0].prioritized?.filter(keep),
-              paid: [
-                ...current[0].paid.filter((item) => item.id !== recorded.id),
-                recorded,
-              ].sort((left, right) =>
-                (right.date ?? "").localeCompare(left.date ?? ""),
-              ),
-            },
-            {
-              items: current[1].items.map((item) =>
-                item.id === bill.id ? result.bill : item,
-              ),
-            },
-            current[2],
-          ],
-      );
-    }
+    await queryClient.invalidateQueries({ queryKey: keyFor(profile, owner) });
     setNotice(
       `${row.name} marked paid. The recorded confirmation is in Completed payments.`,
     );
     context.changed();
-    void queryClient.invalidateQueries({ queryKey: keyFor(profile, owner) });
   }
   async function confirmStatement(row: AgendaRow) {
     if (!row.statement) return;
@@ -372,15 +343,8 @@ function BillsWorkspace({ context }: { context: Context }) {
       !direct.includes(charge),
   );
   const all = bills.map(fromSchedule).filter(accepts);
-  const undated = all.filter(
-    (row) =>
-      !row.date &&
-      bills.some(
-        (bill) =>
-          bill.id === row.id &&
-          bill.frequency === "one-time" &&
-          (!bill.status || bill.status === "active"),
-      ),
+  const undated = all.filter((row) =>
+    agenda?.unscheduledBills?.some((bill) => bill.id === row.id),
   );
   const paid = (agenda?.paid ?? [])
     .map((row) => {
@@ -668,6 +632,13 @@ function BillsWorkspace({ context }: { context: Context }) {
             entries={transfers}
             categories={list.categories}
             open={context.openTransfer}
+            changePayment={(id, date, paid) =>
+              write(
+                `/api/cash-calendar/transfers/${encodeURIComponent(id)}/occurrence`,
+                "PUT",
+                { date, paid },
+              )
+            }
           />
           <RecurringCandidates
             queryKey={keyFor(profile, owner)}

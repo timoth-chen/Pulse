@@ -36,12 +36,20 @@ export function ScheduledTransfers({
   entries,
   categories,
   open,
+  changePayment,
 }: {
   scope: { profile: string; owner: string };
   entries: TransferEntry[];
   categories: FinancialCategory[];
-  open: (row?: TransferSchedule) => void;
+  open: (row?: TransferSchedule, setDate?: boolean) => void;
+  changePayment: (
+    id: string,
+    date: string | null,
+    paid: boolean,
+  ) => Promise<void>;
 }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [view, setView] = useState("upcoming");
   const catalogue = new Map(categories.map((item) => [item.name, item]));
   const rows = entries.filter((row) => {
@@ -102,6 +110,11 @@ export function ScheduledTransfers({
           Calendar
         </a>
       </div>
+      {error && (
+        <p role="alert" className="tw:text-negative">
+          {error}
+        </p>
+      )}
       {rows.length ? (
         <ul>
           {rows.map((row) => {
@@ -200,21 +213,49 @@ export function ScheduledTransfers({
                     >
                       View payment
                     </a>
-                  ) : !row.cancelled && !row.paid ? (
+                  ) : !row.cancelled ? (
                     <div className="tw:flex tw:flex-wrap tw:gap-2">
-                      <PaymentPicker
-                        name={row.label}
-                        direction={row.direction}
-                        scope={scope}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="compact"
-                        aria-label={`Edit ${row.label}`}
-                        onClick={() => open(row.transfer)}
-                      >
-                        Edit
-                      </Button>
+                      {!row.paid && (
+                        <PaymentPicker
+                          name={row.label}
+                          direction={row.direction}
+                          scope={scope}
+                        />
+                      )}
+                      {!row.obligation && !row.partial && (
+                        <Button
+                          size="compact"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={async () => {
+                            setError("");
+                            setBusy(true);
+                            try {
+                              await changePayment(row.id, row.date, !row.paid);
+                            } catch (reason) {
+                              setError(
+                                reason instanceof Error
+                                  ? reason.message
+                                  : "Unable to update payment.",
+                              );
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          {row.paid ? "Undo confirmation" : "Mark paid"}
+                        </Button>
+                      )}
+                      {!row.paid && (
+                        <Button
+                          variant="ghost"
+                          size="compact"
+                          aria-label={`Edit ${row.label}`}
+                          onClick={() => open(row.transfer, !row.date)}
+                        >
+                          {row.date ? "Edit" : "Set date"}
+                        </Button>
+                      )}
                     </div>
                   ) : undefined
                 }

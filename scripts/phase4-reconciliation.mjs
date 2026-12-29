@@ -262,6 +262,15 @@ try {
     const value = await option.getAttribute("value");
     assert.ok(value);
     await select.selectOption(value);
+    if (index === 2) {
+      await part.getByText("Add tags", { exact: true }).click();
+      const search = page.getByRole("combobox", {
+        name: "Search or create tags",
+      });
+      await search.fill("Taiwan & Japan 2026");
+      await page.getByRole("option", { name: /Taiwan & Japan 2026/ }).click();
+      await search.press("Escape");
+    }
     await part
       .getByRole("textbox", { name: "Description", exact: true })
       .fill(label);
@@ -289,6 +298,20 @@ try {
   await sheet.waitFor({ state: "hidden" });
   const { transaction } = await request("GET", "/api/transactions/net-receipt");
   assert.equal(transaction.amount, 700);
+  assert.deepEqual(
+    transaction.splits.map((p) => p.tags || ""),
+    ["", "", "Taiwan & Japan 2026", ""],
+  );
+  const tagResults = await request(
+    "GET",
+    "/api/transactions?facets=" +
+      encodeURIComponent(JSON.stringify({ tags: ["Taiwan & Japan 2026"] })),
+  );
+  assert.equal(
+    tagResults.transactions.find((t) => t.id === transaction.id).amount,
+    -300,
+  );
+  assert.equal(tagResults.summary.spending, 0);
   assert.deepEqual(
     transaction.splits.map(({ amount }) => amount),
     [1000, 50, -300, -50],
@@ -584,9 +607,12 @@ try {
     personal.getByRole("combobox", { name: "Net worth history", exact: true }),
     "reporting",
   );
-  await personal.getByText("Growth breakdown", { exact: true }).click();
+  await personal
+    .locator("[data-worth-growth]")
+    .getByText("Net savings", { exact: true })
+    .waitFor();
   if (output)
-    await personal.locator("[data-worth-growth] > details[open]").screenshot({
+    await personal.locator("[data-worth-growth]").screenshot({
       path: join(output, "net-worth-growth-and-comparable-coverage.png"),
       animations: "disabled",
     });
