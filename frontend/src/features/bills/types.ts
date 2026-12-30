@@ -81,6 +81,7 @@ export type AgendaRow = {
   dueDate?: string;
   endDate?: string;
   baseAmount?: number;
+  estimatedBase?: number;
   processingFee?: number;
   amountConfirmed?: boolean;
   category?: string;

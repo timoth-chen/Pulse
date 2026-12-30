@@ -51,6 +51,8 @@ export type Row = {
     expected: number;
     billed?: number;
     paid?: number;
+    outstanding?: number;
+    partial?: boolean;
   }[];
 };
 type Family = {
@@ -166,7 +168,7 @@ function BudgetCategoryRow({
         >
           <button
             type="button"
-            className="tw:min-w-0 tw:cursor-pointer tw:text-start tw:hover:underline tw:focus-visible:underline"
+            className="tw:min-w-0 tw:cursor-pointer tw:text-start tw:bg-transparent! tw:border-0! tw:shadow-none! tw:p-0! tw:rounded-none! tw:min-h-9 tw:hover:text-primary tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-primary"
             aria-label={`View transactions for ${category}`}
             onClick={() =>
               plan.onTransactions({
@@ -204,23 +206,28 @@ function BudgetCategoryRow({
                   ? "Awaiting bill"
                   : `Billed ${money(utility.billed)}`}
                 {utility.paid != null && ` · Paid ${money(utility.paid)}`}
+                {utility.partial &&
+                  ` · Outstanding ${money(utility.outstanding ?? 0)}`}
               </span>
-              {utility.due >= today() && utility.paid == null && (
-                <OccurrenceAmount
-                  row={{
-                    id: utility.id,
-                    name: utility.name,
-                    date: utility.due,
-                    kind: "variable",
-                    amount: utility.expected,
-                    baseAmount: utility.expected,
-                  }}
-                  recurring
-                  save={(value, scope) =>
-                    plan.saveUtility(utility.id, utility.due, value, scope)
-                  }
-                />
-              )}
+              {utility.due >= today() &&
+                (utility.paid == null || utility.partial) && (
+                  <OccurrenceAmount
+                    row={{
+                      id: utility.id,
+                      name: utility.name,
+                      date: utility.due,
+                      kind: "variable",
+                      amount: utility.expected,
+                      baseAmount: utility.billed ?? utility.expected,
+                      estimatedBase: utility.expected,
+                      amountConfirmed: utility.billed != null,
+                    }}
+                    recurring
+                    save={(value, scope) =>
+                      plan.saveUtility(utility.id, utility.due, value, scope)
+                    }
+                  />
+                )}
             </div>
           ))}
           {row.reviewCredit && (
@@ -360,7 +367,7 @@ function FamilyRows({
           />
           <button
             type="button"
-            className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold tw:text-start tw:cursor-pointer tw:focus-visible:underline"
+            className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold tw:text-start tw:cursor-pointer tw:bg-transparent! tw:border-0! tw:shadow-none! tw:p-0! tw:rounded-none! tw:min-h-9 tw:hover:text-primary tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-primary"
             aria-label={`View transactions for ${family.title}`}
             onClick={(event) => {
               event.preventDefault();

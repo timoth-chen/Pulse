@@ -235,3 +235,19 @@ test('a variable estimate and an imported actual have independent monthly and fu
  assert.equal(bill.amount,100);
  assert.equal(bill.estimateOverrides[first],85);
 });
+
+test('a variable bill with a partial payment can be confirmed above its paid floor without replacing the target',()=>{
+ const db=emptyDb();
+ db.users=[{name:'Avery'}];
+ const bill={id:'hydro',name:'Power',category:'Utilities',kind:'variable',amount:100,person:'Avery',frequency:'monthly',nextDueDate:first};
+ db.bills=[bill];
+ db.billPayments=[{billId:bill.id,dueDate:first,date:today,source:'transaction-match',amount:50,expected:100,partialMatch:true}];
+ const run=routeContext(db);
+ const confirm=amount=>run('put /api/bills/:id/occurrence-amount',{dueDate:first,amount,applyTo:'occurrence'},{scopeOwner:'Avery'});
+ assert.equal(confirm(49).status,400);
+ assert.equal(bill.occurrenceAmounts,undefined);
+ assert.equal(confirm(125).status,200);
+ assert.equal(occurrence(bill,first,[],db.billPayments).remaining,75);
+ assert.equal(bill.amount,100);
+ assert.equal(db.billPayments[0].expected,100);
+});

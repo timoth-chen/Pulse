@@ -744,8 +744,8 @@ function Ledger({
                     aria-rowindex={windowed ? index + 2 : undefined}
                     className={`transaction-row tw:cursor-pointer tw:hover:bg-quiet tw:@max-[720px]/ledger:grid! tw:@max-[720px]/ledger:items-center tw:@max-[720px]/ledger:gap-x-2! tw:@max-[720px]/ledger:gap-y-0! tw:@max-[720px]/ledger:border-b tw:@max-[720px]/ledger:border-line tw:@max-[720px]/ledger:py-1! ${
                       accountActivity
-                        ? "tw:@max-[720px]/ledger:grid-cols-[minmax(0,1fr)_5.5rem_2.5rem]!"
-                        : "tw:@max-[720px]/ledger:grid-cols-[1.5rem_minmax(0,1fr)_5.5rem_2.5rem]!"
+                        ? "tw:@max-[720px]/ledger:grid-cols-[minmax(0,1fr)_5.5rem_2.75rem]!"
+                        : "tw:@max-[720px]/ledger:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem_2.75rem]!"
                     }`}
                     data-transaction-row={row.id}
                     onPointerUp={(event) => {
@@ -780,7 +780,7 @@ function Ledger({
                           />
                         </td>
                         <td
-                          className={`${ledgerCell} tx-review-flag tw:@max-[720px]/ledger:col-start-1! tw:@max-[720px]/ledger:row-start-2! tw:@max-[720px]/ledger:[&>button]:min-w-0! tw:@max-[720px]/ledger:[&>button]:w-6!`}
+                          className={`${ledgerCell} tx-review-flag tw:@max-[720px]/ledger:col-start-1! tw:@max-[720px]/ledger:row-start-2! tw:@max-[720px]/ledger:[&>button]:min-w-0! tw:@max-[720px]/ledger:[&>button]:w-8! tw:@max-[720px]/ledger:[&>button]:p-0!`}
                         >
                           <button
                             type="button"
@@ -983,7 +983,7 @@ function Ledger({
                                 <Button
                                   variant="ghost"
                                   size="compact"
-                                  className="tw:h-6! tw:min-h-6! tw:px-1.5 tw:text-xs tw:text-subtle tw:@max-[720px]/ledger:h-8!"
+                                  className="tw:h-6! tw:min-h-6! tw:px-1.5 tw:text-xs tw:text-subtle tw:@max-[720px]/ledger:h-9!"
                                 />
                               }
                               aria-label={`Posting status for ${row.name}: ${row.pending ? "Pending" : "Posted"}`}

@@ -80,13 +80,17 @@ module.exports = (app, {
       ...explicit.filter(payment => payment.billId === bill.id).map(payment => payment.dueDate),
       ...Object.keys(bill.settlementOccurrences || {}),
     ]);
-    if (protectedDates.has(dueDate)) {
+    const state = occurrence(bill, dueDate, explicit, db.billPayments, today);
+    const variablePartial = bill.kind === 'variable' && state.status === 'partial' && !state.offset &&
+      !bill.settlementOccurrences?.[dueDate]?.ownerConfirmation;
+    if (protectedDates.has(dueDate) && !variablePartial) {
       return res.status(409).json({ error: 'This occurrence has payment or settlement history. Its amount is locked.' });
     }
-    const amounts = { ...bill.occurrenceAmounts };
+    const draft = structuredClone(bill);
+    const amounts = { ...draft.occurrenceAmounts };
     if (applyTo === 'estimate') {
       if(bill.kind!=='variable')return res.status(400).json({error:'Choose a variable bill to edit its estimate.'});
-      bill.estimateOverrides = {...bill.estimateOverrides, [dueDate]:amount};
+      draft.estimateOverrides = {...draft.estimateOverrides, [dueDate]:amount};
     } else if (applyTo === 'occurrence') {
       amounts[dueDate] = amount;
     } else {
@@ -96,12 +100,18 @@ module.exports = (app, {
         }
       }
       if(bill.kind==='variable'){
-        if(bill.estimateOverrides)delete bill.estimateOverrides[dueDate];
+        if(draft.estimateOverrides)delete draft.estimateOverrides[dueDate];
       }else delete amounts[dueDate];
-      bill.amountPeriods = [...(bill.amountPeriods || []).filter(period => period.from < dueDate),
+      draft.amountPeriods = [...(draft.amountPeriods || []).filter(period => period.from < dueDate),
         { from: dueDate, amount }];
     }
-    bill.occurrenceAmounts = amounts;
+    draft.occurrenceAmounts = amounts;
+    if (variablePartial) {
+      const updated = cost.amounts(draft, dueDate);
+      if (updated.amount < state.settled)
+        return res.status(400).json({error:'The total must cover the amount already paid.'});
+    }
+    Object.assign(bill, draft);
     saveDb();
     res.json({ dueDate, ...cost.amounts(bill, dueDate) });
   });

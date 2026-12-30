@@ -57,6 +57,20 @@ function validate(transaction, parts, canonical = value => value, { id, owners }
     const merchant = text(part.merchant ?? '', 200);
     const tags = text(part.tags ?? '', 1000);
     const settlement = target(part.settlement);
+    const original = transaction.splits?.find(row => row.allocationId === allocationId);
+    if (part.settlement?.recognizeExpense) {
+      const month = part.settlement.expenseMonth;
+      if (settlement?.type !== 'scheduled' || minor >= 0 || transaction.pending || transaction.hidden ||
+          !original || original.amount !== part.amount || original.person !== person ||
+          original.settlement?.transferId !== settlement.transferId || original.settlement.dueDate !== settlement.dueDate ||
+          typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month) || !validDate(month + '-01') ||
+          month > transaction.date.slice(0,7))
+        throw Error('Choose a posted outgoing settlement and a valid expense month.');
+      settlement.recognizeExpense = true;
+      settlement.expenseMonth = month;
+    } else if (original?.settlement?.recognizeExpense && settlement?.type === 'scheduled') {
+      throw Error('Preserve the confirmed expense period when editing this settlement.');
+    }
     return { category, person, amount: Number(minor) / 100, note: text(part.note ?? '', 3000),
       ...(allocationId ? { allocationId } : {}), ...(merchant ? { merchant } : {}),
       ...(tags ? { tags } : {}), ...(settlement ? { settlement } : {}) };

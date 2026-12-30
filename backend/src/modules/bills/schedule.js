@@ -32,6 +32,7 @@ function agenda(db,date,days=30,historyDays=30){const {recurring}=require('../fo
   if(!b)continue;
   const {baseAmount,processingFee,amountConfirmed}=cost.amounts(b,row.date);
   Object.assign(row,{baseAmount,processingFee,amountConfirmed,category:b.category,
+   ...(b.kind==='variable'&&{estimatedBase:cost.amounts({...b,occurrenceAmounts:undefined},row.date).baseAmount}),
    estimate:b.kind==='variable'&&!amountConfirmed,statement:require('./statements').forCharge(b,row.date,date)});
  }
  const lastChargeAccounts={};

@@ -272,3 +272,34 @@ test('the opposite participant reserves a known outgoing bill until its explicit
   assert.equal(after.input.unscheduledObligations.length, 0);
   assert.equal(project(db, account, after.input).recordedCash, 325);
 });
+
+test('a confirmed reimbursement belongs to its expense month without changing the bank day or signed total', () => {
+  const { db, account, tx } = fixture();
+  db.bills = [];
+  db.reimbursements = [];
+  tx.amount = 40;
+  db.scheduledTransfers = [
+    {id:'incoming', amount:100, date:'2026-12-15', frequency:'once', fromPerson:'Morgan', toPerson:'Avery', toAccountId:account.id, category:'Rent'},
+    {id:'outgoing', amount:60, date:'2026-12-17', frequency:'once', fromPerson:'Avery', toPerson:'Morgan', fromAccountId:account.id, category:'Travel & Vacation'}
+  ];
+  const parts = apply(db, tx, db.scheduledTransfers.map(row => ({
+    category:'Transfer', amount:row.id==='incoming'?100:-60, person:'Avery',
+    settlement:{type:'scheduled', transferId:row.id, dueDate:row.date}
+  })));
+  const travel = {...parts[1], category:'Travel & Vacation', tags:'Holiday',
+    settlement:{...parts[1].settlement, recognizeExpense:true, expenseMonth:'2026-10'}};
+  assert.throws(()=>apply(db,tx,[parts[0],{...travel,category:'Rent'}]),/scheduled household transfer/);
+  assert.throws(()=>apply(db,tx,[parts[0],{...travel,settlement:{...travel.settlement,expenseMonth:'2027-01'}}]),/expense month/);
+  apply(db,tx,[parts[0],travel]);
+  assert.equal(financialSummary(db.transactions).spending,60);
+  assert.equal(tx.amount,40);
+  assert.equal(tx.date,'2026-12-11');
+  const model = require('../backend/src/modules/budget/budget-workspace');
+  for (const owner of ['Avery','Morgan','']) {
+    const view = require('../backend/src/modules/budget/budget-shares').view(db,owner);
+    const actual = month => model.workspace(view,month).families.flatMap(row=>row.children)
+      .filter(row=>row.category==='Travel & Vacation').reduce((total,row)=>total+row.actual,0);
+    assert.equal(actual('2026-10'), owner==='Morgan'?0:60);
+    assert.equal(actual('2026-12'), 0);
+  }
+});

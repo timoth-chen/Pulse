@@ -274,6 +274,7 @@ export type NetWorthAttribution = {
       transactionId?: string;
       account?: string;
       activityId?: string;
+      amount?: number;
     }[];
   }[];
   investmentCoverage?: {

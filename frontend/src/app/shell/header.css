@@ -1790,7 +1790,18 @@ nav.tabs.scroll .sidebar-theme .theme-switch button {
     max-width: 48%;
   }
   .signed-in[data-active-view="dashboard"] .topbar > #ownerSwitcher {
-    max-width: 35%;
+    flex: 0 0 30%;
+    max-width: 30%;
+  }
+  .signed-in[data-active-view="dashboard"] .page-heading {
+    min-width: 4.5rem;
+  }
+  .signed-in[data-active-view="dashboard"]
+    #ownerSwitcher
+    .pulse-profile-menu-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .header-page-context > .workspace-tabs button {
     min-height: 31px;
@@ -1803,6 +1814,33 @@ nav.tabs.scroll .sidebar-theme .theme-switch button {
     padding-inline: 8px;
   }
   #downloadTxCsv > span {
+    display: none;
+  }
+}
+
+@media (max-width: 375px) {
+  .signed-in[data-active-view="dashboard"] > header .topbar {
+    column-gap: 4px;
+  }
+  .signed-in[data-active-view="dashboard"] .topbar > #ownerSwitcher {
+    flex-basis: 3.5rem;
+    max-width: 3.5rem;
+  }
+  .signed-in[data-active-view="dashboard"]
+    #ownerSwitcher
+    .pulse-profile-trigger {
+    width: 100%;
+    padding-inline: 4px;
+  }
+  .signed-in[data-active-view="dashboard"]
+    #ownerSwitcher
+    .pulse-profile-trigger
+    .pulse-profile-icon {
+    display: grid;
+  }
+  .signed-in[data-active-view="dashboard"]
+    #ownerSwitcher
+    .pulse-profile-menu-name {
     display: none;
   }
 }

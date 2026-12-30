@@ -123,6 +123,12 @@ function install(app,{requireAuth,getDb,readDb,saveDb,id}){
    return res.status(400).json({error:'Choose an outstanding obligation between these people for a single transfer.'});
   }
   if(!row.amount)return res.status(400).json({error:'Enter at least one cent.'});
+  if(existing && (existing.fromAccountId!==row.fromAccountId || existing.contact!==row.contact)){
+   row.preferenceHistory=[...(existing.preferenceHistory||[]),{
+     at:new Date().toISOString(),actor:req.user.name,revision:existing.revision||0,
+     fromAccountId:existing.fromAccountId||'',contact:existing.contact||''
+   }];
+  }
   if(existing)Object.assign(existing,row);else db.scheduledTransfers.push(row);
   saveDb();res.json({item:row});
  }

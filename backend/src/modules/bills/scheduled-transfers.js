@@ -76,7 +76,7 @@ function settlementOptions(db, view, transaction, today) {
   const remaining = Math.round(row.amount*100) - (posted.get(row.id+':'+date)?.cents || 0);
   if (remaining <= 0) return [];
   return [{transferId:row.id, dueDate:date, direction:incoming ? 1 : -1, remaining:remaining/100,
-   name:row.label, category:'Transfer', counterparty:incoming ? row.fromPerson : row.toPerson}];
+   name:row.label, category:'Transfer', purposeCategory:row.category, counterparty:incoming ? row.fromPerson : row.toPerson}];
  });
 }
 function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=false}={}){

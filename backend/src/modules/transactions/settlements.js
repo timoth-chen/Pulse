@@ -112,7 +112,10 @@ function validateLinks(db, visible, transaction, parts) {
       const { transferId, dueDate } = part.settlement;
       const target = transfers.find(row => row.transferId === transferId && row.dueDate === dueDate &&
         row.direction === Math.sign(part.amount));
-      if (!target || part.person !== transaction.person || part.category !== 'Transfer')
+      const category = part.settlement.recognizeExpense ? target?.purposeCategory : 'Transfer';
+      if (part.settlement.recognizeExpense && require('../categories/categories').categoryInfo(category,db.categories).type !== 'expense')
+        throw Error('Use the expense category of the original obligation.');
+      if (!target || part.person !== transaction.person || part.category !== category)
         throw Error('Choose a scheduled household transfer in this account and direction.');
       counterparties.add(target.counterparty);
       if (counterparties.size > 1) throw Error('Use a separate transaction for each counterparty.');

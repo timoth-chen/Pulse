@@ -266,6 +266,16 @@ export function createAccountsLifecycle({
       frequency: frequency.value,
       ...controls.filters,
     });
+    const destination = new URLSearchParams(location.search);
+    const evidence = destination.get("evidence") === "movements";
+    if (evidence) {
+      for (const key of ["period", "from", "to", "account"]) {
+        const value = destination.get(key);
+        if (value) query.set(key, value);
+      }
+      if (query.get("period") !== "reporting")
+        range.value = query.get("period") || range.value;
+    }
     try {
       const [data, module] = await Promise.all([
         scopedRead<Overview>(`/api/accounts-overview?${query}`),
@@ -310,6 +320,24 @@ export function createAccountsLifecycle({
         if (current()) {
           attribution ??= mountWorthAttribution(element("accountsAttribution"));
           attribution(data.attribution);
+          if (evidence) {
+            const host = element("accountsAttribution");
+            const observer = new MutationObserver(() => {
+              const section = Array.from(host.querySelectorAll("details")).find(
+                (item) =>
+                  item
+                    .querySelector("summary")
+                    ?.textContent?.includes("What changed net worth"),
+              );
+              if (!section) return;
+              observer.disconnect();
+              section.open = true;
+              section.scrollIntoView({ block: "start" });
+              section.querySelector("summary")?.focus({ preventScroll: true });
+            });
+            observer.observe(host, { childList: true, subtree: true });
+            window.setTimeout(() => observer.disconnect(), 1500);
+          }
         }
       } else attribution?.(null);
     } catch (error) {
@@ -421,7 +449,11 @@ export function createAccountsLifecycle({
     }
   }
 
-  range.onchange = load;
+  range.onchange = () => {
+    if (new URLSearchParams(location.search).has("evidence"))
+      window.history.replaceState(window.history.state, "", location.pathname);
+    void load();
+  };
   frequency.onchange = load;
   chartMode.onchange = paintChart;
   element("downloadAccounts").onclick = () => {

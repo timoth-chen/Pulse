@@ -83,7 +83,7 @@
   scrollbar-width: thin;
 }
 .pulse-widget-grid [data-widget="overview"] {
-  --widget-height: 15rem;
+  --widget-height: 18rem;
 }
 .pulse-widget-grid [data-widget="networth"] {
   --widget-height: 64rem;
@@ -106,7 +106,7 @@
   --widget-height: 35rem;
 }
 .pulse-widget-grid [data-widget="spending"] {
-  --widget-height: 24rem;
+  --widget-height: 31rem;
 }
 .pulse-widget-grid [data-widget="investments"],
 .pulse-widget-grid [data-widget="savings"] {
@@ -125,7 +125,7 @@
 }
 @container dashboard-layout (min-width: 46rem) {
   .pulse-widget-grid [data-widget="overview"]:not([data-width]) {
-    --widget-height: 12rem;
+    --widget-height: 18rem;
   }
   .pulse-widget-grid
     [data-widget="networth"]:is(:not([data-width]), [data-width="wide"]) {
@@ -194,7 +194,10 @@
 }
 @container (min-width: 27rem) {
   .pulse-mix:has(.pulse-chart) {
-    grid-template-columns: minmax(7rem, 0.7fr) minmax(0, 1fr);
+    grid-template-columns: minmax(7rem, 0.55fr) minmax(0, 1fr);
+  }
+  .pulse-widget-grid [data-widget="spending"] .pulse-mix {
+    align-items: center;
   }
 }
 @container dashboard-layout (min-width: 46rem) {

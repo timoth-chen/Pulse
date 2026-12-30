@@ -83,7 +83,14 @@ type SharedBill = {
   shares: Record<string, number>;
   amount: number;
   funding?: { paid: number; charged: number; overpaid: number };
-  utility?: { due: string; expected: number; billed?: number; paid?: number };
+  utility?: {
+    due: string;
+    expected: number;
+    billed?: number;
+    paid?: number;
+    outstanding?: number;
+    partial?: boolean;
+  };
   postedShare?: {
     payer: string;
     charged: number;

@@ -27,7 +27,13 @@ import { FieldSelect } from "../../components/ui/select";
 
 type Settlement =
   | { type: "bill"; billId: string; dueDate: string }
-  | { type: "scheduled"; transferId: string; dueDate: string }
+  | {
+      type: "scheduled";
+      transferId: string;
+      dueDate: string;
+      recognizeExpense?: boolean;
+      expenseMonth?: string;
+    }
   | { type: "claim"; claimId: string }
   | { type: "rounding" }
   | { type: "unallocated" };
@@ -455,6 +461,9 @@ function SplitEditor(props: EditorProps) {
                     {(part.settlement.type === "bill" ||
                       part.settlement.type === "scheduled") &&
                       ` · Due ${dateText(part.settlement.dueDate)}`}
+                    {part.settlement.type === "scheduled" &&
+                      part.settlement.expenseMonth &&
+                      ` · Expense month ${part.settlement.expenseMonth}`}
                   </span>
                 )}
               </div>

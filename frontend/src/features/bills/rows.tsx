@@ -167,6 +167,12 @@ export function BillList({
           date &&
             (row.ownerConfirmedAsOf ? `Due ${dateText(date)}` : dateText(date)),
           timing,
+          row.kind === "variable" &&
+            row.estimatedBase != null &&
+            `Estimated ${money(row.estimatedBase)}`,
+          row.kind === "variable" &&
+            row.amountConfirmed &&
+            `Billed ${money(row.baseAmount ?? row.amount)}`,
           account?.name || bill?.lastChargeAccount,
           row.paymentType === "credit-card" &&
             row.transactionId &&
@@ -203,7 +209,7 @@ export function BillList({
           due >= now &&
           row.type === "bill" &&
           row.status === "upcoming" &&
-          row.settlementStatus !== "partial";
+          (row.settlementStatus !== "partial" || bill.kind === "variable");
         return (
           <LedgerRow
             key={`${row.id}/${date}/${row.type}`}

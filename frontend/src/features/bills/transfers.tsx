@@ -61,9 +61,7 @@ export function ScheduledTransfers({
     return true;
   });
   if (view === "history") rows.reverse();
-  const expected = entries.filter(
-    (row) => !row.cancelled && !row.paid && row.date,
-  );
+  const expected = entries.filter((row) => !row.cancelled && !row.paid);
   const sum = (direction: TransferEntry["direction"]) =>
     expected
       .filter(
@@ -72,6 +70,8 @@ export function ScheduledTransfers({
       .reduce((total, row) => total + Math.round(row.remaining * 100), 0) / 100;
   const incomingTotal = sum("in");
   const outgoingTotal = sum("out");
+  const outstandingNet =
+    (Math.round(incomingTotal * 100) - Math.round(outgoingTotal * 100)) / 100;
   const householdNet =
     expected
       .filter((row) => !row.transfer.contact)
@@ -91,10 +91,13 @@ export function ScheduledTransfers({
           Add e-transfer
         </Button>
       </div>
-      <dl className="pulse-summary tw:my-3" data-columns="3">
-        <Metric label="Expected in">{money(incomingTotal)}</Metric>
-        <Metric label="Expected out">{money(outgoingTotal)}</Metric>
-        <Metric label="Household settlement" tone={householdNet}>
+      <dl className="pulse-summary tw:my-3 tw:@min-[40rem]:[--summary-basis:calc((100%_-_2.25rem)/4)]">
+        <Metric label="Outstanding in">{money(incomingTotal)}</Metric>
+        <Metric label="Outstanding out">{money(outgoingTotal)}</Metric>
+        <Metric label="Net outstanding" tone={outstandingNet}>
+          {signedMoney(outstandingNet)}
+        </Metric>
+        <Metric label="Household only" tone={householdNet}>
           {signedMoney(householdNet)}
         </Metric>
       </dl>
@@ -214,7 +217,7 @@ export function ScheduledTransfers({
                       View payment
                     </a>
                   ) : !row.cancelled ? (
-                    <div className="tw:flex tw:flex-wrap tw:gap-2">
+                    <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-1">
                       {!row.paid && (
                         <PaymentPicker
                           name={row.label}

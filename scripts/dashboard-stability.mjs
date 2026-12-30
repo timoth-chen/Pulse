@@ -202,19 +202,16 @@ try {
       assert.equal(await growth.locator("dl").count(), 2);
       assert.equal(await growth.locator("dd").count(), 9);
       await growth.getByText("Currency movement").waitFor();
-      const change = growth.getByRole("region", { name: "Net worth change" });
+      const change = growth.getByRole("link", { name: /Other movements/ });
       await change.waitFor();
-      const visible = await change.getByRole("strong").last().textContent();
-      assert.equal(
-        visible,
-        (
-          await worth
-            .locator(".pulse-headline + div strong")
-            .first()
-            .textContent()
-        ).split(" ")[0],
+      assert.match(
+        await change.getAttribute("href"),
+        /accounts.*evidence=movements/,
       );
-      assert.match(await growth.textContent(), /Earned .* Spent .* Saved /);
+      assert.match(
+        await growth.textContent(),
+        /Compared with.*Income.*Spending.*Savings/,
+      );
       assert.match(await growth.textContent(), /Partial return/);
       const notice = growth.getByText(/Unexplained .*Check Accounts/);
       assert.equal(

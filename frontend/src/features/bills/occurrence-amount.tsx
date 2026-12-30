@@ -64,7 +64,9 @@ export function OccurrenceAmount({
       onOpenChange={(next) => {
         if (saving) return;
         if (next) {
-          setAmount((row.baseAmount ?? row.amount).toFixed(2));
+          setAmount(
+            (row.estimatedBase ?? row.baseAmount ?? row.amount).toFixed(2),
+          );
           setScope(row.kind === "variable" ? "estimate" : "occurrence");
           setError("");
         }
@@ -80,10 +82,15 @@ export function OccurrenceAmount({
           data-confirm-statement={
             row.statement?.needsReview ? row.id : undefined
           }
-          render={<Button variant={check ? "outline" : "ghost"} size="icon" />}
+          render={
+            <Button
+              variant={check ? "outline" : "ghost"}
+              size={row.kind === "variable" ? "compact" : "icon"}
+            />
+          }
           aria-label={`${check ? "Check" : "Edit"} amount for ${row.name}`}
         >
-          <Pencil aria-hidden />
+          {row.kind === "variable" ? "Edit amount" : <Pencil aria-hidden />}
         </Popover.Trigger>
       </ActionTooltip>
       <Popover.Portal>
@@ -124,11 +131,20 @@ export function OccurrenceAmount({
                       value: "future",
                       label:
                         row.kind === "variable"
-                          ? "This and future estimates"
+                          ? "This and future months · estimates"
                           : "This and future occurrences",
                     },
                   ]}
-                  onChange={(next) => setScope(next as AmountScope)}
+                  onChange={(next) => {
+                    setScope(next as AmountScope);
+                    if (row.kind === "variable" && row.amountConfirmed)
+                      setAmount(
+                        (next === "occurrence"
+                          ? row.baseAmount
+                          : row.estimatedBase
+                        )?.toFixed(2) ?? amount,
+                      );
+                  }}
                 />
               )}
               {error && (

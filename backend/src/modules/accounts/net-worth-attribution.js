@@ -295,7 +295,8 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     const row = rows.get(id);
     row.cents += amount;
     row.sourceCount++;
-    if (row.sources.length < 15) row.sources.push({ ...source, id: `${id}:${row.sourceCount}` });
+    if (row.sources.length < 15 || ['boundary','sharedSettlement','sharedFunding','revaluation','balanceAdjustment'].includes(key))
+      row.sources.push({ ...source, amount: dollars(amount), id: `${id}:${row.sourceCount}` });
   }
   const included = new Set(records.map(row => row.key));
   const linked = new Map((db.transferLinks || []).map(link => [link.id, link]));
@@ -361,7 +362,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
         allocate("loan:" + loan.id, "principal", cents(payment.principal));
         if (payment.interest) add('expenses', -cents(payment.interest), source, 'Loan interest');
         if (payment.fee) add('fees', -cents(payment.fee), source);
-      } else if (account) add('boundary', cents(transaction.bankAmount ?? transaction.amount), source);
+      } else if (account) add('boundary', cents(transaction.bankAmount ?? transaction.amount), {
+        ...source, name: source.name + ' · loan outside selected accounts',
+        loanId: loan.id, principal: payment.principal, fee: payment.fee, interest: payment.interest
+      });
       else add('boundary', cents(payment.principal), { ...source, account: 'loan:' + loan.id });
       continue;
     }
@@ -387,7 +391,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       if (transaction.scopeReimbursement) continue;
     }
     for (const part of parts) {
-      const kind = flowKind(part, db.categories);
+      // Prior-month reimbursements move cash now. Their expense belongs to the
+      // earlier Budget period, and the bank date remains authoritative here.
+      const priorExpense = part.settlement?.expenseMonth && part.settlement.expenseMonth < openingDate.slice(0,7);
+      const kind = priorExpense ? 'transfer' : flowKind(part, db.categories);
       const category = part.category || 'Uncategorized';
       const name = part.displayName || part.merchant || source.name;
       const value = cents(part.amount);
@@ -402,7 +409,8 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
           add('balanceAdjustment', value, { ...source, name });
         if (owner && (householdTransfer || part.settlement?.type === 'claim' || part.claimId ||
           part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
-          add('sharedSettlement', value, { ...source, name });
+          add('sharedSettlement', value, { ...source, name: part.settlement?.expenseMonth
+            ? category + ' · ' + part.settlement.expenseMonth : name });
         }
         continue;
       }

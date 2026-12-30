@@ -101,3 +101,15 @@ Verification used isolated ordinary and stress fixtures, amendment and replay te
 The Net Worth summary shows the change in assets less liabilities, a contribution bar and separate signed figures for savings, investments and other movements. The bar uses absolute contribution sizes. The amounts provide direction and the total reconciles to the selected period. Account links retain the chart period, including an explicit reporting interval. The Income and spending card has more bottom padding. Budget category headings open the posted allocations in a side panel. Calendar shares the Bills payment picker.
 
 The original Amex workbook is unavailable. Three retained entries agree with the CSV sources. The original conversion remains unverified. Owner approval of the adjusted presentation, recovery procedure and device workflows remains open.
+
+## December 30 · Owner corrections
+
+A posted household settlement can carry a confirmed expense month on an existing outgoing allocation. The posted ledger retains the original date and signed total. Budget assigns the expense to its confirmed month. Net Worth keeps an earlier expense in shared payments for the later cash window. The tests check personal, partner and combined totals, invalid categories, future months and the original settlement links.
+
+The Dashboard now shows one link to the selected account evidence for other movements. The detail includes source amounts and explains transfers across the selected scope. Income and spending uses posted activity and discloses scope differences. Its compact spending chart shows the largest categories and a link to Transactions. The header, financial rows and detail sheet were checked across phone, tablet and desktop layouts.
+
+Bills includes undated obligations in outstanding totals. Cash Outlook still requires a scheduled date and an eligible account. Calendar and Bills use the same actions. Variable utility edits preserve the target, separate a monthly estimate from the billed amount and reject totals below verified partial payments.
+
+The committed workbook import retained three entries. Both original CSV exports match them on transaction date, posted date, statement and signed cents. The unavailable workbook limits historical conversion provenance. Optional formats are outside the required workflow. The investment review confirmed an option expiry, a realized report and basis adjustments. Missing execution and basis evidence remains open. No private statements are included here.
+
+Independent approval, recovery sign-off, physical-device timing, spoken accessibility, credential remediation and the authorized provider workflow remain open. The verified Connected AI and native Safari results are retained.

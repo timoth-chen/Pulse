@@ -1,10 +1,10 @@
 import { mixChart } from "../../../components/charts/options";
 import { Plot } from "../../../components/charts/presentation";
-import { Empty, LedgerRow } from "../../../components/financial/display";
+import { Empty } from "../../../components/financial/display";
 import { CategoryGlyph } from "../../../components/financial/financial-identity";
 import { money } from "../../../components/financial/format";
 import type { DashboardReport } from "../types";
-import { Panel, type Run } from "./widget-ui";
+import { ActionLink, Panel, type Run } from "./widget-ui";
 export function SpendingMix({
   report,
   run,
@@ -45,7 +45,17 @@ export function SpendingMix({
       to: spendingMonth.end,
     });
   return (
-    <Panel id="spending" note={spendingMonth.label}>
+    <Panel
+      id="spending"
+      note={spendingMonth.label}
+      action={
+        spendingGroups.length > 5 ? (
+          <ActionLink run={run} view="transactions">
+            All transactions
+          </ActionLink>
+        ) : undefined
+      }
+    >
       {spendingGroups.length === 0 ? (
         <Empty>No spending in this period.</Empty>
       ) : (
@@ -58,29 +68,36 @@ export function SpendingMix({
             />
           )}
           <ul aria-label="Categories">
-            {spendingGroups.map(({ label, total, groupColor, groupEmoji }) => (
-              <LedgerRow
-                key={label}
-                name={label}
-                detail={total < 0 ? "Net refund" : undefined}
-                value={money(total)}
-                valueDetail={
-                  total > 0 && (
-                    <>
-                      {Math.round((total * 10_000) / positiveCents)}%
-                      <span className="tw:sr-only"> of positive spending</span>
-                    </>
-                  )
-                }
-                icon={
-                  <CategoryGlyph
-                    color={groupColor}
-                    resolvedEmoji={groupEmoji}
-                  />
-                }
-                open={() => open(label)}
-              />
-            ))}
+            {spendingGroups
+              .slice(0, 5)
+              .map(({ label, total, groupColor, groupEmoji }) => (
+                <li key={label}>
+                  <button
+                    aria-label={`${label} · ${money(total)}`}
+                    type="button"
+                    onClick={() => open(label)}
+                    className="tw:flex tw:items-center tw:gap-2 tw:w-full tw:min-h-10 tw:text-start tw:text-sm tw:border-0! tw:p-0! tw:bg-transparent! tw:shadow-none! tw:hover:text-primary tw:focus-visible:outline-2 tw:focus-visible:outline-primary"
+                  >
+                    <CategoryGlyph
+                      color={groupColor}
+                      resolvedEmoji={groupEmoji}
+                    />
+                    <span className="tw:flex-1 tw:min-w-0 tw:wrap-anywhere">
+                      {label}
+                    </span>
+                    <span className="tw:text-right tw:whitespace-nowrap tw:tabular-nums">
+                      <strong>{money(total)}</strong>
+                      <small className="tw:block tw:text-subtle">
+                        {total < 0
+                          ? "Net refund"
+                          : positiveCents
+                            ? `${Math.round((total * 10000) / positiveCents)}%`
+                            : "—"}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              ))}
           </ul>
         </div>
       )}

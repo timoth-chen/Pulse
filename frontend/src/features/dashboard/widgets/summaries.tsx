@@ -22,6 +22,13 @@ export const historyPeriods = [
 ];
 
 export function Overview({ report }: { report: DashboardReport }) {
+  const { attribution, account } = report.netWorthSummary;
+  const sameDates =
+    attribution.openingDate &&
+    attribution.closingDate === report.period.end &&
+    Date.parse(report.period.start) - Date.parse(attribution.openingDate) ===
+      86400000;
+  const growth = sameDates && !account ? attribution.growth : undefined;
   return (
     <Panel id="overview" note={report.period.label}>
       <dl className="pulse-summary">
@@ -34,7 +41,20 @@ export function Overview({ report }: { report: DashboardReport }) {
           {report.income > 0 ? `${report.savingsRate}%` : "—"}
         </Metric>
       </dl>
+      <p className="tw:text-xs tw:text-subtle">
+        {growth
+          ? `Net worth savings ${signedMoney(growth.savings)} · Difference ${signedMoney(growth.savings - report.net)}`
+          : "Posted activity includes loan payments. Net worth separates debt and investment income."}
+      </p>
       <Disclosure label="What’s included">
+        {growth && (
+          <p>
+            Net worth income {money(growth.income)} · Expenses{" "}
+            {money(growth.expenses)}. Loan payments outside the selected
+            accounts, investment income and reimbursements for prior months can
+            change this comparison.
+          </p>
+        )}
         <p>
           {report.count} transactions · {report.transfersExcluded} transfers and
           card payments excluded
@@ -143,7 +163,7 @@ export function Worth({
                 : "Opening balance needed"}
             </div>
           </div>
-          <dl className="pulse-summary tw:overflow-x-auto">
+          <dl className="pulse-summary tw:@max-[21rem]:grid-cols-1">
             <Metric label="Assets">{money(assets)}</Metric>
             <Metric label="Liabilities">{money(liabilities)}</Metric>
           </dl>

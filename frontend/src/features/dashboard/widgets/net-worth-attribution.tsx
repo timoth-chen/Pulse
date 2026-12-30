@@ -390,6 +390,13 @@ export function WorthAttribution({
                       {signedMoney(row.amount)}
                     </strong>
                   </div>
+                  {row.kind === "boundary" && (
+                    <p className="tw:text-xs tw:text-subtle">
+                      Only one side is in this view. Payments to excluded loans
+                      reduce the selected balance. Paired transfers within the
+                      selected accounts cancel out.
+                    </p>
+                  )}
                   <Disclosure
                     label={`${row.label} sources · ${row.sourceCount}`}
                   >
@@ -414,6 +421,12 @@ export function WorthAttribution({
                             source.name
                           )}{" "}
                           · {dateText(source.date)}
+                          {source.amount != null && (
+                            <strong className="tw:whitespace-nowrap">
+                              {" "}
+                              · {signedMoney(source.amount)}
+                            </strong>
+                          )}
                         </li>
                       ))}
                     </ul>

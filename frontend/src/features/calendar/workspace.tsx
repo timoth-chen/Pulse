@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -228,7 +228,7 @@ function CalendarEvent({
   }
   return (
     <div
-      className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:py-1.5 tw:md:grid-cols-[minmax(0,1fr)_minmax(0,.38fr)_max(7.5rem,13%)_10rem]"
+      className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:py-1.5 tw:@min-[53rem]:grid-cols-[minmax(0,1fr)_minmax(0,.55fr)_max(7.5rem,13%)_17.5rem]"
       data-calendar-event
       data-direction={direction}
     >
@@ -241,7 +241,7 @@ function CalendarEvent({
           <BillPriorityBadge priority={event.priority} />
         </div>
       </div>
-      <div className="tw:order-3 tw:md:order-0 tw:min-w-0">
+      <div className="tw:order-3 tw:@min-[53rem]:order-0 tw:min-w-0">
         {id
           ? edit("category", event.category || "No category")
           : event.category && (
@@ -260,7 +260,7 @@ function CalendarEvent({
           </span>
         )}
       </div>
-      <div className="tw:order-4 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1 tw:md:order-0">
+      <div className="tw:order-4 tw:col-span-full tw:@min-[53rem]:col-span-1 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-1 tw:@min-[53rem]:order-0">
         {transactionId && (
           <a
             className="pulse-context-link tw:inline-flex tw:min-h-8 tw:items-center"
@@ -283,34 +283,22 @@ function CalendarEvent({
               Settle from the posted transaction
             </span>
           ) : (
-            <>
-              <Button
-                type="button"
-                size="compact"
-                variant="outline"
-                disabled={paying}
-                onClick={async () => {
-                  setPaying(true);
-                  try {
-                    await context.onTransferPayment(id, date || null, !paid);
-                  } finally {
-                    setPaying(false);
-                  }
-                }}
-              >
-                {paid ? "Paid · undo" : "Mark paid"}
-              </Button>
-              {!date && !paid && (
-                <Button
-                  type="button"
-                  size="compact"
-                  variant="outline"
-                  onClick={() => context.onTransfer(id, true)}
-                >
-                  Set date
-                </Button>
-              )}
-            </>
+            <Button
+              type="button"
+              size="compact"
+              variant="outline"
+              disabled={paying}
+              onClick={async () => {
+                setPaying(true);
+                try {
+                  await context.onTransferPayment(id, date || null, !paid);
+                } finally {
+                  setPaying(false);
+                }
+              }}
+            >
+              {paid ? "Paid · undo" : "Mark paid"}
+            </Button>
           ))}
         {canPay && scheduledDate >= context.today && (
           <OccurrenceAmount
@@ -383,12 +371,12 @@ function CalendarEvent({
         {id && !paid && !transactionId && (
           <Button
             type="button"
-            size="icon"
+            size="compact"
             variant="ghost"
-            aria-label="Edit transfer details"
-            onClick={() => context.onTransfer(id)}
+            aria-label={date ? "Edit transfer details" : "Set date"}
+            onClick={() => context.onTransfer(id, !date)}
           >
-            <Ellipsis aria-hidden />
+            {date ? "Edit" : "Set date"}
           </Button>
         )}
       </div>
