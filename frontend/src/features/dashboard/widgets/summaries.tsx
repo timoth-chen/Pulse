@@ -22,46 +22,49 @@ export const historyPeriods = [
 ];
 
 export function Overview({ report }: { report: DashboardReport }) {
-  const { attribution, account } = report.netWorthSummary;
-  const sameDates =
-    attribution.openingDate &&
-    attribution.closingDate === report.period.end &&
-    Date.parse(report.period.start) - Date.parse(attribution.openingDate) ===
-      86400000;
-  const growth = sameDates && !account ? attribution.growth : undefined;
+  const { movements } = report;
   return (
     <Panel id="overview" note={report.period.label}>
       <dl className="pulse-summary">
         <Metric label="Income">{money(report.income)}</Metric>
         <Metric label="Spending">{money(report.spending)}</Metric>
-        <Metric label="Net savings" tone={report.net}>
+        <Metric label="Income less spending" tone={report.net}>
           {signedMoney(report.net)}
         </Metric>
         <Metric label="Savings rate" tone={report.net}>
           {report.income > 0 ? `${report.savingsRate}%` : "—"}
         </Metric>
       </dl>
-      <p className="tw:text-xs tw:text-subtle">
-        {growth
-          ? `Net worth savings ${signedMoney(growth.savings)} · Difference ${signedMoney(growth.savings - report.net)}`
-          : "Posted activity includes loan payments. Net worth separates debt and investment income."}
-      </p>
+      {movements && (
+        <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-1 tw:text-xs tw:text-subtle tw:tabular-nums">
+          <span>Including transfers</span>
+          <span>
+            In{" "}
+            <strong className="tw:whitespace-nowrap tw:text-ink">
+              {money(movements.incoming)}
+            </strong>
+          </span>
+          <span>
+            Out{" "}
+            <strong className="tw:whitespace-nowrap tw:text-ink">
+              {money(movements.outgoing)}
+            </strong>
+          </span>
+        </div>
+      )}
       <Disclosure label="What’s included">
-        {growth && (
-          <p>
-            Net worth income {money(growth.income)} · Expenses{" "}
-            {money(growth.expenses)}. Loan payments outside the selected
-            accounts, investment income and reimbursements for prior months can
-            change this comparison.
-          </p>
-        )}
+        <p>
+          Income and spending use transaction dates. Spending includes loan
+          payments and expenses reimbursed this period.
+        </p>
+        <p>
+          Net worth uses posting dates and tracks loan payments and earlier
+          expenses separately.
+        </p>
         <p>
           {report.count} transactions · {report.transfersExcluded} transfers and
-          card payments excluded
+          card payments excluded from income and spending
         </p>
-        {!!report.transfersMoved && (
-          <p>Transfers moved {money(report.transfersMoved)}</p>
-        )}
         {report.partnerBalances.map(({ debtor, creditor, amount }) => (
           <p key={`${debtor}/${creditor}`}>
             {debtor} owes {creditor} {money(amount)}
@@ -140,7 +143,7 @@ export function Worth({
               onChange={setPeriod}
             />
           </div>
-          <p className="pulse-amount pulse-money pulse-headline tw:mt-3 tw:overflow-x-auto">
+          <p className="pulse-amount pulse-money pulse-headline tw:mt-3">
             {money(value)}
           </p>
           <div className="tw:mt-2 tw:text-sm tw:tabular-nums">
@@ -153,7 +156,14 @@ export function Worth({
                     : ""
               }
             >
-              {change !== null ? signedMoney(change) : "Change unavailable"}
+              {change !== null ? (
+                <>
+                  <span className="tw:font-normal tw:text-subtle">Change </span>
+                  {signedMoney(change)}
+                </>
+              ) : (
+                "Change unavailable"
+              )}
               {attribution.changePercent !== null &&
                 ` (${attribution.changePercent > 0 ? "+" : ""}${attribution.changePercent}%)`}
             </strong>

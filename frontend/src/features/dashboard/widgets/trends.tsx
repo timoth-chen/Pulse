@@ -144,10 +144,27 @@ export function Trend({
         <Metric label={report.spending < 0 ? "Net recovery" : "Net spending"}>
           {money(Math.abs(report.spending))}
         </Metric>
-        <Metric label="Net savings" tone={report.net}>
+        <Metric label="Income less spending" tone={report.net}>
           {signedMoney(report.net)}
         </Metric>
       </dl>
+      {report.movements && (
+        <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:text-xs tw:text-subtle">
+          <span>Including transfers</span>
+          <span>
+            In{" "}
+            <strong className="tw:whitespace-nowrap tw:text-ink">
+              {money(report.movements.incoming)}
+            </strong>
+          </span>
+          <span>
+            Out{" "}
+            <strong className="tw:whitespace-nowrap tw:text-ink">
+              {money(report.movements.outgoing)}
+            </strong>
+          </span>
+        </div>
+      )}
       {report.movements && <MovementDetails amounts={report.movements} />}
       {!latest && (
         <p className="tw:text-sm tw:text-subtle">
@@ -217,7 +234,7 @@ function MovementDetails({
     ["Investment transfers out", a.investmentOut],
   ] as const;
   return (
-    <Disclosure label="Money in, out and expense credits">
+    <Disclosure label="Transfer and credit details">
       <p className="tw:my-2">
         Recorded ledger entries include card activity and both sides of
         transfers. Credits reduce spending. Shared payments and transfers are

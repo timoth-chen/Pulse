@@ -95,7 +95,9 @@ export function Growth({
   reporting: DashboardReport["period"];
 }) {
   const { previous, attribution, staleCount, undatedCount } = summary;
-  const { growth, unexplained, change } = attribution;
+  const { growth, unexplained, change, movementDetails } = attribution;
+  const loans = movementDetails?.excludedLoans ?? 0;
+  const earlier = movementDetails?.earlierExpenses ?? 0;
   const query = new URLSearchParams({
     period: summary.period,
     evidence: "movements",
@@ -120,7 +122,7 @@ export function Growth({
       )}
       <div className="tw:grid tw:gap-3 tw:@min-[40rem]:grid-cols-2">
         <Metrics
-          title="Savings"
+          title={loans || earlier ? "Before other movements" : "Savings"}
           label="Net savings"
           total={growth?.savings ?? null}
           rows={[
@@ -153,6 +155,37 @@ export function Growth({
             </strong>
             <ChevronRight size={16} aria-hidden />
           </a>
+        )}
+        {(loans !== 0 || earlier !== 0) && growth && (
+          <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-1 tw:tabular-nums tw:text-subtle">
+            {loans !== 0 && (
+              <span>
+                Loan payments{" "}
+                <strong className="tw:whitespace-nowrap tw:text-ink">
+                  {signedMoney(loans)}
+                </strong>
+              </span>
+            )}
+            {earlier !== 0 && (
+              <span>
+                Earlier expenses{" "}
+                <strong className="tw:whitespace-nowrap tw:text-ink">
+                  {signedMoney(earlier)}
+                </strong>
+              </span>
+            )}
+            <span>
+              Rest{" "}
+              <strong className="tw:whitespace-nowrap tw:text-ink">
+                {signedMoney(
+                  (Math.round(growth.other * 100) -
+                    Math.round(loans * 100) -
+                    Math.round(earlier * 100)) /
+                    100,
+                )}
+              </strong>
+            </span>
+          </div>
         )}
         {!!unexplained && (
           <p className="tw:font-medium tw:text-(--finance-warning)">

@@ -115,3 +115,11 @@ The committed workbook import retained three entries. Both original CSV exports 
 Independent approval, recovery sign-off, physical-device timing, spoken accessibility, credential remediation and the authorized provider workflow remain open. The verified Connected AI and native Safari results are retained.
 
 A post-deployment comparison found a variable provider charge whose legacy split matched the owner-confirmed occurrence, but whose base differed from the estimate. Matching now verifies the original split, posting date, account, owner, fee and uniqueness before reconciling it. The estimate remains the planning basis. A duplicate or pending charge cannot close the occurrence. Shared Budget views preserve the same verified base and each party’s allocation.
+
+## December 30 · Revised owner acceptance
+
+The owner approved the desktop presentation, general mobile layout and utility editing. The selected-period summaries distinguish income less spending from gross money in and out across recorded entries, including transfers. Net Worth shows the change between dated balances, with separate loan payments and earlier reimbursements where they affect the selected scope. These are components of the existing movements total.
+
+The owner explicitly revised reporting acceptance to January 1, 2024 onward. Earlier history remains intact. Older acquisition evidence is required where it affects a current position or a gain within that window. Missing basis, unavailable execution rates and partial investment returns remain visible. The three retained workbook entries independently match original CSV records. Historical conversion provenance is outside the mandatory scope. Unused formats are optional.
+
+The owner authorized removal of unnecessary recovery staging after independent recovery verification. Session revocation requires separate authorization. Physical installation, offline relaunch, spoken VoiceOver, timing, recovery approval and live IBKR retain their separate checks. Prior native Safari and Connected AI verification remain valid.

@@ -20,7 +20,8 @@ export const buttonVariants = cva(
       },
       size: {
         default: "tw:h-control",
-        compact: "tw:h-8 tw:px-2 tw:max-sm:h-touch",
+        compact:
+          "tw:h-8 tw:px-2 tw:rounded-md tw:max-sm:h-touch tw:max-sm:px-1.5",
         icon: "tw:size-control tw:p-0 tw:max-sm:size-touch",
       },
     },

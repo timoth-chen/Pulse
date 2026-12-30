@@ -196,6 +196,17 @@ try {
         await check(`${name} ${value}`);
       };
       await check("initial");
+      const overview = page.locator('[data-widget="overview"]');
+      await overview
+        .getByText("Income less spending", { exact: true })
+        .waitFor();
+      await overview
+        .getByText("Including transfers", { exact: true })
+        .waitFor();
+      assert.equal(
+        await overview.getByText("Net worth savings", { exact: true }).count(),
+        0,
+      );
       const growth = worth.locator("[data-worth-growth]");
       await growth.getByText("Net savings", { exact: true }).waitFor();
       assert.equal(await growth.getByRole("img").count(), 0);

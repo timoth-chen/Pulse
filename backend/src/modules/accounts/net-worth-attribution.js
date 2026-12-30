@@ -282,7 +282,11 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     byAccount.set(key, totals);
   }
   const rows = new Map();
+  let excludedLoans = 0;
+  let earlierExpenses = 0;
   function add(key, amount, source, category) {
+    if (key === 'boundary' && source.loanId) excludedLoans += amount;
+    if (key === 'sharedSettlement' && source.earlierExpense) earlierExpenses += amount;
     allocate(source.account, key, amount);
     if (key === "expenses" || key === "fees") {
       if (amount < 0) savings.grossSpending -= amount;
@@ -409,7 +413,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
           add('balanceAdjustment', value, { ...source, name });
         if (owner && (householdTransfer || part.settlement?.type === 'claim' || part.claimId ||
           part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
-          add('sharedSettlement', value, { ...source, name: part.settlement?.expenseMonth
+          add('sharedSettlement', value, { ...source, earlierExpense: !!priorExpense, name: part.settlement?.expenseMonth
             ? category + ' · ' + part.settlement.expenseMonth : name });
         }
         continue;
@@ -497,6 +501,9 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   });
   const growth = growthSummary(lines, investmentCoverage, coverageEntries, unexplained, warnings);
   return { ...position, shared, accounts, growth,
+    ...(excludedLoans || earlierExpenses ? {movementDetails:{
+      excludedLoans:dollars(excludedLoans),earlierExpenses:dollars(earlierExpenses)
+    }} : {}),
     savings: Object.fromEntries(Object.entries(savings).map(([kind, amount]) => [kind, dollars(amount)])),
     coverageChange: dollars(coverageChange), comparableChange: dollars(cents(position.change) - coverageChange),
     explained: dollars(explained), unexplained: dollars(unexplained), complete: !warnings.size && unexplained === 0,

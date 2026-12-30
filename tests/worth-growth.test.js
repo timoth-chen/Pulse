@@ -138,3 +138,22 @@ test('rolling comparisons share one closing boundary and month-to-date uses elap
   assert.equal(elapsed.growth.savings,1200);
   assert.equal(previousGrowth(db,current,{...options,period:'all'},addDays),null);
 });
+
+test('the selected period explains earlier expenses and excluded loans without deducting them twice',()=>{
+  const db=scenario(1400,500,0,-400);
+  db.loans=[{id:'loan',name:'Car',person:'Avery',includeInOverview:false,
+    detectedPayments:[{transactionId:'repayment',date:today,principal:180,interest:10,fee:10}]}];
+  db.transactions.push(
+    {id:'repayment',amount:-200,date:today,accountId:'cash',person:'Avery',category:'Auto Payment'},
+    {id:'settlement',amount:-200,date:today,accountId:'cash',person:'Avery',category:'Transfer',
+      splits:[{amount:-200,category:'Travel & Vacation',person:'Avery',settlement:{type:'scheduled',recognizeExpense:true,expenseMonth:'2026-10'}}]});
+  const result=report(db);
+  assert.deepEqual(result.movementDetails,{excludedLoans:-200,earlierExpenses:-200});
+  assert.equal(result.growth.savings,900);
+  assert.equal(result.growth.other,-400);
+  assert.equal(result.change,500);
+  assert.equal(result.unexplained,0);
+  const ledger=require('../backend/src/modules/reporting/movement-breakdown').movementBreakdown(db.transactions,[]);
+  assert.equal(ledger.incoming,1400);
+  assert.equal(ledger.outgoing,900);
+});

@@ -219,6 +219,7 @@ export type WorthGrowth = {
 
 export type NetWorthAttribution = {
   growth?: WorthGrowth;
+  movementDetails?: { excludedLoans: number; earlierExpenses: number };
   balances?: { total: number; available: number; comparable: number };
   savings?: Pick<
     NonNullable<DashboardReport["movements"]>,
