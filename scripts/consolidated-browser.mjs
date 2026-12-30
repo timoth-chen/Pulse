@@ -150,7 +150,8 @@ try {
       await chooseSelect(page, grouping, "daily");
       assert.equal(await headline.innerText(), initial);
       await chooseSelect(page, grouping, "auto");
-      await page.getByText("Money in, out and expense credits", { exact: true }).click();
+      await trend.getByText("Including transfers", { exact: true }).waitFor();
+      await trend.getByText("Transfer and credit details", { exact: true }).click();
       await trend.getByText("Insurance reimbursements", { exact: true }).waitFor();
       await scan("cash-breakdown", trend);
       const dashboard = page.locator(".pulse-widget-grid");
