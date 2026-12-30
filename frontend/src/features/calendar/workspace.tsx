@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -12,6 +12,7 @@ import { dateText, money } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { type AmountScope, OccurrenceAmount } from "../bills/occurrence-amount";
 import { CorrectBillPayment, RecordPayment } from "../bills/payment";
+import { PaymentPicker } from "../bills/payment-picker";
 import { BillPriorityBadge } from "../bills/priority-badge";
 import { PaymentAction } from "../bills/rows";
 import type { BillPriority } from "../bills/types";
@@ -267,6 +268,13 @@ function CalendarEvent({
           >
             {id ? "Verified · view transaction" : "View payment"}
           </a>
+        )}
+        {id && !paid && !transactionId && direction && direction !== "card" && (
+          <PaymentPicker
+            name={label}
+            direction={direction}
+            scope={{ profile: context.profile, owner: context.owner }}
+          />
         )}
         {id &&
           !transactionId &&
@@ -712,11 +720,13 @@ export function mountCalendarWorkspace(host: HTMLElement) {
     },
     render(context: Context, data?: CalendarData) {
       root.render(
-        <CalendarMonth
-          key={`${context.profile}/${context.owner}/${context.month}`}
-          context={context}
-          data={data}
-        />,
+        <QueryClientProvider client={client}>
+          <CalendarMonth
+            key={`${context.profile}/${context.owner}/${context.month}`}
+            context={context}
+            data={data}
+          />
+        </QueryClientProvider>,
       );
     },
   };

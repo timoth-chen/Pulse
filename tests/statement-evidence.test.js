@@ -81,6 +81,7 @@ test("a verified consecutive daily statement moves the opening close forward by 
   }));
   const carried=()=>interval(db,account,repeated,'2026-06-03','2026-06-04');
   assert.equal(carried().components.stockMark,15);
+  assert.equal(interval(db,account,repeated,'2026-06-04','2026-06-04'),undefined);
   db.balanceHistory[0].balanceCents=13999;
   assert.equal(carried(),undefined);
   db.investmentImports[1].brokerStatement.end='2026-06-03';

@@ -53,9 +53,19 @@ export function transactionEntityPath(
   return `${pagePaths.transactions}/${section}/${encodeURIComponent(name)}${query.size ? `?${query}` : ""}`;
 }
 
-export function accountPath(key: string) {
+export function accountPath(
+  key: string,
+  period?: string,
+  dates?: { start: string; end: string },
+) {
   const [kind, id] = key.split(":");
-  return `${pagePaths.accounts}/${kind === "loan" ? "loans/" : ""}${encodeURIComponent(id)}`;
+  const query = new URLSearchParams();
+  if (period) query.set("period", period);
+  if (period === "reporting" && dates) {
+    query.set("from", dates.start);
+    query.set("to", dates.end);
+  }
+  return `${pagePaths.accounts}/${kind === "loan" ? "loans/" : ""}${encodeURIComponent(id)}${query.size ? `?${query}` : ""}`;
 }
 
 const byPath = new Map<string, Page>(

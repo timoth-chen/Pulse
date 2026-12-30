@@ -15,7 +15,10 @@ export function Panel({
   note?: string;
 }) {
   return (
-    <section aria-labelledby={`dash-${id}`} className="pulse-panel">
+    <section
+      aria-labelledby={`dash-${id}`}
+      className={id === "trend" ? "pulse-panel tw:pb-6!" : "pulse-panel"}
+    >
       <div className="pulse-widget-header">
         <div>
           <h2 id={`dash-${id}`} className="pulse-heading">

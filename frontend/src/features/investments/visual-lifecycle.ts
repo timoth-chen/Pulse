@@ -16,7 +16,11 @@ import type { mountInvestmentVisual } from "./presentation";
 
 type Config = Parameters<typeof mountInvestmentHistory>[1]["config"];
 type Point = Parameters<typeof mountInvestmentHistory>[1]["rows"][number];
-type Lane = (host: HTMLElement, config: Config) => () => void;
+type Lane = (
+  host: HTMLElement,
+  config: Config,
+  selectWindow: typeof range,
+) => () => void;
 
 export function createInvestmentVisuals({
   account,
@@ -54,6 +58,7 @@ export function createInvestmentVisuals({
     mount: typeof mountInvestmentVisual,
     current: () => boolean,
     onHistory?: Lane,
+    detail = false,
   ) {
     const key = selected ? `clean-account-${selected.id}` : "portfolio";
     const includedData = selected ? projection : included(projection);
@@ -85,6 +90,36 @@ export function createInvestmentVisuals({
         : { range: "180", type: "area" };
       configurations.set(key, config);
     }
+    const context = new URLSearchParams(location.search);
+    const period = detail ? context.get("period") : null;
+    const periods = new Map([
+      ["1m", "30"],
+      ["3m", "90"],
+      ["6m", "180"],
+      ["1y", "365"],
+      ["all", "all"],
+      ["ytd", "ytd"],
+    ]);
+    const from = context.get("from") || "";
+    const to = context.get("to") || "";
+    const reporting =
+      period === "reporting" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(from) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(to) &&
+      from <= to;
+    const activeRange = reporting ? "reporting" : periods.get(period || "");
+    if (activeRange) config = { ...config, range: activeRange };
+    const selectWindow: typeof range = (points, value) => {
+      if (value !== "reporting" || !reporting) return range(points, value);
+      const through = range(points, "all").filter((point) => point.date <= to);
+      const before = through.filter((point) => point.date < from).at(-1);
+      const inside = through.filter((point) => point.date >= from);
+      return before &&
+        inside[0]?.date !== from &&
+        !inside[0]?.valuationGapBefore
+        ? [{ ...before, date: from, carriedFrom: before.date }, ...inside]
+        : inside;
+    };
     const unmount = mount(host, {
       keyName: selected?.id ?? "portfolio",
       name: selected?.name ?? "Portfolio",
@@ -117,7 +152,7 @@ export function createInvestmentVisuals({
     });
     const plot = host.querySelector<HTMLElement>("[data-inv-chart]");
     const configuration = config;
-    const clean = plot && onHistory?.(plot, configuration);
+    const clean = plot && onHistory?.(plot, configuration, selectWindow);
     if (plot)
       void import("./history-chart")
         .then(({ mountInvestmentHistory }) => {
@@ -125,8 +160,10 @@ export function createInvestmentVisuals({
             mountInvestmentHistory(plot, {
               rows,
               config: configuration,
-              ranges,
-              range,
+              ranges: reporting
+                ? [...ranges, ["reporting", "Reporting period"]]
+                : ranges,
+              range: selectWindow,
               summary,
               performance,
               label: selected ? "Account value" : "Portfolio value",
@@ -176,7 +213,7 @@ export function createInvestmentVisuals({
       selected,
       mount,
       active,
-      (plot, config) => {
+      (plot, config, selectWindow) => {
         let cleanup: (() => void) | undefined;
         void import("./account-evidence")
           .then(({ mountAccountEvidence }) => {
@@ -227,7 +264,7 @@ export function createInvestmentVisuals({
                       ),
                   ),
                 run: data.rebuiltHistory.find((row) => row.accountId === id),
-                selectWindow: range,
+                selectWindow,
                 edit: (holdingId, trigger) => {
                   const position = rows.find((row) => row.id === holdingId);
                   if (active() && position)
@@ -252,6 +289,7 @@ export function createInvestmentVisuals({
           });
         return () => cleanup?.();
       },
+      detail,
     );
     views.set(host, () => {
       disposed = true;

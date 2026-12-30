@@ -92,7 +92,7 @@ function approveStatement(db, account, stage, id) {
 function interval(db, account, boundaries, opening, closing) {
   let [first, last] = boundaries || [];
   if (!first || !last || first.date > opening || last.date > closing || opening >= last.date ||
-      Date.parse(opening)-Date.parse(first.date)>86400000) return;
+      Date.parse(opening)-Date.parse(first.date)>3*86400000) return;
   const reports = (db.investmentImports || []).filter(item =>
     item.status === "saved" && item.brokerVerified && item.accountId === account.id &&
     item.owner === account.person && item.brokerStatement?.components).map(item => item.brokerStatement);
@@ -108,6 +108,7 @@ function interval(db, account, boundaries, opening, closing) {
         reports.some(row=>row.from===previousDate&&row.end===previousDate&&cents(row.closing)===cents(first.amount)))
       first={...first,date:previousDate};
   }
+  if(Date.parse(opening)-Date.parse(first.date)>3*86400000)return;
   const priorDate = new Date(Date.parse(first.date) - 86400000).toISOString().slice(0, 10);
   const closingReports = reports.filter(item =>
     (item.end === last.date || (item.end === account.balanceAsOf &&

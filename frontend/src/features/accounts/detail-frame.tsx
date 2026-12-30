@@ -11,6 +11,7 @@ const periods = [
   ["ytd", "Year to date"],
   ["1y", "1 year"],
   ["all", "All time"],
+  ["reporting", "Reporting period"],
 ] as const;
 
 type RecordSummary = {
@@ -191,11 +192,17 @@ function DetailFrame({
                 defaultValue={period}
                 onChange={(event) => onPeriod(event.currentTarget.value)}
               >
-                {periods.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                {periods
+                  .filter(
+                    ([value]) =>
+                      value !== "reporting" ||
+                      new URLSearchParams(location.search).has("from"),
+                  )
+                  .map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             </label>
           </div>

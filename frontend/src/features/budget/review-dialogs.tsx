@@ -31,6 +31,7 @@ type ShellProps = {
   children: ReactNode;
   actions?: ReactNode;
   busy?: boolean;
+  side?: boolean;
   dismiss?: boolean;
   onClose: () => void;
 };
@@ -40,6 +41,7 @@ function ReviewDialog({
   children,
   actions,
   busy,
+  side,
   dismiss,
   onClose,
 }: ShellProps) {
@@ -55,7 +57,7 @@ function ReviewDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent side={side}>
         <div className="tw:pr-8">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -463,6 +465,7 @@ function Ledger({
   return (
     <ReviewDialog
       title={category}
+      side
       description={`${monthText(month)} · ${person || "Everyone"} · recorded allocations`}
       onClose={() => {
         close();

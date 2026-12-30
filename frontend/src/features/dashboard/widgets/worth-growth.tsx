@@ -58,6 +58,97 @@ function comparison(current: WorthGrowth, prior: WorthGrowth) {
   );
 }
 
+function ChangeBreakdown({
+  growth,
+  change,
+  unexplained,
+}: {
+  growth: WorthGrowth;
+  change: number;
+  unexplained: number | null;
+}) {
+  const parts = [
+    { name: "Saved", amount: growth.savings },
+    { name: "Investments", amount: growth.investment },
+    { name: "Other movements", amount: growth.other },
+    ...(unexplained ? [{ name: "Unexplained", amount: unexplained }] : []),
+  ];
+  const total = parts.reduce(
+    (sum, item) => sum + Math.abs(Math.round((item.amount ?? 0) * 100)),
+    0,
+  );
+  const color = (value: number | null) =>
+    value == null
+      ? "tw:text-(--finance-warning)"
+      : value > 0
+        ? "tw:text-positive"
+        : value < 0
+          ? "tw:text-negative"
+          : "tw:text-subtle";
+  return (
+    <section
+      aria-label="Net worth change"
+      className="tw:grid tw:gap-1.5 tw:tabular-nums"
+    >
+      <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-2">
+        <strong>Net worth change</strong>
+        <strong className={`tw:text-lg ${color(change)}`}>
+          {signedMoney(change)}
+        </strong>
+      </div>
+      <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-1 tw:text-xs">
+        {parts.map(({ name, amount }) => (
+          <span
+            key={name}
+            className={
+              name === "Unexplained"
+                ? "tw:font-medium tw:text-(--finance-warning)"
+                : undefined
+            }
+          >
+            {name}{" "}
+            <b
+              className={
+                name === "Unexplained"
+                  ? "tw:text-(--finance-warning)"
+                  : color(amount)
+              }
+            >
+              {amount === null ? "Unavailable" : signedMoney(amount)}
+            </b>
+            {name === "Unexplained" && " · Check Accounts"}
+          </span>
+        ))}
+      </div>
+      <div
+        aria-hidden
+        className="tw:flex tw:h-2 tw:overflow-hidden tw:rounded-full tw:bg-quiet"
+      >
+        {parts.map(
+          ({ name, amount }) =>
+            amount !== null &&
+            amount !== 0 && (
+              <span
+                key={name}
+                className={
+                  name === "Unexplained"
+                    ? "tw:bg-(--finance-warning)"
+                    : amount < 0
+                      ? "tw:bg-negative"
+                      : name === "Saved"
+                        ? "tw:bg-positive"
+                        : "tw:bg-primary"
+                }
+                style={{
+                  width: `${(Math.abs(Math.round(amount * 100)) / total) * 100}%`,
+                }}
+              />
+            ),
+        )}
+      </div>
+    </section>
+  );
+}
 function Metrics({
   title,
   total,
@@ -112,7 +203,13 @@ function Metrics({
   );
 }
 
-export function Growth({ summary }: { summary: Summary }) {
+export function Growth({
+  summary,
+  reporting,
+}: {
+  summary: Summary;
+  reporting: DashboardReport["period"];
+}) {
   const { previous, attribution, staleCount, undatedCount } = summary;
   const { growth, unexplained, change } = attribution;
   const components = new Map<string, number>();
@@ -156,11 +253,17 @@ export function Growth({ summary }: { summary: Summary }) {
       data-worth-growth
       className="tw:grid tw:min-w-0 tw:content-start tw:gap-3 tw:text-sm"
     >
-      <p className="tw:m-0 tw:font-medium tw:leading-5">
-        {growth && change !== null
-          ? explanation(growth)
-          : "Add opening and closing balances to explain this period."}
-      </p>
+      {growth && change !== null ? (
+        <ChangeBreakdown
+          growth={growth}
+          change={change}
+          unexplained={unexplained}
+        />
+      ) : (
+        <p className="tw:m-0 tw:font-medium tw:leading-5">
+          Add opening and closing balances to explain this period.
+        </p>
+      )}
       <div className="tw:grid tw:gap-3 tw:@min-[40rem]:grid-cols-2">
         <Metrics
           title="Savings"
@@ -185,6 +288,9 @@ export function Growth({ summary }: { summary: Summary }) {
         />
       </div>
       <div className="tw:grid tw:gap-1 tw:text-xs tw:leading-5">
+        {growth && change !== null && (
+          <p className="tw:m-0 tw:font-medium">{explanation(growth)}</p>
+        )}
         {growth && components.size > 0 && (
           <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-0.5 tw:tabular-nums">
             {Array.from(
@@ -202,7 +308,10 @@ export function Growth({ summary }: { summary: Summary }) {
           </div>
         )}
         {summary.account && (
-          <a className="pulse-context-link" href={accountPath(summary.account)}>
+          <a
+            className="pulse-context-link"
+            href={accountPath(summary.account, summary.period, reporting)}
+          >
             {
               summary.accountOptions.find(
                 (option) => option.value === summary.account,
@@ -210,7 +319,7 @@ export function Growth({ summary }: { summary: Summary }) {
             }
           </a>
         )}
-        {unexplained ? (
+        {unexplained && !growth ? (
           <p className="tw:font-medium tw:text-(--finance-warning)">
             Unexplained {signedMoney(unexplained)} · Check Accounts
           </p>

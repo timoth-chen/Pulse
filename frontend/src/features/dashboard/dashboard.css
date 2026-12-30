@@ -86,7 +86,7 @@
   --widget-height: 15rem;
 }
 .pulse-widget-grid [data-widget="networth"] {
-  --widget-height: 59rem;
+  --widget-height: 64rem;
 }
 .pulse-widget-grid [data-widget="funds"] {
   --widget-height: 88rem;
@@ -114,7 +114,7 @@
 }
 @container dashboard-layout (min-width: 32rem) {
   .pulse-widget-grid [data-widget="networth"] {
-    --widget-height: 53rem;
+    --widget-height: 58rem;
   }
   .pulse-widget-grid [data-widget="funds"] {
     --widget-height: 64rem;
@@ -129,7 +129,7 @@
   }
   .pulse-widget-grid
     [data-widget="networth"]:is(:not([data-width]), [data-width="wide"]) {
-    --widget-height: 46rem;
+    --widget-height: 50rem;
   }
   .pulse-widget-grid [data-widget="funds"] {
     --widget-height: 52rem;
@@ -141,7 +141,7 @@
 @container dashboard-layout (min-width: 56rem) {
   .pulse-widget-grid
     [data-widget="networth"]:is(:not([data-width]), [data-width="wide"]) {
-    --widget-height: 31rem;
+    --widget-height: 34rem;
   }
   .pulse-widget-grid [data-widget="funds"] {
     --widget-height: 49rem;
@@ -151,7 +151,7 @@
   display: grid;
 }
 [data-widget="networth"] .pulse-chart {
-  height: 112px;
+  height: 144px;
 }
 [data-widget="flow"] .pulse-chart {
   height: 18rem;

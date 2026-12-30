@@ -352,7 +352,7 @@ function FamilyRows({
         }
         className="tw:group/family"
       >
-        <summary className="tw:flex tw:min-h-9 tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:pe-11 tw:py-1 tw:text-sm tw:[&::-webkit-details-marker]:hidden">
+        <summary className="tw:flex tw:min-h-9 tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:pe-11 tw:py-2 tw:ps-2 tw:rounded-lg tw:bg-quiet tw:text-sm tw:[&::-webkit-details-marker]:hidden">
           <ChevronDown
             size={16}
             aria-hidden
@@ -360,7 +360,7 @@ function FamilyRows({
           />
           <button
             type="button"
-            className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold tw:text-start tw:hover:underline"
+            className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold tw:text-start tw:cursor-pointer tw:focus-visible:underline"
             aria-label={`View transactions for ${family.title}`}
             onClick={(event) => {
               event.preventDefault();
@@ -411,7 +411,7 @@ function FamilyRows({
             <Button
               variant="ghost"
               size="icon"
-              className="tw:absolute tw:end-0 tw:top-0"
+              className="tw:absolute tw:end-0 tw:top-0.5"
             />
           }
           aria-label={`Actions for ${family.title}`}

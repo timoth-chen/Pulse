@@ -95,3 +95,9 @@ A transaction tag can apply to a single allocation. Filtering projects the appli
 Historical silver captures retain checked dates and matching quote evidence across a later refresh. Consecutive identical observations can carry a verified prior close when the underlying statement chain and activity support it. The Dashboard shows currency movement and the individual sources of changes. The same account link opens detail directly from the selected Net Worth account and Investments.
 
 Verification used isolated ordinary and stress fixtures, amendment and replay tests, signed allocation checks and two-theme geometry measurements. The owner review, physical-device verification and remaining original evidence require separate sign-off. Provider retrieval stays paused.
+
+## December 29 · Owner review adjustments
+
+The Net Worth summary shows the change in assets less liabilities, a contribution bar and separate signed figures for savings, investments and other movements. The bar uses absolute contribution sizes. The amounts provide direction and the total reconciles to the selected period. Account links retain the chart period, including an explicit reporting interval. The Income and spending card has more bottom padding. Budget category headings open the posted allocations in a side panel. Calendar shares the Bills payment picker.
+
+The original Amex workbook is unavailable. Three retained entries agree with the CSV sources. The original conversion remains unverified. Owner approval of the adjusted presentation, recovery procedure and device workflows remains open.

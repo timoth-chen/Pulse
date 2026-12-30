@@ -430,8 +430,14 @@ export function createAccountDetailLifecycle({
       "6m";
     const loan = kind === "loan";
     try {
+      const params = new URLSearchParams({ period: range });
+      if (range === "reporting") {
+        const context = new URLSearchParams(location.search);
+        for (const field of ["from", "to"])
+          params.set(field, context.get(field) || "");
+      }
       const data = await accounts.scopedRead<Data>(
-        `/api/account-detail/${kind}/${encodeURIComponent(id)}?period=${encodeURIComponent(range)}`,
+        `/api/account-detail/${kind}/${encodeURIComponent(id)}?${params}`,
       );
       if (!current()) return;
       const [options, { mountAccountDetailFrame }, { mountAccountImportMenu }] =
@@ -475,7 +481,12 @@ export function createAccountDetailLifecycle({
           tab = next;
           if (next === "overview") showChart();
         },
-        onPeriod: (next) => void load(detailKey, next),
+        onPeriod: (next) => {
+          const url = new URL(location.href);
+          url.searchParams.set("period", next);
+          history.replaceState(history.state, "", url);
+          void load(detailKey, next);
+        },
         onEdit: () => {
           if (loan) void editLoan({ ...data.payoff, ...account });
           else void accounts.edit(account);
@@ -594,7 +605,13 @@ export function createAccountDetailLifecycle({
     status.textContent = "Loading account…";
     host.replaceChildren(status);
     window.scrollTo({ top: 0, behavior: "instant" });
-    await load(next);
+    const period = new URLSearchParams(location.search).get("period") || "";
+    await load(
+      next,
+      ["1m", "3m", "6m", "1y", "ytd", "all", "reporting"].includes(period)
+        ? period
+        : undefined,
+    );
   }
 
   async function refresh() {

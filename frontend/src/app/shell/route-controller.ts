@@ -187,7 +187,8 @@ export function createRouteController<Transaction>(
     },
     recordAccount(key: string) {
       if (activeView !== "accounts") enter("accounts", undefined, false);
-      record(accountPath(key));
+      const path = accountPath(key);
+      if (location.pathname !== path) record(path);
     },
     recordEntity(
       kind: Parameters<typeof transactionEntityPath>[0],

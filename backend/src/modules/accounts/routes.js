@@ -59,7 +59,10 @@ function registerAccountRoutes(app, { requireAuth, getDb, readDb, saveDb, saveOb
     const record = visible || (loan ? db.loans.find((item) => item.id === id && assetOwnership.reportingMatch(item, scope)) : undefined);
     if (!record) return res.status(404).json({ error: "This account is not in the selected owner view." });
     const key = `${kind}:${record.id}`;
-    const chart = overview(db, { account: key, period: accountPeriod(req.query.period) || "6m" });
+    const {period,from,to}=req.query;
+    const validDate=require('../payroll/payroll').validDate;
+    const range=period==='reporting'&&validDate(from)&&validDate(to)&&from<=to ? {start:from,end:to} : undefined;
+    const chart = overview(db, { account: key, period: accountPeriod(period) || "6m",range });
     const debt = loan || record.type === "credit";
     const attachments = attachmentCounts(db.transactionAttachments);
     res.json({

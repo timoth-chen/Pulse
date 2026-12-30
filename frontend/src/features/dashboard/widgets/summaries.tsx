@@ -82,7 +82,10 @@ export function Worth({
       id="networth"
       action={
         account ? (
-          <a className="pulse-context-link" href={accountPath(account)}>
+          <a
+            className="pulse-context-link"
+            href={accountPath(account, period, report.period)}
+          >
             Account details
           </a>
         ) : (
@@ -170,7 +173,7 @@ export function Worth({
             </div>
           )}
         </div>
-        <Growth summary={summary} />
+        <Growth summary={summary} reporting={report.period} />
       </div>
     </Panel>
   );
