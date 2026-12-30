@@ -803,13 +803,27 @@ try {
     .getByRole("button", { name: "Schedule transfer" })
     .click();
   await scheduledEditor.waitFor({ state: "hidden" });
-  assert.deepEqual(
-    (await personalCashPlan()).timeline
-      .flatMap(({ events }) => events)
-      .filter(({ label }) => label === planned)
-      .map(({ amount }) => amount),
-    [-26.5, -26.5],
+  // A 60-day window can contain three monthly dates near the end of February.
+  // Derive the expected dates independently of the forecast recurrence helper.
+  const anchor = new Date(`${date}T12:00:00Z`);
+  const expectedPayments = [];
+  for (let month = 0; month < 3; month++) {
+    const year = anchor.getUTCFullYear();
+    const index = anchor.getUTCMonth() + month;
+    const last = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
+    const next = new Date(
+      Date.UTC(year, index, Math.min(last, anchor.getUTCDate()), 12),
+    );
+    if (next.getTime() - anchor.getTime() <= 60 * 86400000)
+      expectedPayments.push([next.toISOString().slice(0, 10), -26.5]);
+  }
+  const scheduledPayments = (await personalCashPlan()).timeline.flatMap(
+    ({ date, events }) =>
+      events
+        .filter(({ label }) => label === planned)
+        .map(({ amount }) => [date, amount]),
   );
+  assert.deepEqual(scheduledPayments, expectedPayments);
   await page.locator("[data-calendar-date]").first().waitFor();
   for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
