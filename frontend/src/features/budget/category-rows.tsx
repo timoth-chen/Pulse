@@ -53,6 +53,7 @@ export type Row = {
     paid?: number;
     outstanding?: number;
     partial?: boolean;
+    awaitingMatch?: boolean;
   }[];
 };
 type Family = {
@@ -206,6 +207,7 @@ function BudgetCategoryRow({
                   ? "Awaiting bill"
                   : `Billed ${money(utility.billed)}`}
                 {utility.paid != null && ` · Paid ${money(utility.paid)}`}
+                {utility.awaitingMatch && " · Awaiting bank match"}
                 {utility.partial &&
                   ` · Outstanding ${money(utility.outstanding ?? 0)}`}
               </span>

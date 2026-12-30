@@ -31,6 +31,11 @@ function evidence(db, bill, tx, due) {
   const expected = cents(charge.amount);
   const actual = -cents(tx.amount);
   if (bill.kind === "variable" && !charge.amountConfirmed) {
+    // A unique, owner-confirmed provider split carries the actual bill and its
+    // fee. The estimate is an independent planning value.
+    if (tx.splits?.length && account?.id === bill.payFromAccountId &&
+        tx.importId && tx.date === due && bill.settlementOccurrences?.[due]?.ownerConfirmation?.actor === bill.person)
+      return "confirmed-variable";
     if (bill.category && tx.category === bill.category && expected > 0 &&
       Math.abs(actual - expected) <= Math.max(200, Math.round(expected * 0.2))) return "variable";
     return;
@@ -111,6 +116,7 @@ function sync(db, today) {
         date: postedDate(tx), dueDate: due, amount: -tx.amount,
         transactionId: tx.id, transactionSignature: signature(tx), source: "transaction-match",
         ...(kind === "partial" && { expected: state.expected, partialMatch: true }),
+        ...(kind === "confirmed-variable" && { expected: -tx.amount, providerBase: -tx.splits[0].amount }),
         ...(bill.paymentMethod === "chexy" && { providerDueDate: require("./charge-dates").providerDate(bill, due) }),
         ...(assertion && !previousMatch && { manualConfirmation: assertion }),
       });

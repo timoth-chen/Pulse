@@ -100,10 +100,13 @@ function billDetails(db, bill, month) {
  const paid=(db.postedShares||[]).find(row=>row.billId===bill.id&&row.month===month);
  const expected=due&&require('../bills/cost').amounts({...bill,occurrenceAmounts:undefined},due).baseAmount;
  const {occurrence,splitPayments}=require('../bills/settlements');
- const state=due&&bill.kind==='variable'&&occurrence(bill,due,splitPayments(db),db.billPayments);
- const billed=due&&(bill.occurrenceAmounts?.[due]??(state?.status==='paid'?paid?.charged:undefined));
+ const state=due&&bill.kind==='variable'?occurrence(bill,due,splitPayments(db),db.billPayments):undefined;
+ const matched=paid?.verifiedProviderCharge||state?.status==='paid';
+ const billed=due&&(bill.occurrenceAmounts?.[due]??state?.payments.find(row=>row.providerBase!=null)?.providerBase??
+   (matched?paid?.charged:undefined));
  return {group:!['weekly','biweekly','monthly'].includes(bill.frequency||'monthly')?'Non-monthly':'Fixed',
    ...(paid&&{postedShare:paid}),...(bill.kind==='variable'&&due&&{utility:{due,expected,billed,
-     paid:paid?.charged??(state.settled||undefined), outstanding:state.remaining, partial:state.status==='partial'}})};
+     paid:paid?.charged??(state.settled||undefined), outstanding:matched?0:state.status==='asserted'?undefined:state.remaining,
+     awaitingMatch:!matched&&state.status==='asserted', partial:!matched&&state.status==='partial'}})};
 }
 module.exports={ledger,billDetails,workspace,upsert,setting,validMonth,next,transactionPlanGroup};

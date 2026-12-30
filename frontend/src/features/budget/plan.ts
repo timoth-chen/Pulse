@@ -90,6 +90,7 @@ type SharedBill = {
     paid?: number;
     outstanding?: number;
     partial?: boolean;
+    awaitingMatch?: boolean;
   };
   postedShare?: {
     payer: string;

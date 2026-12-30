@@ -251,3 +251,43 @@ test('a variable bill with a partial payment can be confirmed above its paid flo
  assert.equal(bill.amount,100);
  assert.equal(db.billPayments[0].expected,100);
 });
+
+test('an owner-confirmed variable utility reconciles its unique imported provider split and fee once',()=>{
+ const db=emptyDb();
+ db.users=[{name:'Avery'},{name:'Morgan'}];
+ const bill={id:'hydro',name:'Power',category:'Utilities',kind:'variable',amount:110,person:'Avery',
+   frequency:'monthly',nextDueDate:first,providerDueDate:first,paymentMethod:'chexy',chargeLeadBusinessDays:0,
+   processingFeePercent:1.75,matchMerchant:'Chexy',payFromAccountId:'card',budgetShares:{Avery:50,Morgan:50},
+   settlementOccurrences:{[first]:{ownerConfirmation:{actor:'Avery',asOf:'2026-12-16'}}}};
+ db.bills=[bill];
+ db.accounts=[{id:'card',person:'Avery',type:'credit',name:'Card'}];
+ const fixed={...bill,kind:'fixed'};
+ assert.equal(require('../backend/src/modules/budget/budget-workspace').billDetails(db,fixed,'2026-12').utility,undefined);
+ const charge={id:'charge',date:first,accountId:'card',merchant:'Chexy',importId:'statement',amount:-51.51,
+   category:'Utilities',person:'Avery',splits:[
+     {person:'Avery',category:'Utilities',note:'Base payment',amount:-50.62},
+     {person:'Avery',category:'Financial Fees',note:'1.75% processing fee on base',amount:-0.89}
+   ]};
+ db.transactions=[charge];
+ const sync=()=>require('../backend/src/modules/bills/matching').sync(db,'2026-12-17');
+ db.transactions.push({...charge,id:'repeat'});
+ sync();
+ assert.equal(db.billPayments.length,0);
+ db.transactions.pop();
+ sync();
+ sync();
+ assert.equal(db.billPayments.length,1);
+ assert.equal(db.billPayments[0].amount,51.51);
+ assert.equal(occurrence(bill,first,[],db.billPayments).remaining,0);
+ assert.equal(bill.amount,110);
+ for(const owner of ['Avery','Morgan','']){
+   const view=require('../backend/src/modules/budget/budget-shares').view(db,owner);
+   const {utility,postedShare}=require('../backend/src/modules/budget/budget-workspace').billDetails(view,bill,'2026-12');
+   assert.deepEqual([utility.expected,utility.billed,utility.paid,utility.outstanding],[110,50.62,50.62,0]);
+   assert.deepEqual(postedShare.shares,{Avery:25.31,Morgan:25.31});
+ }
+ charge.pending=true;
+ sync();
+ assert.equal(db.billPayments.length,0);
+ assert.equal(occurrence(bill,first,[],[]).status,'asserted');
+});

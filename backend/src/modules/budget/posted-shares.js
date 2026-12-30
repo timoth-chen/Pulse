@@ -102,11 +102,14 @@ function project(db, owner, asOf = '9999-12-31') {
     }
     transactions.push(entry);
   }
+  const confirmed = new Set((db.billPayments || []).filter(row=>row.source==='transaction-match' &&
+    row.providerBase!=null && row.date<=asOf).map(row=>key(row.billId,row.dueDate)));
   const shares = [...charges].map(([id,group])=>{
     const { bill, month, charged, portions } = group;
     const own = portions.get(bill.person)||0;
     const contribution = Math.min(charged-own,received.get(id)||0);
     return {billId:bill.id, month, charged:charged/100, payer:bill.person,
+      ...(confirmed.has(id)&&{verifiedProviderCharge:true}),
       shares:Object.fromEntries([...portions].map(([name,value])=>[name,value/100])),
       received:contribution/100, outstanding:(charged-own-contribution)/100};
   });

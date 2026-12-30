@@ -3,10 +3,18 @@ const cents=n=>Math.round(Number(n)*100);
 function matchesFeeSplit(transaction, bill, dueDate) {
  if (bill?.paymentMethod !== 'chexy' || transaction.splits?.length !== 2) return false;
  const [base, fee] = transaction.splits;
- const cost = require('../bills/cost').amounts(bill, dueDate);
+ const confirmation = bill.settlementOccurrences?.[dueDate]?.ownerConfirmation;
+ const verifiedVariable = bill.kind === 'variable' && confirmation?.actor === bill.person &&
+   !Object.hasOwn(bill.occurrenceAmounts || {}, dueDate) && transaction.date === dueDate &&
+   transaction.importId && transaction.person === bill.person && transaction.category === bill.category &&
+   cents(base.amount) < 0 && Math.abs(cents(base.amount) - Number(base.amount) * 100) < 0.000001;
+ const cost = require('../bills/cost').amounts(verifiedVariable
+   ? {...bill, occurrenceAmounts:{[dueDate]:-base.amount}} : bill, dueDate);
+ const legacy = verifiedVariable && base.note === 'Base payment' &&
+   fee.note === bill.processingFeePercent + '% processing fee on base';
  return !base.settlement && !fee.settlement && base.person === bill.person && fee.person === bill.person &&
-  base.category === bill.category && base.note === 'Provider amount' &&
-  fee.category === 'Financial Fees' && fee.note === 'Chexy processing fee' &&
+  base.category === bill.category && fee.category === 'Financial Fees' &&
+  (legacy || base.note === 'Provider amount' && fee.note === 'Chexy processing fee') &&
   cents(base.amount) === -cents(cost.baseAmount) &&
   cents(fee.amount) === -cents(cost.processingFee) && cents(fee.amount) < 0 &&
   cents(base.amount) + cents(fee.amount) === cents(transaction.amount) &&
