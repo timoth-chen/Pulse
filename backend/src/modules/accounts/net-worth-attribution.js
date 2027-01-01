@@ -8,7 +8,7 @@ const { identityAt, reportingCents, reportingMatch } = require('./asset-ownershi
 const { personalClaimPositions } = require('../transactions/settlements');
 
 const cents = value => Math.round(Number(value) * 100);
-const dollars = value => value === null ? null : value / 100;
+const dollars = value => value === null ? null : value === 0 ? 0 : value / 100;
 const trades = new Set(['Trade', 'Buy', 'Sell']);
 const unsupportedBasis = new Map([
   ['SecurityTransfer', 'a transfer of securities'],
@@ -411,8 +411,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
           if (value > 0) savings.sharedReceived += value;
           else savings.sharedSent -= value;
         }
-        if ((!transaction.splits?.length && transaction.source === 'manual' && category === 'Balance Adjustments') && !transaction.transferLinkId)
+        if (!transaction.splits?.length && transaction.source === 'manual' && category === 'Balance Adjustments') {
           add('balanceAdjustment', value, { ...source, name });
+          continue;
+        }
         const outside = part.settlement?.type === 'scheduled' &&
           db.scheduledTransfers?.find(row => row.id === part.settlement.transferId && row.contact);
         if (outside) add('boundary', value, { ...source, name: outside.label });
@@ -420,6 +422,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
           part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
           add('sharedSettlement', value, { ...source, earlierExpense: !!priorExpense, name: part.settlement?.expenseMonth
             ? category + ' · ' + part.settlement.expenseMonth : name });
+        } else if (!part.settlement && !part.sharedContribution && !part.claimId) {
+          // A posted transfer explains movement in this account even while the
+          // matching bank side or counterparty is unknown.
+          add('boundary', value, { ...source, name }, 'Unmatched transfers and card payments');
         }
         continue;
       }

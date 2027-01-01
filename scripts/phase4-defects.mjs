@@ -714,6 +714,7 @@ try {
   await page.getByLabel("Card payment cycles", { exact: true }).waitFor();
   const cardPayment = await request(context, "POST", "/api/transactions", {
     date,
+    bankPostedDate: date,
     amount: 125,
     category: "Credit Card Payment",
     person: fixture.avery,
@@ -723,10 +724,13 @@ try {
   });
   assert.ok(cardPayment.transaction.id);
   await page.goto("/recurring");
-  await page
-    .locator("summary")
-    .filter({ hasText: /^Completed payments/ })
-    .click();
+  const billFilters = page.getByRole("button", { name: "Bill filters" });
+  const cardActions = page.locator("#headerActionsMenu summary");
+  if (!(await billFilters.isVisible()) && (await cardActions.isVisible()))
+    await cardActions.click();
+  await billFilters.click();
+  await page.locator("#billsView").selectOption("paid");
+  await page.keyboard.press("Escape");
   const matched = await cardRow
     .getByRole("link", { name: `View matched payment for ${cardName}` })
     .getAttribute("href");
@@ -824,6 +828,65 @@ try {
         .map(({ amount }) => [date, amount]),
   );
   assert.deepEqual(scheduledPayments, expectedPayments);
+  const installment = "Synthetic reimbursement from a relative";
+  const pageActions = page.locator("#headerActionsMenu summary");
+  if (
+    (await pageActions.isVisible()) &&
+    !(await page.getByRole("button", { name: "Add e-transfer" }).isVisible())
+  )
+    await pageActions.click();
+  await page.getByRole("button", { name: "Add e-transfer" }).click();
+  const monthly = page.getByRole("dialog", { name: "Add e-transfer" });
+  await monthly.getByLabel("For what?").fill(installment);
+  await monthly.getByLabel("Amount (CAD)").fill("66.33");
+  await chooseSelect(
+    page,
+    monthly.getByRole("combobox", { name: "Transfer type" }),
+    "outside",
+  );
+  await chooseSelect(
+    page,
+    monthly.getByRole("combobox", { name: "Direction" }),
+    "in",
+  );
+  await monthly.getByLabel("Contact name").fill("Synthetic Relative");
+  await chooseSelect(
+    page,
+    monthly.getByRole("combobox", { name: "Recipient’s account" }),
+    "avery-cash",
+  );
+  await monthly.getByLabel("Payment date unknown").check();
+  await chooseSelect(
+    page,
+    monthly.getByRole("combobox", { name: "Repeat", exact: true }),
+    "monthly",
+  );
+  await monthly.getByLabel("Arrangement begins", { exact: true }).fill(date);
+  await capture(page, "undated-monthly-reimbursement-editor");
+  await monthly.getByRole("button", { name: "Save without date" }).click();
+  await monthly.waitFor({ state: "hidden" });
+  await page
+    .getByRole("region", { name: "Unscheduled transfers" })
+    .getByText(installment, { exact: true })
+    .waitFor();
+  assert.ok(
+    !(await personalCashPlan()).timeline
+      .flatMap((day) => day.events)
+      .some((event) => event.label === installment),
+  );
+  await page.goto("/recurring");
+  await page.getByRole("heading", { name: "Expected e-transfers" }).waitFor();
+  const billsInstallment = page.getByText(installment, { exact: true });
+  if (!(await billsInstallment.isVisible())) {
+    const agenda = await request(context, "GET", `/api/bills-agenda?date=${date}`);
+    assert.ok(
+      agenda.sharedTransfers.some((row) => row.label === installment && !row.paid),
+      "The undated reimbursement must be returned in the Bills agenda.",
+    );
+  }
+  await billsInstallment.waitFor();
+  await capture(page, "undated-monthly-reimbursement-bills");
+  await page.goto("/calendar");
   await page.locator("[data-calendar-date]").first().waitFor();
   for (const width of [390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });

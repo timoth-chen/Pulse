@@ -54,3 +54,23 @@ test('Wealthsimple cash statements with amount-derived fingerprints require revi
  assert.equal(overlap.existingReviewRequired,true);
  assert.equal(overlap.duplicate,false);
 });
+
+test('An overlapping statement cannot duplicate an owner-funded purchase allocated to someone else',()=>{
+ const d=db();
+ const input=ws.prepare(d,credit,{account:'Card'});
+ const before=prepareCsv(d,input.csvText,'first.csv');
+ reconcile.annotate(d,before,reconcile.wealthsimpleStatementInput(d,before,input));
+ const parent={...before.rows[0].transaction,id:'shared',splits:[{amount:-101.75,person:'Other',category:'Rent'}]};
+ d.transactions.push(parent);
+ const shorter=ws.prepare(d,credit.split('\n').slice(0,2).join('\n'),{account:'Card'});
+ const stage=prepareCsv(d,shorter.csvText,'second.csv');
+ reconcile.annotate(d,stage,reconcile.wealthsimpleStatementInput(d,stage,shorter),[]);
+ assert.equal(stage.rows[0].include,false);
+ assert.equal(stage.rows[0].excluded,true);
+ assert.match(stage.rows[0].error,/Everyone/);
+ assert.equal(stage.rows[0].existingCandidates,undefined);
+ const everyone=prepareCsv(d,shorter.csvText,'second.csv');
+ reconcile.annotate(d,everyone,reconcile.wealthsimpleStatementInput(d,everyone,shorter));
+ assert.equal(everyone.rows[0].existingCandidates[0].ids[0],parent.id);
+ assert.equal(parent.splits[0].person,'Other');
+});

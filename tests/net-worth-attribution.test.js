@@ -331,3 +331,17 @@ test('A confirmed principal observation corrects only the preceding estimated in
   initial.source='balance-csv';
   assert.equal(report(db).unexplained,2);
 });
+
+test('Posted unmatched transfers explain the recorded cash leg without assuming its destination',()=>{
+  const db=emptyDb();
+  db.accounts=[{id:'cash',name:'Synthetic chequing',person:'Avery',type:'checking',balance:79}];
+  const initial={key:'account:cash',person:'Avery',group:'cash',balanceCents:10000,at:'2026-11-10T12:00:00Z'};
+  db.balanceHistory=[initial,{...initial,at:'2026-11-25T12:00:00Z',balanceCents:7900}];
+  db.transactions=[{id:'posted',date:'2026-11-22',accountId:'cash',person:'Avery',category:'Transfer',amount:-20},
+    {id:'pending',date:'2026-11-23',accountId:'cash',person:'Avery',category:'Transfer',amount:-1,pending:true}];
+  const result=report(db);
+  assert.deepEqual(totals(result),{boundary:-20});
+  assert.equal(result.unexplained,-1);
+  assert.equal(result.growth.expenses,0);
+  assert.equal(result.accounts[0].outgoing,20);
+});

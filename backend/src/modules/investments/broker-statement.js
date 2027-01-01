@@ -148,9 +148,16 @@ function interval(db, account, boundaries, opening, closing) {
   let [first, last] = boundaries || [];
   if (!first || !last || first.date > opening || last.date > closing || opening >= last.date ||
       Date.parse(opening)-Date.parse(first.date)>3*86400000) return;
-  if (last.date > account.balanceAsOf && account.balanceAsOf > opening &&
-      cents(account.balance) === cents(last.amount) && last.source === 'Recorded balance')
-    last={...last,date:account.balanceAsOf};
+  if (last.source === 'Recorded balance') {
+    const yesterday=new Date(Date.parse(last.date)-86400000).toISOString().slice(0,10);
+    const approved=(db.investmentImports || []).filter(stage=>stage.status==='saved' && stage.brokerVerified &&
+      stage.accountId===account.id && stage.owner===account.person && stage.valueDate===stage.brokerStatement?.end);
+    const carried=approved.some(stage=>stage.valueDate===yesterday && yesterday>opening &&
+      cents(stage.brokerStatement.closing)===cents(last.amount));
+    if (carried) last={...last,date:yesterday};
+    else if (last.date > account.balanceAsOf && account.balanceAsOf > opening &&
+        cents(account.balance) === cents(last.amount)) last={...last,date:account.balanceAsOf};
+  }
   const year = (db.investmentImports || []).filter(item => item.status==='saved' && item.brokerVerified &&
     item.accountId===account.id && item.owner===account.person && item.brokerStatement?.annual &&
     item.brokerStatement.from===new Date(Date.parse(opening)+86400000).toISOString().slice(0,10) &&

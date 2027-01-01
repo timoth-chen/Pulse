@@ -294,6 +294,20 @@ function annotate(db, stage, input, visible = db.transactions) {
       row.include = true;
     }
     if (meta.investment || (row.duplicate && !needsReplacement)) continue;
+    // A funded purchase may sit wholly or partly in another owner's allocation.
+    // Check its original statement identity without returning that allocation.
+    const scopedOverlap = meta.weak && meta.legacyKey && db.transactions.some(saved =>
+      saved.splits?.length && hasSource(saved,meta.legacyKey) &&
+      saved.date===row.original.date && cents(saved)===cents(row.original) &&
+      sameAccount(db,row.transaction,saved) &&
+      ownerSignature(db,saved)===ownerSignature(db,row.transaction) &&
+      !visible.some(item=>item.id===saved.id && !item.scopePartial));
+    if (scopedOverlap) {
+      row.include=false;
+      row.excluded=true;
+      row.error="This bank row may overlap a saved allocation. Review the import in Everyone with the same importing person.";
+      continue;
+    }
     const candidates = candidateMatches(db, row, visible).filter(
       (candidate) =>
         !needsReplacement ||

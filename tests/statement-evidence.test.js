@@ -198,3 +198,17 @@ test('Employer payslip keeps printed CPP2 separate from the basic contribution',
   assert.equal(result.current.tax,100);
   assert.equal(result.current.net,1682.75);
 });
+
+test('A later imported NAV preserves a prior matching overnight capture',()=>{
+  const db=emptyDb();
+  const account={id:'demo',person:'Avery',brokerAccountId:'DEMO',balance:180,balanceAsOf:'2026-06-05'};
+  const old=positionReport(report(1,10)),close=positionReport(report(2,12));
+  db.investmentImports=[old,close].map((stage,i)=>({...stage,id:String(i),status:'saved',brokerVerified:true,
+    valueDate:stage.statementDate,accountId:account.id,owner:account.person}));
+  const read=()=>interval(db,account,[{date:'2026-06-01',amount:130},
+    {date:'2026-06-03',amount:155,source:'Recorded balance'}],'2026-06-01','2026-06-04');
+  assert.equal(read().through,'2026-06-02');
+  assert.equal(read().components.stockMark,25);
+  db.investmentActivities.push({accountId:account.id,date:'2026-06-04',activityType:'Trade'});
+  assert.equal(read(),undefined);
+});
