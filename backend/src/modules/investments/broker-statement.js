@@ -59,7 +59,29 @@ function statement(rows, positions, end) {
     position.nativeCostBasis = number(matches[i][7]);
     position.fxRate = position.currency === "USD" ? fxRate : 1;
   }
+  // An annual statement may also establish a short interval after a separately
+  // verified close. Retain only dated, account-level evidence for that interval.
+  const events = [];
+  let completeEvents=true;
+  for (const [kind,index] of [['Trades',4],['Deposits & Withdrawals',1],['Dividends',1],['Withholding Tax',1]]) {
+    for (const row of section(kind)) {
+      if (row[0].startsWith('Total') || row[0]==='SubTotal') continue;
+      const date = row[index]?.slice(0,10);
+      if (!require('../payroll/payroll').validDate(date) || date<from || date>end) {
+        completeEvents=false;
+        continue;
+      }
+      events.push({kind,date,currency:row[0],amount:number(row[3])});
+    }
+  }
+  const flows=movement("Deposits & Withdrawals") + movement("Position Transfers");
+  const fees=movement("Commissions")+movement("Other Fees");
+  const annual = change.every(row=>["Starting Value","Ending Value","Mark-to-Market","Dividends","Withholding Tax",
+    "Change in Dividend Accruals","Other FX Translations","Commissions","Other Fees","Position Transfers","Deposits & Withdrawals"].includes(row[0])) &&
+    close(closing-opening,movement("Mark-to-Market")+movement("Other FX Translations")+dividends+withholding+accrualChange+fees+flows);
   return { from, end, opening, closing, cashCAD, balances, accrued, stocks, fxRate,
+    ...(annual && {annual:{stockMark:movement("Mark-to-Market"),fx:movement("Other FX Translations"),dividends,withholding,accrualChange,fees,flows}}),
+    ...(completeEvents && !["Transfers","Corporate Actions","Other Fees","Interest"].some(name=>section(name).length) && {events}),
     ...(supported && { components: { stockMark, dividends, withholding, accrualChange, fx } }) };
 }
 
@@ -87,12 +109,59 @@ function approveStatement(db, account, stage, id) {
   account.investmentAccruedIncomeCAD = cents(report.accrued) / 100;
 }
 
+function extension(db, account, previous, closing) {
+  const approved = db.investmentImports.filter(stage => stage.status === 'saved' && stage.brokerVerified &&
+    stage.accountId === account.id && stage.owner === account.person);
+  const earlier = approved.filter(s => s.brokerStatement?.end === previous.through && s.brokerStatement.components);
+  const later = approved.filter(s => s.brokerStatement?.end === closing.date && s.brokerStatement.events);
+  if (!earlier.length || later.length !== 1) return;
+  const start=earlier[0], finish=later[0], a=start.brokerStatement, b=finish.brokerStatement;
+  if (earlier.some(s=>!close(s.brokerStatement.closing,a.closing)) || !close(b.closing,closing.amount) ||
+      b.from>previous.through || !start.positions?.length || start.positions.length!==finish.positions.length ||
+      !start.positions.every(p=>finish.positions.some(q=>q.symbol===p.symbol && p.currency===q.currency &&
+        q.shares===p.shares && q.sourceAccount===account.brokerAccountId && p.sourceAccount===account.brokerAccountId))) return;
+  const recent=b.events.filter(e=>e.date>previous.through);
+  if (recent.some(e=>!['Dividends','Withholding Tax'].includes(e.kind)||!['USD','CAD'].includes(e.currency)||!Number.isFinite(e.amount))) return;
+  const cash=(report,currency)=>report.balances.find(x=>x.currency===currency)?.amount || 0;
+  const flows=currency=>recent.filter(e=>e.currency===currency).reduce((sum,e)=>sum+e.amount,0);
+  if (['CAD','USD'].some(c=>!close(cash(b,c)-cash(a,c),flows(c))) ||
+      db.transactions.some(tx=>tx.accountId===account.id && tx.date>previous.through && tx.date<=b.end && !tx.pending && !tx.hidden) ||
+      db.investmentActivities.some(tx=>tx.accountId===account.id && tx.date>previous.through && tx.date<=b.end &&
+        !['Dividend','WithholdingTax'].includes(tx.activityType))) return;
+  const components={...previous.components};
+  const currency=event=>event.amount*(event.currency==='USD'?b.fxRate:1);
+  for (const e of recent) components[e.kind==='Dividends'?'dividends':'withholding']+=currency(e);
+  const fx=(b.fxRate-a.fxRate)*(cash(a,'USD')+start.positions.filter(p=>p.currency==='USD')
+    .reduce((sum,p)=>sum+p.shares*p.lastPrice,0));
+  components.fx+=fx;
+  components.stockMark+=b.stocks-a.stocks-fx+(b.fxRate-a.fxRate)*cash(a,'USD');
+  components.accrualChange+=b.accrued-a.accrued;
+  const rounding=previous.rounding+cents(b.closing)-cents(a.closing)-
+    Object.keys(components).reduce((sum,k)=>sum+cents(components[k])-cents(previous.components[k]),0);
+  if (Math.abs(rounding)>2) return;
+  return {...previous,components,rounding,through:b.end,closingFx:true};
+}
+
 // Use the broker's movement only for a fully covered interval. A daily report
 // establishes the first day's close, which can differ from a range's opening NAV.
 function interval(db, account, boundaries, opening, closing) {
   let [first, last] = boundaries || [];
   if (!first || !last || first.date > opening || last.date > closing || opening >= last.date ||
       Date.parse(opening)-Date.parse(first.date)>3*86400000) return;
+  if (last.date > account.balanceAsOf && account.balanceAsOf > opening &&
+      cents(account.balance) === cents(last.amount) && last.source === 'Recorded balance')
+    last={...last,date:account.balanceAsOf};
+  const year = (db.investmentImports || []).filter(item => item.status==='saved' && item.brokerVerified &&
+    item.accountId===account.id && item.owner===account.person && item.brokerStatement?.annual &&
+    item.brokerStatement.from===new Date(Date.parse(opening)+86400000).toISOString().slice(0,10) &&
+    item.brokerStatement.end===last.date && cents(item.brokerStatement.opening)===cents(first.amount) &&
+    cents(item.brokerStatement.closing)===cents(last.amount));
+  if (year.length===1 && first.date===opening && !db.transactions.some(t=>t.accountId===account.id && !t.pending && !t.hidden &&
+      t.date>opening && t.date<=closing)) {
+    const components=year[0].brokerStatement.annual;
+    const rounding=cents(last.amount)-cents(first.amount)-Object.values(components).reduce((total,x)=>total+cents(x),0);
+    if (Math.abs(rounding)<=3) return {components,rounding,through:last.date,from:opening,annual:true};
+  }
   const reports = (db.investmentImports || []).filter(item =>
     item.status === "saved" && item.brokerVerified && item.accountId === account.id &&
     item.owner === account.person && item.brokerStatement?.components).map(item => item.brokerStatement);
@@ -116,7 +185,18 @@ function interval(db, account, boundaries, opening, closing) {
     cents(item.closing) === cents(last.amount));
   const full = closingReports.find(item => item.from === first.date) ||
     closingReports.find(item => item.from === priorDate);
-  if (!full) return;
+  if (!full) {
+    if (!(db.investmentImports || []).some(item=>item.accountId===account.id && item.brokerVerified &&
+      item.brokerStatement?.end===last.date && item.brokerStatement.events)) return;
+    const candidates=reports.filter(r=>r.end<last.date && r.end>first.date && (r.from===first.date || r.from===priorDate))
+      .sort((a,b)=>b.end.localeCompare(a.end));
+    const earlier=candidates[0];
+    if (!earlier || (db.investmentActivities || []).some(tx=>tx.accountId===account.id && tx.date>last.date && tx.date<=closing) ||
+        (db.transactions || []).some(tx=>tx.accountId===account.id && tx.date>last.date && tx.date<=closing && !tx.pending && !tx.hidden)) return;
+    const base=interval(db,account,[first,{date:earlier.end,amount:earlier.closing}],opening,earlier.end);
+    if (base) return extension(db,account,base,last);
+    return;
+  }
   if (closingReports.filter(item => item.from === full.from).length !== 1) return;
   // A longer report can cross the opening boundary. Remove both daily
   // movements only when the NAV chain is continuous and each day is unique.

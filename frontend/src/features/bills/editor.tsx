@@ -117,6 +117,7 @@ export function BillEditor({
         ...(leaseOpen
           ? {
               lease: {
+                ...draft.lease,
                 provider: draft.lease?.provider || "",
                 identity: draft.lease?.identity || "",
                 lessees: draft.lease?.lessees || [],
@@ -457,6 +458,47 @@ export function BillEditor({
                   </p>
                 )}
               </>
+            )}
+            {draft.insurancePolicy && (
+              <div className="tw:grid tw:gap-1 tw:text-sm tw:text-subtle">
+                <p>
+                  Annual premium {money(draft.insurancePolicy.premium)} ·
+                  expires {dateText(draft.insurancePolicy.expiry)}
+                </p>
+                <p>
+                  First and last prepaid {money(draft.insurancePolicy.prepaid)}{" "}
+                  · Journey {draft.insurancePolicy.journeyDiscount}%
+                </p>
+                <p>
+                  Liability {money(draft.insurancePolicy.liability)} ·{" "}
+                  {draft.insurancePolicy.coverage} deductible{" "}
+                  {money(draft.insurancePolicy.deductible)}
+                </p>
+                <p>
+                  Possible annual premium{" "}
+                  {money(draft.insurancePolicy.scenarioPremium)} · estimate only
+                </p>
+              </div>
+            )}
+            {leaseOpen && draft.lease?.firstPayment && (
+              <div className="tw:grid tw:gap-1 tw:text-sm tw:text-subtle">
+                <p>
+                  {draft.lease.identity} · {draft.lease.payments} payments
+                </p>
+                <p>
+                  Signing {dateText(draft.lease.firstPayment)} ·{" "}
+                  {money(draft.lease.signingTotal ?? 0)}
+                </p>
+                <p>Contract total {money(draft.lease.contractTotal ?? 0)}</p>
+                <p>
+                  {draft.lease.deliveryKm} km at delivery ·{" "}
+                  {draft.lease.annualKm} km/year · {draft.lease.maximumKm} km
+                  maximum
+                </p>
+                <p>
+                  Additional kilometres {money(draft.lease.excessKm ?? 0)} each
+                </p>
+              </div>
             )}
             {leaseOpen && (
               <>

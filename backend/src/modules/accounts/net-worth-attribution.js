@@ -315,7 +315,9 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     claims.set(claim.transactionId, (claims.get(claim.transactionId) || 0) + cents(claim.amount));
   }
   for (const entry of coverageEntries) add('coverage', entry.cents, { date: entry.date, account: entry.key, name: entry.name });
-  for (const row of allocationChanges) add('balanceAdjustment',row.cents,{date:row.date,account:row.key,name:recordNames.get(row.key)||'Recorded ownership allocation'},'Ownership allocation changes');
+  for (const row of allocationChanges) add('balanceAdjustment',row.cents,{
+    date:row.date,account:row.key,name:recordNames.get(row.key)||'Recorded balance'
+  },row.principalCorrection ? 'Confirmed principal vs. estimated payment' : 'Ownership allocation changes');
   const spots = spotChanges(db, records, observations, revaluations, view.transactions, openingDate, closingDate);
   for (const row of [...revaluations, ...spots]) add('revaluation', row.cents, {
     date: row.date, account: row.key, name: row.name || recordNames.get(row.key) || 'Recorded asset valuation',
@@ -411,7 +413,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
         }
         if ((!transaction.splits?.length && transaction.source === 'manual' && category === 'Balance Adjustments') && !transaction.transferLinkId)
           add('balanceAdjustment', value, { ...source, name });
-        if (owner && (householdTransfer || part.settlement?.type === 'claim' || part.claimId ||
+        const outside = part.settlement?.type === 'scheduled' &&
+          db.scheduledTransfers?.find(row => row.id === part.settlement.transferId && row.contact);
+        if (outside) add('boundary', value, { ...source, name: outside.label });
+        else if (owner && (householdTransfer || part.settlement?.type === 'claim' || part.claimId ||
           part.settlement?.type === 'bill' && db.bills.some(bill => bill.id === part.settlement.billId && bill.settlementCounterparty))) {
           add('sharedSettlement', value, { ...source, earlierExpense: !!priorExpense, name: part.settlement?.expenseMonth
             ? category + ' · ' + part.settlement.expenseMonth : name });
@@ -443,7 +448,9 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     const source = { account: key, date: broker.through, name: 'IBKR Activity Statement' };
     const { stockMark, dividends, withholding, accrualChange, fx } = broker.components;
     const entries = [
-      ['unrealized', stockMark, 'Broker stock valuation change'],
+      ['unrealized', stockMark, broker.annual ? 'Broker mark-to-market including trading' : 'Broker stock valuation change'],
+      ['boundary', broker.components.flows, 'Broker deposits and withdrawals'],
+      ['fees', broker.components.fees, 'Broker commissions and fees'],
       ['dividends', dividends],
       ['expenses', withholding, 'Investment taxes'],
       ['revaluation', accrualChange, 'Change in dividend accruals'],
@@ -451,9 +458,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     ];
     for (const [kind, value, label] of entries) if (value) add(kind, cents(value), source, label);
     if (broker.rounding) add('balanceAdjustment', broker.rounding, source, 'Statement component rounding');
+    if (broker.closingFx) warnings.add(account.name + ' uses the closing exchange rate for dividends and withholding since the prior statement.');
     if (broker.through < closingDate) warnings.add(account.name + ' carries the last verified statement through the reporting date.');
     // The statement covers marked positions, but cannot establish lifetime sale basis.
-    return { account: key, name: account.name, realized: false, unrealized: true, yieldKnown: true, fxKnown: true, historyIssues: [],
+    return { account: key, name: account.name, realized: false, unrealized: !broker.annual, yieldKnown: true, fxKnown: true, historyIssues: broker.annual ? ['basis'] : [],
       brokerThrough: broker.through, evidenceIssues: [], missingOpening: false, missingClosing: false };
   });
   const details = investmentCoverage.map(item => {

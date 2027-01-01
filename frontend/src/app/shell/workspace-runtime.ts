@@ -224,6 +224,8 @@ export function createWorkspaceRuntime() {
     addHolding: (id) => investments.addFromAccount(id),
     disposeInvestment: (host) => investments.disposeAccount(host),
     closePriceHistory: () => investments.closePriceHistory(),
+    connectionSettings: (id) => investments.connectionSettings(id),
+    closeConnectionSettings: () => investments.closeConnectionSettings(),
   });
   const budgetReviews = createBudgetReviewLifecycle<Transaction>({
     scope: signedScope,

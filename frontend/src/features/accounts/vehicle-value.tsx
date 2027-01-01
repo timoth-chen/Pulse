@@ -204,14 +204,16 @@ function Options({
             />
           </div>
           <div className="pulse-financial-field">
-            <label htmlFor={`${id}-postal`}>Canadian postal code</label>
+            <label htmlFor={`${id}-postal`}>
+              Canadian postal code{provider === "cardog" && " (optional)"}
+            </label>
             <input
               id={`${id}-postal`}
               name="postalCode"
               autoComplete="postal-code"
               maxLength={7}
               defaultValue={data.profile?.postalCode}
-              required
+              required={provider !== "cardog"}
               disabled={busy}
             />
           </div>

@@ -11,6 +11,8 @@ type Details = {
   odometerKm?: number;
   odometerEstimated?: boolean;
   odometerDate?: string;
+  personalUseEnds?: string;
+  replacement?: string;
 };
 type Position = {
   recordedBalance: number;
@@ -57,6 +59,18 @@ export function mountAssetFacts(
       <h2 className="tw:text-base tw:font-semibold">
         {position ? "Asset position" : "Financing details"}
       </h2>
+      {details?.personalUseEnds && (
+        <p className="tw:text-sm tw:text-subtle">
+          {details.personalUseEnds <=
+          new Intl.DateTimeFormat("en-CA", {
+            timeZone: "America/Toronto",
+          }).format(new Date())
+            ? "Personal use ended"
+            : "Personal use ends"}{" "}
+          {dateText(details.personalUseEnds)}
+          {details.replacement && ` · ${details.replacement}`}
+        </p>
+      )}
       {details && (
         <p className="tw:text-sm">
           {details.identity}

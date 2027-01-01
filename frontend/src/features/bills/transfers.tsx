@@ -151,6 +151,10 @@ export function ScheduledTransfers({
                             : "No date";
             const detail = [
               row.date && dateText(row.date),
+              row.period,
+              row.processingFee && `Card fee ≈ ${money(row.processingFee)}`,
+              row.processingFee &&
+                `Card total ≈ ${money(row.amount + row.processingFee)}`,
               `${row.fromPerson} → ${row.toPerson}`,
               row.frequency === "once" ? "One-time" : "Recurring",
               row.category,
@@ -161,7 +165,7 @@ export function ScheduledTransfers({
             const amount = row.partial ? row.remaining : row.amount;
             return (
               <LedgerRow
-                key={`${row.id}/${row.date}`}
+                key={`${row.id}/${row.date || row.period}`}
                 name={row.label}
                 detail={detail}
                 icon={
@@ -209,7 +213,7 @@ export function ScheduledTransfers({
                   </span>
                 }
                 action={
-                  row.transactionId ? (
+                  row.transactionId && !row.partial ? (
                     <a
                       href={`/transactions/${encodeURIComponent(row.transactionId)}`}
                       className="pulse-context-link tw:text-sm"
@@ -225,7 +229,7 @@ export function ScheduledTransfers({
                           scope={scope}
                         />
                       )}
-                      {!row.obligation && !row.partial && (
+                      {!row.obligation && !row.partial && !row.period && (
                         <Button
                           size="compact"
                           variant="outline"

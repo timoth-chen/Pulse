@@ -39,6 +39,9 @@ export type Transfer = {
   toAccountId?: string;
   category?: string;
   frequency?: Frequency;
+  startDate?: string | null;
+  chargeAccountId?: string;
+  processingFeePercent?: number;
   endDate?: string | null;
   obligationId?: string;
   note?: string;
@@ -64,6 +67,8 @@ type TransferUpdate = {
   label: string;
   amount: number;
   date: string | null;
+  startDate?: string | null;
+  chargeAccountId?: string;
   endDate: string | null;
   category: string;
   fromPerson: string;
@@ -106,7 +111,9 @@ function defaultAccount(
   person: string,
   saved?: string,
 ) {
-  const accounts = accountsFor(options, person);
+  const accounts = accountsFor(options, person).filter(
+    (a) => a.type !== "credit" || a.id === saved,
+  );
   if (saved === reminder || accounts.some(({ id }) => id === saved))
     return saved ?? "";
   const checking = accounts.filter(({ type }) => type === "checking");
@@ -129,10 +136,12 @@ function AccountField({
   change: (value: string) => void;
 }) {
   if (!person) return null;
-  const options = accountsFor(data, person).map(({ id, name }) => ({
-    value: id,
-    label: name,
-  }));
+  const options = accountsFor(data, person)
+    .filter((a) => a.type !== "credit" || a.id === value)
+    .map(({ id, name }) => ({
+      value: id,
+      label: name,
+    }));
   options.push({ value: reminder, label: "Calendar only" });
   return (
     <div className="pulse-financial-field">
@@ -179,6 +188,7 @@ function TransferEditor({
   const [date, setDateValue] = useState(
     existing ? existing.date || "" : initialDate,
   );
+  const [startDate, setStartDate] = useState(existing?.startDate || "");
   const [endDate, setEndDate] = useState(existing?.endDate || "");
   const [frequency, setFrequency] = useState<Frequency>(
     existing?.frequency || "once",
@@ -196,7 +206,9 @@ function TransferEditor({
     value: defaultAccount(
       options,
       payer,
-      existing ? existing.fromAccountId || reminder : undefined,
+      existing
+        ? existing.chargeAccountId || existing.fromAccountId || reminder
+        : undefined,
     ),
   }));
   const [toAccount, setToAccount] = useState(() => ({
@@ -285,20 +297,46 @@ function TransferEditor({
         throw new Error(
           "Choose an end date on or after the first payment date.",
         );
+      if (
+        setDate &&
+        existing?.frequency === "monthly" &&
+        !existing.date &&
+        !undated
+      ) {
+        await save({
+          ...existing,
+          date,
+          startDate: null,
+          endDate: endDate || null,
+        } as TransferUpdate);
+        close();
+        return;
+      }
       await save({
         ...(existing && { revision: existing.revision ?? 0 }),
         label: value("label"),
         amount: positiveCad(amount),
         date: undated ? null : date,
-        endDate: undated || frequency === "once" ? null : endDate || null,
+        startDate: undated && frequency === "monthly" ? startDate : null,
+        endDate: frequency === "once" ? null : endDate || null,
         category: category === none ? "" : category,
         fromPerson: payer,
         toPerson: recipient,
         contact: outside ? value("contact") : "",
-        fromAccountId: payer && payerAccount !== reminder ? payerAccount : "",
+        chargeAccountId:
+          payer === existing?.fromPerson &&
+          payerAccount === existing?.chargeAccountId
+            ? existing?.chargeAccountId
+            : "",
+        fromAccountId:
+          payer &&
+          payerAccount !== reminder &&
+          payerAccount !== existing?.chargeAccountId
+            ? payerAccount
+            : "",
         toAccountId:
           recipient && recipientAccount !== reminder ? recipientAccount : "",
-        frequency: undated ? "once" : frequency,
+        frequency,
         obligationId: linked,
         note: value("note"),
         tags: value("tags"),
@@ -423,6 +461,13 @@ function TransferEditor({
                 value={payerAccount}
                 change={(value) => setFromAccount({ person: payer, value })}
               />
+              {existing?.chargeAccountId &&
+                payerAccount === existing.chargeAccountId && (
+                  <p className="tw:text-sm tw:text-subtle">
+                    Chexy · estimated fee {existing.processingFeePercent}% ·
+                    choose a bank account to pay directly
+                  </p>
+                )}
               <AccountField
                 person={recipient}
                 label="Recipient’s account"
@@ -453,37 +498,55 @@ function TransferEditor({
               <input
                 type="checkbox"
                 checked={undated}
-                onChange={(event) => setUndated(event.target.checked)}
+                onChange={(event) => {
+                  setUndated(event.target.checked);
+                  if (event.target.checked && frequency !== "monthly")
+                    setFrequency("once");
+                }}
               />{" "}
               Payment date unknown
             </label>
-            {!undated && (
-              <div className="pulse-financial-fields">
+            <div className="pulse-financial-fields">
+              {undated && frequency === "monthly" && (
+                <FinancialDate
+                  label="Arrangement begins"
+                  value={startDate}
+                  onChange={setStartDate}
+                  required
+                />
+              )}
+              {!undated && (
                 <FinancialDate
                   label="Due date"
                   value={date}
                   onChange={setDateValue}
                   required
                 />
-                <div className="pulse-financial-field">
-                  <span>Repeat</span>
-                  <FieldSelect
-                    label="Repeat"
-                    value={frequency}
-                    options={frequencies}
-                    onChange={(value) => setFrequency(value as Frequency)}
-                  />
-                </div>
-                {frequency !== "once" && (
-                  <FinancialDate
-                    label="End date (optional)"
-                    value={endDate}
-                    min={date}
-                    onChange={setEndDate}
-                  />
-                )}
+              )}
+              <div className="pulse-financial-field">
+                <span>Repeat</span>
+                <FieldSelect
+                  label="Repeat"
+                  value={frequency}
+                  options={
+                    undated
+                      ? frequencies.filter((item) =>
+                          ["once", "monthly"].includes(item.value),
+                        )
+                      : frequencies
+                  }
+                  onChange={(value) => setFrequency(value as Frequency)}
+                />
               </div>
-            )}
+              {frequency !== "once" && (
+                <FinancialDate
+                  label="End date (optional)"
+                  value={endDate}
+                  min={undated ? startDate : date}
+                  onChange={setEndDate}
+                />
+              )}
+            </div>
           </fieldset>
           <details className="tw:mt-3">
             <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">

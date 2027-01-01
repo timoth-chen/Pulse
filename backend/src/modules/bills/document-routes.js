@@ -159,6 +159,9 @@ module.exports = function install(app, { requireAuth, currentUser, readDb, getDb
         bytes.length > 5 * 1024 * 1024 || bytes.toString("base64") !== data ||
         (mime === "application/pdf" && !bytes.subarray(-1024).includes("%%EOF")))
       throw Error("Select a complete PDF, PNG or JPEG up to 5 MB.");
+    const attachment = req.body.attachTo;
+    if (attachment && !readDb(req).bills.some(bill => bill.id === attachment && bill.person === person))
+      throw Error("Choose a bill for this owner before attaching a source.");
     const hash = digest(bytes);
     const duplicate = () => (getDb().billDocuments || []).some(row => row.hash === hash && row.status !== "rejected");
     if (duplicate()) throw conflict("This document has already been uploaded. Review the existing document.");
@@ -174,17 +177,20 @@ module.exports = function install(app, { requireAuth, currentUser, readDb, getDb
       } finally {
         fs.closeSync(fd);
       }
-      const result = await extract(file, mime).catch(() => {
+      // Supporting contracts and receipts need no OCR or statement approval.
+      const result = attachment ? null : await extract(file, mime).catch(() => {
         throw Error("The document could not be read locally. Choose a clearer PDF or image.");
       });
-      if (!result.text?.trim() || result.pages > 20) throw Error("Choose a readable document of up to 20 pages.");
+      if (!attachment && (!result.text?.trim() || result.pages > 20)) throw Error("Choose a readable document of up to 20 pages.");
       if (duplicate()) throw conflict("This document has already been uploaded.");
       if (currentUser(req)?.id !== req.user.id || !owner(req, person))
         throw Object.assign(Error("The selected profile changed. Start the review again."), { status: 401 });
       const document = {
         id: documentId, userId: req.user.id, person, hash, mime, size: bytes.length,
         name: path.basename(name.replaceAll("\\", "/")).slice(0, 200), createdAt: new Date().toISOString(),
-        status: "review", revision: 1, engine: result.engine, ...extractFields(result.text),
+        revision: 1,
+        ...(attachment ? { status: "attached", billId: attachment, engine: "Original", fields: {}, warnings: [] }
+          : { status: "review", engine: result.engine, ...extractFields(result.text) }),
       };
       (getDb().billDocuments ||= []).push(document);
       saveDb();

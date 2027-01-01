@@ -19,6 +19,14 @@ function project(db, owner, asOf = '9999-12-31') {
     !claim.transactionId&&claim.date<=asOf).map(claim=>[claim.id,claim]));
   const recognized = new Set();
   const entries = expand(db.transactions).map(entry=>{
+    const payment = db.billPayments?.find(p=>p.transactionId===entry.id && p.source==='transaction-match');
+    const covered = payment && db.bills.find(b=>b.id===payment.billId && b.reimbursementId);
+    if(covered && entry.category===covered.category && entry.amount<0){
+      const base = require('../bills/cost').coveredBase(covered,payment.dueDate,db.scheduledTransfers);
+      if(base && cents(-entry.amount)===cents(base))return {...entry,sharedContribution:true};
+      if(base && cents(-entry.amount)===cents(require('../bills/cost')(covered,payment.dueDate)))
+        return {...entry,category:'Financial Fees',amount:(cents(entry.amount)+cents(base))/100,sourceAmount:entry.amount};
+    }
     if(entry.pending||entry.hidden||entry.settlement?.type!=='claim'||entry.amount>=0)return entry;
     const claim=external.get(entry.settlement.claimId);
     if(!claim||claim.debtor!==entry.person||!claim.category)return entry;

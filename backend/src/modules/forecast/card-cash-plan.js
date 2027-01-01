@@ -47,6 +47,16 @@ function schedule(db,checking,input,start,end,purchase,purchases=[]){const daily
   if(amount)assign(date,-settlements.direction(bill)*cents(amount),bill.name);
  }
 
+ const transfers = require('../bills/scheduled-transfers');
+ const allocated = transfers.allocated(db,input.estimateAsOf||start);
+ for (const {row,date,paid} of transfers.occurrences(db,start,end,card.person,card.person)) {
+  if (paid || row.cancelledOn || row.chargeAccountId !== card.id) continue;
+  const remaining = cents(row.amount) - (allocated.get(row.id+':'+date)?.cents || 0);
+  if (remaining <= 0) continue;
+  assign(date,remaining,row.label);
+  const fee = Math.round(remaining * row.processingFeePercent / 100);
+  if (fee) assign(date,fee,row.label+' · processing fee');
+ }
  for(const loan of (db.loans||[]).filter(l=>l.payFromAccountId===card.id&&Number(l.balance)>0))for(const date of recurring(loan.nextDueDate,'monthly',start,end))if(!require('../bills/schedule').loanIsScheduled(db,loan.id,date))assign(date,cents(loan.monthlyPayment||0),loan.name);
  if(input.dailyPayWith==='credit'&&dailyCardId===card.id&&Number(input.dailySpend)>0)for(let d=start;d<=end;){assign(d,cents(input.dailySpend),'Estimated everyday card spending');const date=new Date(d+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+1);d=date.toISOString().slice(0,10);}
  for(const charge of input.plannedCharges||[])if(charge.cardId===card.id)assign(charge.date,cents(charge.amount),charge.label);

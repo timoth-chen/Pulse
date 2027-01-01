@@ -167,6 +167,16 @@ export function BillList({
           date &&
             (row.ownerConfirmedAsOf ? `Due ${dateText(date)}` : dateText(date)),
           timing,
+          bill?.providerMethod,
+          bill?.insurancePolicy && !date && "Withdrawal date pending",
+          bill?.coveredFrom &&
+            date &&
+            date >= bill.coveredFrom &&
+            "Reimbursement expected",
+          bill?.lease?.personalUseFrom &&
+            `Personal use from ${dateText(bill.lease.personalUseFrom)}`,
+          row.processingFee &&
+            `Base ${money(row.baseAmount ?? 0)} · fee ${money(row.processingFee)}`,
           row.kind === "variable" &&
             row.estimatedBase != null &&
             `Estimated ${money(row.estimatedBase)}`,

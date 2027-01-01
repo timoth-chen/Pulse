@@ -303,3 +303,55 @@ test('a confirmed reimbursement belongs to its expense month without changing th
     assert.equal(actual('2026-12'), 0);
   }
 });
+
+test('Undated monthly outside repayments retain their own periods, partial receipts and privacy', () => {
+  const {db,tx}=fixture();
+  const calendar=require('../backend/src/modules/bills/scheduled-transfers');
+  const row={id:'series',label:'Finance reimbursement',contact:'Relative',fromPerson:'',toPerson:'Avery',
+    toAccountId:'bank',amount:100,date:null,frequency:'monthly',startDate:'2026-12-02',endDate:'2027-03-31'};
+  db.scheduledTransfers=[row];
+  tx.amount=40;
+  const split={person:'Avery',category:'Transfer',amount:40,settlement:{type:'scheduled',transferId:row.id,dueDate:'2026-12'}};
+  apply(db,tx,[split]);
+  const entries=viewer=>calendar.transferEntries(db,db,'2026-12-01','2027-01-31',viewer,viewer,'2027-01-31',{includeUndated:true});
+  assert.deepEqual(entries('Avery').map(t=>[t.period,t.date,t.remaining,t.partial]),[['2026-12',null,60,true],['2027-01',null,100,false]]);
+  assert.deepEqual(entries('Morgan'),[]);
+  assert.deepEqual(calendar.fundingEvents(db,'bank','2026-12-01','2027-01-31','Avery'),[]);
+  assert.equal(financialSummary(db.transactions).income,0);
+  const next={...tx,id:'next',splits:[],amount:61};
+  db.transactions.push(next);
+  assert.throws(()=>apply(db,next,[{...split,amount:61}]),/exceeds/);
+  next.amount=60;
+  apply(db,next,[{...split,amount:60}]);
+  assert.equal(entries('Avery')[0].paid,true);
+  row.undatedHistory={startDate:row.startDate,endDate:'2027-01-31'};
+  row.date='2027-02-28';
+  assert.equal(entries('Avery')[0].remaining,0);
+  assert.deepEqual(calendar.fundingEvents(db,'bank','2027-02-01','2027-03-31','Avery').map(t=>[t.date,t.amount]),[['2027-02-28',100],['2027-03-28',100]]);
+});
+test('Shared card-funded contributions forecast the provider expense once and each distinct fee',()=>{
+  const {db,account}=fixture();
+  db.transactions=[];
+  const card={id:'card',name:'Visa',type:'credit',person:'Avery',balance:0,balanceAsOf:'2026-12-30',
+    statementCloseDate:'2026-12-31',paymentDueDate:'2027-01-21',payFromAccountId:account.id};
+  db.accounts.push(card);
+  const provider={id:'lease',name:'Lease',person:'Morgan',category:'Auto Payment',amount:898.02,
+    startDate:'2026-12-31',nextDueDate:'2027-02-01',endDate:'2031-12-01',frequency:'monthly',
+    budgetShares:{Avery:50,Morgan:50},processingFeePercent:1.75};
+  const advance={id:'share',label:'Lease share',fromPerson:'Avery',toPerson:'Morgan',amount:449.01,
+    category:'Auto Payment',frequency:'monthly',date:'2027-01-31',endDate:'2031-11-30',chargeAccountId:card.id,
+    processingFeePercent:1.75,providerBillId:provider.id};
+  db.bills=[provider];
+  db.scheduledTransfers=[advance];
+  const dates=require('../backend/src/modules/bills/schedule').dates(provider,'2026-12-31','2032-12-31');
+  assert.equal(dates.length,59);
+  assert.equal(dates[0],'2027-02-01');
+  assert.equal(dates.at(-1),'2031-12-01');
+  const estimate=require('../backend/src/modules/budget/budget-bill-estimate').estimatePlans;
+  const plans=estimate(db,'2027-01','2026-12-31');
+  const sum=category=>plans.filter(x=>x.category===category).reduce((n,x)=>n+Math.round(x.monthlyLimit*100),0);
+  assert.equal(sum('Auto Payment'),89802);
+  assert.equal(sum('Financial Fees'),2358);
+  const cash=require('../backend/src/modules/forecast/card-cash-plan').schedule(db,account,{},'2026-12-31','2027-02-28',0);
+  assert.deepEqual(cash.events.flatMap(e=>e.parts).filter(p=>p.label.startsWith('Lease share')).map(p=>p.amount),[449.01,7.86]);
+});

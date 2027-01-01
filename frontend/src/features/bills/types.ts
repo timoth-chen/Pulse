@@ -22,11 +22,32 @@ export type Candidate = {
 };
 export type Bill = {
   linkedLoanId?: string;
+  reimbursementId?: string;
+  coveredFrom?: string;
+  insurancePolicy?: {
+    premium: number;
+    expiry: string;
+    prepaid: number;
+    journeyDiscount: number;
+    liability: number;
+    deductible: number;
+    coverage: string;
+    scenarioPremium: number;
+  };
   lease?: {
     provider: string;
     identity: string;
     lessees: string[];
     buyoutAmount?: number | null;
+    firstPayment?: string;
+    payments?: number;
+    signingTotal?: number;
+    contractTotal?: number;
+    annualKm?: number;
+    deliveryKm?: number;
+    maximumKm?: number;
+    excessKm?: number;
+    personalUseFrom?: string;
   } | null;
   id?: string;
   name: string;
@@ -43,6 +64,7 @@ export type Bill = {
   paymentMethod?: string;
   providerDueDate?: string;
   providerEndOfMonth?: boolean;
+  providerMethod?: string;
   chargeLeadBusinessDays?: number;
   processingFeePercent?: number;
   status?: string;
@@ -126,6 +148,9 @@ export type TransferSchedule = {
   toPerson?: string;
   contact?: string;
   frequency: import("../calendar/transfer-editor").Frequency;
+  chargeAccountId?: string;
+  processingFeePercent?: number;
+  startDate?: string | null;
   endDate?: string | null;
   fromAccountId?: string;
   toAccountId?: string;
@@ -148,6 +173,8 @@ export type TransferEntry = {
   paid: boolean;
   settled: boolean;
   recorded: boolean;
+  period?: string;
+  processingFee?: number;
   counterpartPending?: boolean;
   ownerConfirmedAsOf?: string;
   cancelled: boolean;

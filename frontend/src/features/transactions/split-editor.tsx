@@ -60,6 +60,7 @@ type SettlementOptions = {
   transfers?: (SettlementOption & {
     transferId: string;
     counterparty: string;
+    expenseShare?: boolean;
   })[];
   claims: (SettlementOption & {
     claimId: string;
@@ -386,6 +387,10 @@ function SplitEditor(props: EditorProps) {
             type: "scheduled",
             transferId: item.transferId,
             dueDate: item.dueDate,
+            ...(item.expenseShare && {
+              recognizeExpense: true,
+              expenseMonth: props.date.slice(0, 7),
+            }),
           } as const,
         }));
         const available = [...bills, ...claims, ...transfers].filter(
@@ -460,7 +465,11 @@ function SplitEditor(props: EditorProps) {
                         : linkedName || "Saved settlement"}
                     {(part.settlement.type === "bill" ||
                       part.settlement.type === "scheduled") &&
-                      ` · Due ${dateText(part.settlement.dueDate)}`}
+                      (part.settlement.dueDate === "undated"
+                        ? " · No date"
+                        : part.settlement.dueDate.length === 7
+                          ? ` · ${part.settlement.dueDate}`
+                          : ` · Due ${dateText(part.settlement.dueDate)}`)}
                     {part.settlement.type === "scheduled" &&
                       part.settlement.expenseMonth &&
                       ` · Expense month ${part.settlement.expenseMonth}`}
@@ -585,8 +594,11 @@ function SplitEditor(props: EditorProps) {
                             : item.settlement.type === "scheduled"
                               ? "Scheduled transfer"
                               : "Money owed"}{" "}
-                          · {item.name} · {item.dueDate} ·{" "}
-                          {money(item.remaining)} outstanding
+                          · {item.name} ·{" "}
+                          {item.dueDate === "undated"
+                            ? "No date"
+                            : item.dueDate}{" "}
+                          · {money(item.remaining)} outstanding
                         </option>
                       ))}
                     </select>

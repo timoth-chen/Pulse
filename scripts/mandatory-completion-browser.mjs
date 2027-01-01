@@ -116,9 +116,17 @@ try {
       await tax.getByRole("button", { name: "Close", exact: true }).click();
       result.workflows.tax = true;
 
+      await page.goto("/accounts/completion-flex");
+      const connection = page.getByRole("button", { name: "IBKR settings", exact: true });
+      await connection.waitFor();
+      await connection.click();
+      const accountSettings = page.getByRole("dialog", { name: "Investment settings" });
+      await accountSettings.getByText("Synthetic IBKR Review", {exact:true}).waitFor();
+      await capture("connection-settings-dialog",accountSettings);
+      await accountSettings.getByRole("button", {name:"Close",exact:true}).click();
       await page.goto("/investments");
       await page.getByText("Synthetic IBKR Review", { exact: true }).first().waitFor();
-      const settingsButton = page.getByRole("button", { name: "Investment settings", exact: true });
+      const settingsButton = page.getByRole("button", { name: "IBKR connection settings", exact: true });
       if (!(await settingsButton.isVisible())) await page.locator('#headerActionsMenu summary').click();
       await settingsButton.click();
       const settings = page.getByRole("dialog", { name: "Investment settings" });

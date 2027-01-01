@@ -22,6 +22,7 @@ type Connection = {
   tokenSaved: boolean;
   enabled: boolean;
   lastAttemptAt?: string;
+  lastSuccessAt?: string;
   lastReportDate?: string;
   lastError?: string;
   sourceAvailable?: boolean;
@@ -128,7 +129,7 @@ function Settings({
         <div className="tw:pr-8">
           <DialogTitle>Investment settings</DialogTitle>
           <DialogDescription>
-            Manage market quotes and imported IBKR evidence.
+            Market quotes and IBKR connections.
           </DialogDescription>
         </div>
         <div className="tw:grid tw:min-h-0 tw:content-start tw:gap-4 tw:overflow-y-auto tw:pr-1">
@@ -160,8 +161,7 @@ function Settings({
                 <section className="tw:grid tw:gap-2">
                   <h3 className="tw:m-0 tw:text-base">IBKR Flex</h3>
                   <p className="tw:m-0 tw:text-sm tw:text-subtle">
-                    Retrieve a report now or schedule nightly retrieval. Each
-                    report needs approval before it updates the linked account.
+                    Review each report before updating the account.
                   </p>
                   {data.error ? (
                     <div className="tw:grid tw:justify-items-start tw:gap-2">
@@ -209,10 +209,22 @@ function Settings({
                                     (connection.sourceAvailable
                                       ? " · Original XML archived"
                                       : "")
-                                  : connection
-                                    ? " · Waiting for the first report"
-                                    : ""}
+                                  : ""}
                               </p>
+                              {connection && (
+                                <p className="tw:m-0 tw:text-sm tw:text-subtle tw:wrap-anywhere">
+                                  {connection.tokenSaved
+                                    ? "Connected"
+                                    : "Token required"}{" "}
+                                  · Query {connection.queryId} ·{" "}
+                                  {connection.lastSuccessAt
+                                    ? "Last retrieval " +
+                                      dateText(
+                                        connection.lastSuccessAt.slice(0, 10),
+                                      )
+                                    : "No successful retrieval yet"}
+                                </p>
+                              )}
                               {!!pending.length && (
                                 <ul
                                   aria-label={`Pending Flex reports for ${account.name}`}
@@ -265,7 +277,9 @@ function Settings({
                                 disabled={busy}
                                 onClick={() => edit(account, connection)}
                               >
-                                {connection ? "Manage" : "Connect Flex"}
+                                {connection
+                                  ? "Manage connection"
+                                  : "Connect Flex"}
                               </Button>
                             </div>
                           </li>

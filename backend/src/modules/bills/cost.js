@@ -14,6 +14,14 @@ function amounts(bill, date) {
   };
 }
 
+function coveredBase(bill, date, transfers) {
+  if (!bill.reimbursementId || !date || date < bill.coveredFrom) return 0;
+  const row = transfers?.find(item => item.id === bill.reimbursementId);
+  if (!row || row.cancelledOn || row.toPerson !== bill.person || row.endDate && date > row.endDate) return 0;
+  return Math.min(amounts(bill,date).baseAmount, row.amount);
+}
+
 const cost = (bill, date) => amounts(bill, date).amount;
 module.exports = cost;
 module.exports.amounts = amounts;
+module.exports.coveredBase = coveredBase;

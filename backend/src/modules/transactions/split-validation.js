@@ -28,7 +28,8 @@ function target(value) {
   if (value.type === 'unallocated') return { type: 'unallocated' };
   if (value.type === 'rounding') return { type: 'rounding' };
   if (value.type === 'scheduled' && typeof value.transferId === 'string' && value.transferId &&
-      value.transferId.length <= 160 && validDate(value.dueDate))
+      value.transferId.length <= 160 && (validDate(value.dueDate) || value.dueDate === 'undated' ||
+        /^\d{4}-(0[1-9]|1[0-2])$/.test(value.dueDate)))
     return { type: 'scheduled', transferId: value.transferId, dueDate: value.dueDate };
   if (value.type === 'claim' && typeof value.claimId === 'string' && value.claimId && value.claimId.length <= 160)
     return { type: 'claim', claimId: value.claimId };
@@ -61,8 +62,8 @@ function validate(transaction, parts, canonical = value => value, { id, owners }
     if (part.settlement?.recognizeExpense) {
       const month = part.settlement.expenseMonth;
       if (settlement?.type !== 'scheduled' || minor >= 0 || transaction.pending || transaction.hidden ||
-          !original || original.amount !== part.amount || original.person !== person ||
-          original.settlement?.transferId !== settlement.transferId || original.settlement.dueDate !== settlement.dueDate ||
+          (original && (original.amount !== part.amount || original.person !== person ||
+          original.settlement?.transferId !== settlement.transferId || original.settlement.dueDate !== settlement.dueDate)) ||
           typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month) || !validDate(month + '-01') ||
           month > transaction.date.slice(0,7))
         throw Error('Choose a posted outgoing settlement and a valid expense month.');

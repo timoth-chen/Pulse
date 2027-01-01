@@ -63,20 +63,40 @@ function ownerConfirmedAsOf(row, date, today) {
  return evidence?.asOf && evidence.asOf <= today ? evidence.asOf : null;
 }
 
+// An undated series has a reporting month, but no cash date or overdue day.
+function undatedOccurrences(db, owner, viewer, today) {
+ return (db.scheduledTransfers || []).filter(row => (!row.date || row.undatedHistory) && visible(row, owner, viewer)).flatMap(row => {
+  if (row.frequency === 'once') return [{row, date:null, period:'undated', paid:false}];
+  const terms = row.undatedHistory || row;
+  if (!terms.startDate) return [];
+  const start = terms.startDate.slice(0,7);
+  const end = [terms.endDate || '9999-12-31', today < terms.startDate ? terms.startDate : today].sort()[0];
+  return recurring(start+'-01','monthly',start+'-01',end).map(month =>
+   ({row, date:null, period:month.slice(0,7), paid:false}));
+ });
+}
+
 function settlementOptions(db, view, transaction, today) {
  const origin = view.accounts.find(a => require('../accounts/account-ledger').belongsToAccount(transaction, a));
  if (!origin || origin.person !== transaction.person || origin.owners?.length > 1) return [];
  const posted = allocated(db, today, transaction.id);
  const day = transaction.bankPostedDate || transaction.date;
- return occurrences(db, addDays(day,-45), addDays(day,45), origin.person).flatMap(({row,date,paid}) => {
-   if (row.obligationId || row.contact || row.cancelledOn || paid || !row.fromPerson || !row.toPerson) return [];
+ const dated = occurrences(db, addDays(day,-45), addDays(day,45), origin.person, origin.person);
+ const undated = undatedOccurrences(db, origin.person, origin.person, today)
+   .filter(({row,period}) => !row.ownerConfirmations?.undated && (!row.startDate || day >= row.startDate) &&
+     (period === 'undated' || period <= day.slice(0,7)));
+ return dated.concat(undated).flatMap(({row,date,period,paid}) => {
+   if (row.obligationId || row.cancelledOn || paid) return [];
+   const dueDate = date || period;
   const incoming = row.toPerson === origin.person;
-  const account = incoming ? row.toAccountId : row.fromAccountId;
+  const account = incoming ? row.toAccountId : row.chargeAccountId || row.fromAccountId;
   if (account && account !== origin.id) return [];
-  const remaining = Math.round(row.amount*100) - (posted.get(row.id+':'+date)?.cents || 0);
+  if (origin.type === 'credit' && row.chargeAccountId !== origin.id) return [];
+  const remaining = Math.round(row.amount*100) - (posted.get(row.id+':'+dueDate)?.cents || 0);
   if (remaining <= 0) return [];
-  return [{transferId:row.id, dueDate:date, direction:incoming ? 1 : -1, remaining:remaining/100,
-   name:row.label, category:'Transfer', purposeCategory:row.category, counterparty:incoming ? row.fromPerson : row.toPerson}];
+  return [{transferId:row.id, dueDate, direction:incoming ? 1 : -1, remaining:remaining/100,
+   name:row.label, category:row.expenseShare && !incoming ? row.category : 'Transfer',
+   expenseShare:!!row.expenseShare && !incoming, purposeCategory:row.category, counterparty:row.contact || (incoming ? row.fromPerson : row.toPerson)}];
  });
 }
 function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=false}={}){
@@ -84,8 +104,8 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
  const used=new Set(db.transactions.filter(item=>item.splits?.some(part=>part.settlement)).map(item=>item.id));
  const dated=occurrences(db,from,to,owner,viewer);
  const allocations=allocated(db,today);
- const undated=includeUndated?(db.scheduledTransfers||[]).filter(row=>!row.date&&visible(row,owner,viewer)).map(row=>({row,date:null,paid:false})):[];
- return dated.concat(undated).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.row.label.localeCompare(b.row.label)).map(({row,date,paid})=>{
+ const undated=includeUndated ? undatedOccurrences(db,owner,viewer,today) : [];
+ return dated.concat(undated).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.row.label.localeCompare(b.row.label)).map(({row,date,period,paid})=>{
   const selected=owner||(row.contact?viewer:'');
   const direction=selected&&ownerMatches(row.fromPerson,selected)?'out':selected&&ownerMatches(row.toPerson,selected)?'in':'shared';
   const obligation=linkedObligation(db,row,today);
@@ -93,7 +113,7 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
   let remaining=obligation?Math.min(row.amount,obligation.outstanding):row.amount;
   const scopedIds=obligation?.transactions.length?new Set(view.transactions.map(item=>item.id)):null;
   const posted=obligation?.transactions.filter(id=>scopedIds.has(id))||[];
-  const allocation=allocations.get(row.id+':'+date);
+  const allocation=allocations.get(row.id+':'+(date || period));
   if(allocation) {
    remaining=Math.max(0,Math.round(row.amount*100)-allocation.cents)/100;
    posted.push(...allocation.ids.filter(id=>view.transactions.some(tx=>tx.id===id)));
@@ -118,7 +138,8 @@ function transferEntries(db,view,from,to,owner,viewer,today,{includeUndated=fals
   const recorded=remaining===0&&posted.length>0;
   if(confirmedAsOf||paid)remaining=0;
   const settled=remaining===0;
-  return {id:row.id,date, label:row.label, amount:row.amount, remaining, paid:paid||settled,
+  const processingFee = row.chargeAccountId ? require('./cost').amounts(row).processingFee : 0;
+  return {id:row.id,date, ...(processingFee && {processingFee}), ...(period && period !== 'undated' && {period}), label:row.label, amount:row.amount, remaining, paid:paid||settled,
    settled,recorded,counterpartPending,...(confirmedAsOf&&!recorded&&{ownerConfirmedAsOf:confirmedAsOf}),
    cancelled:!!row.cancelledOn&&!paid&&!settled,partial:remaining>0&&remaining<row.amount,
    transactionId:posted[0]||null, category:row.category||'', frequency:row.frequency, direction,

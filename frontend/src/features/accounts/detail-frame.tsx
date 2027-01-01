@@ -48,6 +48,12 @@ type DetailData = {
     monthsToPayoff?: number;
     payoffDate?: string;
     estimateReason?: string;
+    interestProjection?: {
+      totalPaid: number;
+      totalInterest: number;
+      payoffDate: string;
+      schedule: { amount: number }[];
+    } | null;
   };
 };
 
@@ -74,7 +80,7 @@ function shortDate(value: string) {
 export function mountAccountDetailFrame(
   host: HTMLElement,
   header: HTMLElement,
-  props: DetailProps & { onEdit: () => void },
+  props: DetailProps & { onEdit: () => void; onConnection?: () => void },
 ) {
   const frame = createRoot(host);
   const controls = createRoot(header);
@@ -82,6 +88,11 @@ export function mountAccountDetailFrame(
     frame.render(<DetailFrame {...props} />);
     controls.render(
       <>
+        {props.onConnection && (
+          <Button variant="outline" size="compact" onClick={props.onConnection}>
+            IBKR settings
+          </Button>
+        )}
         <div id="accountImportMenu" />
         <div id="accountActivityFilters" />
         <Button
@@ -347,6 +358,30 @@ function DetailFrame({
                     ? `Estimated ${shortDate(payoff.payoffDate)}`
                     : payoff?.estimateReason}
               </p>
+              {payoff?.interestProjection && (
+                <div className="tw:mt-2 tw:grid tw:gap-1 tw:text-sm">
+                  <p>
+                    Estimated remaining payments{" "}
+                    {money(payoff.interestProjection.totalPaid)}
+                  </p>
+                  <p>
+                    Interest {money(payoff.interestProjection.totalInterest)} ·
+                    final{" "}
+                    {money(
+                      payoff.interestProjection.schedule.at(-1)?.amount ?? 0,
+                    )}
+                  </p>
+                  {record.maturityDate &&
+                    payoff.interestProjection.payoffDate !==
+                      record.maturityDate && (
+                      <p className="tw:text-subtle">
+                        Estimated payoff{" "}
+                        {shortDate(payoff.interestProjection.payoffDate)}.
+                        Confirm the final amount with your lender.
+                      </p>
+                    )}
+                </div>
+              )}
               <div
                 id="detailLoanHistory"
                 className="pulse-dashboard-ui tw:mt-3"

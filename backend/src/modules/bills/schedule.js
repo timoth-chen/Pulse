@@ -1,6 +1,7 @@
 'use strict';
 function active(b,date){return !['paused','cancelled'].includes(b.status)&&(!b.startDate||date>=b.startDate)&&(!b.endDate||date<=b.endDate);}
 function dates(b,from,to){
+ if (b.endDate && b.endDate < to) to=b.endDate;
  const scheduled=b.paymentMethod==='chexy'
   ?require('./charge-dates').occurrences(b,from,to).filter(r=>!b.nextDueDate||r.date>=b.nextDueDate).map(r=>r.date)
   :require('../forecast/dates').recurring(b.scheduleAnchorDate||b.nextDueDate,b.frequency||'monthly',b.nextDueDate&&b.nextDueDate>from?b.nextDueDate:from,to);
@@ -11,7 +12,11 @@ function unscheduledBills(db,date){
  return db.bills.filter(b=>!b.nextDueDate&&b.paymentMethod!=='chexy'&&
   !['paused','cancelled'].includes(b.status)&&(!b.endDate||b.endDate>=date));
 }
-function loanIsScheduled(db,id,date){return (db.linkedBillSchedules||db.bills).some(b=>b.linkedLoanId===id&&active(b,date));}
+function loanIsScheduled(db,id,date){
+ const loan=db.loans?.find(row=>row.id===id);
+ if(loan?.maturityDate && date>loan.maturityDate) return true;
+ return (db.linkedBillSchedules||db.bills).some(b=>b.linkedLoanId===id&&active(b,date));
+}
 function agenda(db,date,days=30,historyDays=30){const {recurring}=require('../forecast/dates'),cost=require('./cost');const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days-1);const end=d.toISOString().slice(0,10),upcoming=[],inactive=[];
  const settlements=require('./settlements'),explicit=settlements.splitPayments(db,date);
  const paymentState=(bill,on)=>settlements.occurrence(bill,on,explicit,db.billPayments,date);
@@ -32,6 +37,7 @@ function agenda(db,date,days=30,historyDays=30){const {recurring}=require('../fo
   if(!b)continue;
   const {baseAmount,processingFee,amountConfirmed}=cost.amounts(b,row.date);
   Object.assign(row,{baseAmount,processingFee,amountConfirmed,category:b.category,
+   ...(b.providerMethod && {providerMethod:b.providerMethod}),
    ...(b.kind==='variable'&&{estimatedBase:cost.amounts({...b,occurrenceAmounts:undefined},row.date).baseAmount}),
    estimate:b.kind==='variable'&&!amountConfirmed,statement:require('./statements').forCharge(b,row.date,date)});
  }

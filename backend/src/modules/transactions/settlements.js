@@ -112,6 +112,9 @@ function validateLinks(db, visible, transaction, parts) {
       const { transferId, dueDate } = part.settlement;
       const target = transfers.find(row => row.transferId === transferId && row.dueDate === dueDate &&
         row.direction === Math.sign(part.amount));
+      if (part.settlement.recognizeExpense && !transaction.splits?.some(p => p.allocationId === part.allocationId && p.settlement?.type === 'scheduled') &&
+          !db.scheduledTransfers.find(row => row.id === transferId && row.expenseShare))
+        throw Error('Confirm the external expense share before recognizing this settlement.');
       const category = part.settlement.recognizeExpense ? target?.purposeCategory : 'Transfer';
       if (part.settlement.recognizeExpense && require('../categories/categories').categoryInfo(category,db.categories).type !== 'expense')
         throw Error('Use the expense category of the original obligation.');

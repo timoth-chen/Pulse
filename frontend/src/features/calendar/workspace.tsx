@@ -34,6 +34,7 @@ type ScheduleEvent = {
   frequency?: string;
   remaining?: number;
   partial?: boolean;
+  period?: string;
   direction?: "in" | "out" | "card" | "shared";
   category?: string;
   categoryIdentity?: FinancialCategory;
@@ -125,7 +126,7 @@ function eventAmount(event: ScheduleEvent, remaining = false) {
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const eventKey = (event: ScheduleEvent) =>
   event.key ||
-  `${event.id || event.transactionId || event.billId || event.label}/${event.date}`;
+  `${event.id || event.transactionId || event.billId || event.label}/${event.date || event.period}`;
 const eventTones = {
   income: ["Money in", "tw:text-(--finance-income)"],
   payment: ["Cash payments", "tw:text-(--finance-expense)"],
@@ -206,6 +207,8 @@ function CalendarEvent({
       `Provider due ${dateText(event.providerDueDate)}`,
     event.statementCloseDate &&
       `Statement closes ${dateText(event.statementCloseDate)}`,
+    event.period,
+    id && event.processingFee && `Card fee ≈ ${money(event.processingFee)}`,
     obligation && `Linked to ${obligation}`,
     event.ownerConfirmedAsOf && "Owner confirmed · awaiting bank match",
     (event.partial || event.settlementStatus === "partial") && "Partially paid",
@@ -269,14 +272,19 @@ function CalendarEvent({
             {id ? "Verified · view transaction" : "View payment"}
           </a>
         )}
-        {id && !paid && !transactionId && direction && direction !== "card" && (
-          <PaymentPicker
-            name={label}
-            direction={direction}
-            scope={{ profile: context.profile, owner: context.owner }}
-          />
-        )}
         {id &&
+          !paid &&
+          (!transactionId || event.partial) &&
+          direction &&
+          direction !== "card" && (
+            <PaymentPicker
+              name={label}
+              direction={direction}
+              scope={{ profile: context.profile, owner: context.owner }}
+            />
+          )}
+        {id &&
+          !event.period &&
           !transactionId &&
           (obligation ? (
             <span className="tw:text-xs tw:text-subtle">
@@ -672,7 +680,7 @@ function CalendarMonth({
           {data.confirmedUndated.length > 0 && (
             <details className="tw:mt-3">
               <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">
-                Confirmed without a date
+                Settled without a due date
               </summary>
               {data.confirmedUndated.map((row) =>
                 eventRow({ ...row, date: "" }),

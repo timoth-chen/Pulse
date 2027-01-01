@@ -76,6 +76,9 @@ function validateAccount(db: AssetDb, account: RecordFields) {
           Number(details.odometerKm) < 0 ||
           Number(details.odometerKm) > 2000000)) ||
       (details.odometerDate != null && !validDate(details.odometerDate)) ||
+      (details.personalUseEnds != null &&
+        !validDate(details.personalUseEnds)) ||
+      (details.replacement != null && !text(details.replacement)) ||
       (details.odometerEstimated != null &&
         typeof details.odometerEstimated !== "boolean") ||
       (details.vin != null &&

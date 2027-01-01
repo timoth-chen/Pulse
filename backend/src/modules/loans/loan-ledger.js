@@ -14,7 +14,8 @@ function sync(db,today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toront
    if(!b||!t||t.pending||t.hidden||!(t.amount<0)||t.date>today||b.person&&b.person!==l.person&&!l.owners?.includes(b.person))continue;
    const date=b.paymentMethod==='chexy'?p.providerDueDate||require('../bills/charge-dates').providerDate(b,p.dueDate):p.dueDate;
    if(!valid(date)||date<=a.asOf||date>today)continue;
-   const amount=cents(b.amount);if(!(amount>0)||Math.abs(cents(-t.amount)-cents(require('../bills/cost')(b)))>1)continue;
+   const charge=require('../bills/cost').amounts(b,p.dueDate);
+   const amount=cents(charge.baseAmount);if(!(amount>0)||Math.abs(cents(-t.amount)-cents(charge.amount))>1)continue;
    candidates.push({date,transactionId:t.id,amount,fee:Math.max(0,cents(-t.amount)-amount)});
   }
   // Never apply ambiguous matches or reuse one charge for more than one installment.

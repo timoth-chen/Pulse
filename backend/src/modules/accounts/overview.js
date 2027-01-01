@@ -211,6 +211,15 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
         const adjustment = signed({...entry,balanceCents:prior.balanceCents},owner)-signed(prior,owner);
         if(adjustment)allocationChanges.push({key:entry.key,date,cents:adjustment});
       }
+      // An observed principal can supersede a calculated installment. Attribute
+      // only the difference from that installment, never the entire loan change.
+      if (entry.source === 'loan-document-update' && entry.group === 'loans' &&
+        ['loan-payment-history','loan-payment-ledger'].includes(prior?.source) && !prior.deleted &&
+        date > openingDate && date <= closingDate && !excluded.has(entry.key) &&
+        graphMatch(prior) && graphMatch(entry)) {
+        const adjustment = signed(entry,owner) - signed({...entry,balanceCents:prior.balanceCents},owner);
+        if (adjustment) allocationChanges.push({key:entry.key,date,cents:adjustment,principalCorrection:true});
+      }
       if (entry.source === 'verified-asset-valuation' && prior && !prior.deleted &&
         date > openingDate && date <= closingDate && !excluded.has(entry.key) &&
         graphMatch(prior) && graphMatch(entry)) {

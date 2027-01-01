@@ -61,6 +61,8 @@ export function createAccountDetailLifecycle({
   addHolding,
   disposeInvestment,
   closePriceHistory,
+  connectionSettings,
+  closeConnectionSettings,
   owners,
 }: {
   accounts: Accounts;
@@ -100,6 +102,8 @@ export function createAccountDetailLifecycle({
   addHolding: (id: string) => Promise<void>;
   disposeInvestment: (host: HTMLElement) => void;
   closePriceHistory: () => void;
+  connectionSettings: (id: string) => void;
+  closeConnectionSettings: () => void;
   owners: () => Edits["owners"];
 }) {
   function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -147,6 +151,7 @@ export function createAccountDetailLifecycle({
     closeHistorical?.();
     closeHistorical = undefined;
     closePriceHistory();
+    closeConnectionSettings();
     clearProjection();
     key = null;
     tab = "overview";
@@ -487,6 +492,10 @@ export function createAccountDetailLifecycle({
           history.replaceState(history.state, "", url);
           void load(detailKey, next);
         },
+        onConnection:
+          investment && /IBKR/i.test(`${account.name} ${account.institution}`)
+            ? () => connectionSettings(account.id)
+            : undefined,
         onEdit: () => {
           if (loan) void editLoan({ ...data.payoff, ...account });
           else void accounts.edit(account);

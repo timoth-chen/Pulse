@@ -158,3 +158,21 @@ test("Chexy principal and fee disclosure preserves the match on the bank amount"
   assert.equal(matches(db,db.bills[0],charge,due),false);
   assert.equal(charge.amount,-101.75);
 });
+
+test("An annual statement extends a verified interval only with matching positions and supported cash movements", () => {
+  const db=emptyDb();
+  const account={id:'demo',person:'Avery',brokerAccountId:'DEMO'};
+  const daily=positionReport(report(1,10)),prior=positionReport(report(2,12));
+  const end=positionReport(report(2,13).replace("June 2, 2026","June 3, 2026")+
+    "\nTrades,Data,Order,Stocks,USD,DEMO,2026-06-01,1,10");
+  for (const [id,stage] of [daily,prior,end].entries()) {
+    db.investmentImports.push({...stage,id:String(id),accountId:account.id,owner:account.person,status:'saved',brokerVerified:true});
+  }
+  const read=()=>interval(db,account,[{date:'2026-06-01',amount:130},{date:'2026-06-03',amount:167.5}],'2026-06-01','2026-06-03');
+  assert.equal(read().components.stockMark,37.5);
+  end.brokerStatement.events.push({kind:'Trades',date:'2026-06-03'});
+  assert.equal(read(),undefined);
+  end.brokerStatement.events.pop();
+  end.positions[0].shares++;
+  assert.equal(read(),undefined);
+});

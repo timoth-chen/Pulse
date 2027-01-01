@@ -320,3 +320,14 @@ test('source-backed revaluations and explicit manual balance adjustments reconci
   assert.equal(result.unexplained, 0);
   assert.equal(report(db, { account: 'account:vehicle' }).change, 25);
 });
+
+test('A confirmed principal observation corrects only the preceding estimated installment',()=>{
+  const db=emptyDb();
+  db.loans=[{id:'finance',name:'Car loan',person:'Avery',balance:100}];
+  const initial={key:'loan:finance',person:'Avery',group:'loans',balanceCents:10200,at:'2026-11-10T12:00:00Z',source:'loan-payment-history'};
+  db.balanceHistory=[initial,{...initial,at:'2026-11-25T12:00:00Z',source:'loan-document-update',balanceCents:10000}];
+  assert.deepEqual(totals(report(db)),{balanceAdjustment:2});
+  assert.equal(report(db).unexplained,0);
+  initial.source='balance-csv';
+  assert.equal(report(db).unexplained,2);
+});

@@ -657,7 +657,7 @@ export function createInvestmentsWorkspace({
     }
   }
 
-  async function settings() {
+  async function settings(accountId?: string) {
     const capture = begin("settings");
     if (!capture) return;
     const path = "/api/ibkr/connections";
@@ -665,13 +665,19 @@ export function createInvestmentsWorkspace({
     try {
       const { openMarketSettings } = await import("./market-settings");
       if (!capture.current()) return;
-      const data = portfolio.data;
+      const data = accountId
+        ? await read<InvestmentPortfolio>(
+            capture.scoped("/api/investments/portfolio"),
+          )
+        : portfolio.data;
+      if (!capture.current()) return;
       capture.set(
         openMarketSettings({
           scope: JSON.stringify([capture.profile, capture.owner]),
           configured: !!data?.quoteKeyConfigured,
           accounts: (data?.accounts ?? []).filter(
             (row) =>
+              (!accountId || row.id === accountId) &&
               row.brokerAccountId &&
               /IBKR/i.test(`${row.institution || ""} ${row.name}`),
           ),
@@ -758,6 +764,8 @@ export function createInvestmentsWorkspace({
     closePriceHistory: () => close("price"),
     disposeAccount: (host: HTMLElement) => visuals?.dispose(host),
     showAccount,
+    connectionSettings: (id: string) => void settings(id),
+    closeConnectionSettings: () => close("settings"),
     addFromAccount,
     openImport,
   };
