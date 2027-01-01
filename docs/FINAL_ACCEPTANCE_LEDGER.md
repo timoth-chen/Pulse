@@ -1,5 +1,11 @@
 # Pulse final acceptance
 
+## January 1 statement evidence
+
+Reviewed statement balances supersede incorrect historical observations with the prior values retained for audit. The investment report checks beginning holdings, signed cash and closing holdings independently. An explicit option settlement supplies zero proceeds where the source confirms them. Examples verify that a missing cash movement still prevents the report from attributing an investment return. Recorded trades, broker-reported results and reference-rate reconstructions retain separate sources.
+
+The lender history verifies payment dates and amounts. The daily principal and interest allocation remains an estimate and the lender's latest reported balance appears separately from the principal observation. The approved undated obligations use the shared Bills and Calendar record. Independent financial closure still requires the missing lender allocation evidence and earlier statement coverage. Live IBKR remains paused, and spoken accessibility verification is recorded separately from browser and automated checks.
+
 Baseline b43b7bf, December 27. The previous package in outputs/Pulse-Final-Product-Completion records 74/80 mandatory and 92/100 overall. Each open row costs one point under SCORES.md. The owner decides acceptance. Keep private evidence local. Update this ledger in place.
 
 | Criterion | Prior evidence | Engineering work and verification | Owner dependency | Status and evidence |

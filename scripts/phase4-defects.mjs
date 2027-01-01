@@ -501,11 +501,17 @@ try {
   );
 
   await page.goto("/calendar");
+  const previousCalendarMonth =
+    date.slice(0, 7) !== fixture.day(-2).slice(0, 7);
+  if (previousCalendarMonth)
+    await page.getByRole("button", { name: "Previous month" }).click();
   await page
     .locator("[data-calendar-event]")
     .filter({ hasText: "Synthetic unverified payment" })
     .getByText("Needs confirmation", { exact: true })
     .waitFor();
+  if (previousCalendarMonth)
+    await page.getByRole("button", { name: "Next month" }).click();
   await page
     .locator("[data-calendar-event]")
     .filter({ hasText: "Synthetic priority payment" })
@@ -591,6 +597,8 @@ try {
   );
   assert.equal(expectedPayment(await cashPlan())?.amount, -18.35);
   await page.goto("/calendar");
+  if (previousCalendarMonth)
+    await page.getByRole("button", { name: "Previous month" }).click();
   await page
     .locator("[data-calendar-event]")
     .filter({ hasText: pastName })
@@ -878,9 +886,15 @@ try {
   await page.getByRole("heading", { name: "Expected e-transfers" }).waitFor();
   const billsInstallment = page.getByText(installment, { exact: true });
   if (!(await billsInstallment.isVisible())) {
-    const agenda = await request(context, "GET", `/api/bills-agenda?date=${date}`);
+    const agenda = await request(
+      context,
+      "GET",
+      `/api/bills-agenda?date=${date}`,
+    );
     assert.ok(
-      agenda.sharedTransfers.some((row) => row.label === installment && !row.paid),
+      agenda.sharedTransfers.some(
+        (row) => row.label === installment && !row.paid,
+      ),
       "The undated reimbursement must be returned in the Bills agenda.",
     );
   }

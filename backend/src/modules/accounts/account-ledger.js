@@ -77,7 +77,8 @@ function history(db,today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Tor
       }
     }
   }
-  result=result.filter(h=>h.key!==key||(h.at.slice(0,10)<start&&anchor.source!=='confirmed-transaction-rebuild'));
+  result=result.filter(h=>h.key!==key||(h.at.slice(0,10)<start&&
+    (anchor.source!=='confirmed-transaction-rebuild'||h.source==='verified-opening-coverage')));
   const days=new Map();
   if(source!=='transaction-ledger'&&anchor.asOf<=today)days.set(anchor.asOf,0);
   if(source==='statement-ledger'&&statementDate>start&&statementDate<=today)days.set(statementDate,0);

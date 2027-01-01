@@ -167,7 +167,8 @@ try {
     );
     return entries;
   });
-  assert.ok(cache.some((item) => item.name === "household-finance-v339"));
+  assert.ok(cache.some((item) => item.name === "household-finance-v340"));
+  assert.ok(!cache.some((item) => item.name === "household-finance-v339"));
   assert.ok(!cache.some((item) => item.name === "household-finance-v338"));
   assert.ok(!cache.some((item) => item.name === "household-finance-v330"));
   assert.ok(!cache.some((item) => item.name === "household-finance-v329"));

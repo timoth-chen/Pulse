@@ -187,7 +187,8 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
     }
     const included = entry => entry && !entry.deleted && graphMatch(entry);
     if (includeAttribution) for (const record of all.filter(row => graphMatch(row))) {
-      const boundary = point => included(point) ? { date: historyDate(point), amount: signed(point,owner) / 100, source: point.source || 'Recorded balance' } : null;
+      const boundary = point => included(point) ? { date: historyDate(point), amount: signed(point,owner) / 100, source: point.source || 'Recorded balance',
+        ...(point.assetValuationEvidence?.source && { assetValuationSource: point.assetValuationEvidence.source }) } : null;
       observations.set(record.key, [boundary(opening.get(record.key)), boundary(closing.get(record.key))]);
     }
     for (const [key, entry] of closing) if (included(entry) && !included(opening.get(key))) {
@@ -226,6 +227,15 @@ function overview(db, { owner = '', group = '', account = '', query = '', minAmo
         revaluations.push({ key: entry.key, date, cents: signed(entry,owner) - signed({...entry,balanceCents:prior.balanceCents},owner) });
       }
       previousByKey.set(entry.key, entry);
+    }
+    for (const record of all) {
+      if (record.assetDetails?.kind !== 'vehicle' || revaluations.some(point => point.key === record.key)) continue;
+      const [first, last] = observations.get(record.key) || [];
+      if (first?.assetValuationSource && first.assetValuationSource === last?.assetValuationSource &&
+          first.date < last.date && cents(last.amount) !== cents(first.amount)) {
+        revaluations.push({ key: record.key, date: last.date, cents: cents(last.amount) - cents(first.amount),
+          name: record.name + ' · ' + last.assetValuationSource });
+      }
     }
   }
   const attribution = includeAttribution ? require('./net-worth-attribution').attribution(db, {

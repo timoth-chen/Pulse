@@ -37,6 +37,7 @@
   /* Inactive routes and hidden controls take precedence over layout display. */
   [hidden],
   .hidden {
+    /* biome-ignore lint/complexity/noImportantStyles: Hidden routes must override workspace display utilities. */
     display: none !important;
   }
   .tabs {
@@ -70,8 +71,11 @@
     *,
     *::before,
     *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: Honor the OS motion preference over component animations. */
       animation: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: Honor the OS motion preference over component transitions. */
       transition: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: Honor the OS motion preference over smooth scrolling. */
       scroll-behavior: auto !important;
     }
   }

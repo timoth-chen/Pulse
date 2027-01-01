@@ -71,8 +71,21 @@ function spotChanges(db, records, observations, revaluations, transactions, open
     const historical = (asset.spotCaptures || []).filter(capture => capture.checkedDate === end.date);
     const prior = historical.length === 1 && account.source === 'other-investment' &&
       require('../investments/silver-market').matchesCapture(asset, historical[0], end);
-    if (matches(start) && (matches(end) || recordedNextDay || prior)) {
-      changes.push({ key, date: recordedNextDay ? quoteDate : prior ? historical[0].valuationDate : end.date, cents: cents(end.amount) - cents(start.amount),
+    const acquisition = asset.purchaseEvidence;
+    const purchase = acquisition && transactions.find(row => row.id === acquisition.transactionId);
+    const bought = start.amount === 0 && purchase && !purchase.pending && !purchase.hidden &&
+      purchase.person === asset.person && purchase.date === asset.purchaseDate &&
+      asset.purchaseDate > openingDate && asset.purchaseDate <= end.date &&
+      cents(-purchase.amount) === cents(asset.purchaseAllocation?.purchaseTotalCAD) &&
+      Number.isFinite(asset.costBasisCAD) && asset.costBasisCAD > 0 && asset.costBasisCAD <= -purchase.amount;
+    const unpricedAcquisition = bought ? cents(asset.costBasisCAD) : 0;
+    const supportedMark = matches(end) || recordedNextDay || prior;
+    if (unpricedAcquisition) changes.push({
+      key, date: asset.purchaseDate, cents: unpricedAcquisition,
+      name: account.name + ' · Recorded acquisition cost', kind: 'boundary',
+    });
+    if ((matches(start) || unpricedAcquisition) && supportedMark) {
+      changes.push({ key, date: recordedNextDay ? quoteDate : prior ? historical[0].valuationDate : end.date, cents: cents(end.amount) - cents(start.amount) - unpricedAcquisition,
         name: account.name + " · Recorded silver spot valuations" });
     }
   }
@@ -306,6 +319,19 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   const linked = new Map((db.transferLinks || []).map(link => [link.id, link]));
   const loans = new Map((db.loans || []).flatMap(loan => [...(loan.priorPayments || []), ...(loan.detectedPayments || [])]
     .map(payment => [payment.transactionId, { loan, payment }])));
+  for (const loan of db.loans || []) {
+    const key = 'loan:' + loan.id;
+    const [first, last] = observations.get(key) || [];
+    if (!included.has(key) || !first || !last || !loan.reviewedPaymentHistory?.source) continue;
+    const recognizedDates = new Set([...(loan.priorPayments || []), ...(loan.detectedPayments || [])].map(row => row.date));
+    for (const payment of loan.reviewedPaymentHistory.payments || []) {
+      if (recognizedDates.has(payment.date) || payment.date <= openingDate || payment.date > last.date ||
+          payment.estimated !== true || !Number.isFinite(payment.principal) || payment.principal <= 0) continue;
+      add('boundary', cents(payment.principal), {
+        account: key, date: payment.date, name: loan.name + ' · Lender payment, estimated principal',
+      }, 'Loan payments with recorded lender amounts');
+    }
+  }
   const recordNames = new Map(records.map(record => [record.key, record.name]));
   const selectedAccounts = records.filter(row => row.kind === 'account');
   const byId = new Map(selectedAccounts.map(account => [account.id, account]));
@@ -319,7 +345,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     date:row.date,account:row.key,name:recordNames.get(row.key)||'Recorded balance'
   },row.principalCorrection ? 'Confirmed principal vs. estimated payment' : 'Ownership allocation changes');
   const spots = spotChanges(db, records, observations, revaluations, view.transactions, openingDate, closingDate);
-  for (const row of [...revaluations, ...spots]) add('revaluation', row.cents, {
+  for (const row of [...revaluations, ...spots]) add(row.kind || 'revaluation', row.cents, {
     date: row.date, account: row.key, name: row.name || recordNames.get(row.key) || 'Recorded asset valuation',
   });
   // A payment can post on different days. Only cancel its two sides when both
@@ -449,6 +475,14 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
   const marketSeries = new Map((db.historicalSeries || []).map(item => [item.id, item]));
   const investmentCoverage = investments.map(account => {
     const key = 'account:' + account.id;
+    const reviewed = require('../investments/reviewed-investment-basis').reviewedInterval(
+      db, account, observations.get(key), openingDate, closingDate, importedLedgerIds,
+    );
+    if (reviewed) {
+      for (const {kind,value,source,label} of reviewed) if (value) add(kind, value, { ...source, account: key }, label);
+      return { account: key, name: account.name, realized: true, unrealized: true, yieldKnown: true,
+        fxKnown: true, historyIssues: [], evidenceIssues: [], missingOpening: false, missingClosing: false };
+    }
     const broker = require('../investments/broker-statement').interval(db, account, observations.get(key), openingDate, closingDate);
     if (!broker) return averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries, observations.get(key));
     const source = { account: key, date: broker.through, name: 'IBKR Activity Statement' };

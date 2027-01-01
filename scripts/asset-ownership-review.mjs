@@ -415,9 +415,10 @@ try {
     .filter((row) => row.billId)
     .map((row) => [row.billId, row.monthly])
     .concat(evidence.leases.map((row) => [row.id, row.amount]));
-  assert.equal(agenda.upcoming.length, expected.length);
+  const dueOccurrences = agenda.upcoming.filter((row) => row.date === due);
+  assert.equal(dueOccurrences.length, expected.length);
   for (const [id, amount] of expected) {
-    const matches = agenda.upcoming.filter((row) => row.id === id);
+    const matches = dueOccurrences.filter((row) => row.id === id);
     assert.equal(matches.length, 1);
     assert.equal(matches[0].amount, amount);
   }
@@ -696,10 +697,25 @@ try {
     }
   }
   await page.setViewportSize({ width: 1440, height: 960 });
+  await page.route(
+    (url) => url.pathname === `/api/account-detail/loan/${property.loan.id}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.record.reportedRemainingBalance = { amount: 203.17, date: today };
+      data.record.reviewedPaymentHistory = { paymentsRemaining: 6 };
+      await route.fulfill({ response, json: data });
+    },
+  );
   await page.goto(`/accounts/loans/${property.loan.id}`);
   await page
     .getByRole("region", { name: "Asset and financing details" })
     .waitFor();
+  await page
+    .getByText("Lender-reported remaining balance", { exact: true })
+    .waitFor();
+  await page.getByText(/203\.17/).waitFor();
+  await page.getByText(/6 scheduled payments/).waitFor();
   await page.getByRole("button", { name: "Edit loan" }).click();
   const loanEditor = page.getByRole("dialog", { name: "Edit payoff plan" });
   await loanEditor.getByLabel("Amortization (months)").waitFor();

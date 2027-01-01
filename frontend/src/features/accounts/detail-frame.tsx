@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { money } from "../../components/financial/format";
+import { money, signedMoney } from "../../components/financial/format";
 import { Button, buttonVariants } from "../../components/ui/button";
 
 const periods = [
@@ -23,6 +23,12 @@ type RecordSummary = {
   lender?: string;
   maturityDate?: string;
   note?: string;
+  reportedRemainingBalance?: { amount: number; date: string };
+  reviewedPaymentHistory?: { paymentsRemaining: number };
+  reviewedRealizedEvidence?: {
+    method: string;
+    rows: { id: string; symbol: string; date: string; gainCAD: number }[];
+  };
 };
 
 type UploadSummary = {
@@ -358,6 +364,20 @@ function DetailFrame({
                     ? `Estimated ${shortDate(payoff.payoffDate)}`
                     : payoff?.estimateReason}
               </p>
+              {record.reportedRemainingBalance && (
+                <dl className="tw:mt-2 tw:grid tw:gap-1 tw:text-sm">
+                  <dt>Lender-reported remaining balance</dt>
+                  <dd>
+                    {money(record.reportedRemainingBalance.amount)} ·{" "}
+                    {shortDate(record.reportedRemainingBalance.date)}
+                  </dd>
+                  <dd className="tw:text-subtle">
+                    {record.reviewedPaymentHistory?.paymentsRemaining} scheduled
+                    payments. The lender has yet to break out principal and
+                    accrued interest.
+                  </dd>
+                </dl>
+              )}
               {payoff?.interestProjection && (
                 <div className="tw:mt-2 tw:grid tw:gap-1 tw:text-sm">
                   <p>
@@ -391,6 +411,30 @@ function DetailFrame({
               </Button>
             </section>
           )}
+          {record.reviewedRealizedEvidence?.rows.length ? (
+            <section className="card">
+              <h3>Historical sale results</h3>
+              <p className="tw:text-sm tw:text-subtle">
+                {record.reviewedRealizedEvidence.method}
+              </p>
+              <details>
+                <summary>View sale results</summary>
+                <dl className="tw:grid tw:gap-2 tw:pt-2 tw:text-sm">
+                  {record.reviewedRealizedEvidence.rows.map((row) => (
+                    <div
+                      key={row.id}
+                      className="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-3"
+                    >
+                      <dt>
+                        {row.symbol} · {shortDate(row.date)}
+                      </dt>
+                      <dd>{signedMoney(row.gainCAD)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            </section>
+          ) : null}
           <section className="card">
             <h3>Notes</h3>
             <label className="tw:sr-only" htmlFor="detailNotes">
