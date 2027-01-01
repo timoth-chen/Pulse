@@ -305,7 +305,7 @@ function annotate(db, stage, input, visible = db.transactions) {
     if (scopedOverlap) {
       row.include=false;
       row.excluded=true;
-      row.error="This bank row may overlap a saved allocation. Review the import in Everyone with the same importing person.";
+      row.error="This bank row may overlap a saved allocation. Choose Everyone in Import for and keep the original account and owner.";
       continue;
     }
     const candidates = candidateMatches(db, row, visible).filter(
