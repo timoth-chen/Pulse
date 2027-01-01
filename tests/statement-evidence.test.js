@@ -176,3 +176,25 @@ test("An annual statement extends a verified interval only with matching positio
   end.positions[0].shares++;
   assert.equal(read(),undefined);
 });
+
+test('Employer payslip keeps printed CPP2 separate from the basic contribution',()=>{
+  const payroll=require('../backend/src/modules/payroll/payroll');
+  const stub=[
+    'ENHANCE Ontario 100 November 30, 2026 December 13, 2026 December 18, 2026',
+    'Gross Pay Pre Tax Deductions Statutory Taxes Other Deductions Net Pay',
+    'Current 2000.00 200.00 107.25 10.00 1682.75',
+    'YTD 20000.00 2000.00 2250.25 100.00 15649.75',
+    'Canada Pension Plan (CPP) 0.00 800.00',
+    'Canada Pension Plan 2 (CPP2) 7.25 7.25',
+    'Employment Insurance - EI 0.00 443.00',
+    'Federal Income Tax (FIT) 60.00 600.00',
+    'Province Income Tax (PIT) - ON 40.00 400.00',
+    'HOOPP Employee Hi 200.00 2000.00'
+  ].join('\n');
+  const result=payroll.parsePayrollText(stub);
+  assert.equal(result.current.cpp,0);
+  assert.equal(result.current.cpp2,7.25);
+  assert.equal(result.ytd.cpp2,7.25);
+  assert.equal(result.current.tax,100);
+  assert.equal(result.current.net,1682.75);
+});

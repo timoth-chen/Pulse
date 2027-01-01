@@ -1,5 +1,5 @@
 import { Tabs } from "@base-ui/react/tabs";
-import { ChevronRight, Eye, EyeOff } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { createElement, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -66,21 +66,15 @@ function AccountGroup({
           toggle(account.id, next);
         }}
       >
-        <summary className="tw:flex tw:min-w-0 tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:p-4 tw:pe-15! tw:sm:p-5 tw:[&::-webkit-details-marker]:hidden">
+        <summary className="tw:flex tw:min-w-0 tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:p-4 tw:pe-25! tw:sm:p-5 tw:[&::-webkit-details-marker]:hidden">
           <ChevronRight
             aria-hidden
             className="tw:size-5 tw:shrink-0 tw:text-subtle tw:transition-transform tw:group-open:rotate-90"
           />
-          <span className="tw:min-w-0 tw:flex-1">
-            <a
-              className="tw:block tw:font-semibold tw:wrap-anywhere tw:hover:underline tw:focus-visible:underline"
-              href={accountPath(`account:${account.id}`)}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {account.name}
-            </a>
+          <span className="tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:font-semibold">
+            {account.name}
             {account.person && (
-              <small className="tw:block tw:text-subtle tw:wrap-anywhere">
+              <small className="tw:block tw:font-normal">
                 {account.person}
               </small>
             )}
@@ -92,9 +86,17 @@ function AccountGroup({
         <div data-clean-content className="tw:min-w-0 tw:px-3 tw:pb-3" />
       </details>
       <div
-        className="tw:absolute tw:end-2 tw:top-3"
+        className="tw:absolute tw:end-2 tw:top-3 tw:flex tw:items-center"
         data-investment-visibility-slot
       >
+        <a
+          href={accountPath(`account:${account.id}`)}
+          className="tw:inline-flex tw:size-10 tw:items-center tw:justify-center tw:text-subtle tw:hover:text-primary"
+          aria-label={`Open ${account.name}`}
+          title="Account details"
+        >
+          <ArrowUpRight aria-hidden className="tw:size-4" />
+        </a>
         <Button
           variant="ghost"
           size="icon"

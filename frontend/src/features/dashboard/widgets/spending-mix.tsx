@@ -73,7 +73,6 @@ export function SpendingMix({
               .map(({ label, total, groupColor, groupEmoji }) => (
                 <li key={label}>
                   <button
-                    aria-label={`${label} · ${money(total)}`}
                     type="button"
                     onClick={() => open(label)}
                     className="tw:flex tw:items-center tw:gap-2 tw:w-full tw:min-h-10 tw:text-start tw:text-sm tw:border-0! tw:p-0! tw:bg-transparent! tw:shadow-none! tw:hover:text-primary tw:focus-visible:outline-2 tw:focus-visible:outline-primary"

@@ -90,7 +90,15 @@ export function OccurrenceAmount({
           }
           aria-label={`${check ? "Check" : "Edit"} amount for ${row.name}`}
         >
-          {row.kind === "variable" ? "Edit amount" : <Pencil aria-hidden />}
+          {row.kind === "variable" ? (
+            check ? (
+              "Check amount"
+            ) : (
+              "Edit amount"
+            )
+          ) : (
+            <Pencil aria-hidden />
+          )}
         </Popover.Trigger>
       </ActionTooltip>
       <Popover.Portal>

@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDown, Ellipsis } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Ellipsis } from "lucide-react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -361,22 +361,13 @@ function FamilyRows({
         }
         className="tw:group/family"
       >
-        <summary className="tw:flex tw:min-h-9 tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:pe-11 tw:py-2 tw:ps-2 tw:rounded-lg tw:bg-quiet tw:text-sm tw:[&::-webkit-details-marker]:hidden">
+        <summary className="tw:flex tw:min-h-9 tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:pe-21 tw:py-2 tw:ps-2 tw:rounded-lg tw:bg-quiet tw:text-sm tw:[&::-webkit-details-marker]:hidden">
           <ChevronDown
             size={16}
             aria-hidden
             className="tw:shrink-0 tw:-rotate-90 tw:group-open/family:rotate-0"
           />
-          <button
-            type="button"
-            className="tw:min-w-0 tw:wrap-anywhere tw:font-semibold tw:text-start tw:cursor-pointer tw:bg-transparent! tw:border-0! tw:shadow-none! tw:p-0! tw:rounded-none! tw:min-h-9 tw:hover:text-primary tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-primary"
-            aria-label={`View transactions for ${family.title}`}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              plan.onTransactions(family.transactions);
-            }}
-          >
+          <span className="tw:min-w-0 tw:font-semibold tw:wrap-anywhere">
             {parent ? (
               <CategoryLabel
                 presentation="plain"
@@ -392,7 +383,7 @@ function FamilyRows({
                 {family.person}
               </small>
             )}
-          </button>
+          </span>
           <span className="tw:ms-auto tw:text-end tw:text-xs tw:text-subtle tw:tabular-nums">
             {money(family.actual)} / {money(family.planned)}
           </span>
@@ -414,6 +405,16 @@ function FamilyRows({
           )}
         </div>
       </details>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="tw:absolute tw:end-10 tw:top-0.5"
+        aria-label={`View transactions for ${family.title}`}
+        title="View transactions"
+        onClick={() => plan.onTransactions(family.transactions)}
+      >
+        <ArrowUpRight aria-hidden />
+      </Button>
       <Menu.Root>
         <Menu.Trigger
           render={
