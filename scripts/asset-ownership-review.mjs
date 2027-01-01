@@ -737,6 +737,11 @@ try {
   );
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/recurring");
+  if (Date.parse(due) - Date.parse(today) >= 30 * 86400000) {
+    await page.getByRole("button", { name: "Bill filters" }).click();
+    await page.locator("#billsDays").selectOption("60");
+    await page.keyboard.press("Escape");
+  }
   await page
     .getByRole("button", {
       name: "Details for Synthetic shared lease",
