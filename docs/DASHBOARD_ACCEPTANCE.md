@@ -1,5 +1,7 @@
 # Dashboard acceptance review
 
+This is a historical checkpoint record. Archive names below identify the original synthetic runs. Current release evidence and verification procedures are listed in [final household acceptance](FINAL_ACCEPTANCE.md) and [testing standards](TESTING_STANDARDS.md).
+
 ## December 21 runtime and daily cash review
 
 The Cash Outlook preview and full Cash Forecast daily detail use one breakdown composition. The same synthetic cases ran in Chrome, Firefox and Playwright WebKit, with ten kinds of day across both themes and desktop and mobile. The cases include no movements, income, spending, mixed and dense days, a long credit card label, estimates, transfers and closing-balance risk. Browser assertions reconcile opening, signed flows, net change and closing against the forecast and check label and amount bounds. The review includes matching captures of the prior and current presentation.
@@ -12,13 +14,13 @@ The [remaining runtime inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-
 
 ## December 16 Budget Workspace
 
-The [Budget review ZIP](../outputs/Pulse-Budget-Workspace.zip) covers the planned-month picker, year history, shared category icons and the mobile allocation form. The synthetic allocation changed Avery’s Groceries plan from $560.00 to $600.55. Household planned expenses increased by $40.55 and Morgan’s totals matched their baseline. A negative amount was rejected before the valid write. The amount retained its value when navigating away from the month and back. The year table rendered all 12 months. Chrome, Firefox and Playwright WebKit completed the guarded Bills, Calendar, Accounts and Budget replay at seven widths in both themes. The clean checkpoint passed 485 Node tests, and the working tree passed 488 including the three pre-existing Budget and Payroll tests. The production build, strict TypeScript, Biome, Docker health, served Budget model and synthetic backup recovery were verified.
+The Budget review ZIP (`Pulse-Budget-Workspace.zip`) covers the planned-month picker, year history, shared category icons and the mobile allocation form. The synthetic allocation changed Avery’s Groceries plan from $560.00 to $600.55. Household planned expenses increased by $40.55 and Morgan’s totals matched their baseline. A negative amount was rejected before the valid write. The amount retained its value when navigating away from the month and back. The year table rendered all 12 months. Chrome, Firefox and Playwright WebKit completed the guarded Bills, Calendar, Accounts and Budget replay at seven widths in both themes. The clean checkpoint passed 485 Node tests, and the working tree passed 488 including the three pre-existing Budget and Payroll tests. The production build, strict TypeScript, Biome, Docker health, served Budget model and synthetic backup recovery were verified.
 
 The Budget row renderer and specialized dialogs are listed in the [compatibility inventory](TECHNICAL_DEBT.md#phase-4-remaining-migration-and-accounting-coverage). Independent acceptance, connected AI and native assistive checks remain open. The final Chrome ledger sample measured 114 ms for category selector paint and 110 ms for visible edit feedback on the 3,900-record fixture. Earlier baseline samples and the full timings are in the Phase 4 package.
 
 ## December 15 Accounts and Account Detail
 
-The [Accounts review ZIP](../outputs/Pulse-Accounts-and-Activity.zip) shows the React account groups, balance chart, scoped Account Detail filters and shared transaction editor. The synthetic browser changed overview visibility and restored it. A two-action category edit persisted through the Account Detail activity refresh. A search left one row and recalculated its posted activity. Opening that transaction returned to the same account after closing the Sheet. The Account Detail table kept the amount and row action reachable at all seven widths in both themes. Missing investment evidence and its residual remained visible.
+The Accounts review ZIP (`Pulse-Accounts-and-Activity.zip`) shows the React account groups, balance chart, scoped Account Detail filters and shared transaction editor. The synthetic browser changed overview visibility and restored it. A two-action category edit persisted through the Account Detail activity refresh. A search left one row and recalculated its posted activity. Opening that transaction returned to the same account after closing the Sheet. The Account Detail table kept the amount and row action reachable at all seven widths in both themes. Missing investment evidence and its residual remained visible.
 
 Group breakdown, allocation charts and specialized account editors retain their existing financial adapters. Independent acceptance remains open.
 
@@ -26,11 +28,11 @@ Group breakdown, allocation charts and specialized account editors retain their 
 
 Calendar and Bills use one React transfer editor. Calendar also opens the shared amount and payment forms directly from a dated occurrence. On the synthetic fixture, changing the bill from $191.24 to $198.76 in Calendar changed the Cash Outlook event to $198.76. Confirming payment moved the bill to its completed history and removed the future estimate. The prior $18.35 occurrence stayed in the opening estimate until matched. The common editor created and cancelled a $35.25 one-time transfer. A $26.50 undated transfer stayed outside the personal forecast. Scheduling it monthly from the 390 px editor produced two $26.50 forecast entries. Calendar rendered at all seven widths in both themes. The remaining shared chrome and iCalendar export use the shell adapter.
 
-The [Calendar review ZIP](../outputs/Pulse-Calendar-and-Scheduling.zip) contains those interactions and the viewport evidence. Independent acceptance and wider recurrence and keyboard replay remain open.
+The Calendar review ZIP (`Pulse-Calendar-and-Scheduling.zip`) contains those interactions and the viewport evidence. Independent acceptance and wider recurrence and keyboard replay remain open.
 
 ## December 15 Bills actions and typed workflow hosts
 
-This checkpoint continues from `6911f97`. The [synthetic review ZIP](../outputs/Pulse-Phase-4-Bills-and-Workflow-Hosts.zip) contains both badge treatments inside the ledger, Bills and Calendar interactions, the browser width matrices, and the measurement inputs and results. Independent scores remain open.
+This checkpoint continues from `6911f97`. The synthetic review ZIP (`Pulse-Phase-4-Bills-and-Workflow-Hosts.zip`) contains both badge treatments inside the ledger, Bills and Calendar interactions, the browser width matrices, and the measurement inputs and results. Independent scores remain open.
 
 - The selected tinted treatment keeps the saved hue, improves category recognition in repeated rows and retains readable foregrounds. Contrast across five representative identities was 5.96:1–7.75:1 for the selected tint and 5.88:1–8.41:1 for the filled comparison. The synthetic cases include historical category IDs, a legacy parking symbol, a retired Lucide identifier, and saved icon and colour overrides. The shared registry resolved matching Transactions and Budget identities.
 - Bills separates overdue obligations, past confirmations, statement reviews and future dates. A manual $18.35 confirmation moved immediately into Completed payments, removed the Dashboard reminder and reduced the Action Centre count by one. Calendar retained the awaiting-bank-match status. Cash Outlook kept a $18.35 opening estimate until posted evidence. A $125 posted credit settled the synthetic card payment and exposed its transaction from Completed payments. The dated $191.24 amount and the signed split and partial-allocation fixture also reconciled.
@@ -49,7 +51,7 @@ The [architecture](ARCHITECTURE.md#transactions-and-imports-boundaries) identifi
 
 ## December 14 financial attribution and colour review
 
-The [colour and attribution review ZIP](../outputs/Pulse-Phase-4-Colour-and-Attribution-Review.zip) includes synthetic browser evidence, a sanitized valuation investigation, independent arithmetic, test output, before-and-after measurements, a component inventory and per-workspace gate status. The development branch continues from `a26713d` and preserves unrelated Budget and Payroll edits.
+The colour and attribution review ZIP (`Pulse-Phase-4-Colour-and-Attribution-Review.zip`) includes synthetic browser evidence, a sanitized valuation investigation, independent arithmetic, test output, before-and-after measurements, a component inventory and per-workspace gate status. The development branch continues from `a26713d` and preserves unrelated Budget and Payroll edits.
 
 In a read-only copy of the household database, the latest rolling month matched the screenshot’s savings and investment income. The current records did not reproduce the full historical breakdown. Cached verified pricing supported two of six comparable investment accounts. The other four need evidence for corporate actions, securities transfers, option expiry, return of capital or unmatched sale quantities and opening basis. Accounts shows dates and securities when the source supplies them. The remaining reconciliation residual stays visible. No household database, statement, account identifiers or private screenshots are in the package.
 
@@ -71,7 +73,7 @@ Recorded wealth change includes supported transfers across the comparable accoun
 
 ### Current review package
 
-The [defect-closure review ZIP](../outputs/Pulse-Phase-4-Defect-Closure-Review.zip) contains the earlier synthetic baseline, current screenshots and accessibility evidence, exact financial examples, test logs, bundle measurements, controller ownership and per-workspace review notes.
+The defect-closure review ZIP (`Pulse-Phase-4-Defect-Closure-Review.zip`) contains the earlier synthetic baseline, current screenshots and accessibility evidence, exact financial examples, test logs, bundle measurements, controller ownership and per-workspace review notes.
 
 | Workspace | Current checked evidence | Review still open |
 | --- | --- | --- |
@@ -89,7 +91,7 @@ In the 3,900-row local fixture, elapsed time for category search fell from 388 m
 
 ## Phase 4 closure candidate · Dec 13, 2026
 
-This candidate continues from `b7a6102` on `codex/dashboard-modernization`. The [review package](../outputs/Pulse-Phase-4-Final-Closure-Review.zip) includes the original synthetic baseline, current browser captures, test transcripts, weighted assessments and reproduction commands.
+This candidate continues from `b7a6102` on `codex/dashboard-modernization`. The review package (`Pulse-Phase-4-Final-Closure-Review.zip`) includes the original synthetic baseline, current browser captures, test transcripts, weighted assessments and reproduction commands.
 
 ### Financial and functional evidence
 

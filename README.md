@@ -130,11 +130,15 @@ Closed/history-only accounts contribute zero after their last recorded day and a
 ### Backups and recovery
 
 ```bash
-npm run db:backup
-npm test
+npm run db:backup -- --financial-only
+node scripts/verify-backup-restore.js
 ```
 
-Backups use SQLite's online backup API and go into `data/backups/`. If receipt files exist, `db:backup` copies them to a companion `<backup>.sqlite.attachments` directory; restore its contents as `data/attachments/` alongside the database. Payroll originals in `data/payroll-documents/` are copied to a `<backup>.sqlite.payroll-documents` companion directory; restore those contents alongside the database too. Source screenshots, investment originals and protected tax documents are copied into companion directories ending in `.imports`, `.investment-documents` and `.tax-documents`. Keep each tax PDF and its metadata JSON together. When IBKR Flex is configured, the backup also includes a private `<backup>.sqlite.ibkr-flex.json` companion. Restore it as `data/ibkr-flex.json` with mode `0600`. It contains connection credentials and belongs with the encrypted or otherwise access-controlled private backup. Restore each companion into its original path inside the fresh data directory. Stop Pulse or otherwise prevent document and transaction writes while making a complete backup so the SQLite snapshot and copied files match. Retain private deployment configuration, access settings and any connected-service configuration separately in protected storage. Verify the recovered application before changing the live data path. Run `node scripts/verify-backup-restore.js` to exercise a synthetic recovery. Financial JSON exports do not include file contents. The Import page's backup download remains a portable JSON export of financial records; it excludes profiles/sessions. To restore a full SQLite backup, stop Pulse, preserve the current `data/` directory, and restore the backup as `pulse.sqlite` in a fresh data directory. Do not pair it with another database's `-wal` or `-shm` files. You can point `HF_DATA_DIR` at the restored directory. To use the legacy JSON with the new app, start with a fresh data directory containing that JSON, which will be migrated again.
+Pulse writes SQLite backups to `data/backups/`. The financial-only command includes receipts, import sources, loan and payroll documents, investment originals and protected tax documents. It leaves IBKR credentials in the running configuration. [Everyday backup and recovery steps](docs/MAINTENANCE.md#backups-and-recovery)
+
+Stop Pulse or prevent writes during a complete backup so the database and companion folders agree. In an isolated restore, name the SQLite file `pulse.sqlite` and unpack each `<backup>.sqlite.<folder>` companion into its corresponding folder. Preserve the live directory and its journal files before any authorized cutover. Point `HF_DATA_DIR` at the isolated directory to verify the restored application. The Import workspace’s JSON backup is a portable financial export. It omits profiles, sessions and companion file bytes.
+
+An explicitly authorized backup without `--financial-only` can include the existing Flex configuration as a private `<backup>.sqlite.ibkr-flex.json` companion. Keep this file in access-controlled storage. To restore it to an authorized local environment, place it at `data/ibkr-flex.json` with mode `0600`. Re-enter the credential in Investment settings when the backup excludes it.
 
 Keep `data/` on a persistent local volume. SQLite files, source records, JSON backups and SQLite backups are git-ignored and excluded from Docker build context. If Pulse later needs multiple application servers or heavy concurrent writes, evaluate PostgreSQL.
 
@@ -216,7 +220,7 @@ node scripts/build-release-image.mjs "$(git rev-parse HEAD)" --build
 docker compose up -d             # then open http://localhost:8080
 # or:  npm install && npm start
 ```
-Build from an approved full commit ID. Use `--check` to validate the proposed context without running Docker. The builder sends only the checked application archive to Docker. Compose starts the resulting local image and mounts the data directory at runtime. Set `PULSE_IMAGE` to use a different local tag. Use `npm run dev` to exercise uncommitted edits. See [the checked build and recovery procedure](docs/MANDATORY_COMPLETION.md#docker-release-builds).
+Build from an approved full commit ID. Use `--check` to validate the proposed context without running Docker. The builder sends only the checked application archive to Docker. Compose starts the resulting local image and mounts the data directory at runtime. Set `PULSE_IMAGE` to use a different local tag. Use `npm run dev` to exercise uncommitted edits. The builder verifies entry types, an application path allowlist and known private-file signatures. Compose supplies configuration and the persistent volume at runtime. [Everyday operations](docs/MAINTENANCE.md) · [Backup and recovery](#backups-and-recovery)
 
 Open it and you get a Netflix-style profile picker: **"Who's using it?"**
 Tap your name (or your partner's) and you're in — **no password, by the
