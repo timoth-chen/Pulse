@@ -1,6 +1,8 @@
 'use strict';
 
 const { validDate } = require('../payroll/payroll');
+const { historyDate } = require('../accounts/overview');
+const { editableObservations, correctObservation } = require('../accounts/historical-observations');
 
 const dayMilliseconds = 86400000;
 const cents = amount => Math.round(amount * 100);
@@ -32,4 +34,34 @@ function estimatePrincipalHistory(loan, payments) {
   });
 }
 
-module.exports = { estimatePrincipalHistory };
+function applyEstimatedPrincipalHistory(db, loan, { from, before, today, actor }) {
+  const reviewed = loan.reviewedPaymentHistory;
+  if (!reviewed?.source || !Array.isArray(reviewed.payments) ||
+      !validDate(from) || !validDate(before) || from >= before || before > today) {
+    throw Error('The reviewed lender history and historical dates are required.');
+  }
+  const payments = estimatePrincipalHistory(loan, reviewed.payments);
+  const eligible = editableObservations(db, loan, 'loan', actor, today).filter(point =>
+    point.source === 'balance-csv' && historyDate(point) >= from && historyDate(point) < before);
+  const changes = eligible.map(point => {
+    const date = historyDate(point);
+    const payment = payments.findLast(row => row.date <= date);
+    if (!payment) throw Error('The payment history does not cover the original observation.');
+    return { point, date, payment, originalBalanceCents: point.balanceCents };
+  });
+  for (const { point, date, payment, originalBalanceCents } of changes) {
+    correctObservation(db, loan, 'loan', actor, today, {
+      id: point.id || null, at: point.at, expectedBalanceCents: point.balanceCents,
+      revision: (point.corrections || []).length, balance: payment.balance,
+      balanceAsOf: date, confirmBalance: true,
+    }, actor);
+    point.estimatedPrincipalEvidence = {
+      source: reviewed.source, calculationDate: payment.date, method: reviewed.method,
+      originalSource: point.source, originalBalanceCents,
+    };
+    point.source = 'Estimated loan amortization';
+  }
+  return changes.length;
+}
+
+module.exports = { estimatePrincipalHistory, applyEstimatedPrincipalHistory };
