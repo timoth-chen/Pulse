@@ -25,6 +25,47 @@ function fixture() {
 const totals = result => Object.fromEntries(result.rows.map(row => [row.kind, row.amount]));
 const report = (db, extra = {}) => overview(db, { owner: 'Avery', today: '2026-12-11', period: '1m', includeAttribution: true, ...extra }).attribution;
 
+test('rolling attribution uses the matching broker dates of after-midnight captures and requires complete cash evidence', () => {
+  const db = emptyDb();
+  const account = { id: 'demo', name: 'Demo TFSA', person: 'Avery', type: 'investment',
+    brokerAccountId: 'demo-broker', balance: 117, balanceAsOf: '2027-01-01' };
+  db.accounts = [account];
+  db.balanceHistory = [
+    { at: '2026-12-01T08:00:00Z', balanceCents: 10500 },
+    { at: '2027-01-02T08:00:00Z', balanceCents: 11700 },
+  ].map(row => ({ ...row, key: 'account:demo', person: 'Avery', group: 'investments' }));
+  db.investmentSnapshots = [{
+    date: '2026-11-30', holdingId: 'demo-stock', accountId: 'demo', person: 'Avery', valueCAD: 100,
+    currency: 'CAD', source: 'IBKR Flex closing statement',
+  }];
+  db.investmentActivities = [{
+    accountId: 'demo', date: '2026-12-10', activityType: 'Dividend', currency: 'CAD', netCashAmount: 4,
+  }];
+  db.investmentImports = [{ id: 'demo-statement', kind: 'flex', status: 'saved', brokerVerified: true,
+    flex: { valuationApplied: true }, accountId: 'demo', owner: 'Avery', brokerAccountId: account.brokerAccountId,
+    brokerStatement: {
+      from: '2026-11-01', end: '2027-01-01', closing: 117, balances: [{ currency: 'CAD', amount: 9 }],
+      events: [{ kind: 'Dividends', date: '2026-12-10', currency: 'CAD', amount: 4 }],
+      nav: [
+        { date: '2026-11-30', valueCAD: 105, stockCAD: 100, cashCAD: 5, accruedCAD: 0 },
+        { date: '2026-12-01', valueCAD: 106, stockCAD: 101, cashCAD: 5, accruedCAD: 0 },
+        { date: '2027-01-01', valueCAD: 117, stockCAD: 108, cashCAD: 9, accruedCAD: 0 },
+      ],
+    },
+  }];
+  const rolling = () => report(db, { today: '2027-01-02' });
+  const result = rolling();
+  assert.equal(result.openingDate, '2026-12-01');
+  assert.equal(result.closingDate, '2027-01-02');
+  assert.equal(result.investmentCoverage.details[0].brokerOpening, '2026-11-30');
+  assert.equal(result.investmentCoverage.details[0].brokerThrough, '2027-01-01');
+  assert.deepEqual(totals(result), { unrealized: 8, dividends: 4 });
+  assert.equal(result.unexplained, 0);
+  assert.equal(db.balanceHistory[0].at, '2026-12-01T08:00:00Z');
+  db.investmentActivities.pop();
+  assert.equal(rolling().unexplained, 12);
+});
+
 test('silver revaluation requires unique spot evidence matching both recorded observations', () => {
   const db = emptyDb();
   db.accounts = [{ id: 'metal', name: 'Demo metal', type: 'other', person: 'Avery', balance: 102.16 }];

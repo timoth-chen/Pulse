@@ -256,6 +256,25 @@ export function createWorkspaceRuntime() {
               .filter(({ value }) => value && !value.startsWith("__"))
               .map(({ label }) => label),
             openDedicated: () => goView("funds"),
+            async editBill(id) {
+              const original = signedScope();
+              const workspace = view();
+              const { items } = await api<{
+                items: Parameters<typeof billsLifecycle.edit>[0][];
+              }>("/api/bills");
+              if (
+                view() !== workspace ||
+                signedScope()?.version !== original?.version
+              )
+                return;
+              const bill = items.find((item) => item.id === id);
+              if (!bill)
+                throw Error(
+                  "Open Bills in Everyone to edit this payment account.",
+                );
+              goView("bills");
+              await billsLifecycle.edit(bill);
+            },
           }
         : undefined,
     activeMode: () =>

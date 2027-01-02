@@ -233,11 +233,16 @@ export function WorthGrowth({
 export function WorthAttribution({
   result,
   heading = true,
+  evidence = false,
 }: {
   result: NetWorthAttribution;
   heading?: boolean;
+  evidence?: boolean;
 }) {
   const shared = result.shared;
+  const accounts = result.accounts?.toSorted(
+    (a, b) => Math.abs(b.unexplained ?? 0) - Math.abs(a.unexplained ?? 0),
+  );
   return (
     <div className="tw:mt-3 tw:grid tw:max-w-3xl tw:gap-2">
       <WorthGrowth result={result} heading={heading} />
@@ -311,12 +316,13 @@ export function WorthAttribution({
                 {signedMoney(result.change ?? 0)}
               </Metric>
             </dl>
-            {!!result.accounts?.length && (
-              <Disclosure label="Reconcile by account">
-                {result.accounts.map((item) => (
+            {!!accounts?.length && (
+              <Disclosure label="Reconcile by account" initiallyOpen={evidence}>
+                {accounts.map((item) => (
                   <Disclosure
                     key={item.key}
-                    label={`${item.name} · ${item.change === null ? "Missing boundary" : signedMoney(item.change)}`}
+                    initiallyOpen={evidence && Boolean(item.unexplained)}
+                    label={`${item.name} · ${item.change === null ? "Missing boundary" : item.unexplained ? `${signedMoney(item.unexplained)} unexplained` : signedMoney(item.change)}`}
                   >
                     <dl className="tw:my-2 tw:grid tw:gap-1">
                       {[
@@ -457,7 +463,7 @@ export function WorthAttribution({
                       {item.unchangedPositions
                         ? "Same shares at both dates. The price change is supported. Historical cost basis still needs review."
                         : item.brokerThrough
-                          ? `Broker statement through ${dateText(item.brokerThrough)}. Stock and currency movements use the broker’s figures. Sale gains require original trades and cost basis.`
+                          ? `Broker closing evidence ${item.brokerOpening ? `${dateText(item.brokerOpening)} – ` : "through "}${dateText(item.brokerThrough)}. Sale gains require original trades and cost basis.`
                           : item.historyIssues.includes("coverage")
                             ? "Account entered or left the selected balance history."
                             : item.unrealized

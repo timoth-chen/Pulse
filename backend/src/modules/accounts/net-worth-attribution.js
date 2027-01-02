@@ -483,7 +483,10 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
       return { account: key, name: account.name, realized: true, unrealized: true, yieldKnown: true,
         fxKnown: true, historyIssues: [], evidenceIssues: [], missingOpening: false, missingClosing: false };
     }
-    const broker = require('../investments/broker-statement').interval(db, account, observations.get(key), openingDate, closingDate);
+    const brokerStatements = require('../investments/broker-statement');
+    const boundaries = observations.get(key);
+    const broker = brokerStatements.interval(db, account, boundaries, openingDate, closingDate) ||
+      brokerStatements.flexNavInterval(db, account, boundaries, openingDate, closingDate);
     if (!broker) return averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries, observations.get(key));
     const source = { account: key, date: broker.through, name: broker.source || 'IBKR Activity Statement' };
     const { stockMark, dividends, withholding, accrualChange, fx } = broker.components;
@@ -502,13 +505,14 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     if (broker.through < closingDate) warnings.add(account.name + ' carries the last verified statement through the reporting date.');
     // The statement covers marked positions, but cannot establish lifetime sale basis.
     return { account: key, name: account.name, realized: false, unrealized: !broker.annual, yieldKnown: true, fxKnown: true, historyIssues: broker.annual ? ['basis'] : [],
-      brokerThrough: broker.through, evidenceIssues: [], missingOpening: false, missingClosing: false };
+      brokerThrough: broker.through, brokerOpening: broker.from, evidenceIssues: [], missingOpening: false, missingClosing: false };
   });
   const details = investmentCoverage.map(item => {
     const boundaries = observations.get(item.account) || [];
     const history = db.investmentHistoryRuns?.find(run => 'account:' + run.accountId === item.account);
-    const estimates = boundaries.map(point => {
-      const estimate = history?.points?.find(row => row.date === point?.date);
+    const estimates = boundaries.map((point, index) => {
+      const valuationDate = (index === 0 ? item.brokerOpening : item.brokerThrough) || point?.date;
+      const estimate = history?.points?.find(row => row.date === valuationDate);
       if (!estimate || !Number.isFinite(estimate.valueCAD)) return null;
       return { value: estimate.valueCAD, difference: dollars(cents(point.amount) - cents(estimate.valueCAD)) };
     });

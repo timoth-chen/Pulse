@@ -319,7 +319,7 @@ export function createAccountsLifecycle({
         const { mountWorthAttribution } = await import("../dashboard/main");
         if (current()) {
           attribution ??= mountWorthAttribution(element("accountsAttribution"));
-          attribution(data.attribution);
+          attribution(data.attribution, evidence);
           if (evidence) {
             const host = element("accountsAttribution");
             const observer = new MutationObserver(() => {

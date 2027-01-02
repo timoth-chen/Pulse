@@ -184,6 +184,11 @@ function EditorFields({
       await save({ ...payload, ...readSplit() });
     } catch (error) {
       setError((error as Error).message);
+      requestAnimationFrame(() =>
+        form
+          .querySelector<HTMLElement>("[data-transaction-save-error]")
+          ?.focus(),
+      );
     } finally {
       busy(false);
       if (form.isConnected) setSaving(false);
@@ -470,7 +475,16 @@ function EditorFields({
         </details>
       )}
       <p id="editTxMsg" role="status" />
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p
+          className="tw:m-0 tw:text-negative"
+          data-transaction-save-error
+          role="alert"
+          tabIndex={-1}
+        >
+          {error}
+        </p>
+      )}
     </form>
   );
 }

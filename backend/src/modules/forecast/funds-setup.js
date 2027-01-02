@@ -33,11 +33,12 @@ function prepare(db,setup,date,viewer){db=require("../budget/budget-repayments")
   if(ambiguous)warnings.push(label+' has an ambiguous chequing match.');
   else input.extra.push({id,date,expectedDate,label,amount,awaitingImport:true,frequency:'once'});
  }
- const scheduled=require('../bills/scheduled-transfers').fundingEvents(db,account.id,sinceBalance,end,viewer,date);
+ const transfers=require('../bills/scheduled-transfers');
+ const scheduled=transfers.fundingEvents(db,account.id,sinceBalance,end,viewer,date);
  const scheduledObligations=new Map(scheduled.filter(row=>row.obligationId)
   .map(row=>[row.obligationId,Math.abs(row.amount)]));
  const confirmation=require('../bills/confirmation'),settlements=require('../bills/settlements');
- const unscheduled=[];
+ const unscheduled=transfers.undatedFunding(db,account.id,viewer,date);
  const payer=require('../../app/owner-scope').recordOwners(account,db);
  if(payer.length===1&&payer[0]&&!['Joint','Household / Joint'].includes(payer[0])){
   const owner=payer[0];

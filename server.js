@@ -44,7 +44,12 @@ if (!Number.isInteger(providerDelayMs) || providerDelayMs < 0 || providerDelayMs
 const providerStartTime = providerDelayMs ? Date.now() + providerDelayMs : 0;
 const release = /^[0-9a-f]{40}$/.test(process.env.PULSE_BUILD_REVISION || '') ? process.env.PULSE_BUILD_REVISION : undefined;
 const store = new Store(DATA_DIR,{requireExisting});
-let db = store.load();
+function loadDb() {
+  const loaded = store.load();
+  require('./backend/src/modules/investments/ibkr-flex-import').restoreNavEvidence(loaded, DATA_DIR);
+  return loaded;
+}
+let db = loadDb();
 function saveDb(confirmedAccountId) {
   try {
     syncOwnerProfiles(db);
@@ -55,7 +60,7 @@ function saveDb(confirmedAccountId) {
     syncLoanLedger(db);
     captureBalances(db);
     store.save(db);
-  } catch(e) { db=store.load(); throw e; }
+  } catch(e) { db=loadDb(); throw e; }
 }
 const readDb = req => { require('./backend/src/modules/bills/matching').sync(db,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto'}).format(new Date()));if(syncLoanLedger(db))saveDb();return scopedDb(db,String(req.query.scopeOwner||'')); };
 const markContributions = require('./backend/src/modules/budget/budget-repayments').markContributions;
@@ -252,7 +257,7 @@ try {
 const app = express();
 app.use(express.json({ limit: '25mb' }));
 // A command-line import or another server may have committed new records.
-app.use('/api', (_req,_res,next)=>{try{if(store.getRevision()!==store.revision)db=store.load();next();}catch(e){next(e);}});
+app.use('/api', (_req,_res,next)=>{try{if(store.getRevision()!==store.revision)db=loadDb();next();}catch(e){next(e);}});
 app.use(express.static(path.join(__dirname, 'frontend/public'), { index: false }));
 app.use(express.static(path.join(__dirname, 'public'),{setHeaders:(res,file)=>{if(/\.(?:js|css|html)$/.test(file))res.setHeader('Cache-Control','no-cache');}}));
 
@@ -321,7 +326,7 @@ app.get('/api/me', requireAuth, (req, res) => res.json({ user: publicUser(req.us
 require('./backend/src/modules/accounts/routes').registerAccountRoutes(app, {
   requireAuth, getDb: () => db, readDb, saveDb, today: todayStr, loanProgress: (loan) => loanProgress(loan, todayStr()), assetOwnership,
   saveObservation: () => store.save(db),
-  reload: () => { db = store.load(); },
+  reload: () => { db = loadDb(); },
 });
 
 require('./backend/src/app/preferences-routes').registerPreferenceRoutes(app, { requireAuth, getDb: () => db, saveDb });
@@ -331,7 +336,7 @@ require('./backend/src/modules/imports/balance-routes')(app, {
   requireAuth,
   getDb:()=>db,
   save:()=>store.save(db),
-  restore:()=>{db=store.load();},
+  restore:()=>{db=loadDb();},
 });
 
 // accounts / budgets / buckets / bills / holdings / loans

@@ -166,4 +166,18 @@ function fundingEvents(db,accountId,from,to,viewer,today=from){
     counterparty:row.contact||(incoming?row.fromPerson:row.toPerson)}]:[];
   });
 }
-module.exports={cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,occurrences,transferEntries,fundingEvents,allocated,settlementOptions,ownerConfirmedAsOf};
+
+function undatedFunding(db, accountId, viewer, today) {
+ const allocations = allocated(db, today);
+ return (db.scheduledTransfers || []).flatMap(row => {
+  if (row.date || row.frequency !== 'once' || row.cancelledOn || !canSeeTransfer(row, viewer) ||
+      row.startDate > today || (row.endDate && row.endDate < today) || row.obligationId ||
+      ownerConfirmedAsOf(row, null, today)) return [];
+  const incoming = row.toAccountId === accountId;
+  if (!incoming && row.fromAccountId !== accountId) return [];
+  const amount = Math.round(row.amount * 100) - (allocations.get(row.id + ':undated')?.cents || 0);
+  return amount > 0 ? [{ id: 'undated-transfer:' + row.id, label: row.label, amount: (incoming ? amount : -amount) / 100 }] : [];
+ });
+}
+
+module.exports={cashTypes,canSeeTransfer,visible,linkedObligation,availableObligations,occurrences,transferEntries,fundingEvents,undatedFunding,allocated,settlementOptions,ownerConfirmedAsOf};

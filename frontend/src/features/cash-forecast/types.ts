@@ -89,6 +89,13 @@ export type Forecast = Projection & {
   payrollOccurrences?: PayrollOccurrence[];
   complete: boolean;
   unassignedBills: number;
+  unassignedBillDetails?: {
+    id: string;
+    name: string;
+    owner: string;
+    paymentMethod: string;
+    upcoming: { date: string; amount: number }[];
+  }[];
   unscheduledCards: { name: string; reason: string }[];
   unscheduledObligations?: {
     id: string;

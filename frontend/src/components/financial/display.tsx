@@ -34,12 +34,17 @@ export function Metric({
 export function Disclosure({
   label,
   children,
+  initiallyOpen,
 }: {
   label: string;
   children: ReactNode;
+  initiallyOpen?: boolean;
 }) {
   return (
-    <details className="pulse-disclosure tw:mt-1 tw:text-sm tw:text-subtle">
+    <details
+      open={initiallyOpen}
+      className="pulse-disclosure tw:mt-1 tw:text-sm tw:text-subtle"
+    >
       <summary>
         <ChevronRight size={16} aria-hidden />
         <span>{label}</span>

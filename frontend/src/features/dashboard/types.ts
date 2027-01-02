@@ -234,8 +234,8 @@ export type NetWorthAttribution = {
   accounts?: {
     key: string;
     name: string;
-    opening: { date: string; amount: number } | null;
-    closing: { date: string; amount: number } | null;
+    opening: { date: string; amount: number; source?: string } | null;
+    closing: { date: string; amount: number; source?: string } | null;
     change: number | null;
     incoming: number;
     outgoing: number;
@@ -294,6 +294,7 @@ export type NetWorthAttribution = {
       lastActivity?: string | null;
       reconstructionThrough?: string | null;
       brokerThrough?: string;
+      brokerOpening?: string;
       unchangedPositions?: boolean;
       historyIssues: string[];
       evidenceIssues?: { message: string; date: string; security?: string }[];

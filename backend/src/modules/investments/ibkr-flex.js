@@ -82,7 +82,10 @@ function parse(text,brokerAccountId,{singleAccount=false}={}){const root=xml(tex
  const usdValues=new Set(usdRates.map(row=>number(row.rate,'closing USD conversion rate')));
  if(usdValues.size>1||[...usdValues].some(rate=>rate<=0))throw Error('IBKR returned conflicting closing currency rates.');
  const [closingUsdFx]=usdValues;
- return {accountId:brokerAccountId,from,end,positions,cash,cashCAD:balance,accruedCAD,nav,activities:rows,
+ const dailyAccruals=Object.fromEntries(list(s.EquitySummaryInBase?.EquitySummaryByReportDateInBase).map(row=>[
+  date(row.reportDate), Number(row.interestAccruals||0)+Number(row.dividendAccruals||0),
+ ]));
+ return {accountId:brokerAccountId,from,end,positions,cash,cashCAD:balance,accruedCAD,nav,activities:rows,dailyAccruals,
   ...(priorNav.length&&{priorNav:priorNav[0]}),...(closingUsdFx&&{closingUsdFx})};
 }
 function activitySignature(row) {

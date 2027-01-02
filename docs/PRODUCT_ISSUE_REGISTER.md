@@ -166,3 +166,11 @@ The ledger now exposes a scoped posting-status menu. The audit event preserves m
 A saved bill confirmation could leave the payment dialog open. The editor now reloads the authoritative agenda after the write. Browser verification covered a saved confirmation, reopening, scheduling, cancellation and a four-part payment with an allocation-specific tag. Ledger text bounds now wrap within their cells at narrow component widths.
 
 A later silver refresh used to remove the evidence for an earlier capture. The valuation path now retains the original dated quote and validates it against the original observation. Verified shared charges use the personal allocation for Budget, with funding and reimbursement evidence visible separately. The financial tests cover below-target and above-target bills, prior-period preservation and an undated external commitment.
+
+## January 2 · Targeted production follow-up
+
+| Issue | Correction and verification |
+| --- | --- |
+| Existing signed settlement failed to save | Scheduled transfers can retain Transfer or use the linked payment's configured purpose category. The same settlement validation preserves dates, direction, counterparties, expenses and cent limits. The transaction sheet brings the rejection into view and keeps the draft. |
+| Rolling Net Worth dropped brokerage attribution | A saved Flex statement can substantiate both captured balances when its dated NAV, cash, posted activity and position evidence agree. Account reconciliation shows observation and broker dates and prioritizes accounts with residuals. December and annual reports retain their existing calculation paths. |
+| Cash Outlook flagged unrelated bills | Missing accounts are evaluated against the forecast account's possible payers and outstanding occurrences. The forecast lists actionable gaps with the existing bill editor. Undated outgoing commitments are reserved separately, while undated incoming commitments remain outside projected cash. |

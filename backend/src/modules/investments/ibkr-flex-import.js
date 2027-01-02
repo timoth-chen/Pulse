@@ -66,11 +66,41 @@ function statementEvidence(report) {
   return {
     from:report.from,end:report.end,closing:end.valueCAD,stocks:end.stockCAD,
     cashCAD:report.cashCAD,accrued:report.accruedCAD,balances,fxRate,
+    nav:report.nav.flatMap(row => {
+      const accruedCAD = report.dailyAccruals[row.date];
+      return Number.isFinite(accruedCAD) &&
+        Math.abs(row.valueCAD - row.stockCAD - row.cashCAD - accruedCAD) <= .05
+        ? [{ ...row, accruedCAD }] : [];
+    }),
     events:report.activities.map(row=>({
       kind:row.activityType==="Dividend"?"Dividends":row.activityType==="WithholdingTax"?"Withholding Tax":row.activityType,
       date:row.date,currency:row.currency,amount:row.netCashAmount,fxRate:row.raw?.fxRateToBase,
     })),
   };
+}
+
+function restoreNavEvidence(db, directory) {
+  for (const stage of db.investmentImports || []) {
+    if (stage.kind !== 'flex' || stage.status !== 'saved' ||
+        !stage.brokerVerified || !stage.flex?.valuationApplied ||
+        !stage.brokerStatement || stage.brokerStatement.nav ||
+        typeof stage.id !== 'string' || !/^[\w-]+$/.test(stage.id)) continue;
+    const account = db.accounts.find(row => row.id === stage.accountId &&
+      row.brokerAccountId === stage.brokerAccountId && row.person === stage.owner);
+    if (!account) continue;
+    try {
+      const source = path.join(directory, 'investment-documents', stage.id);
+      const stat = fs.lstatSync(source);
+      if (!stat.isFile() || stat.size > maxBytes) continue;
+      const bytes = fs.readFileSync(source);
+      if (digest(bytes) !== stage.hash) continue;
+      const evidence = statementEvidence(parse(bytes, account, true));
+      if (evidence?.from === stage.brokerStatement.from && evidence.end === stage.valueDate &&
+          evidence.closing === stage.brokerStatement.closing) stage.brokerStatement.nav = evidence.nav;
+    } catch {
+      // Keep the account's existing coverage when its approved source is unavailable.
+    }
+  }
 }
 
 function applyValuation(db, draft, account, report, automatic) {
@@ -98,7 +128,8 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
     const report = parse(bytes, account, connected);
     if (report.end > flex.localTime().day) throw Error("IBKR returned a future closing date.");
     const hash = digest(bytes);
-    const reportKey = digest(JSON.stringify(report));
+    const { dailyAccruals, ...identity } = report;
+    const reportKey = digest(JSON.stringify(identity));
     const same = db.investmentImports.filter(row => row.accountId === account.id &&
       row.kind === "flex" && (row.hash === hash || row.reportKey === reportKey));
     const saved = same.find(row => row.status === "saved");
@@ -206,4 +237,4 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
   return { stage, approve };
 }
 
-module.exports = { createFlexImports, mappedAccount, owns };
+module.exports = { createFlexImports, mappedAccount, owns, restoreNavEvidence };

@@ -246,4 +246,69 @@ function interval(db, account, boundaries, opening, closing) {
   if (Math.abs(rounding) > 2) return;
   return { components, rounding, from: first.date, through: full.end };
 }
-module.exports = { statement, approveStatement, interval };
+function flexNavInterval(db, account, boundaries, opening, closing) {
+  const [first, last] = boundaries || [];
+  if (!first || !last || !account.brokerAccountId || account.owners?.length > 1) return;
+  const age = (date, earlier) => (Date.parse(date) - Date.parse(earlier)) / 86400000;
+  if (age(opening, first.date) > 3 || age(closing, last.date) > 3) return;
+  const candidates = (db.investmentImports || []).filter(stage =>
+    stage.kind === 'flex' && stage.status === 'saved' && stage.brokerVerified &&
+    stage.flex?.valuationApplied && stage.accountId === account.id &&
+    stage.owner === account.person && stage.brokerAccountId === account.brokerAccountId &&
+    stage.brokerStatement?.nav?.length && stage.brokerStatement.end <= last.date &&
+    age(last.date, stage.brokerStatement.end) <= 3 &&
+    cents(stage.brokerStatement.closing) === cents(last.amount));
+  if (!candidates.length) return;
+  const latest = candidates.sort((a, b) => b.brokerStatement.end.localeCompare(a.brokerStatement.end));
+  const report = latest[0].brokerStatement;
+  if (latest.filter(stage => stage.brokerStatement.end === report.end).length !== 1) return;
+  const final = report.nav.find(point => point.date === report.end);
+  const matches = report.nav.filter(point => point.date <= first.date &&
+    age(first.date, point.date) <= 3 && cents(point.valueCAD) === cents(first.amount));
+  // A capture can carry the prior broker close. Require a unique value and date
+  // match in the approved statement before shifting its investment boundary.
+  const initial = matches.find(point => point.date === first.date) ||
+    (first.source === 'Recorded balance' && matches.length === 1 ? matches[0] : null);
+  if (!initial || !final || initial.date >= final.date) return;
+  const recent = report.events.filter(event => event.date > initial.date);
+  if (recent.some(event => !['Dividends', 'Withholding Tax'].includes(event.kind) ||
+    !['CAD', 'USD'].includes(event.currency) || !Number.isFinite(event.amount) ||
+    (event.currency === 'USD' && !(event.fxRate > 0)))) return;
+  const { belongsToAccount, postedDate } = require('../accounts/account-ledger');
+  const investmentRows = (db.investmentActivities || []).filter(row => row.accountId === account.id &&
+    row.date > initial.date && row.date <= closing);
+  const signature = (date, kind, currency, amount) => JSON.stringify([date, kind, currency, amount]);
+  const recorded = investmentRows.map(row => signature(row.date,
+    {Dividend:'Dividends',WithholdingTax:'Withholding Tax'}[row.activityType], row.currency, row.netCashAmount)).sort();
+  const verified = recent.map(row => signature(row.date, row.kind, row.currency, row.amount)).sort();
+  if (JSON.stringify(recorded) !== JSON.stringify(verified) ||
+      (db.transactions || []).some(row => !row.pending && !row.hidden && belongsToAccount(row, account) &&
+        postedDate(row) > initial.date && postedDate(row) <= closing)) return;
+  const positions = (db.investmentSnapshots || []).filter(row => row.accountId === account.id &&
+    row.person === account.person && row.date === initial.date && row.holdingId &&
+    row.source === 'IBKR Flex closing statement');
+  const rates = new Set(positions.filter(row => row.currency === 'USD').map(row => row.fxRate));
+  const [openingRate] = rates;
+  if (!report.balances?.length || rates.size > 1 ||
+      Math.abs(positions.reduce((sum, row) => sum + row.valueCAD, 0) - initial.stockCAD) > .05) return;
+  const cash = currency => (report.balances.find(row => row.currency === currency)?.amount ?? 0) -
+    recent.filter(row => row.currency === currency).reduce((sum, row) => sum + row.amount, 0);
+  const usd = cash('USD');
+  if ((usd && !(openingRate > 0)) || !close(initial.cashCAD, cash('CAD') + usd * (openingRate || 1))) return;
+  const cashEvents = kind => recent.filter(row => row.kind === kind)
+    .reduce((sum, row) => sum + row.amount * (row.currency === 'USD' ? row.fxRate : 1), 0);
+  const dividends = cashEvents('Dividends');
+  const withholding = cashEvents('Withholding Tax');
+  const components = {
+    stockMark: final.stockCAD - initial.stockCAD, dividends, withholding,
+    accrualChange: final.accruedCAD - initial.accruedCAD,
+    fx: final.cashCAD - initial.cashCAD - dividends - withholding,
+    flows: 0, fees: 0,
+  };
+  const rounding = cents(last.amount) - cents(first.amount) -
+    Object.values(components).reduce((sum,value) => sum + cents(value), 0);
+  if (Math.abs(rounding) > 2) return;
+  return { components, rounding, from: initial.date, through: final.date, source: 'IBKR Flex NAV and cash activity' };
+}
+
+module.exports = { statement, approveStatement, interval, flexNavInterval };

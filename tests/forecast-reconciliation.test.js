@@ -21,6 +21,39 @@ const plan = {
   incomeDate: '2026-11-20', incomeFrequency: 'biweekly',
 };
 
+test('unassigned forecast bills show only plausible funding gaps and undated transfers stay off the cash timeline', () => {
+  const db = fixture(500);
+  const account = db.accounts[0];
+  account.person = 'Avery';
+  const fixed = { name: 'Internet', amount: 30, person: 'Avery', nextDueDate: '2026-11-25', frequency: 'monthly' };
+  db.bills = [
+    { ...fixed, id: 'own' },
+    { ...fixed, id: 'other', person: 'Morgan', budgetShares: { Avery: 50, Morgan: 50 } },
+    { ...fixed, id: 'prepaid', settlementOccurrences: { '2026-11-25': {
+      ownerConfirmation: { asOf: '2026-11-22' },
+    } } },
+  ];
+  db.scheduledTransfers = [
+    { id: 'to-pay', label: 'Signing share', fromPerson: 'Avery', fromAccountId: account.id, toPerson: 'Morgan', frequency: 'once', amount: 70 },
+    { id: 'to-receive', label: 'Undated income', toPerson: 'Avery', toAccountId: account.id, contact: 'Tenant', frequency: 'once', amount: 80 },
+  ];
+  const prepared = prepare(db, { ...plan, incomeSource: 'none' }, '2026-11-23', 'Avery');
+  const missing = project(db, account, prepared.input);
+  assert.deepEqual(missing.unassignedBillDetails, [{
+    id: 'own', name: 'Internet', owner: 'Avery', paymentMethod: 'Direct',
+    upcoming: [{ date: '2026-11-25', amount: 30 }],
+  }]);
+  assert.equal(missing.canAfford, null);
+  assert.equal(missing.reservedForLater, 70);
+  assert.equal(missing.endBalance, 500);
+  assert.equal(missing.unscheduledObligations.length, 2);
+  db.bills[0].payFromAccountId = account.id;
+  const assigned = project(db, account, prepared.input);
+  assert.equal(assigned.complete, true);
+  assert.deepEqual(assigned.events.map(({ date, amount, kind }) => [date, amount, kind]), [['2026-11-25', -30, 'Bill']]);
+  assert.equal(assigned.endBalance, 470);
+});
+
 test('daily ledger reconciles two statement payments and isolates the later purchase effect', () => {
   const db = fixture(2364.68);
   db.accounts[0].balanceAsOf = '2027-01-14';

@@ -188,9 +188,12 @@ export function Growth({
           </div>
         )}
         {!!unexplained && (
-          <p className="tw:font-medium tw:text-(--finance-warning)">
+          <a
+            className="pulse-context-link tw:font-medium tw:text-(--finance-warning)"
+            href={`/accounts?${query}`}
+          >
             Unexplained {signedMoney(unexplained)} · Check Accounts
-          </p>
+          </a>
         )}
         {!unexplained && (staleCount || undatedCount) ? (
           <p className="tw:text-subtle">Check balance dates in Accounts</p>

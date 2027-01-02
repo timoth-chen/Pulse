@@ -334,11 +334,11 @@ export function mountDashboard(element: HTMLElement) {
 
 export function mountWorthAttribution(element: HTMLElement) {
   const root = createRoot(element);
-  return (result: NetWorthAttribution | null) =>
+  return (result: NetWorthAttribution | null, evidence = false) =>
     root.render(
       result && (
         <div className="pulse-dashboard-ui">
-          <WorthAttribution result={result} />
+          <WorthAttribution result={result} evidence={evidence} />
         </div>
       ),
     );

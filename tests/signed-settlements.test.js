@@ -288,7 +288,7 @@ test('a confirmed reimbursement belongs to its expense month without changing th
   })));
   const travel = {...parts[1], category:'Travel & Vacation', tags:'Holiday',
     settlement:{...parts[1].settlement, recognizeExpense:true, expenseMonth:'2026-10'}};
-  assert.throws(()=>apply(db,tx,[parts[0],{...travel,category:'Rent'}]),/scheduled household transfer/);
+  assert.throws(()=>apply(db,tx,[parts[0],{...travel,category:'Rent'}]),/expense category/);
   assert.throws(()=>apply(db,tx,[parts[0],{...travel,settlement:{...travel.settlement,expenseMonth:'2027-01'}}]),/expense month/);
   apply(db,tx,[parts[0],travel]);
   assert.equal(financialSummary(db.transactions).spending,60);
@@ -302,6 +302,35 @@ test('a confirmed reimbursement belongs to its expense month without changing th
     assert.equal(actual('2026-10'), owner==='Morgan'?0:60);
     assert.equal(actual('2026-12'), 0);
   }
+});
+
+test('an existing mixed settlement can use its purpose categories without recognizing an incoming expense credit', () => {
+  const { db, account, tx } = fixture();
+  db.bills = [];
+  tx.amount = 75;
+  const dueDate = '2026-12-12';
+  const incoming = { id: 'incoming', category: 'Internet & Streaming', amount: 100, date: dueDate,
+    frequency: 'once', fromPerson: 'Morgan', toPerson: tx.person, toAccountId: account.id };
+  const outgoing = { id: 'outgoing', category: 'Auto Insurance', amount: 24.95, date: null, expenseShare: true,
+    frequency: 'once', fromPerson: tx.person, toPerson: 'Morgan', fromAccountId: account.id };
+  db.scheduledTransfers = [incoming, outgoing];
+  const original = apply(db, tx, [
+    { person: tx.person, category: 'Transfer', amount: 100, settlement: { type: 'scheduled', transferId: incoming.id, dueDate } },
+    { person: tx.person, category: outgoing.category, amount: -24.95,
+      settlement: { type: 'scheduled', transferId: outgoing.id, dueDate: 'undated', recognizeExpense: true, expenseMonth: '2026-12' } },
+    { person: tx.person, category: 'Transfer', amount: -.05, settlement: { type: 'rounding' } },
+  ]);
+  assert.throws(() => apply(db, tx, [{ ...original[0], category: 'Rent' }, ...original.slice(1)]), /category of the linked/);
+  const saved = apply(db, tx, [{ ...original[0], category: incoming.category }, ...original.slice(1)]);
+  assert.deepEqual(saved.map(p => [p.allocationId, p.amount, p.settlement]),
+    original.map(p => [p.allocationId, p.amount, p.settlement]));
+  assert.equal(financialSummary(db.transactions).spending, 24.95);
+  assert.equal(tx.amount, 75);
+  const { allocated } = require('../backend/src/modules/bills/scheduled-transfers');
+  assert.equal(allocated(db, tx.date).get(incoming.id + ':' + dueDate).cents, 10000);
+  assert.equal(allocated(db, tx.date).get(outgoing.id + ':undated').cents, 2495);
+  assert.equal(db.transactions.length, 1);
+  assert.deepEqual(db.billPayments, []);
 });
 
 test('Undated monthly outside repayments retain their own periods, partial receipts and privacy', () => {

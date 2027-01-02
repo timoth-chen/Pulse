@@ -6,6 +6,7 @@ import {
   signedMoney,
 } from "../../components/financial/format";
 import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 import { ForecastChart } from "./chart";
 import { CashTimeline, ForecastDetails, PayrollExceptions } from "./details";
 import { ForecastMetrics } from "./metrics";
@@ -17,6 +18,7 @@ type Props = {
   advanced: boolean;
   scopeLabel: string;
   updatePayroll: (date: string, skip: boolean) => Promise<void>;
+  editBill: (id: string) => Promise<void>;
 };
 
 const bufferBadges = {
@@ -30,10 +32,14 @@ const bufferBadges = {
 function ForecastStatus({
   result,
   compare,
+  editBill,
 }: {
   result: Forecast;
   compare: boolean;
+  editBill: Props["editBill"];
 }) {
+  const [billError, setBillError] = useState("");
+  const bills = result.unassignedBillDetails ?? [];
   const status =
     Math.round(result.minimum * 100) < 0
       ? "negative"
@@ -43,7 +49,7 @@ function ForecastStatus({
   const warnings = [
     ...(result.dataWarnings ?? []),
     ...result.unscheduledCards.map(({ name, reason }) => `${name} · ${reason}`),
-    ...(result.unassignedBills
+    ...(result.unassignedBills && !bills.length
       ? ["Some recurring bills have no payment account."]
       : []),
   ];
@@ -66,6 +72,56 @@ function ForecastStatus({
             <li key={warning}>{warning}</li>
           ))}
         </ul>
+      )}
+      {bills.length > 0 && (
+        <Disclosure
+          label={`Missing payment account · ${bills.length} ${bills.length === 1 ? "bill" : "bills"}`}
+        >
+          <p className="tw:my-2">
+            These payments are outside the projection until you assign a funding
+            account.
+          </p>
+          <ul>
+            {bills.map(({ id, name, owner, paymentMethod, upcoming }) => (
+              <li
+                key={id}
+                className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2 tw:border-t tw:py-2"
+              >
+                <div className="tw:min-w-0">
+                  <strong className="tw:text-ink">{name}</strong>
+                  <div>
+                    {owner || "Owner unassigned"} · {paymentMethod}
+                  </div>
+                  {upcoming.map(({ date, amount }) => (
+                    <div key={date}>
+                      {dateText(date)} ·{" "}
+                      <span className="pulse-money">{money(amount)}</span>
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="compact"
+                  aria-label={`Edit payment account for ${name}`}
+                  onClick={() => {
+                    setBillError("");
+                    void editBill(id).catch((error: unknown) =>
+                      setBillError(
+                        error instanceof Error
+                          ? error.message
+                          : "Could not open the bill. Try again.",
+                      ),
+                    );
+                  }}
+                >
+                  Edit payment account
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {billError && <p role="alert">{billError}</p>}
+        </Disclosure>
       )}
       <Disclosure label="Cash buffer details">
         <dl className="forecast-breakdown">
@@ -100,6 +156,7 @@ export function ForecastResult({
   advanced,
   scopeLabel,
   updatePayroll,
+  editBill,
 }: Props) {
   const [details, setDetails] = useState<string[]>([]);
   const [date, setDate] = useState("");
@@ -124,7 +181,7 @@ export function ForecastResult({
         {dateText(result.start)} – {dateText(result.end)}
       </p>
       <ForecastMetrics result={result} compare={compare} />
-      <ForecastStatus result={result} compare={compare} />
+      <ForecastStatus result={result} compare={compare} editBill={editBill} />
       <ForecastChart result={result} compare={compare} openDay={openDay} />
       <div className="cash-forecast-notes tw:border-0!">
         <div ref={detailsHost}>

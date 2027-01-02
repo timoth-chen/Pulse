@@ -115,11 +115,15 @@ function validateLinks(db, visible, transaction, parts) {
       if (part.settlement.recognizeExpense && !transaction.splits?.some(p => p.allocationId === part.allocationId && p.settlement?.type === 'scheduled') &&
           !db.scheduledTransfers.find(row => row.id === transferId && row.expenseShare))
         throw Error('Confirm the external expense share before recognizing this settlement.');
-      const category = part.settlement.recognizeExpense ? target?.purposeCategory : 'Transfer';
-      if (part.settlement.recognizeExpense && require('../categories/categories').categoryInfo(category,db.categories).type !== 'expense')
-        throw Error('Use the expense category of the original obligation.');
-      if (!target || part.person !== transaction.person || part.category !== category)
+      if (!target || part.person !== transaction.person)
         throw Error('Choose a scheduled household transfer in this account and direction.');
+      if (part.settlement.recognizeExpense) {
+        if (part.category !== target.purposeCategory ||
+            require('../categories/categories').categoryInfo(part.category,db.categories).type !== 'expense')
+          throw Error('Use the expense category of the original obligation.');
+      } else if (part.category !== 'Transfer' && part.category !== target.purposeCategory) {
+        throw Error('Choose Transfer or the category of the linked scheduled payment.');
+      }
       counterparties.add(target.counterparty);
       if (counterparties.size > 1) throw Error('Use a separate transaction for each counterparty.');
       const key = transferId + ':' + dueDate;

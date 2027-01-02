@@ -27,6 +27,7 @@ type Context = {
   defaultOwner: string;
   people: string[];
   openDedicated: () => void;
+  editBill: (id: string) => Promise<void>;
 };
 
 const periods = [
@@ -182,6 +183,7 @@ function ForecastSurface(props: ViewProps) {
             advanced={dedicated}
             scopeLabel={data.label}
             updatePayroll={updatePayroll}
+            editBill={data.editBill}
           />
         )}
         {ready &&
