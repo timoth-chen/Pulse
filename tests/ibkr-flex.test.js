@@ -23,6 +23,19 @@ test('ambiguous Flex accounts, nested source accounts and closing totals stop be
   model.apply(draft, 'a', parsed);
   assert.equal(draft.accounts[0].investmentAccruedIncomeCAD, 1);
 });
+test('a prior-period NAV comparison does not add a balance outside the Flex reporting window', () => {
+  const opening = '<EquitySummaryByReportDateInBase currency="CAD" reportDate="20251231" stock="21" cash="4" total="25"/>';
+  const original = report().replace('<EquitySummaryInBase>', '<EquitySummaryInBase>' + opening);
+  const parsed = model.parse(original, 'U1', { singleAccount: true });
+  assert.equal(parsed.from, '2026-01-01');
+  assert.deepEqual(parsed.priorNav, { date: '2025-12-31', stockCAD: 21, cashCAD: 4, valueCAD: 25 });
+  assert.deepEqual(parsed.nav.map(row => row.date), ['2026-11-13']);
+  const draft = db();
+  assert.equal(model.apply(draft, 'a', parsed).valueCAD, 35);
+  assert.ok(!draft.investmentSnapshots.some(row => row.date === '2025-12-31'));
+  assert.throws(() => model.parse(original.replace(opening, opening + opening.replace('20251231', '20251230')), 'U1'), /multiple valuations before/);
+  assert.throws(() => model.parse(original.replace('fromDate="20260101"', 'fromDate="20261201"'), 'U1'), /report dates are reversed/);
+});
 test('Flex financial state stays intact if original source preservation fails', () => {
   const draft = db();
   const before = structuredClone(draft);

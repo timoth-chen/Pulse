@@ -125,11 +125,11 @@ try {
       await capture("connection-settings-dialog",accountSettings);
       await accountSettings.getByRole("button", {name:"Close",exact:true}).click();
       await page.goto("/investments");
-      await page.getByText("Synthetic IBKR Review", { exact: true }).first().waitFor();
       const settingsButton = page.getByRole("button", { name: "IBKR connection settings", exact: true });
       if (!(await settingsButton.isVisible())) await page.locator('#headerActionsMenu summary').click();
       await settingsButton.click();
       const settings = page.getByRole("dialog", { name: "Investment settings" });
+      await settings.getByText("Synthetic IBKR Review", { exact: true }).waitFor();
       await settings.getByRole("button", { name: "Retrieve report", exact: true }).click();
       await settings.getByText("Report through Dec 5, 2026 is ready for review.", { exact: true }).waitFor();
       await settings.getByRole("button", { name: "Review Dec 5, 2026" }).click();

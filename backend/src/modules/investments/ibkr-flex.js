@@ -45,9 +45,19 @@ function parse(text,brokerAccountId,{singleAccount=false}={}){const root=xml(tex
  if(singleAccount&&statements.length!==1)throw Error('Use a Flex query for one broker account to protect other account records.');
  for(const section of ['OpenPositions','CashReport','Trades','CashTransactions','Transfers','CorporateActions','EquitySummaryInBase'])if(!Object.hasOwn(s,section))throw Error('Add '+section+' to your IBKR Activity Flex Query.');
  if(list(s.EquitySummaryInBase?.EquitySummaryByReportDateInBase).some(n=>n.currency!=='CAD'))throw Error('Keep the IBKR account base currency set to CAD for this connection.');const end=date(s.toDate),positions=list(s.OpenPositions?.OpenPosition).filter(p=>p.levelOfDetail==='SUMMARY'),allPositions=list(s.OpenPositions?.OpenPosition);if(allPositions.length!==positions.length)throw Error('Open Positions must use Summary only.');
- const nav=list(s.EquitySummaryInBase?.EquitySummaryByReportDateInBase).map(n=>({date:date(n.reportDate),valueCAD:number(n.total,'account value'),cashCAD:number(n.cash,'cash'),stockCAD:number(n.stock,'stock value')})).sort((a,b)=>a.date.localeCompare(b.date));if(!nav.length||nav.at(-1).date!==end)throw Error('IBKR has not published a complete closing valuation for this report yet.');
  const from=date(s.fromDate);
- if(from>end||nav.some((row,index)=>row.date<from||row.date===nav[index-1]?.date))throw Error('Review conflicting dates in the IBKR account valuation.');
+ if(from>end)throw Error(`IBKR report dates are reversed (${from} to ${end}).`);
+ const navRows=list(s.EquitySummaryInBase?.EquitySummaryByReportDateInBase).map(n=>({
+  date:date(n.reportDate),valueCAD:number(n.total,'account value'),cashCAD:number(n.cash,'cash'),stockCAD:number(n.stock,'stock value'),
+ })).sort((a,b)=>a.date.localeCompare(b.date));
+ const repeat=navRows.find((row,index)=>row.date===navRows[index-1]?.date);
+ if(repeat)throw Error(`Review conflicting dates in the IBKR account valuation. More than one row is dated ${repeat.date}.`);
+ // The NAV summary can include one prior-period comparison outside the activity dates.
+ // Preserve it as evidence without turning it into an in-period balance observation.
+ const priorNav=navRows.filter(row=>row.date<from);
+ if(priorNav.length>1)throw Error(`IBKR returned multiple valuations before the report start (${from}).`);
+ const nav=navRows.filter(row=>row.date>=from);
+ if(!nav.length||nav.at(-1).date!==end)throw Error('IBKR has not published a complete closing valuation for this report yet.');
  const cash=list(s.CashReport?.CashReportCurrency),base=cash.find(c=>c.currency==='BASE_SUMMARY');if(!base||date(base.toDate)!==end)throw Error('IBKR Cash Report needs a matching base-currency summary.');const balance=number(base.endingCash,'closing cash'),rows=[],rowIds=new Set();
  if(new Set(cash.map(row=>row.currency)).size!==cash.length||cash.some(row=>date(row.toDate)!==end))throw Error('Review conflicting closing balances in the IBKR Cash Report.');
  for(const section of ['OpenPositions','CashReport','Trades','CashTransactions','Transfers','CorporateActions','EquitySummaryInBase']){
@@ -68,7 +78,8 @@ function parse(text,brokerAccountId,{singleAccount=false}={}){const root=xml(tex
  const closingSource=list(s.EquitySummaryInBase?.EquitySummaryByReportDateInBase).find(row=>date(row.reportDate)===end);
  const accruedCAD=number(closingSource.interestAccruals||'0','interest accruals')+number(closingSource.dividendAccruals||'0','dividend accruals');
  if(Math.abs(closing.valueCAD-closing.stockCAD-closing.cashCAD-accruedCAD)>.05)throw Error('IBKR net asset value does not reconcile. Include interest and dividend accruals in the closing summary and review any other assets.');
- return {accountId:brokerAccountId,from,end,positions,cash,cashCAD:balance,accruedCAD,nav,activities:rows};
+ return {accountId:brokerAccountId,from,end,positions,cash,cashCAD:balance,accruedCAD,nav,activities:rows,
+  ...(priorNav.length&&{priorNav:priorNav[0]})};
 }
 function apply(db,accountId,parsed,{id=()=>crypto.randomUUID(),beforeCommit}={}){const draft=structuredClone(db),a=draft.accounts.find(a=>a.id===accountId&&a.type==='investment');if(!a||a.brokerAccountId!==parsed.accountId||a.currency!=='CAD')throw Error('The Flex report does not match this CAD-based IBKR account.');if(a.balanceAsOf&&parsed.end<a.balanceAsOf)throw Error('IBKR returned an older report. Existing balances were retained.');let added=0;
  for(const row of parsed.activities){let old=draft.investmentActivities.find(r=>r.accountId===a.id&&r.providerKey===row.providerKey);if(old){if(old.sourceProvider!=='IBKR')throw Error('An activity identity conflicts with another source.');Object.assign(old,row,{flowClassification:old.flowClassification||row.flowClassification});}else{draft.investmentActivities.push({...row,id:id(),accountId:a.id,account:a.name,person:a.person,source:'IBKR Flex',importedAt:new Date().toISOString()});added++;}}
