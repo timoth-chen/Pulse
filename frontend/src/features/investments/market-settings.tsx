@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { dateText } from "../../components/financial/format";
+import { dateText, timestampDateText } from "../../components/financial/format";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -219,8 +219,8 @@ function Settings({
                                   · Query {connection.queryId} ·{" "}
                                   {connection.lastSuccessAt
                                     ? "Last retrieval " +
-                                      dateText(
-                                        connection.lastSuccessAt.slice(0, 10),
+                                      timestampDateText(
+                                        connection.lastSuccessAt,
                                       )
                                     : "No successful retrieval yet"}
                                 </p>
@@ -248,7 +248,7 @@ function Settings({
                               {connection?.lastError && (
                                 <p className="tw:m-0 tw:text-sm tw:text-negative tw:wrap-anywhere">
                                   {connection.lastAttemptAt
-                                    ? `Retrieval failed on ${dateText(connection.lastAttemptAt.slice(0, 10))}. `
+                                    ? `Retrieval failed on ${timestampDateText(connection.lastAttemptAt)}. `
                                     : ""}
                                   {connection.lastError}
                                 </p>

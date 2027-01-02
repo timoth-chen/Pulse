@@ -119,11 +119,25 @@ try {
       await page.goto("/accounts/completion-flex");
       const connection = page.getByRole("button", { name: "IBKR settings", exact: true });
       await connection.waitFor();
+      const connectionRead = /\/api\/ibkr\/connections(?:\?|$)/;
+      await page.route(connectionRead, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const row of data.connections) Object.assign(row, {
+          lastReportDate: "2026-12-04", lastSuccessAt: "2026-12-06T02:20:00.000Z",
+          lastAttemptAt: "2026-12-07T02:30:00.000Z", lastError: "Synthetic retrieval error.",
+        });
+        await route.fulfill({ response, json: data });
+      });
       await connection.click();
       const accountSettings = page.getByRole("dialog", { name: "Investment settings" });
       await accountSettings.getByText("Synthetic IBKR Review", {exact:true}).waitFor();
+      await accountSettings.getByText(/Report Dec 4, 2026/).waitFor();
+      await accountSettings.getByText(/Last retrieval Dec 5, 2026/).waitFor();
+      await accountSettings.getByText(/Retrieval failed on Dec 6, 2026/).waitFor();
       await capture("connection-settings-dialog",accountSettings);
       await accountSettings.getByRole("button", {name:"Close",exact:true}).click();
+      await page.unroute(connectionRead);
       await page.goto("/investments");
       const settingsButton = page.getByRole("button", { name: "IBKR connection settings", exact: true });
       if (!(await settingsButton.isVisible())) await page.locator('#headerActionsMenu summary').click();

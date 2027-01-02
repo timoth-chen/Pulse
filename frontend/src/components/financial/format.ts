@@ -37,6 +37,12 @@ export function dateText(value: string) {
     ? dateLabel.format(date)
     : "Date unavailable";
 }
+export function timestampDateText(value: string) {
+  const timestamp = new Date(value);
+  return Number.isFinite(timestamp.getTime())
+    ? dateText(calendarDay.format(timestamp))
+    : "Date unavailable";
+}
 export function monthText(value: string) {
   const date = day(`${value.slice(0, 7)}-01`);
   return Number.isFinite(date.getTime())
