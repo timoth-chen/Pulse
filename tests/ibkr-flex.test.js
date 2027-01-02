@@ -153,7 +153,11 @@ test('connected and scheduled retrieval stage evidence once and require separate
   assert.equal(paused.enabled, false);
   assert.match(paused.lastError, /too many failed attempts/);
   assert.deepEqual(d, before);
+  assert.equal(routesInstalled.issues(d.users[0],d.accounts).length,1);
+  assert.deepEqual(routesInstalled.issues(d.users[1],d.accounts),[]);
   assert.equal(fetch.mock.callCount(), 1);
+  assert.ok(paused.lastScheduledAttemptAt);
+  assert.ok(paused.lastScheduledSuccessAt);
   await send('', {queryId:'77', enabled:false});
   fetch.mock.mockImplementation(async () => { throw new DOMException('Timeout', 'TimeoutError'); });
   assert.equal((await send('/sync')).status, 400);
@@ -161,6 +165,68 @@ test('connected and scheduled retrieval stage evidence once and require separate
   t.mock.method(model, 'report', async () => text);
   assert.equal((await send('/sync')).payload.result.status, 'saved');
   assert.deepEqual(d, before);
+});
+
+test('scheduled Flex closes update verified values once and keep unmatched activity in review', t => {
+  const directory = createVerificationDirectory('scheduled-flex-valuation');
+  t.after(() => removeVerificationDirectory(directory));
+  const data = db();
+  const account = () => data.accounts[0];
+  const user = data.users[0];
+  const service = require('../backend/src/modules/investments/ibkr-flex-import').createFlexImports({
+    getDb:()=>data,saveDb(){},directory,
+  });
+  const importReport = (source,scheduled=false) => service.stage({
+    bytes:Buffer.from(source),account:account(),user,name:'Synthetic.xml',connected:true,scheduled,
+  });
+  const range = {start:'2026-11-13',end:'2026-11-14'};
+  const {overview}=require('../backend/src/modules/accounts/overview');
+  service.approve(importReport(report()).stage,account(),user);
+  data.balanceHistory.push({key:'account:a',at:'2026-11-15T03:00:00.000Z',group:'investments',person:user.name,balanceCents:3500});
+  const dividend='<CashTransaction transactionID="DIV1" reportDate="20261114" currency="USD" amount="1" type="Dividends" levelOfDetail="DETAIL"/>';
+  const datedReport=(date,transactions='')=>report({transactions}).replaceAll('20261113',date)
+    .replace('markPrice="10" positionValue="20"','markPrice="11" positionValue="22"')
+    .replace('stock="28" cash="7" total="35"','stock="30.8" cash="7" total="37.8"');
+  const pendingSource=datedReport('20261114',dividend);
+  const first=importReport(pendingSource,true);
+  assert.equal(first.status,'review');
+  assert.equal(first.stage.flex.pendingActivity,1);
+  assert.equal(first.stage.flex.valuationApplied,true);
+  assert.equal(account().balance,37.8);
+  assert.equal(data.investmentActivities.length,1);
+  assert.equal(overview(data,{owner:user.name,range,today:'2026-11-16',includeAttribution:true}).attribution.closing,37.8);
+  assert.equal(data.balanceHistory[0].balanceCents,3500);
+  const files=fs.readdirSync(path.join(directory,'investment-documents')).length;
+  assert.equal(importReport(pendingSource,true).stage.id,first.stage.id);
+  assert.equal(fs.readdirSync(path.join(directory,'investment-documents')).length,files);
+  const newest=datedReport('20261115');
+  assert.equal(importReport(newest,true).status,'saved');
+  assert.equal(account().balanceAsOf,'2026-11-15');
+  assert.equal(service.approve(data.investmentImports.find(row=>row.id===first.stage.id),account(),user).savedCount,1);
+  assert.equal(account().balanceAsOf,'2026-11-15');
+  assert.equal(data.investmentActivities.length,2);
+  assert.equal(importReport(pendingSource,true).status,'saved');
+  assert.equal(importReport(newest,true).status,'saved');
+  assert.equal(data.accounts[1].balance,500);
+});
+
+test('Flex matches a unique existing unkeyed broker row and stages ambiguous or conflicting activity', () => {
+  const data=db();
+  const dividend='<CashTransaction transactionID="DIV1" reportDate="20261113" currency="CAD" amount="1" type="Dividends" levelOfDetail="DETAIL"/>';
+  const parsed=model.parse(report({transactions:dividend}),'U1');
+  const [activity]=parsed.activities;
+  const existing={...activity,accountId:'a',id:'historical'};
+  delete existing.providerKey;
+  data.investmentActivities.push(existing);
+  assert.equal(model.activityPlan(data,'a',parsed).matched.length,1);
+  assert.equal(model.apply(data,'a',parsed,{automatic:true}).addedActivities,0);
+  assert.equal(data.investmentActivities.find(row=>row.id==='historical').ibkrFlexProviderKey,activity.providerKey);
+  const changed=model.parse(report({transactions:dividend.replace('amount="1"','amount="2"')}),'U1');
+  assert.equal(model.activityPlan(data,'a',changed).conflicts.length,1);
+  assert.throws(()=>model.apply(data,'a',changed),/conflicts with existing/);
+  data.investmentActivities.find(row=>row.id==='historical').ibkrFlexProviderKey=undefined;
+  const duplicates=model.parse(report({transactions:dividend+dividend.replace('DIV1','DIV2')}),'U1');
+  assert.equal(model.activityPlan(data,'a',duplicates).conflicts.length,2);
 });
 
 test('Flex keeps absent cost basis unknown and rejects mixed-account original evidence', () => {

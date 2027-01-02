@@ -60,7 +60,7 @@ function parse(text,brokerAccountId,{singleAccount=false}={}){const root=xml(tex
  if(!nav.length||nav.at(-1).date!==end)throw Error('IBKR has not published a complete closing valuation for this report yet.');
  const cash=list(s.CashReport?.CashReportCurrency),base=cash.find(c=>c.currency==='BASE_SUMMARY');if(!base||date(base.toDate)!==end)throw Error('IBKR Cash Report needs a matching base-currency summary.');const balance=number(base.endingCash,'closing cash'),rows=[],rowIds=new Set();
  if(new Set(cash.map(row=>row.currency)).size!==cash.length||cash.some(row=>date(row.toDate)!==end))throw Error('Review conflicting closing balances in the IBKR Cash Report.');
- for(const section of ['OpenPositions','CashReport','Trades','CashTransactions','Transfers','CorporateActions','EquitySummaryInBase']){
+ for(const section of ['OpenPositions','CashReport','Trades','CashTransactions','Transfers','CorporateActions','EquitySummaryInBase','ConversionRates']){
   if(Object.values(s[section]||{}).flat().some(row=>row?.accountId&&row.accountId!==brokerAccountId))throw Error('The Flex statement contains rows for another account.');
  }
  const add=(r,type,amount,symbol='',quantity=null,suffix='',extras={})=>{const d=date(r.reportDate||r.tradeDate||r.date||r.dateTime),currency=r.currency;if(!['CAD','USD'].includes(currency))throw Error('IBKR activity uses an unsupported currency: '+currency);const identity=r.transactionID||r.tradeID||hash([d,type,currency,amount,symbol,quantity,r.dateTime||'',r.description||'']);const providerKey='ibkr:'+brokerAccountId+':'+identity+suffix;if(rowIds.has(providerKey))throw Error('The report repeats an IBKR transaction identity.');rowIds.add(providerKey);const external=['Deposit','Withdrawal'].includes(type);rows.push({providerKey,date:d,activityType:type,subType:type==='Trade'?(quantity>0?'BUY':'SELL'):'',currency,netCashAmount:amount,merchant:r.description||symbol||type,flowClassification:external?'external':type==='SecurityTransfer'||type==='MoneyMovement'?'internal':'investment',raw:{symbol,quantity,description:r.description||'',name:r.description||symbol,effective_time:r.dateTime||d,fxRateToBase:r.fxRateToBase?number(r.fxRateToBase,'activity FX'):currency==='CAD'?1:null,...extras},sourceProvider:'IBKR'});};
@@ -78,24 +78,164 @@ function parse(text,brokerAccountId,{singleAccount=false}={}){const root=xml(tex
  const closingSource=list(s.EquitySummaryInBase?.EquitySummaryByReportDateInBase).find(row=>date(row.reportDate)===end);
  const accruedCAD=number(closingSource.interestAccruals||'0','interest accruals')+number(closingSource.dividendAccruals||'0','dividend accruals');
  if(Math.abs(closing.valueCAD-closing.stockCAD-closing.cashCAD-accruedCAD)>.05)throw Error('IBKR net asset value does not reconcile. Include interest and dividend accruals in the closing summary and review any other assets.');
+ const usdRates=list(s.ConversionRates?.ConversionRate).filter(row=>row.fromCurrency==='USD'&&row.toCurrency==='CAD'&&date(row.reportDate)===end);
+ const usdValues=new Set(usdRates.map(row=>number(row.rate,'closing USD conversion rate')));
+ if(usdValues.size>1||[...usdValues].some(rate=>rate<=0))throw Error('IBKR returned conflicting closing currency rates.');
+ const [closingUsdFx]=usdValues;
  return {accountId:brokerAccountId,from,end,positions,cash,cashCAD:balance,accruedCAD,nav,activities:rows,
-  ...(priorNav.length&&{priorNav:priorNav[0]})};
+  ...(priorNav.length&&{priorNav:priorNav[0]}),...(closingUsdFx&&{closingUsdFx})};
 }
-function apply(db,accountId,parsed,{id=()=>crypto.randomUUID(),beforeCommit}={}){const draft=structuredClone(db),a=draft.accounts.find(a=>a.id===accountId&&a.type==='investment');if(!a||a.brokerAccountId!==parsed.accountId||a.currency!=='CAD')throw Error('The Flex report does not match this CAD-based IBKR account.');if(a.balanceAsOf&&parsed.end<a.balanceAsOf)throw Error('IBKR returned an older report. Existing balances were retained.');let added=0;
- for(const row of parsed.activities){let old=draft.investmentActivities.find(r=>r.accountId===a.id&&r.providerKey===row.providerKey);if(old){if(old.sourceProvider!=='IBKR')throw Error('An activity identity conflicts with another source.');Object.assign(old,row,{flowClassification:old.flowClassification||row.flowClassification});}else{draft.investmentActivities.push({...row,id:id(),accountId:a.id,account:a.name,person:a.person,source:'IBKR Flex',importedAt:new Date().toISOString()});added++;}}
- const keep=new Set();for(const p of parsed.positions){const old=draft.holdings.find(h=>h.accountId===a.id&&(h.brokerConid===p.conid||h.symbol===p.symbol&&h.currency===p.currency));if(old&&old.sourceProvider!=='IBKR')throw Error('Review an existing holding from another source before connecting.');const h=values.position({accountId:a.id,person:a.person,name:p.description,symbol:p.symbol,shares:Number(p.position),currency:p.currency,exchange:p.listingExchange,providerSymbol:p.symbol,lastPrice:Number(p.markPrice),fxRate:Number(p.fxRateToBase),averageCost:p.costBasisPrice?Number(p.costBasisPrice):null,costBasis:p.costBasisMoney?Number(p.costBasisMoney)*Number(p.fxRateToBase):null,asOf:parsed.end,broker:'IBKR',assetType:'Stock',autoQuote:false},draft,old||{});Object.assign(h,{id:old?.id||id(),sourceProvider:'IBKR',brokerConid:p.conid,isin:p.isin,nativeBookCost:p.costBasisMoney?Number(p.costBasisMoney):null,costBasisFxBasis:'IBKR statement-date FX',valuationSource:'IBKR Flex closing statement'});if(old)Object.assign(old,h);else draft.holdings.push(h);keep.add(h.id);values.snapshot(draft,h,id);}
- for(const h of draft.holdings.filter(h=>h.accountId===a.id&&!keep.has(h.id)))if(h.sourceProvider!=='IBKR')throw Error('Unrecognized existing holdings prevent automatic replacement.');draft.holdings=draft.holdings.filter(h=>h.accountId!==a.id||keep.has(h.id));
- a.investmentCash={valueCAD:values.round(parsed.cashCAD),date:parsed.end,source:'IBKR Flex Cash Report',balances:parsed.cash.filter(c=>c.currency!=='BASE_SUMMARY').map(c=>({currency:c.currency,amount:number(c.endingCash,'currency cash')}))};a.balance=values.round(parsed.nav.at(-1).valueCAD);a.balanceAsOf=parsed.end;a.investmentValuationMode='reported';a.ibkrFlexManaged=true;a.investmentAccruedIncomeCAD=values.round(parsed.accruedCAD);
- const all=draft.investmentActivities.filter(r=>r.accountId===a.id),oldRun=draft.investmentHistoryRuns.find(r=>r.accountId===a.id),funding=[];let fundingComplete=!!oldRun;
- for(const r of all){if(['Deposit','Withdrawal'].includes(r.activityType)){const rate=r.currency==='CAD'?1:r.raw?.fxRateToBase;if(!Number.isFinite(rate)){fundingComplete=false;continue;}funding.push({date:r.date,value:r.netCashAmount*rate});}else if(r.activityType==='SecurityTransfer'){if(!Number.isFinite(r.raw?.transferValueCAD)){fundingComplete=false;continue;}funding.push({date:r.date,value:r.raw.transferValueCAD});}}
- const incoming=parsed.nav.map(n=>{const net=values.round(funding.filter(f=>f.date<=n.date).reduce((sum,f)=>sum+f.value,0));return {date:n.date,valueCAD:values.round(n.valueCAD),netFundingCAD:fundingComplete?net:null,gainCAD:fundingComplete?values.round(n.valueCAD-net):null,source:'IBKR Flex reported account value'};});const points=[...new Map([...(oldRun?.points||[]),...incoming].sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[p.date,p])).values()];
- for(let i=1;i<points.length;i++)if(Date.parse(points[i].date)-Date.parse(points[i-1].date)>7*86400000)points[i].breakBefore=true;
- const run={...oldRun,id:'history:'+a.id,accountId:a.id,sourceType:'broker-reported',mappings:[],end:parsed.end,frequency:'daily',builtAt:new Date().toISOString(),fingerprint:history.fingerprint(draft,a),priceFingerprint:hash([]),points,completeDays:points.length,missingDays:0,errors:[],warnings:oldRun?.warnings||[],holdingHistory:oldRun?.holdingHistory||{},fundingTotals:fundingComplete?{deposited:values.round(funding.reduce((n,f)=>n+Math.max(0,f.value),0)),withdrawn:values.round(funding.reduce((n,f)=>n+Math.max(0,-f.value),0))}:null};
- for(const h of draft.holdings.filter(h=>h.accountId===a.id)){run.holdingHistory[h.symbol]||=[];run.holdingHistory[h.symbol]=run.holdingHistory[h.symbol].filter(p=>p.date!==parsed.end).concat({date:parsed.end,valueCAD:h.currentValue,priceCAD:h.lastPrice*h.fxRate,shares:h.shares,source:'IBKR Flex closing position'}).sort((a,b)=>a.date.localeCompare(b.date));}
- draft.investmentHistoryRuns=draft.investmentHistoryRuns.filter(r=>r.accountId!==a.id).concat(run);for(const n of incoming){let s=draft.investmentSnapshots.find(s=>s.kind==='account'&&s.accountId===a.id&&s.date===n.date&&String(s.source).startsWith('IBKR'));if(!s){s={id:id(),kind:'account',accountId:a.id,person:a.person,date:n.date};draft.investmentSnapshots.push(s);}Object.assign(s,{valueCAD:n.valueCAD,contributions:n.netFundingCAD,source:n.source});}
+function activitySignature(row) {
+ return JSON.stringify([
+  row.date,row.activityType,row.currency,row.netCashAmount ?? null,row.raw?.symbol || '',row.raw?.quantity ?? null,
+ ]);
+}
+
+function activityPlan(db, accountId, report) {
+ const existing = db.investmentActivities.filter(row => row.accountId === accountId);
+ const keyed = new Map(), unkeyed = new Map(), incoming = new Map();
+ const append = (map,key,row) => {
+  if (!map.has(key)) map.set(key,[]);
+  map.get(key).push(row);
+ };
+ for (const row of existing) {
+  const keys = new Set([row.providerKey,row.ibkrFlexProviderKey].filter(Boolean));
+  for (const key of keys) append(keyed,key,row);
+  if (!keys.size && row.sourceProvider === 'IBKR') append(unkeyed,activitySignature(row),row);
+ }
+ for (const row of report.activities) append(incoming,activitySignature(row),row);
+ const matched = [], unmatched = [], conflicts = [];
+ for (const row of report.activities) {
+  const signature = activitySignature(row);
+  const byId = keyed.get(row.providerKey) || [];
+  const byValue = unkeyed.get(signature) || [];
+  if (byId.length === 1 && byId[0].sourceProvider === 'IBKR' && activitySignature(byId[0]) === signature) {
+   matched.push({ row, existing: byId[0] });
+  } else if (byId.length || byValue.length > 1 || byValue.length && incoming.get(signature).length !== 1) {
+   conflicts.push(row);
+  } else if (byValue.length) {
+   matched.push({ row, existing: byValue[0] });
+  } else {
+   unmatched.push(row);
+  }
+ }
+ return {matched,unmatched,conflicts};
+}
+
+function apply(db,accountId,parsed,{
+ id=()=>crypto.randomUUID(),beforeCommit,automatic=false,activityOnly=false,importId,
+}={}) {
+ const draft=structuredClone(db);
+ const account=draft.accounts.find(row=>row.id===accountId&&row.type==='investment');
+ if(!account||account.brokerAccountId!==parsed.accountId||account.currency!=='CAD')
+  throw Error('The Flex report does not match this CAD-based IBKR account.');
+ if(!activityOnly&&account.balanceAsOf&&parsed.end<account.balanceAsOf)
+  throw Error('IBKR returned an older report. Existing balances were retained.');
+ const plan=activityPlan(draft,accountId,parsed);
+ if(!automatic&&plan.conflicts.length)
+  throw Error('IBKR activity conflicts with existing records. Review the matched dates and amounts before saving.');
+ for(const {row,existing} of plan.matched)
+  if(!existing.providerKey&&!existing.ibkrFlexProviderKey)existing.ibkrFlexProviderKey=row.providerKey;
+ if(!automatic)for(const row of plan.unmatched)draft.investmentActivities.push({
+  ...row,id:id(),accountId,account:account.name,person:account.person,source:'IBKR Flex',importedAt:new Date().toISOString(),
+ });
+ if(!activityOnly) {
+  const keep=new Set();
+  for(const p of parsed.positions) {
+   const old=draft.holdings.find(h=>h.accountId===accountId&&(p.conid&&h.brokerConid===p.conid||h.symbol===p.symbol&&h.currency===p.currency));
+   if(old&&old.sourceProvider!=='IBKR')throw Error('Review an existing holding from another source before connecting.');
+   const holding=values.position({
+    accountId,person:account.person,name:p.description,symbol:p.symbol,shares:Number(p.position),currency:p.currency,
+    exchange:p.listingExchange,providerSymbol:p.symbol,lastPrice:Number(p.markPrice),fxRate:Number(p.fxRateToBase),
+    averageCost:p.costBasisPrice?Number(p.costBasisPrice):null,
+    costBasis:p.costBasisMoney?Number(p.costBasisMoney)*Number(p.fxRateToBase):null,
+    asOf:parsed.end,broker:'IBKR',assetType:'Stock',autoQuote:false,
+   },draft,old||{});
+   Object.assign(holding,{id:old?.id||id(),sourceProvider:'IBKR',brokerConid:p.conid,isin:p.isin,
+    nativeBookCost:p.costBasisMoney?Number(p.costBasisMoney):null,costBasisFxBasis:'IBKR statement-date FX',
+    valuationSource:'IBKR Flex closing statement',
+   });
+   if(old)Object.assign(old,holding);else draft.holdings.push(holding);
+   keep.add(holding.id);
+   if(!draft.investmentSnapshots.some(row=>row.holdingId===holding.id&&row.date===parsed.end))
+    values.snapshot(draft,old||holding,id);
+  }
+  for(const h of draft.holdings.filter(h=>h.accountId===accountId&&!keep.has(h.id)))
+   if(h.sourceProvider!=='IBKR')throw Error('Unrecognized existing holdings prevent automatic replacement.');
+  draft.holdings=draft.holdings.filter(h=>h.accountId!==accountId||keep.has(h.id));
+  account.investmentCash={valueCAD:values.round(parsed.cashCAD),date:parsed.end,source:'IBKR Flex Cash Report',
+   balances:parsed.cash.filter(c=>c.currency!=='BASE_SUMMARY')
+    .map(c=>({currency:c.currency,amount:number(c.endingCash,'currency cash')})),
+  };
+  account.balance=values.round(parsed.nav.at(-1).valueCAD);
+  account.balanceAsOf=parsed.end;
+  account.investmentValuationMode='reported';
+  account.ibkrFlexManaged=true;
+  account.investmentAccruedIncomeCAD=values.round(parsed.accruedCAD);
+ }
+ updateHistory(draft,account,parsed,{activityOnly,incomplete:automatic&&[...plan.unmatched,...plan.conflicts]
+  .some(row=>['Deposit','Withdrawal','SecurityTransfer'].includes(row.activityType)),id,importId});
  beforeCommit?.();
- Object.assign(db,draft);return {addedActivities:added,holdings:parsed.positions.length,valueCAD:a.balance,cashCAD:a.investmentCash.valueCAD,date:parsed.end};
+ Object.assign(db,draft);
+ return {addedActivities:automatic?0:plan.unmatched.length,holdings:parsed.positions.length,
+  valueCAD:account.balance,cashCAD:account.investmentCash?.valueCAD,date:parsed.end};
+}
+
+function updateHistory(db,account,parsed,{activityOnly,incomplete,id,importId}) {
+ const accountId=account.id;
+ const oldRun=db.investmentHistoryRuns.find(row=>row.accountId===accountId);
+ if(activityOnly&&!oldRun)return;
+ const funding=[];
+ let fundingComplete=!!oldRun&&!incomplete&&!db.investmentImports.some(row=>row.id!==importId&&
+  row.accountId===accountId&&row.status==='review'&&row.flex?.pendingFunding);
+ for(const row of db.investmentActivities.filter(row=>row.accountId===accountId)) {
+  if(['Deposit','Withdrawal'].includes(row.activityType)) {
+   const rate=row.currency==='CAD'?1:row.raw?.fxRateToBase;
+   if(!Number.isFinite(rate)){fundingComplete=false;continue;}
+   funding.push({date:row.date,value:row.netCashAmount*rate});
+  } else if(row.activityType==='SecurityTransfer') {
+   if(!Number.isFinite(row.raw?.transferValueCAD)){fundingComplete=false;continue;}
+   funding.push({date:row.date,value:row.raw.transferValueCAD});
+  }
+ }
+ const adapt = row => {
+  const net=values.round(funding.filter(f=>f.date<=row.date).reduce((sum,f)=>sum+f.value,0));
+  return {...row,netFundingCAD:fundingComplete?net:null,gainCAD:fundingComplete?values.round(row.valueCAD-net):null};
+ };
+ const points=new Map((oldRun?.points||[]).map(row=>[row.date,row]));
+ if(!activityOnly)for(const row of parsed.nav) {
+  if(points.has(row.date)&&row.date!==parsed.end)continue;
+  const point={date:row.date,valueCAD:values.round(row.valueCAD),source:'IBKR Flex reported account value'};
+  points.set(row.date,point);
+  const isClosing=row.date===parsed.end;
+  if(!db.investmentSnapshots.some(s=>s.kind==='account'&&s.accountId===accountId&&s.date===row.date&&
+      (isClosing&&importId?s.importId===importId:s.source===point.source))) {
+   db.investmentSnapshots.push({id:id(),kind:'account',accountId,person:account.person,date:row.date,
+    valueCAD:point.valueCAD,contributions:adapt(point).netFundingCAD,source:point.source,
+    ...(isClosing&&importId&&{importId}),
+   });
+  }
+ }
+ const ordered=[...points.values()].map(adapt).sort((a,b)=>a.date.localeCompare(b.date));
+ for(let i=1;i<ordered.length;i++)
+  if(Date.parse(ordered[i].date)-Date.parse(ordered[i-1].date)>7*86400000)ordered[i].breakBefore=true;
+ const run={...oldRun,id:'history:'+accountId,accountId,sourceType:'broker-reported',mappings:[],
+  end:activityOnly?oldRun.end:parsed.end,frequency:'daily',builtAt:new Date().toISOString(),
+  fingerprint:history.fingerprint(db,account),priceFingerprint:hash([]),points:ordered,completeDays:ordered.length,
+  missingDays:0,errors:[],warnings:oldRun?.warnings||[],holdingHistory:oldRun?.holdingHistory||{},
+  fundingTotals:fundingComplete?{
+   deposited:values.round(funding.reduce((n,f)=>n+Math.max(0,f.value),0)),
+   withdrawn:values.round(funding.reduce((n,f)=>n+Math.max(0,-f.value),0)),
+  }:null,
+ };
+ if(!activityOnly)for(const h of db.holdings.filter(h=>h.accountId===accountId)) {
+  run.holdingHistory[h.symbol]||=[];
+  if(!run.holdingHistory[h.symbol].some(p=>p.date===parsed.end))run.holdingHistory[h.symbol].push({
+   date:parsed.end,valueCAD:h.currentValue,priceCAD:h.lastPrice*h.fxRate,shares:h.shares,source:'IBKR Flex closing position',
+  });
+ }
+ db.investmentHistoryRuns=db.investmentHistoryRuns.filter(r=>r.accountId!==accountId).concat(run);
 }
 function localTime(now=new Date()){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));return {day:parts.year+'-'+parts.month+'-'+parts.day,hour:Number(parts.hour)};}
 function due(connection,now=new Date()){const t=localTime(now);return connection.enabled&&t.hour>=2&&connection.lastSuccessDay!==t.day&&(!connection.lastAttemptAt||now.getTime()-Date.parse(connection.lastAttemptAt)>=3600000);}
-module.exports={xml,parse,apply,report,localTime,due};
+module.exports={xml,parse,apply,activityPlan,report,localTime,due};

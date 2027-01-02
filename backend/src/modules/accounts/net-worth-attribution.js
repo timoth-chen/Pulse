@@ -485,7 +485,7 @@ function attribution(db, { owner, records, opening, closing, openingDate, closin
     }
     const broker = require('../investments/broker-statement').interval(db, account, observations.get(key), openingDate, closingDate);
     if (!broker) return averageCost(db, account, openingDate, closingDate, add, warnings, importedLedgerIds, marketSeries, observations.get(key));
-    const source = { account: key, date: broker.through, name: 'IBKR Activity Statement' };
+    const source = { account: key, date: broker.through, name: broker.source || 'IBKR Activity Statement' };
     const { stockMark, dividends, withholding, accrualChange, fx } = broker.components;
     const entries = [
       ['unrealized', stockMark, broker.annual ? 'Broker mark-to-market including trading' : 'Broker stock valuation change'],

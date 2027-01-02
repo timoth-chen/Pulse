@@ -12,7 +12,9 @@ This record supplements the [product acceptance checklist](PRODUCT_ACCEPTANCE.md
 | Maintainability, 5 points | Run the regression suite, type checks, lint and build. Verify the exact revision locally, on GitHub and in both running instances. |
 | Accessibility, 5 points | Automated accessibility, keyboard navigation, focus management, semantic structure, contrast and responsive behavior are mandatory. |
 
-The pre-IBKR acceptance threshold is 79/80 mandatory and 99/100 overall. The final point requires successful live retrieval, report validation and verification that nightly retrieval has been restored. A rejected live credential leaves the point open and the schedule paused. Keep the exact sanitized provider response in protected local evidence.
+The pre-IBKR acceptance threshold is 79/80 mandatory and 99/100 overall. The final point requires successful live retrieval, report validation and verification that nightly retrieval is enabled. A rejected live credential leaves the point open and the schedule paused. Keep the exact sanitized provider response in protected local evidence. Controlled scheduler tests and actual scheduled runs are reported separately.
+
+The archived `572c03e` review contains 24 Axe dialog scans and zero findings. Six scans are recorded in each of four viewport and theme combinations. The six other combinations contain workflow results. The archive's summary originally counted all 60 potential scans. The recorded JSON is the source for the corrected count.
 
 ## Optional verification
 

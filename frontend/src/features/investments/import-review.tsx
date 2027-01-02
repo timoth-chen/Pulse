@@ -62,6 +62,8 @@ type Stage = {
         }[];
         closingCash?: { currency: string; amount: number }[];
         activityCounts?: Record<string, number>;
+        valuationApplied?: boolean;
+        pendingActivity?: number;
       };
     }
 );
@@ -236,6 +238,12 @@ function InvestmentImportReview({
               <p className="tw:m-0 tw:text-sm tw:text-subtle">
                 {dateText(stage.flex.start)} to {dateText(stage.flex.date)}
               </p>
+              {!readOnly && stage.flex.valuationApplied && (
+                <p className="tw:m-0 tw:text-sm tw:text-subtle">
+                  The closing valuation is recorded. Review the remaining{" "}
+                  {stage.flex.pendingActivity ?? 0} activities before posting.
+                </p>
+              )}
               <dl className="tw:m-0 tw:grid tw:gap-1 tw:text-sm">
                 {[
                   ["Account value", `${money(stage.flex.valueCAD)} CAD`],
@@ -309,7 +317,9 @@ function InvestmentImportReview({
                   ? stage.status === "saved"
                     ? "This report was approved."
                     : "This report was dismissed."
-                  : "Approval updates the linked account from this closing statement. Confirm the account before posting. Correct the broker mapping in Accounts if it is wrong."}
+                  : stage.flex.valuationApplied
+                    ? "Approval records the outstanding activity and preserves newer valuations."
+                    : "Approval updates the linked account from this closing statement. Confirm the account before posting. Correct the broker mapping in Accounts if it is wrong."}
               </p>
             </div>
           ) : (

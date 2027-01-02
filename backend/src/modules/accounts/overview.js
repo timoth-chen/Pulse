@@ -44,7 +44,8 @@ function historyDate(point){
 }
 function withStatementObservations(db, history, today) {
   const approved = new Map((db.investmentImports || [])
-    .filter(stage => (stage.kind === 'snapshot' || stage.brokerVerified) && stage.status === 'saved')
+    .filter(stage => (stage.kind === 'snapshot' || stage.brokerVerified) &&
+      (stage.status === 'saved' || stage.flex?.valuationApplied))
     .map(stage => [stage.id, stage]));
   if (!approved.size) return history;
   const accounts = new Set(db.accounts.filter(account => account.type === 'investment')
@@ -52,6 +53,7 @@ function withStatementObservations(db, history, today) {
   const existing = new Set(history.filter(point => accounts.has(point.key))
     .map(point => JSON.stringify([point.key, historyDate(point)])));
   const statements = new Map();
+  const flexClosings = new Map();
   for (const snapshot of db.investmentSnapshots || []) {
     const source = approved.get(snapshot.importId);
     if (snapshot.kind !== 'account' || !source || source.accountId !== snapshot.accountId ||
@@ -60,9 +62,18 @@ function withStatementObservations(db, history, today) {
         !Number.isFinite(snapshot.valueCAD) || snapshot.valueCAD < 0) continue;
     const key = 'account:' + snapshot.accountId;
     const dateKey = JSON.stringify([key, snapshot.date]);
-    if (!accounts.has(key) || existing.has(dateKey)) continue;
+    const flex = source.kind === 'flex' && source.flex?.valuationApplied;
+    if (!accounts.has(key) || existing.has(dateKey) && !flex) continue;
     const value = cents(snapshot.valueCAD);
     if (!Number.isSafeInteger(value)) continue;
+    if (flex) {
+      const previous = flexClosings.get(dateKey);
+      if (!previous || previous.createdAt <= source.createdAt) flexClosings.set(dateKey, {
+        key, at:snapshot.date+'T23:59:59.999Z', balanceCents:value, createdAt:source.createdAt,
+        ...observationIdentity(snapshot), group:'investments', deleted:false, source:'IBKR Flex closing statement',
+      });
+      continue;
+    }
     const previous = statements.get(dateKey);
     if (previous === null || previous &&
         (previous.balanceCents !== value || previous.person !== snapshot.person)) {
@@ -75,7 +86,9 @@ function withStatementObservations(db, history, today) {
       });
     }
   }
-  return [...history, ...[...statements.values()].filter(Boolean)]
+  const effective = history.filter(point => point.deleted || !flexClosings.has(JSON.stringify([point.key, historyDate(point)])));
+  for (const [key, point] of flexClosings) statements.set(key, point);
+  return [...effective, ...[...statements.values()].filter(Boolean)]
     .sort((left, right) => left.at.localeCompare(right.at));
 }
 function signed(h, owner) { return (h.group === 'credit' || h.group === 'loans' ? -1 : 1) * reportingCents(h,h.balanceCents,owner); }

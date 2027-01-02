@@ -4,6 +4,8 @@ const cents = value => Math.round(value * 100);
 const close = (left, right) => Number.isFinite(left) && Number.isFinite(right) &&
   Math.abs(left - right) <= 0.011;
 const number = value => value?.trim() ? Number(value) : NaN;
+const approvedStatement = stage => stage.brokerVerified &&
+  (stage.status === "saved" || stage.flex?.valuationApplied);
 
 function statement(rows, positions, end) {
   const section = name => rows.filter(row => row[0] === name && row[1] === "Data").map(row => row.slice(2));
@@ -110,14 +112,15 @@ function approveStatement(db, account, stage, id) {
 }
 
 function extension(db, account, previous, closing) {
-  const approved = db.investmentImports.filter(stage => stage.status === 'saved' && stage.brokerVerified &&
+  const approved = db.investmentImports.filter(stage => approvedStatement(stage) &&
     stage.accountId === account.id && stage.owner === account.person);
-  const earlier = approved.filter(s => s.brokerStatement?.end === previous.through && s.brokerStatement.components);
+  const earlier = approved.filter(s => s.brokerStatement?.end === previous.through && s.positions?.length);
   const later = approved.filter(s => s.brokerStatement?.end === closing.date && s.brokerStatement.events);
   if (!earlier.length || later.length !== 1) return;
   const start=earlier[0], finish=later[0], a=start.brokerStatement, b=finish.brokerStatement;
+  const nextDay=new Date(Date.parse(previous.through)+86400000).toISOString().slice(0,10);
   if (earlier.some(s=>!close(s.brokerStatement.closing,a.closing)) || !close(b.closing,closing.amount) ||
-      b.from>previous.through || !start.positions?.length || start.positions.length!==finish.positions.length ||
+      b.from>nextDay || !start.positions?.length || start.positions.length!==finish.positions.length ||
       !start.positions.every(p=>finish.positions.some(q=>q.symbol===p.symbol && p.currency===q.currency &&
         q.shares===p.shares && q.sourceAccount===account.brokerAccountId && p.sourceAccount===account.brokerAccountId))) return;
   const recent=b.events.filter(e=>e.date>previous.through);
@@ -129,7 +132,7 @@ function extension(db, account, previous, closing) {
       db.investmentActivities.some(tx=>tx.accountId===account.id && tx.date>previous.through && tx.date<=b.end &&
         !['Dividend','WithholdingTax'].includes(tx.activityType))) return;
   const components={...previous.components};
-  const currency=event=>event.amount*(event.currency==='USD'?b.fxRate:1);
+  const currency=event=>event.amount*(event.currency==='USD'?(event.fxRate??b.fxRate):1);
   for (const e of recent) components[e.kind==='Dividends'?'dividends':'withholding']+=currency(e);
   const fx=(b.fxRate-a.fxRate)*(cash(a,'USD')+start.positions.filter(p=>p.currency==='USD')
     .reduce((sum,p)=>sum+p.shares*p.lastPrice,0));
@@ -139,7 +142,9 @@ function extension(db, account, previous, closing) {
   const rounding=previous.rounding+cents(b.closing)-cents(a.closing)-
     Object.keys(components).reduce((sum,k)=>sum+cents(components[k])-cents(previous.components[k]),0);
   if (Math.abs(rounding)>2) return;
-  return {...previous,components,rounding,through:b.end,closingFx:true};
+  return {...previous,components,rounding,through:b.end,
+    closingFx:previous.closingFx||recent.some(event=>event.currency==='USD'&&!Number.isFinite(event.fxRate)),
+    source:finish.kind==='flex'?'IBKR Flex closing statement':previous.source};
 }
 
 // Use the broker's movement only for a fully covered interval. A daily report
@@ -150,7 +155,7 @@ function interval(db, account, boundaries, opening, closing) {
       Date.parse(opening)-Date.parse(first.date)>3*86400000) return;
   if (last.source === 'Recorded balance') {
     const yesterday=new Date(Date.parse(last.date)-86400000).toISOString().slice(0,10);
-    const approved=(db.investmentImports || []).filter(stage=>stage.status==='saved' && stage.brokerVerified &&
+    const approved=(db.investmentImports || []).filter(stage=>approvedStatement(stage) &&
       stage.accountId===account.id && stage.owner===account.person && stage.valueDate===stage.brokerStatement?.end);
     const carried=approved.some(stage=>stage.valueDate===yesterday && yesterday>opening &&
       cents(stage.brokerStatement.closing)===cents(last.amount));
@@ -193,15 +198,24 @@ function interval(db, account, boundaries, opening, closing) {
   const full = closingReports.find(item => item.from === first.date) ||
     closingReports.find(item => item.from === priorDate);
   if (!full) {
-    if (!(db.investmentImports || []).some(item=>item.accountId===account.id && item.brokerVerified &&
+    if (!(db.investmentImports || []).some(item=>item.accountId===account.id && approvedStatement(item) &&
       item.brokerStatement?.end===last.date && item.brokerStatement.events)) return;
-    const candidates=reports.filter(r=>r.end<last.date && r.end>first.date && (r.from===first.date || r.from===priorDate))
-      .sort((a,b)=>b.end.localeCompare(a.end));
-    const earlier=candidates[0];
-    if (!earlier || (db.investmentActivities || []).some(tx=>tx.accountId===account.id && tx.date>last.date && tx.date<=closing) ||
+    if ((db.investmentActivities || []).some(tx=>tx.accountId===account.id && tx.date>last.date && tx.date<=closing) ||
         (db.transactions || []).some(tx=>tx.accountId===account.id && tx.date>last.date && tx.date<=closing && !tx.pending && !tx.hidden)) return;
-    const base=interval(db,account,[first,{date:earlier.end,amount:earlier.closing}],opening,earlier.end);
-    if (base) return extension(db,account,base,last);
+    const named=(db.investmentImports || []).filter(item=>approvedStatement(item) && item.accountId===account.id &&
+      item.owner===account.person && item.brokerStatement?.end<last.date).map(item=>item.brokerStatement);
+    const candidates=named.filter(r=>r.end>first.date&&(r.components||r.annual)).sort((a,b)=>b.end.localeCompare(a.end));
+    const earlier=candidates[0];
+    if (earlier) {
+      const base=interval(db,account,[first,{date:earlier.end,amount:earlier.closing}],opening,earlier.end);
+      const extended=base&&extension(db,account,base,last);
+      if (extended) return extended;
+    }
+    if (first.date===opening&&named.some(r=>r.end===first.date&&close(r.closing,first.amount))) {
+      return extension(db,account,{from:opening,through:opening,rounding:0,components:{
+        stockMark:0,dividends:0,withholding:0,accrualChange:0,fx:0,
+      }},last);
+    }
     return;
   }
   if (closingReports.filter(item => item.from === full.from).length !== 1) return;

@@ -44,6 +44,7 @@ export function useDashboardQueries(
   const params = { ...reportParams(reporting), ...widgetPeriods };
   const report = useQuery<DashboardReport>({
     queryKey: ["dashboard", profile, owner, "report", params],
+    refetchOnWindowFocus: true,
     placeholderData: (previous, query) =>
       query?.queryKey[1] === profile && query.queryKey[2] === owner
         ? previous
@@ -55,6 +56,7 @@ export function useDashboardQueries(
   });
   const home = useQuery({
     queryKey: ["dashboard", profile, owner, "home"],
+    refetchOnWindowFocus: true,
     queryFn: ({ signal }) =>
       dashboardRequest<DashboardHome>(
         "/api/dashboard/home",
@@ -104,6 +106,7 @@ export function useInvestmentHistory(
 ) {
   return useQuery({
     queryKey: ["dashboard", profile, owner, "investment-history", period],
+    refetchOnWindowFocus: true,
     queryFn: ({ signal }) =>
       dashboardRequest<{
         history: { date: string; value: number }[];

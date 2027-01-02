@@ -25,6 +25,7 @@ export function Attention({
     statementReviews,
     reviewTransactions,
     flexReports = 0,
+    investmentIssues = [],
     staleAccounts,
   } = report.attention;
   const balances = staleAccounts.filter(active);
@@ -33,6 +34,7 @@ export function Attention({
     statementReviews.length +
       reviewTransactions +
       flexReports +
+      investmentIssues.length +
       balances.length +
       billsNeedingConfirmation >
     0;
@@ -132,6 +134,18 @@ export function Attention({
       )}
       {hasItems ? (
         <div className="pulse-attention-groups">
+          {!!investmentIssues.length && (
+            <ul aria-label="IBKR synchronization issues">
+              {investmentIssues.map(({ id, name, detail }) => (
+                <LedgerRow
+                  key={id}
+                  name={`${name} needs attention`}
+                  detail={detail}
+                  open={() => run({ type: "navigate", view: "investments" })}
+                />
+              ))}
+            </ul>
+          )}
           {!!statementReviews.length && (
             <section
               className="pulse-attention-statements"

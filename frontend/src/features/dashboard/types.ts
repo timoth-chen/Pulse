@@ -172,6 +172,7 @@ export type DashboardReport = {
     }[];
     reviewTransactions: number;
     flexReports?: number;
+    investmentIssues?: { id: string; name: string; detail: string }[];
     staleAccounts: {
       id: string;
       name: string;

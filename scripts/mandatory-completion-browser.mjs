@@ -140,7 +140,9 @@ try {
       await page.unroute(connectionRead);
       await page.goto("/investments");
       const settingsButton = page.getByRole("button", { name: "IBKR connection settings", exact: true });
-      if (!(await settingsButton.isVisible())) await page.locator('#headerActionsMenu summary').click();
+      const overflow = page.locator("#headerActionsMenu summary");
+      await settingsButton.filter({ visible: true }).or(overflow.filter({ visible: true })).first().waitFor();
+      if (!(await settingsButton.isVisible())) await overflow.click();
       await settingsButton.click();
       const settings = page.getByRole("dialog", { name: "Investment settings" });
       await settings.getByText("Synthetic IBKR Review", { exact: true }).waitFor();

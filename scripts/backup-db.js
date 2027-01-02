@@ -56,7 +56,8 @@ async function backup() {
       if (fs.existsSync(source))
         fs.cpSync(source, `${target}.${name}`, { recursive: true });
     }
-    copyFlexSettings(directory, target);
+    if (!process.argv.includes("--financial-only"))
+      copyFlexSettings(directory, target);
     console.log("SQLite backup saved:", target);
   } finally {
     store.close();

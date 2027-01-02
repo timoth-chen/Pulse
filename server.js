@@ -346,7 +346,7 @@ require('./backend/src/modules/accounts/vehicle-routes')(app,{requireAuth,getDb:
 require('./backend/src/modules/investments/investment-history-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb});
 require('./backend/src/modules/investments/investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id,directory:DATA_DIR,round});
 require('./backend/src/modules/investments/other-investment-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
-require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,schedulerNotBefore:providerStartTime});
+const ibkrFlex=require('./backend/src/modules/investments/ibkr-flex-routes')(app,{requireAuth,getDb:()=>db,readDb,saveDb,directory:DATA_DIR,schedulerNotBefore:providerStartTime});
 require('./backend/src/modules/bills/calendar-routes').install(app,{requireAuth,getDb:()=>db,readDb,saveDb,id});
 const FREQ_STEP = { weekly: d => addDays(d, 7), biweekly: d => addDays(d, 14), monthly: d => addMonths(d, 1),
   quarterly: d => addMonths(d, 3), semiannual: d => addMonths(d, 6), yearly: d => addMonths(d, 12), 'one-time': null };
@@ -414,6 +414,7 @@ require('./backend/src/modules/transactions/write-routes')(app,{
 require('./backend/src/modules/dashboard/routes').registerDashboardRoutes(app, {
   requireAuth, getDb: () => db, readFinancialDb, summarise, round, isTransferTx, partnerBalances: (transfers = db.transfers) => netPartnerBalances(db, transfers, round),
   alertStates: (viewer, scope) => store.dashboardAlertStates(viewer, scope),
+  investmentIssues: ibkrFlex.issues,
   saveAlertState: (viewer, scope, key, condition, state) => store.setDashboardAlertState(viewer, scope, key, condition, state),
 });
 const { torontoDay } = require('./backend/src/modules/dashboard/report');

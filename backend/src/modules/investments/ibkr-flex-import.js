@@ -23,12 +23,80 @@ function parse(bytes, account, singleAccount) {
   return flex.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes), account.brokerAccountId, { singleAccount });
 }
 
+function changeKey(symbol, currency) {
+  return JSON.stringify([symbol,currency]);
+}
+
+function safeValuation(db, account, report, matched) {
+  if (account.balanceAsOf && report.end <= account.balanceAsOf || !statementEvidence(report)) return false;
+  const current = db.holdings.filter(holding => holding.accountId === account.id);
+  if (current.some(holding => holding.sourceProvider !== "IBKR")) return false;
+  const balances = new Map();
+  for (const holding of current) {
+    const key = changeKey(holding.symbol, holding.currency);
+    if (balances.has(key)) return false;
+    balances.set(key,holding.shares);
+  }
+  // Closing quantities may change only when the difference is already supported
+  // by verified recorded transactions after the previous closing observation.
+  for (const { row } of matched) {
+    if (!account.balanceAsOf || row.date <= account.balanceAsOf ||
+        !["Trade","SecurityTransfer","LegacyCorporateAction"].includes(row.activityType)) continue;
+    const key = changeKey(row.raw.symbol,row.currency);
+    balances.set(key,(balances.get(key)||0)+row.raw.quantity);
+  }
+  for (const position of report.positions) {
+    const key = changeKey(position.symbol, position.currency);
+    if (Math.abs((balances.get(key)||0)-Number(position.position)) > 1e-8) return false;
+    balances.delete(key);
+  }
+  return [...balances.values()].every(quantity=>Math.abs(quantity)<=1e-8);
+}
+
+function statementEvidence(report) {
+  const end = report.nav.at(-1);
+  const rates = new Set(report.positions.filter(position=>position.currency==="USD").map(position=>Number(position.fxRateToBase)));
+  const balances = report.cash.filter(row=>row.currency!=="BASE_SUMMARY")
+    .map(row=>({currency:row.currency,amount:Number(row.endingCash)}));
+  if (rates.size>1 || report.closingUsdFx && rates.size && !rates.has(report.closingUsdFx)) return null;
+  const usd = balances.find(row=>row.currency==="USD")?.amount || 0;
+  if (usd && !rates.size && !report.closingUsdFx) return null;
+  const fxRate = report.closingUsdFx ?? [...rates][0] ?? 1;
+  if (Math.abs(balances.reduce((sum,row)=>sum+row.amount*(row.currency==="USD"?fxRate:1),0)-report.cashCAD)>.05) return null;
+  return {
+    from:report.from,end:report.end,closing:end.valueCAD,stocks:end.stockCAD,
+    cashCAD:report.cashCAD,accrued:report.accruedCAD,balances,fxRate,
+    events:report.activities.map(row=>({
+      kind:row.activityType==="Dividend"?"Dividends":row.activityType==="WithholdingTax"?"Withholding Tax":row.activityType,
+      date:row.date,currency:row.currency,amount:row.netCashAmount,fxRate:row.raw?.fxRateToBase,
+    })),
+  };
+}
+
+function applyValuation(db, draft, account, report, automatic) {
+  const activityOnly = !!draft.flex.valuationApplied ||
+    !!(account.balanceAsOf && report.end < account.balanceAsOf);
+  const result = flex.apply(db, account.id, report, {automatic,activityOnly,importId:draft.id});
+  const saved = db.investmentImports.find(row=>row.id===draft.id);
+  if (!activityOnly) {
+    saved.valueDate = report.end;
+    saved.brokerVerified = true;
+    saved.flex.valuationApplied = true;
+    saved.brokerStatement = statementEvidence(report);
+    saved.positions = report.positions.map(p=>({
+      symbol:p.symbol,currency:p.currency,shares:Number(p.position),lastPrice:Number(p.markPrice),sourceAccount:report.accountId,
+    }));
+  }
+  return {saved,result};
+}
+
 function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
   const folder = path.join(directory, "investment-documents");
-  function stage({ bytes, account, user, name, connected = false }) {
+  function stage({ bytes, account, user, name, connected = false, scheduled = false }) {
     const db = getDb();
     mappedAccount(db, account, user);
     const report = parse(bytes, account, connected);
+    if (report.end > flex.localTime().day) throw Error("IBKR returned a future closing date.");
     const hash = digest(bytes);
     const reportKey = digest(JSON.stringify(report));
     const same = db.investmentImports.filter(row => row.accountId === account.id &&
@@ -36,12 +104,13 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
     const saved = same.find(row => row.status === "saved");
     if (saved) {
       if (!connected) throw Error("This file is already saved for that account.");
-      return { status: "saved", date: report.end };
+      return { status: "saved", stage:saved, date: report.end };
     }
     const pending = same.find(row => row.status === "review");
     if (pending) {
       if (pending.userId !== user.id)
         throw Error("This Flex report is awaiting review by the profile that retrieved it.");
+      if (scheduled && !pending.flex.valuationApplied) return finishScheduled(db,pending,account,report);
       return { status: "review", stage: pending, date: report.end };
     }
     const discarded = same.find(row => row.status === "discarded" && row.userId === user.id);
@@ -76,6 +145,7 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
     fs.writeFileSync(source, bytes, { flag: "wx", mode: 0o600, flush: true });
     try {
       db.investmentImports.push(draft);
+      if (scheduled) return finishScheduled(db,draft,account,report,true);
       saveDb();
     } catch (error) {
       db.investmentImports = db.investmentImports.filter(row => row !== draft);
@@ -83,6 +153,30 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
       throw error;
     }
     return { status: "review", stage: draft, date: report.end };
+  }
+
+  function finishScheduled(db,draft,account,report,created=false) {
+    const plan=flex.activityPlan(db,account.id,report);
+    const canApply=safeValuation(db,account,report,plan.matched);
+    const waiting=plan.unmatched.length+plan.conflicts.length;
+    const current=db.holdings.filter(row=>row.accountId===account.id);
+    const sameClosing=report.end===account.balanceAsOf&&account.ibkrFlexManaged&&
+      Math.round(account.balance*100)===Math.round(report.nav.at(-1).valueCAD*100)&&current.length===report.positions.length&&
+      current.every(row=>report.positions.some(position=>position.symbol===row.symbol&&position.currency===row.currency&&
+        Number(position.position)===row.shares&&Number(position.markPrice)===row.lastPrice&&Number(position.fxRateToBase)===row.fxRate));
+    const needsValuationReview=!canApply&&!sameClosing&&(!account.balanceAsOf||report.end>=account.balanceAsOf);
+    const status=waiting||needsValuationReview?"review":"saved";
+    const remainingFunding=[...plan.unmatched,...plan.conflicts]
+      .some(row=>["Deposit","Withdrawal","SecurityTransfer"].includes(row.activityType));
+    if (!created&&!canApply&&draft.flex.pendingActivity===waiting&&draft.status===status)
+      return {status,stage:draft,date:report.end};
+    draft.flex.pendingActivity=waiting;
+    draft.flex.pendingFunding=remainingFunding;
+    draft.flex.valuationNeedsReview=needsValuationReview;
+    const saved=canApply?applyValuation(db,draft,account,report,true).saved:draft;
+    Object.assign(saved,{status,savedCount:0});
+    saveDb();
+    return {status,stage:saved,date:report.end};
   }
 
   function approve(draft, account, user) {
@@ -95,7 +189,7 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
     const bytes = fs.readFileSync(path.join(folder, draft.id));
     if (digest(bytes) !== draft.hash) throw Error("The original Flex file changed. Upload it again for review.");
     const report = parse(bytes, account, draft.connected === true);
-    const reportKey = draft.reportKey || digest(JSON.stringify(report));
+    const reportKey = digest(JSON.stringify(report));
     for (const saved of db.investmentImports) {
       if (saved.accountId !== account.id || saved.kind !== "flex" || saved.status !== "saved") continue;
       if (saved.hash === draft.hash || saved.reportKey === reportKey)
@@ -103,9 +197,8 @@ function createFlexImports({ getDb, saveDb, directory, id = randomUUID }) {
       if (saved.valueDate === report.end && saved.createdAt >= draft.createdAt)
         throw Error("A newer draft for this closing date was already approved. Keep the newer observation.");
     }
-    const result = flex.apply(db, account.id, report);
-    const saved = db.investmentImports.find(row => row.id === draft.id);
-    Object.assign(saved, { status: "saved", valueDate: result.date, savedCount: result.addedActivities, reportKey });
+    const {saved,result} = applyValuation(db,draft,account,report,false);
+    Object.assign(saved,{status:"saved",savedCount:result.addedActivities,reportKey});
     saveDb();
     return saved;
   }

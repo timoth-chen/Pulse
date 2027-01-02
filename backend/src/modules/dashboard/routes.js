@@ -20,6 +20,7 @@ function registerDashboardRoutes(
     isTransferTx,
     partnerBalances,
     alertStates,
+    investmentIssues = () => [],
     saveAlertState,
   },
 ) {
@@ -83,31 +84,35 @@ function registerDashboardRoutes(
       return res
         .status(400)
         .json({ error: "Choose a reporting range of at most 120 years." });
-    return res.json(
-      dashboardReport({
-        db: getDb(),
-        view: readFinancialDb(req),
-        owner: String(req.query.scopeOwner || ""),
-        range,
-        anchor,
-        period,
-        today,
-        viewer: req.user,
-        grouping,
-        budgetMonth,
-        worthPeriod,
-        worthAccount,
-        periodFor,
-        shiftAnchor,
-        summarise,
-        round,
-        addDays,
-        addMonths,
-        isTransferTx,
-        partnerBalances,
-        alertStates: alertStates(req.user.id, dashboardAlertScope(req)),
-      }),
+    const view = readFinancialDb(req);
+    const report = dashboardReport({
+      db: getDb(),
+      view,
+      owner: String(req.query.scopeOwner || ""),
+      range,
+      anchor,
+      period,
+      today,
+      viewer: req.user,
+      grouping,
+      budgetMonth,
+      worthPeriod,
+      worthAccount,
+      periodFor,
+      shiftAnchor,
+      summarise,
+      round,
+      addDays,
+      addMonths,
+      isTransferTx,
+      partnerBalances,
+      alertStates: alertStates(req.user.id, dashboardAlertScope(req)),
+    });
+    report.attention.investmentIssues = investmentIssues(
+      req.user,
+      view.accounts,
     );
+    return res.json(report);
   });
   app.get("/api/dashboard/home", requireAuth, (req, res) => {
     res.json(
